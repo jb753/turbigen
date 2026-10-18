@@ -17,7 +17,9 @@ from typing import ClassVar
 import ember.average
 import ember.cut
 import numpy as np
+import scipy.spatial
 
+import turbigen.entropy
 import turbigen.loading
 import turbigen.util
 from turbigen.node import Node
@@ -628,3 +630,317 @@ def _band_entropies(grid, xr, bands):
         band = ember.average.mass_band(cut, lo, hi, axis=0)
         s.append(float(ember.average.mass_average(band.s, band)))
     return s
+
+
+class EntropyGeneration(Metric):
+    r"""Each row's lost efficiency split between its endwalls, its blade
+    boundary layers and its freestream alongside the blade, and the strips of
+    the row upstream of its leading edge and downstream of its trailing edge,
+    by where the entropy is generated.
+
+    The entropy each primary cell generates comes from the second law,
+    :func:`turbigen.entropy.cell_generation`: what the flow convects out of the
+    cell and what heat conducts out of it. Summed over the cells of a row
+    between its inlet and exit cut planes, it is the row's entropy generation,
+    split first at the blade's edges:
+
+    - **Upstream**, the cells between the inlet plane and the leading edge,
+      and **downstream**, the cells between the trailing edge and the exit
+      plane: whole strips, endwalls and all. Downstream of the trailing edge
+      the generation is the base region and the wake mixing, the mechanism of
+      the gap and exit mixing terms of :class:`LossBudget`, to which these
+      strips belong; booking them there makes the row's own terms independent
+      of how far past the blade the cut planes are put. The edges are where
+      the blade's walls begin and end in the grid, at whichever span reaches
+      furthest, so a cusp closing the trailing edge is downstream, with the
+      wake it starts. Its seam carries an odd-even oscillation of the cell
+      generation, which can make a strip ending inside it sum to less than
+      nothing.
+
+    and the cells alongside the blade, from edge to edge, into three regions,
+    each `delta` thick where it has a thickness, `delta` being a fraction of
+    the row's meridional chord at midspan:
+
+    - **Endwall**, the cells within `delta` of the hub or the casing, measured
+      in the meridional plane to the annulus lines.
+    - **Blade**, the cells of the remainder in the first few pitchwise layers
+      of the grid off a blade surface: as many layers, at each chordwise
+      station, as lie within `delta` of the surface at midspan. Counted in
+      grid layers rather than by distance at every cell because the layers
+      follow the surface and a distance to it is costly to find; the count is
+      fixed at midspan, so the region is `delta` thick there and follows the
+      grid's spanwise spacing elsewhere. A cell is in it only where the face
+      it is counted from is a wall, so a tip gap and the wake are not.
+    - **Freestream**, every other cell alongside the blade: the passage, the
+      outer parts of the boundary layers and the vortices, and any tip leakage
+      clear of the casing.
+
+    Unlike the bands of :class:`LossBudget`, these are regions of the passage
+    and not of the flow through it, so what one generates is what it is
+    charged: entropy convected or conducted across the boundary between them
+    is not counted twice or moved. Heat conduction is reported on its own as
+    ``Deta_q_endwall`` and ``Deta_q_blade``, the share of each wall region's
+    generation it carries out, which a split of convected entropy alone would
+    book to its neighbour.
+
+    **Rescaled to the row's own rise.** The cells do not sum to quite the
+    entropy that crosses the planes: ember's artificial dissipation is a
+    filter on the nodes and not a flux through faces, so some of the entropy
+    it makes is carried by no face. All five parts are therefore scaled by
+    one factor per row, to add up to the row's rise in mass-averaged entropy
+    between its planes, the sum of the row's three bands in
+    :class:`LossBudget`. That puts the numerical entropy pro rata on the
+    generation the cells do resolve. How much they resolve is reported as
+    ``rec_cells``, which should sit a little below one and stay put across
+    a sweep; a factor that tracks a design variable would be a numerical loss
+    with a trend of its own.
+
+    **One currency.** As :class:`LossBudget`, every term is multiplied by the
+    run's :math:`(1 - \eta_\mathrm{tt}) / \Delta s`.
+
+    **H-meshes only.** The regions are found by grid index: one block per row,
+    hub and casing its spanwise boundaries, the blade on its pitchwise ones.
+    Any other topology raises rather than return regions that mean something
+    else.
+    """
+
+    type: ClassVar[str] = "entropy_generation"
+
+    delta: float = 0.03
+    """Thickness of the endwall and blade regions, as a fraction of the row's
+    meridional chord at midspan [--]."""
+
+    def __post_init__(self):
+        if not self.delta > 0.0:
+            raise ValueError(
+                f"{self.type}.delta is the thickness of the wall regions, so "
+                f"it must be positive, got {self.delta}."
+            )
+
+    def evaluate(self, config, result):
+        """Return the endwall, blade and freestream lost efficiency of each row.
+
+        Returns
+        -------
+        dict
+            ``Deta_upstream``, ``Deta_endwall``, ``Deta_blade``, ``Deta_free``
+            and ``Deta_downstream`` [--], each ``(n_row,)``, adding up to the
+            row's bands in :class:`LossBudget`;
+            ``Deta_q_endwall`` and ``Deta_q_blade`` [--], the conducted part of
+            each wall region's generation, before rescaling; and ``rec_cells``
+            [--], the fraction of the row's entropy rise the cells resolve. NaN
+            for a row whose planes cannot be cut, and the lost efficiencies,
+            but not `rec_cells`, NaN throughout on a machine with no rotating
+            row.
+        """
+        del config
+
+        grid, machine, actual = result.grid, result.machine, result.actual
+        if grid is None or machine is None or actual is None:
+            return {}
+        if result.history is not None and getattr(result.history, "diverged", False):
+            return {}
+
+        _check_h_mesh(grid)
+
+        n_row = len(grid.rows)
+        names = (
+            "Deta_upstream",
+            "Deta_downstream",
+            "Deta_endwall",
+            "Deta_blade",
+            "Deta_free",
+            "Deta_q_endwall",
+            "Deta_q_blade",
+            "rec_cells",
+        )
+        out = {name: np.full(n_row, np.nan) for name in names}
+
+        # Without a rotating row there is no work, so no efficiency to lose;
+        # how much of the rise the cells resolve is still worth knowing.
+        if all(float(blocks[0].Omega) == 0.0 for blocks in grid.rows):
+            per_Ds = np.nan
+        else:
+            per_Ds = (1.0 - float(actual.eta_tt)) / (
+                float(actual.outlet.s) - float(actual.inlet.s)
+            )
+
+        annulus = machine.annulus
+        planes = annulus.cut_planes()
+        chords = annulus.evaluate_chords(0.5)[1::2]
+        m = np.linspace(0.0, annulus.m_max, 4001)
+        walls = [
+            scipy.spatial.cKDTree(annulus.evaluate_xr(m, spf).T) for spf in (0.0, 1.0)
+        ]
+
+        for i_row, blocks in enumerate(grid.rows):
+            xr_in, xr_out = planes[2 * i_row], planes[2 * i_row + 1]
+            try:
+                (s_in, mdot), (s_out, _) = (
+                    _plane_entropy_flow(grid, xr) for xr in (xr_in, xr_out)
+                )
+            except (ValueError, RuntimeError, AssertionError) as err:
+                logger.debug(f"Row {i_row} has no entropy rise to measure: {err}")
+                continue
+
+            delta = self.delta * float(chords[i_row])
+            S = dict.fromkeys(
+                ("row", "up", "down", "end", "blade", "q_end", "q_blade"), 0.0
+            )
+            for block in blocks:
+                Sdot, Sdot_q = turbigen.entropy.cell_generation(block)
+                xr = np.stack(
+                    [
+                        turbigen.entropy.cell_mean(np.asarray(block.x, float)),
+                        turbigen.entropy.cell_mean(np.asarray(block.r, float)),
+                    ],
+                    axis=-1,
+                )
+                # Signed distance runs negative downstream of a plane, as
+                # `_within_the_machine` checks.
+                inside = (ember.cut.signed_distance(xr_in, xr) <= 0.0) & (
+                    ember.cut.signed_distance(xr_out, xr) >= 0.0
+                )
+                up, down = _beyond_the_blade(block)
+                up, down = inside & up, inside & down
+                along = inside & ~up & ~down
+
+                flat = xr.reshape(-1, 2)
+                d_wall = np.minimum(*(tree.query(flat)[0] for tree in walls))
+                end = along & (d_wall.reshape(Sdot.shape) < delta)
+                blade = along & ~end & _blade_layers(block, delta)
+
+                Nb = float(block.Nb)
+                S["row"] += Nb * float(Sdot[inside].sum())
+                S["up"] += Nb * float(Sdot[up].sum())
+                S["down"] += Nb * float(Sdot[down].sum())
+                S["end"] += Nb * float(Sdot[end].sum())
+                S["blade"] += Nb * float(Sdot[blade].sum())
+                S["q_end"] += Nb * float(Sdot_q[end].sum())
+                S["q_blade"] += Nb * float(Sdot_q[blade].sum())
+
+            Ds_row = s_out - s_in
+            per_S = per_Ds * Ds_row / S["row"]
+            out["Deta_endwall"][i_row] = per_S * S["end"]
+            out["Deta_blade"][i_row] = per_S * S["blade"]
+            out["Deta_upstream"][i_row] = per_S * S["up"]
+            out["Deta_downstream"][i_row] = per_S * S["down"]
+            out["Deta_free"][i_row] = per_S * (
+                S["row"] - S["up"] - S["down"] - S["end"] - S["blade"]
+            )
+            out["Deta_q_endwall"][i_row] = per_Ds * S["q_end"] / mdot
+            out["Deta_q_blade"][i_row] = per_Ds * S["q_blade"] / mdot
+            out["rec_cells"][i_row] = S["row"] / mdot / Ds_row
+
+        return out
+
+
+def _blade_faces(block):
+    """Return a mask of the pitchwise boundary faces that are blade wall,
+    shape ``(ni-1, nj-1, 2)`` for the low and high k sides."""
+    open_k = np.asarray(block._face_wall_arrays[2]) != 0
+    return np.stack([~open_k[:, :, 0], ~open_k[:, :, -1]], axis=-1)
+
+
+def _check_h_mesh(grid):
+    """Raise unless every row is one 3D block with hub and casing walls on its
+    spanwise boundaries and blade on both its pitchwise ones."""
+    for i_row, blocks in enumerate(grid.rows):
+        if len(blocks) != 1:
+            raise ValueError(
+                f"Row {i_row} has {len(blocks)} blocks; entropy_generation finds "
+                f"its regions by grid index and needs an H-mesh of one block per "
+                f"row."
+            )
+        block = blocks[0]
+        if block.ndim != 3:
+            raise ValueError(f"Row {i_row} is not a 3D block, got ndim={block.ndim}.")
+        open_j = np.asarray(block._face_wall_arrays[1]) != 0
+        if open_j[:, 0].any() or open_j[:, -1].any():
+            raise ValueError(
+                f"Row {i_row} does not have walls throughout both its spanwise "
+                f"boundaries, so they are not hub and casing as an H-mesh's are."
+            )
+        blade = _blade_faces(block)
+        if not (blade[..., 0].any() and blade[..., 1].any()):
+            raise ValueError(
+                f"Row {i_row} does not have blade on both its pitchwise "
+                f"boundaries, as an H-mesh's are."
+            )
+
+
+def _beyond_the_blade(block):
+    """Return cell masks, true upstream of the blade's leading edge and
+    downstream of its trailing edge in `block`.
+
+    The edges are the first and last streamwise cells with blade wall on the
+    pitchwise boundary at any span.
+    """
+    blade_i = np.nonzero(_blade_faces(block).any(axis=(1, 2)))[0]
+    shape = tuple(n - 1 for n in block.shape)
+    i = np.arange(shape[0])[:, None, None]
+    up = np.broadcast_to(i < blade_i.min(), shape)
+    down = np.broadcast_to(i > blade_i.max(), shape)
+    return up, down
+
+
+def _blade_layers(block, delta):
+    """Return a cell mask, true in the pitchwise layers within `delta` of a
+    blade surface, counted at midspan.
+
+    For each side of the block's pitchwise boundary, at each chordwise cell,
+    as many cells off the surface as have their centre within `delta` of it on
+    the midspan grid line, the distance taken to the surface line there in
+    three dimensions, so that a layer of a staggered passage is measured along
+    the normal rather than the pitchwise grid line. Only where the face the
+    layers are counted from is a wall, at that chordwise and spanwise cell.
+    """
+    ni, nj, nk = (n - 1 for n in block.shape)
+    j_mid = nj // 2
+    x, r, t = (np.asarray(v, float) for v in (block.x, block.r, block.t))
+    xyz = np.stack([x, r * np.cos(t), r * np.sin(t)], axis=-1)
+    centre = np.stack(
+        [turbigen.entropy.cell_mean(xyz[..., c]) for c in range(3)], axis=-1
+    )[:, j_mid]  # (ni, nk, 3)
+
+    blade_faces = _blade_faces(block)
+    mask = np.zeros((ni, nj, nk), dtype=bool)
+    k = np.arange(nk)
+    for side, k_face, layer in ((0, 0, k), (1, -1, nk - 1 - k)):
+        wall = blade_faces[:, :, side]  # (ni, nj)
+        if not wall.any():
+            continue
+
+        # The surface line at midspan: the wall face edges at this side, with
+        # points between nodes so that the nearest is close to the foot of the
+        # normal.
+        i_wall = np.nonzero(wall[:, j_mid])[0]
+        if i_wall.size == 0:
+            continue
+        line = 0.5 * (xyz[:, j_mid, k_face] + xyz[:, j_mid + 1, k_face])
+        line = line[i_wall.min() : i_wall.max() + 2]
+        u = np.linspace(0.0, 1.0, 20, endpoint=False)
+        dense = (line[:-1, None] * (1.0 - u[:, None]) + line[1:, None] * u[:, None])
+        dense = np.concatenate([dense.reshape(-1, 3), line[-1:]])
+        d = scipy.spatial.cKDTree(dense).query(centre.reshape(-1, 3))[0].reshape(ni, nk)
+
+        # Layers counted out from the surface until one falls outside delta;
+        # a column of False closing each row stops the count at the far side.
+        near = np.take(d, np.argsort(layer), axis=1) < delta
+        near = np.concatenate([near, np.zeros((ni, 1), dtype=bool)], axis=1)
+        n_layer = np.argmin(near, axis=1)
+        within = layer[None, :] < n_layer[:, None]  # (ni, nk)
+        mask |= within[:, None, :] & wall[:, :, None]
+
+    return mask
+
+
+def _plane_entropy_flow(grid, xr):
+    """Return the mass-averaged entropy of a plane and the mass flow through
+    the whole annulus there."""
+    cut = turbigen.util.cut_structured(grid, xr)
+    if cut is None:
+        raise ValueError(f"The plane at {np.asarray(xr).tolist()} misses the grid.")
+    s = float(ember.average.mass_average(cut.s, cut))
+    mdot = abs(float(ember.average.flow_mass(cut))) * float(cut.Nb)
+    return s, mdot
