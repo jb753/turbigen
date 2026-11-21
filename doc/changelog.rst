@@ -5,6 +5,17 @@ v4.0.0
 ^^^^^^
 
 * Add an elliptic smoothed OH mesh option
+* OH mesh O block: as many cells across as its lines need to grow
+  geometrically from the wall spacing to the cells beyond, and each line
+  grown from the wall spacing, its outer cell pulled towards the one beyond
+  by 20% at most, so no line shrinks off the wall; fewer cells, better
+  cells and a smoother outer face on every bench case
+* OH mesh tuning: ``o_cap``, a ceiling on the O block's cells through the
+  sweeps beside ``o_hold``'s floor; ``corner_gap``, the clearance of the O
+  block's corners from the edges; ``relax_pitch``, relaxing the lines
+  across the pitch round each edge towards their smoothest spacing within
+  ``ER_pitch``; and the shorter rear piece of the blade rounded to the
+  nearest multiple of eight cells, not up
 * Replace ``annulus.m_inviscid`` with ``mesh.endwalls``, inviscid or
   stationary stretches of the inlet and outlet duct walls
 * Add a radial compressor mean-line design and example, with an impeller

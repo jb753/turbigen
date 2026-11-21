@@ -407,6 +407,13 @@ class _Tune(Node):
     from, so the block keeps its thickness round the edges, where the sweeps
     draw its outer face in. Zero for no floor."""
 
+    o_cap: float = 0.0
+    """Most length of each coarse cell along each O block line through the
+    sweeps, as a multiple of its length on the algebraic plane they start
+    from, so the block keeps its thickness where the sweeps would spread its
+    outer face out. Zero for no ceiling; with :attr:`o_hold`, each cell is
+    held between the two."""
+
     o_coarse_factor: float = 2.0
     """Coarse cells across the O block, as a multiple of what the free stream
     size gives across its thickness: more hold more of it through the sweeps."""
@@ -443,6 +450,12 @@ class _Tune(Node):
 
     stagger_max: float = 45.0
     """Most the bounding box that places the corners is turned, degrees."""
+
+    corner_gap: float = 0.02
+    """Least distance round the blade, as a fraction of its perimeter, of each
+    corner of the O block from the ends of the trailing edge and from the
+    leading edge, and of the corners from each other: the corners from the
+    box are moved clear by this."""
 
     cor_fac: float = 0.5
     """How hard the nodes near each corner are drawn in towards it each
@@ -568,6 +581,19 @@ class _Tune(Node):
     held in step up the span by `theta_lean`; without, the planes are kept
     as swept."""
 
+    relax_pitch: bool = False
+    """Relax the lines across the pitch round each edge of the blade, and in
+    the inlet and outlet blocks beyond, towards their smoothest spacing within
+    `ER_pitch`, on each refined plane alone, by :func:`_relax_pitch`: each
+    line's nodes slide along it, by a smoothstep from the blade over
+    `relax_pitch_length`. Instead of `theta_even`, which may not be set with
+    it."""
+
+    relax_pitch_length: float = 1.0
+    """Distance from the blade over which `relax_pitch` ramps the lines
+    across the pitch from as they are to their target, in meridional chords
+    of the blade at each plane."""
+
     theta_lean: float = 10.0
     """With it, the blend of :func:`_theta_even` found on every control plane
     first, and each station's weight then held, plane to plane up the span,
@@ -575,13 +601,14 @@ class _Tune(Node):
     this much further, degrees, by how far a node moves with the weight; the
     planes blended again under those. Zero blends each plane alone."""
 
-    geometric_O_match: float = 3.0
+    geometric_O_match: float = 1.2
     """How far each refined O block line's outer cell, grown geometrically
-    from the wall spacing, may move from the
-    geometric towards the first cell beyond the O block: within this factor
-    of it either way, smoothed round the blade over `o_match_smooth` lines,
-    the line then double-sided stretched between the two. One, purely
-    geometric."""
+    from the wall spacing, may move from the geometric towards the first
+    cell beyond the O block: within this factor of it either way, smoothed
+    round the blade over `o_match_smooth` lines, the line's cells then
+    log-quadratic from the wall spacing to it (:func:`_log_quadratic_many`).
+    No more than `ER_O` or so, or a line pulled far from geometric must
+    shrink to fit its length. One, purely geometric."""
 
     beyond_O_match: float = 4.0
     """How far the first cell of each line of the blocks round the O block,
@@ -905,6 +932,8 @@ class _Tune(Node):
             if not ok(v):
                 raise ValueError(f"{name}={v!r} must be {text}.")
         _check_count("nk_tip_O_min", self.nk_tip_O_min)
+        if self.relax_pitch and self.theta_even:
+            raise ValueError("relax_pitch and theta_even may not both be set.")
 
 
 def _check_count(name, n):
@@ -1244,7 +1273,7 @@ class OHPassage(Mesher):
             k: s[int(np.argmin(np.hypot(rot[0] - b[0], rot[1] - b[1])))]
             for k, b in box.items()
         }
-        gap = 0.02 * S
+        gap = self.tune.corner_gap * S
         normals = _outward_normals(wall, tune=self.tune)
 
         def nearest(name, side, other, shift):
@@ -1977,17 +2006,23 @@ class OHPassage(Mesher):
         return self._sweeps_once(topo, X, n_sweep, plane, True, floors, warm)
 
     def _O_floors(self, topo, X):
-        """Return the least length of each cell of each O block line, from
-        the blade out, `o_hold` of what it is on plane `X`, the algebraic
-        plane the sweeps start from: the first cells (n_wall,) and the rest
-        (n_wall, K - 1), for :func:`ember.elliptic.winslow_sweeps`; None
-        without `o_hold`."""
-        if not self.tune.o_hold:
+        """Return the bounds on each cell of each O block line, from the
+        blade out, as :func:`ember.elliptic.winslow_sweeps` takes them:
+        `floors`, `o_hold` of what the cell is on plane `X`, the algebraic
+        plane the sweeps start from, and `ceilings`, `o_cap` of it, each the
+        first cells (n_wall,) and the rest (n_wall, K - 1); None with
+        neither."""
+        if not (self.tune.o_hold or self.tune.o_cap):
             return None
         gid, shift = topo.gid[0], topo.shift[0]
         P = topo._values(np.asarray(X, dtype=float), gid, shift)  # (n_wall, nk, 2)
-        L = self.tune.o_hold * np.linalg.norm(np.diff(P, axis=1), axis=-1)
-        return L[:, 0], L[:, 1:]
+        L = np.linalg.norm(np.diff(P, axis=1), axis=-1)
+        bounds = {}
+        if self.tune.o_hold:
+            bounds["floors"] = (self.tune.o_hold * L[:, 0], self.tune.o_hold * L[:, 1:])
+        if self.tune.o_cap:
+            bounds["ceilings"] = (self.tune.o_cap * L[:, 0], self.tune.o_cap * L[:, 1:])
+        return bounds
 
     @staticmethod
     def _blade_toward(topo, X, X0, plane, w):
@@ -2060,7 +2095,7 @@ class OHPassage(Mesher):
                 (1.0 - (k - 1) / (K - 1)) ** self.tune.orth_taper,
             )
             if floors is not None:
-                lines["floors"] = floors
+                lines.update(floors)
         slide = 0.0 if frozen else self._slide_factors(plane, line, s_line, tree, w0)
 
         def sweep(X, n, seg, relax):
@@ -2463,6 +2498,18 @@ class OHPassage(Mesher):
                 f = self._extrude_fractions(per_plane[j_mid], planes[j_mid], lay, inlet)
                 for xy, plane in zip(per_plane, planes):
                     self._extrude(xy, plane, lay, inlet, f)
+
+        # The lines across the pitch round each edge and beyond relaxed, on
+        # every refined plane alone
+        if self.tune.relax_pitch:
+            for j, xy in enumerate(per_plane):
+                new = xy
+                # The ramp's length in the plane's own units, from the
+                # blade's meridional chord on it
+                length = self.tune.relax_pitch_length * np.ptp(planes[j]["wall"][0])
+                for side in ("in", "out"):
+                    new = _relax_pitch(new, lay.pitch, self.tune.ER_pitch, length, side)
+                per_plane[j] = [np.asarray(B).astype(A.dtype) for A, B in zip(xy, new)]
 
         # The worst cell corner of each block over every plane, and where,
         # whatever it is
@@ -2999,13 +3046,14 @@ class OHPassage(Mesher):
         lines as swept and refined round the blade on `plane`, not its
         nominal thickness.
 
-        Enough that each line, from the wall spacing at the blade to the
-        first cell `beyond` it, can grow steadily the whole way: a line
-        growing geometrically from one to the other fills its length `L`
-        with `ln(h / d) / ln(r)` cells, `r = (L - d) / (L - h)`, and with
-        fewer the double-sided stretching must grow past `h` and shrink back.
-        As many as all but the longest tenth of lines need, and no fewer than
-        grow at `ER_O`, rounded up to a count a multigrid level can halve.
+        Each line has its own ideal count: a line growing geometrically
+        from the wall spacing `d` at the blade to the first cell `h` beyond
+        it fills its length `L` with `1 + ln(h / d) / ln(r)` cells, `r = (L -
+        d) / (L - h)`. With more, a line too short for them all to be at
+        least `d` must shrink somewhere; with fewer, it grows past `h`. The
+        median over the lines, to the nearest count a multigrid level can
+        halve, at least eight: the outer cells of the rest are then pulled
+        towards `h` by :attr:`_Tune.geometric_O_match` at most.
         `xy` is the O block (2, ni, nk) refined round the blade.
         """
         O = np.asarray(xy, dtype=float)
@@ -3013,15 +3061,16 @@ class OHPassage(Mesher):
         d = lay.d_wall / plane["cmap"].xr_from_mp(O[0, :, 0])[1]
         h = np.maximum(np.asarray(beyond, dtype=float), d * (1.0 + 1e-6))
         r = (L - d) / np.maximum(L - h, 1e-30)
-        steady = np.where(
+        ideal = 1.0 + np.where(
             L > h, np.log(h / d) / np.log(np.maximum(r, 1.0 + 1e-9)), L / d
         )
-        n_ER = np.log(h / d) / np.log(self.tune.ER_O)
-        n = max(float(np.percentile(steady, 90)), float(np.median(n_ER)), 1.0)
-        nk = _up8(int(np.ceil(n))) + 1
+        n = float(np.median(ideal))
+        nk = max(8, 8 * int(np.floor(n / 8.0 + 0.5))) + 1
         logger.debug(
             f"O block nodes across: {lay.nk_O} as laid out, {nk} to grow "
-            f"steadily from wall to the cells beyond"
+            f"steadily from wall to the cells beyond (ideal cells "
+            f"{np.percentile(ideal, 10):.1f}-{np.percentile(ideal, 90):.1f}, "
+            f"median {n:.1f})"
         )
         return dataclasses.replace(lay, nk_O=nk)
 
@@ -3266,7 +3315,7 @@ class OHPassage(Mesher):
                     q = q + dq * (1.0 - t * t * (3.0 - 2.0 * t))
                 q = np.clip(q, -c, c)
             f1 = g1 * np.exp(np.append(q, q[0]))
-            T = clusterfunc.double.smooth_many(f0, f1, nk)
+            T = _log_quadratic_many(f0, f1, nk)
         T = L[:, None] * T
         # Every line at once: which segment each new node falls in, and how
         # far along it, searched in one sorted run with each line lifted
@@ -3984,6 +4033,135 @@ def _theta_even(xy, pitch, skew_min, dw_max, side, cap=None, weights=False):
     return (out, w, band, full) if weights else out
 
 
+def _ratio_limited(d, er, cyclic=True, passes=200):
+    """Return cell lengths `d` (n,) changed as little as keeps each within a
+    ratio `er` of the next, the last and the first neighbours too if
+    `cyclic`, their sum kept: clipped forward and back, rescaled, until
+    nothing changes."""
+    d = np.asarray(d, dtype=float).copy()
+    total = d.sum()
+    for _ in range(passes):
+        before = d.copy()
+        for k in range(1, len(d)):
+            d[k] = min(max(d[k], d[k - 1] / er), d[k - 1] * er)
+        if cyclic:
+            d[0] = min(max(d[0], d[-1] / er), d[-1] * er)
+        for k in range(len(d) - 2, -1, -1):
+            d[k] = min(max(d[k], d[k + 1] / er), d[k + 1] * er)
+        if cyclic:
+            d[-1] = min(max(d[-1], d[0] / er), d[0] * er)
+        d *= total / d.sum()
+        if np.abs(d - before).max() <= 1e-12 * total:
+            break
+    return d
+
+
+def _relax_pitch(xy, pitch, er, length, side):
+    """Return blocks `xy` (2, ni, nk) with the lines across the pitch round
+    one edge of the blade relaxed towards their smoothest spacing within
+    expansion ratio `er`: LE and Pin, and the inlet block beyond them, for
+    `side` "in"; TE, Pout and the outlet block for "out". One refined plane
+    alone, its blocks as :data:`LABELS` orders them.
+
+    Each line across the pitch keeps its shape; its nodes slide along it.
+    Its target is its own spacing changed as little as keeps every cell
+    within `er` of the next, round the periodic boundary too
+    (:func:`_ratio_limited`), not even in theta, so clustering the sweeps
+    left gentle stays. A node goes `w` of the way to its target place, by
+    arc length, `w` a smoothstep of the distance from the blade over
+    `length`, in the plane's own units: nought at the blade, where the
+    lines meet the O and passage blocks and are held, and one from `length`
+    on. The inlet or outlet block carries the same ramp on, from the lines
+    round the edge to its far end, if it meets them node for node; otherwise
+    each of its lines follows the node it meets there, as
+    :func:`_theta_even` has it.
+    """
+    out = [np.asarray(B, dtype=float) for B in xy]
+    b_edge, b_pass, b_beyond = (2, 3, 6) if side == "in" else (4, 5, 7)
+    flip = (lambda B: B[:, ::-1]) if side == "out" else (lambda B: B)
+    LE, Pin, up = (flip(out[b]) for b in (b_edge, b_pass, b_beyond))
+    tol = 1e-9 * max(np.ptp(LE[0]), np.ptp(Pin[0]))
+
+    # The band across the pitch: Pin then LE, joined where they meet, a
+    # pitch apart if so, as in _theta_even
+    join = None
+    for kp in (0, -1):
+        for kl in (0, -1):
+            for d in (-1.0, 0.0, 1.0):
+                gap = Pin[:, :, kp] - LE[:, :, kl] - np.array([[0.0], [d * pitch]])
+                if np.abs(gap).max() < tol:
+                    join = (kp, kl, d)
+    if join is None:
+        return out
+    kp, kl, d = join
+    A = Pin if kp == -1 else Pin[:, :, ::-1]
+    B = (LE if kl == 0 else LE[:, :, ::-1]) + np.array([0.0, d * pitch])[:, None, None]
+    band = np.concatenate((A, B[:, :, 1:]), axis=2)
+    nA = A.shape[2]
+
+    # The block beyond, in the band's order of nodes across the pitch, if
+    # its face meets the band's first line node for node
+    tree = cKDTree(band[:, 0].T)
+    ext, perm, shift = None, None, None
+    for dd in (0.0, -1.0, 1.0):
+        dist, idx = tree.query((up[:, -1] - np.array([0.0, dd * pitch])[:, None]).T)
+        if dist.max() <= tol and len(np.unique(idx)) == band.shape[2]:
+            perm = np.argsort(idx)
+            shift = np.array([0.0, dd * pitch])[:, None, None]
+            ext = up[:, :, perm] - shift
+            break
+
+    # The lines, from the far end of the block beyond, or of the band, to
+    # the blade: the band's from i = 0, the block beyond's before them
+    lines = band if ext is None else np.concatenate((ext[:, :-1], band), axis=1)
+    n_line, nk = lines.shape[1:]
+
+    def arc(line):
+        return np.concatenate(
+            ([0.0], np.cumsum(np.linalg.norm(np.diff(line, axis=1), axis=0)))
+        )
+
+    s = np.stack([arc(lines[:, i]) for i in range(n_line)])
+    target = np.empty_like(s)
+    for i in range(n_line):
+        cells = _ratio_limited(np.diff(s[i]), er)
+        target[i] = np.concatenate(([0.0], np.cumsum(cells)))
+        target[i, -1] = s[i, -1]
+    # Distance of each line from the blade, the mean along the lines between
+    gaps = np.linalg.norm(np.diff(lines, axis=1), axis=0).mean(axis=1)
+    dist = np.concatenate((np.cumsum(gaps[::-1])[::-1], [0.0]))
+    w = _smoothstep(dist / length)
+    w[-1] = 0.0
+    new = np.empty_like(lines)
+    for i in range(n_line):
+        s_new = (1.0 - w[i]) * s[i] + w[i] * target[i]
+        new[:, i] = _interp_rows(s_new, s[i], lines[:, i])
+
+    # Back into the blocks
+    n_ext = 0 if ext is None else ext.shape[1] - 1
+    band_new = new[:, n_ext:]
+    A_new, B_new = band_new[:, :, :nA], band_new[:, :, nA - 1 :]
+    B_new = B_new - np.array([0.0, d * pitch])[:, None, None]
+    out[b_pass] = flip(A_new if kp == -1 else A_new[:, :, ::-1])
+    out[b_edge] = flip(B_new if kl == 0 else B_new[:, :, ::-1])
+    if ext is not None:
+        up_new = np.empty_like(up)
+        up_new[:, :, perm] = np.concatenate((new[:, :n_ext], band_new[:, :1]), axis=1)
+        out[b_beyond] = flip(up_new + shift)
+    else:
+        # Each line along the block beyond follows the node it meets
+        moved = band_new[:, 0] - band[:, 0]
+        _, idx = tree.query(up[:, -1].T)
+        ni_up = up.shape[1]
+        up_new = up.copy()
+        for i in range(ni_up):
+            step = moved[:, idx].copy()
+            step[0] *= i / (ni_up - 1)
+            up_new[:, i] = up[:, i] + step
+        out[b_beyond] = flip(up_new)
+    return out
+
+
 def _plane_topology(xy, pitch, stencils=True):
     """Return the topology of a plane of a row's main blocks `xy`, coarse or
     refined: the O block's blade nodes fixed, the inlet and outlet sliding,
@@ -4086,7 +4264,9 @@ def _wall_counts(need, tip_gap, snap_rear=False):
     block, so they share the larger count; it and the leading edge's are
     multiples of eight, and so is the sum of the two rear pieces, the edge
     of the trailing edge block, the remainder going on the rear upper side;
-    with `snap_rear`, each rear piece is a multiple of eight on its own.
+    with `snap_rear`, each rear piece is a multiple of eight on its own, the
+    shorter rounded to the nearest and the longer up, taking what the shorter
+    gave up, so the two together are never coarser than asked.
     """
     n = [int(np.ceil(x - 1e-6)) for x in need]
     nf_side = _up8(max(n[1], n[3]))
@@ -4094,7 +4274,14 @@ def _wall_counts(need, tip_gap, snap_rear=False):
     nf_rl = max(n[0], 2)
     nf_ru = max(n[4], 2)
     if snap_rear:
-        nf_rl, nf_ru = _up8(nf_rl), _up8(nf_ru)
+        # The shorter rear piece to the nearest multiple of eight, the
+        # longer up, taking any the shorter gave up: rounded up, a short
+        # piece is the finer the more it is rounded, and steps in spacing
+        # at the corner where it ends.
+        i_short, i_long = (0, 4) if need[0] <= need[4] else (4, 0)
+        short = max(8, 8 * int(np.floor(need[i_short] / 8.0 + 0.5)))
+        long = _up8(int(np.ceil(need[i_long] + max(need[i_short] - short, 0.0) - 1e-6)))
+        nf_rl, nf_ru = (short, long) if i_short == 0 else (long, short)
     nf_ru += -(nf_rl + nf_ru) % 8
     # The H block of a tip gap takes half the cells round the blade along
     # each side, and its counts must halve under multigrid too.
@@ -5218,6 +5405,34 @@ def _strip_angles(b):
         return np.minimum(90.0, out)
 
     return angles
+
+
+def _log_quadratic_many(f0, f1, n):
+    """Return `n` points from 0 to 1 for each line, its first cell `f0` and
+    last `f1`, the log of the cells quadratic along it: cell `k` is
+    ``f0 exp(g k / m + beta k (m - k))``, ``g = ln(f1 / f0)``, ``m = n - 2``,
+    `beta` found by bisection so they fill the line. Beta below nought sags
+    in the middle, above it bulges; near geometric, it is small either way,
+    and the growth rate changes steadily along the line."""
+    f0 = np.asarray(f0, dtype=float)[:, None]
+    f1 = np.asarray(f1, dtype=float)[:, None]
+    nc = n - 1
+    m = max(nc - 1, 1)
+    k = np.arange(nc)[None, :]
+    g = np.log(f1 / f0)
+    shape = k * (m - k)
+    lo = np.full_like(f0, -1.0)
+    hi = np.full_like(f0, 1.0)
+    with np.errstate(over="ignore", invalid="ignore"):
+        for _ in range(80):
+            beta = 0.5 * (lo + hi)
+            total = np.sum(f0 * np.exp(g * k / m + beta * shape), axis=1, keepdims=True)
+            over = total > 1.0
+            hi = np.where(over, beta, hi)
+            lo = np.where(over, lo, beta)
+        cells = f0 * np.exp(g * k / m + 0.5 * (lo + hi) * shape)
+    x = np.concatenate((np.zeros_like(f0), np.cumsum(cells, axis=1)), axis=1)
+    return x / x[:, -1:]
 
 
 def _geometric_many(f0, n):

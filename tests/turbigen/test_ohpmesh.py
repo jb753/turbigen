@@ -19,7 +19,12 @@ import pytest
 from test_blade import ROUND, blade, build
 
 from turbigen import OHPassage, guess, util
-from turbigen.ohpmesh import ConformalMap, _cell_angles
+from turbigen.ohpmesh import (
+    ConformalMap,
+    _cell_angles,
+    _log_quadratic_many,
+    _ratio_limited,
+)
 
 MESH = {
     "type": "ohp",
@@ -467,3 +472,34 @@ def test_a_resolution_factor_resamples_the_mesh_at_one(machine, grid, factor, mu
             assert not any(np.diff(sorted(crit)) % mult), (block.label, "ijk"[d])
     mesh.connectivity.periodic.pair()
     assert len(mesh.connectivity.mixing.pair()) == 2
+
+
+def test_ratio_limited_cells_keep_their_sum_and_stay_within_the_ratio():
+    """Each cell within `er` of the next, round the ends too, the total kept,
+    and cells already within it left alone."""
+    d = np.array([1.0, 1.0, 4.0, 1.0, 1.0, 0.2, 1.0])
+    out = _ratio_limited(d, 1.2)
+    assert np.isclose(out.sum(), d.sum())
+    ratios = out / np.roll(out, 1)
+    assert np.all(ratios <= 1.2 + 1e-9) and np.all(ratios >= 1.0 / 1.2 - 1e-9)
+    even = np.full(6, 0.5)
+    np.testing.assert_allclose(_ratio_limited(even, 1.2), even)
+
+
+def test_log_quadratic_lines_fill_the_line_from_first_cell_to_last():
+    """Points from 0 to 1, the first and last cells as asked, and geometric
+    growth reproduced when the ends ask for it."""
+    n = 17
+    f0 = np.array([0.02, 0.03])
+    f1 = np.array([0.12, 0.09])
+    x = _log_quadratic_many(f0, f1, n)
+    assert x.shape == (2, n)
+    np.testing.assert_allclose(x[:, 0], 0.0)
+    np.testing.assert_allclose(x[:, -1], 1.0)
+    np.testing.assert_allclose(np.diff(x, axis=1)[:, 0], f0, rtol=1e-6)
+    np.testing.assert_allclose(np.diff(x, axis=1)[:, -1], f1, rtol=1e-6)
+    # Geometric ends: cells growing by one ratio, so the log is linear
+    q, m = 1.1, n - 1
+    g0 = (q - 1.0) / (q**m - 1.0)
+    cells = np.diff(_log_quadratic_many([g0], [g0 * q ** (m - 1)], n)[0])
+    np.testing.assert_allclose(cells[1:] / cells[:-1], q, rtol=1e-6)
