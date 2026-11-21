@@ -24,10 +24,11 @@ from turbigen.ohpmesh import ConformalMap, _cell_angles
 MESH = {
     "type": "ohp",
     "dspf_mid": 0.1,
-    "resolution_factor": 0.5,
+    "resolution_factor": 1.0,
     "tune": {"n_span_smooth": 4},
 }
-"""A deliberately coarse mesh, swept on few planes."""
+"""A coarse mesh, swept on few planes, made as the mesher makes it: at a
+resolution factor of one, which every other factor is resampled from."""
 
 TIP = 0.02
 """Clearance of the second row, as a fraction of span."""
@@ -443,3 +444,26 @@ def test_an_impeller_diffuser_hub_stands_still_by_default():
     labels = {p.label for p in grid["row0_dn"].patches}
     assert "stationary_hub_out" not in labels
     assert "inviscid_hub_out" in labels
+
+
+@pytest.mark.parametrize("factor, mult", [(1.5, 8), (0.5, 4)])
+def test_a_resolution_factor_resamples_the_mesh_at_one(machine, grid, factor, mult):
+    """Meshes at different resolution factors are one family: the mesh at
+    one, resampled. Every segment between block junctions keeps a multiple of
+    eight cells at a factor of one or more, and of four once halved, each
+    exactly halved, and the seams, periodic and across the mixing plane,
+    still match."""
+    mesh = OHPassage.from_dict({**MESH, "resolution_factor": factor}).mesh(machine)
+
+    expected = grid.resample(factor, mult=mult)
+    assert [b.label for b in mesh] == [b.label for b in expected]
+    assert [b.shape for b in mesh] == [b.shape for b in expected]
+    for block in mesh:
+        assert (block.vol > 0.0).all(), block.label
+        for d in range(3):
+            crit = {0, block.shape[d] - 1} | {
+                int(i) for patch in block.patches for i in patch.ijk_lim_abs[d]
+            }
+            assert not any(np.diff(sorted(crit)) % mult), (block.label, "ijk"[d])
+    mesh.connectivity.periodic.pair()
+    assert len(mesh.connectivity.mixing.pair()) == 2

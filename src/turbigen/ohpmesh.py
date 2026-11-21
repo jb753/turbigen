@@ -935,7 +935,12 @@ class OHPassage(Mesher):
     """Spanwise grid spacing at midspan, as a fraction of span."""
 
     resolution_factor: float = 1.0
-    """Multiply the number of points in each direction, keeping relative spacings."""
+    """Multiply the number of cells in each direction. The mesh is made at
+    one and resampled, so meshes at different factors are one family: the
+    same mapping sampled finer or coarser, each segment between block
+    junctions a multiple of eight cells. Spacings scale with it, the first
+    cell at a wall included, and stretching goes as an expansion ratio to
+    the power of one over it; see :meth:`ember.grid.Grid.resample`."""
 
     ds: float = 0.02
     """Cell size along the blade between its edges, next to the O block and
@@ -992,7 +997,17 @@ class OHPassage(Mesher):
     #
 
     def forward(self, machine, spacing):
-        """Generate a Grid for a designed machine."""
+        """Generate a Grid for a designed machine.
+
+        At a :attr:`resolution_factor` other than one, the mesh at one,
+        resampled by :meth:`_resample`.
+        """
+        if self.resolution_factor != 1.0:
+            base = dataclasses.replace(self, resolution_factor=1.0)
+            return base._resample(
+                base.forward(machine, spacing), self.resolution_factor
+            )
+
         for i_row, row in enumerate(machine.rows):
             if not row.blade.round_TE:
                 raise ValueError(
@@ -1023,6 +1038,21 @@ class OHPassage(Mesher):
         grid = ember.grid.Grid([b for row in blocks for b in row])
         grid.connectivity.periodic.pair()
         return grid
+
+    def _resample(self, grid, factor):
+        """Return `grid` resampled by `factor`.
+
+        Every segment between block junctions is made a multiple of eight
+        cells, and is resampled to a multiple of eight at a factor of one or
+        more, and of half as many for each halving below one: coarsening by
+        two costs a multigrid level whatever is done, and a segment held at
+        eight while its neighbours halve would step in spacing where they
+        meet. Coarsening by a power of two then halves every segment exactly.
+        """
+        mult = 8 if factor >= 1.0 else max(1, 2 ** int(np.floor(np.log2(8 * factor))))
+        fine = grid.resample(factor, mult=mult)
+        fine.connectivity.periodic.pair()
+        return fine
 
     def _span_grid(self, machine, spacing):
         """Return the spanwise grid every row is meshed on, and the index of
