@@ -937,10 +937,14 @@ class OHPassage(Mesher):
     resolution_factor: float = 1.0
     """Multiply the number of cells in each direction. The mesh is made at
     one and resampled, so meshes at different factors are one family: the
-    same mapping sampled finer or coarser, each segment between block
-    junctions a multiple of eight cells. Spacings scale with it, the first
+    same mapping sampled finer or coarser. Spacings scale with it, the first
     cell at a wall included, and stretching goes as an expansion ratio to
-    the power of one over it; see :meth:`ember.grid.Grid.resample`."""
+    the power of one over it; see :meth:`ember.grid.Grid.resample`. Each
+    segment between block junctions is made a multiple of eight cells, and
+    stays one at a factor of one or more; below one it is halved with the
+    factor, so has a multigrid level fewer for each halving, and the tip gap
+    fewer than :attr:`njtip_min` nodes. Every other setting describes the
+    mesh at one."""
 
     ds: float = 0.02
     """Cell size along the blade between its edges, next to the O block and
@@ -968,7 +972,8 @@ class OHPassage(Mesher):
 
     njtip_min: int = 9
     """Least number of spanwise nodes across a tip gap, one more than a
-    multiple of eight."""
+    multiple of eight, in the mesh at a :attr:`resolution_factor` of one; a
+    mesh resampled below one has fewer, in proportion."""
 
     def __post_init__(self):
         for name in ("ds", "ds_LE", "ds_TE", "ds_free", "cut"):
@@ -1110,14 +1115,10 @@ class OHPassage(Mesher):
         spaced, the spacings ignored, with :attr:`inviscid_endwalls`.
         """
         if self.inviscid_endwalls:
-            return self._uniform_span(self.dspf_mid / self.resolution_factor, tip)
+            return self._uniform_span(self.dspf_mid, tip)
         if not tip:
-            return util.resample(
-                clusterfunc.double.free(
-                    dspf_hub, dspf_casing, self.dspf_mid, self.tune.ER_span
-                ),
-                self.resolution_factor,
-                mult=8,
+            return clusterfunc.double.free(
+                dspf_hub, dspf_casing, self.dspf_mid, self.tune.ER_span
             )
 
         L_main = 1.0 - tip
@@ -1141,23 +1142,21 @@ class OHPassage(Mesher):
             spf_tip = clusterfunc.double.fixed(
                 dspf_tip, dspf_tip, self.njtip_min, L_main, 1.0
             )
-        spf_tip = util.resample(spf_tip, self.resolution_factor, mult=8)
         # Each piece is a block's span in the clearance, so each a count a
         # multigrid level can halve, and the gap no fewer than asked.
         spf_tip = util.resample_to(
             spf_tip, max(_up8(len(spf_tip) - 1) + 1, self.njtip_min)
         )
 
-        # The main span ends as finely as the gap begins once resampled. Its
-        # end spacing grows as the resolution falls, but the gap's is held by
-        # its least count, and the two once met at a step of twice.
+        # The main span ends as finely as the gap begins once its count is
+        # rounded up to one a multigrid level can halve, which moves its end
+        # spacing: matched by adjusting the spacing asked for.
         d_end = spf_tip[1] - spf_tip[0]
-        d_main = d_end * self.resolution_factor
+        d_main = d_end
         for _ in range(self.tune.n_match_span):
             spf_main = clusterfunc.double.free(
                 dspf_hub, d_main, self.dspf_mid, self.tune.ER_span, 0.0, L_main
             )
-            spf_main = util.resample(spf_main, self.resolution_factor, mult=8)
             spf_main = util.resample_to(spf_main, _up8(len(spf_main) - 1) + 1)
             d_main *= d_end / (spf_main[-1] - spf_main[-2])
         spf_main[-1] = spf_tip[0] = L_main
@@ -1387,7 +1386,7 @@ class OHPassage(Mesher):
 
         cmap = ConformalMap(machine.annulus, 0.5, m_in, m_out)
         r_ref = float(np.mean(_by_theta(blade, 0.5)[0][1]))
-        to_c = _chord(blade, 0.5) / self.resolution_factor
+        to_c = _chord(blade, 0.5)
         h, h_LE, H = self.ds * to_c, self.ds_LE * to_c, self.ds_free * to_c
         h_TE = self.ds_TE * to_c
         t_O = self.tune.t_O * pitch
