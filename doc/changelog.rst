@@ -16,8 +16,10 @@ v4.0.0
   straight, stationary diffuser hub
 * Unify blade tip clearance and thickness scaling
 * Simplify the cusp to work at any pitch angle, switched by a single ``cusp``
-  flag with ``frac_TE`` spacing, replacing the ``dm_TE``, ``ni_TE`` and
-  ``ni_cusp`` options
+  flag, replacing the ``dm_TE`` and ``ni_TE`` options: ``ni_cusp`` cells
+  along it, eight by default and more for a long one, set the trailing edge
+  spacing, and ``frac_TE`` sets it without a cusp; every stretch of an H
+  row between its patches is a multiple of eight cells
 * H mesh tip gap uniform in metres along the chord, and blade wall cell sized
   normal to the surface rather than circumferentially
 * Faster and more robust initial guess near walls and leading edges
