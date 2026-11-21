@@ -318,6 +318,12 @@ class _Tune(Node):
     """Expansion ratio along the blocks between a blade and a mixing plane
     ahead of or behind it."""
 
+    snap_rear: bool = True
+    """Make each of the two rear pieces of the blade, from the cut at the
+    trailing edge to the corners, a multiple of eight cells, not only their
+    sum: then every junction along the O block's outline is on a multiple of
+    eight, and a resampled mesh halves without odd segments."""
+
     AR_mix: float = 2.0
     """Largest aspect ratio, length along over width across the pitch, of
     the cells of each block between a blade and a mixing plane ahead of or
@@ -1410,7 +1416,9 @@ class OHPassage(Mesher):
             ]
         )
         nf_wall = _wall_counts(
-            [_integral(s, 1.0 / fine, a, b) for a, b in _pairs(marks)], row.tip_gap
+            [_integral(s, 1.0 / fine, a, b) for a, b in _pairs(marks)],
+            row.tip_gap,
+            self.tune.snap_rear,
         )
 
         # Refined across the passage and along the blocks ahead of and behind
@@ -2619,7 +2627,7 @@ class OHPassage(Mesher):
             sigma, dens = _round_twice(*self._plane_density(lay, plane))
             here = [_integral(sigma, dens, a, b) for a, b in itertools.pairwise(c)]
             need = np.maximum(need, here)
-        nf_wall = _wall_counts(need, row.tip_gap)
+        nf_wall = _wall_counts(need, row.tip_gap, self.tune.snap_rear)
         logger.debug(
             f"Refined cells along the blade: {np.round(need, 1)} asked for, "
             f"{lay.nf_wall} as laid out, {nf_wall} once swept"
@@ -4040,7 +4048,7 @@ def _pairs(marks):
     return list(itertools.pairwise(marks))
 
 
-def _wall_counts(need, tip_gap):
+def _wall_counts(need, tip_gap, snap_rear=False):
     """Return refined cells along each piece of the blade, in the order of
     `_Layout.n_wall`, for the cells `need` the density along each asks for.
 
@@ -4048,13 +4056,16 @@ def _wall_counts(need, tip_gap):
     The two sides between corners are the opposite edges of the passage
     block, so they share the larger count; it and the leading edge's are
     multiples of eight, and so is the sum of the two rear pieces, the edge
-    of the trailing edge block, the remainder going on the rear upper side.
+    of the trailing edge block, the remainder going on the rear upper side;
+    with `snap_rear`, each rear piece is a multiple of eight on its own.
     """
     n = [int(np.ceil(x - 1e-6)) for x in need]
     nf_side = _up8(max(n[1], n[3]))
     nf_front = _up8(n[2])
     nf_rl = max(n[0], 2)
     nf_ru = max(n[4], 2)
+    if snap_rear:
+        nf_rl, nf_ru = _up8(nf_rl), _up8(nf_ru)
     nf_ru += -(nf_rl + nf_ru) % 8
     # The H block of a tip gap takes half the cells round the blade along
     # each side, and its counts must halve under multigrid too.
