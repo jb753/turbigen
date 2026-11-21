@@ -10,6 +10,13 @@ v4.0.0
   grown from the wall spacing, its outer cell pulled towards the one beyond
   by 20% at most, so no line shrinks off the wall; fewer cells, better
   cells and a smoother outer face on every bench case
+* OH mesh blocks ahead of and behind the blade: refined nodes placed by
+  arc length along each line, so they grow from the blade to the free
+  stream as laid out rather than following the coarse nodes; half as many
+  cells along them by default (``ends_factor`` 1, was 2); and a separate
+  ``end_match`` (3) for how far the block ends are matched to their
+  neighbours, leaving ``geometric_O_match`` to the O block's outer cell;
+  19-28% fewer cells on the bench cases
 * OH mesh tuning: ``o_cap``, a ceiling on the O block's cells through the
   sweeps beside ``o_hold``'s floor; ``corner_gap``, the clearance of the O
   block's corners from the edges; ``relax_pitch``, relaxing the lines

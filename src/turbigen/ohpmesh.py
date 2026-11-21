@@ -81,6 +81,11 @@ logger = logging.getLogger("turbigen")
 LABELS = ("O", "P", "LE", "Pin", "TE", "Pout", "up", "dn")
 """Block names, in the order blocks are held."""
 
+ARC_SAMPLES = 16
+"""Points per coarse cell the lines along the blocks ahead of and behind the
+blade are sampled at, on their coarse splines, to place the refined nodes on
+them by arc length."""
+
 
 CORNER_COS, CORNER_SIN = np.cos(np.pi / 3.0), np.sin(np.pi / 3.0)
 """Direction of an edge out of a corner of the O block, against the O block's
@@ -238,7 +243,8 @@ class _Layout:
     u: dict
     """Where each refined node lies, in fractional coarse indices from the
     start of its stretch: across the passage, `P`; and along the blocks
-    ahead of and behind the blade, `in` and `out`. Once refined along the
+    ahead of and behind the blade, `in` and `out`, there as fractions of
+    each line's length (:func:`_along_arc`) rather than of its coarse nodes. Once refined along the
     blade by :meth:`OHPassage._wall_u`, also along the rear of the lower and
     upper sides of the blade from the cut, `rl` and `ru`; along the lower
     and upper sides between corners, upstream to downstream, `side_lo` and
@@ -610,6 +616,15 @@ class _Tune(Node):
     No more than `ER_O` or so, or a line pulled far from geometric must
     shrink to fit its length. One, purely geometric."""
 
+    end_match: float = 3.0
+    """How far the first cells at the ends of the blocks beyond the O block
+    may be scaled to those of the blocks they meet: within this factor
+    either way. Across the passage at the blocks round the edges
+    (:meth:`OHPassage._passage_u`), along the blocks ahead of and behind the
+    blade at the corners (:meth:`OHPassage._ends_u`), along the sides at the
+    corners (:meth:`OHPassage._face_u`), and an extruded inlet or outlet at
+    the cut (:meth:`OHPassage._extrude_fractions`). One for none."""
+
     beyond_O_match: float = 4.0
     """How far the first cell of each line of the blocks round the O block,
     off its outer face, may be scaled to the O block's outer cell where the
@@ -823,7 +838,7 @@ class _Tune(Node):
     whose radius is small against `ds_LE` or `ds_TE` is clustered further, to
     resolve it."""
 
-    ends_factor: int = 2
+    ends_factor: int = 1
     """How many times more refined cells than `ds` and `ER_stream` give the
     blocks ahead of and behind the blade have along them, each split evenly."""
 
@@ -2627,7 +2642,7 @@ class OHPassage(Mesher):
         # cut on the line it continues, the median's faded back in over
         # `extrude_match_cells` of the stations; the blocks inside the cut
         # are spaced alike along every line no more than the median is
-        c = self.tune.geometric_O_match
+        c = self.tune.end_match
         own = np.abs(face[0] - inner[0]) / np.abs(mp_end - face[0])
         F = np.clip(own / f[1], 1.0 / c, c)
         n_fade = self.tune.extrude_match_cells * (len(f) - 1)
@@ -2895,11 +2910,11 @@ class OHPassage(Mesher):
         O block's outer face, `u["side_lo_face"]` and `u["side_up_face"]`:
         each side's first cell along the face at each corner scaled to the
         first cell of the piece round the front or rear there, as refined
-        plane `mid` has them, within `geometric_O_match` either way, and
+        plane `mid` has them, within `end_match` either way, and
         faded to none over `side_corner_cells` of the way along the side.
         The passage block is refined along the sides so, and the O block
         blended across from the spacing along the blade to it."""
-        c = self.tune.geometric_O_match
+        c = self.tune.end_match
         n_sd = lay.n_wall[1]
         spokes = dict(_corner_spokes(mid, lay, mid[0][:, :, -1]))
         i3, i4, i1, i2 = lay.i_corners()
@@ -2925,9 +2940,9 @@ class OHPassage(Mesher):
         the blade are, in the geometric mean along each face it shares with
         the block round the leading (trailing) edge, as long as that block's
         first cells there, as refined plane `mid` has them; within
-        `geometric_O_match` either way, and faded to none over
+        `end_match` either way, and faded to none over
         `passage_end_cells` of the way across."""
-        c = self.tune.geometric_O_match
+        c = self.tune.end_match
         LE, Pin, TE, Pout = (np.asarray(mid[b], float) for b in (2, 3, 4, 5))
 
         def first(B, k0):
@@ -2965,9 +2980,9 @@ class OHPassage(Mesher):
         their first cells there are, in the geometric mean over the two
         corners each meets, the geometric mean of the first cells along the
         O block's outer face and into the passage block at those corners, as
-        refined plane `mid` has them; within `geometric_O_match` either way,
+        refined plane `mid` has them; within `end_match` either way,
         and faded to none over `end_corner_cells` of the way along."""
-        c = self.tune.geometric_O_match
+        c = self.tune.end_match
         spokes = _corner_spokes(mid, lay, mid[0][:, :, -1])
         u = dict(lay.u)
         for name, key, at_end in (("in", "LE", True), ("out", "TE", False)):
@@ -3134,13 +3149,19 @@ class OHPassage(Mesher):
         def shifted(pieces, by):
             return [(a + by, b + by, v) for a, b, v in pieces]
 
+        # Along the blocks ahead of and behind the blade, sampled finely on
+        # the coarse splines, the refined nodes then placed by arc length in
+        # `_refined`: the coarse nodes there, as the sweeps leave them, are
+        # spaced nothing like the refinement, which is no finer than them.
+        dense_in = np.linspace(0.0, lay.n_in, ARC_SAMPLES * lay.n_in + 1)
+        dense_out = np.linspace(0.0, lay.n_out, ARC_SAMPLES * lay.n_out + 1)
         plan = {
             "O": (self._wall_pieces(lay), None),
             "P": (side, across_in),
-            "LE": ([(0, lay.n_in, u["in"])], front),
-            "Pin": ([(0, lay.n_in, u["in"])], across_in),
-            "TE": ([(0, lay.n_out, u["out"])], rear),
-            "Pout": ([(0, lay.n_out, u["out"])], across_out),
+            "LE": ([(0, lay.n_in, dense_in)], front),
+            "Pin": ([(0, lay.n_in, dense_in)], across_in),
+            "TE": ([(0, lay.n_out, dense_out)], rear),
+            "Pout": ([(0, lay.n_out, dense_out)], across_out),
             "up": (
                 [(0, lay.n_up, u["up"])] if "up" in u else None,
                 across_in_far + shifted(front, n_P),
@@ -3171,8 +3192,9 @@ class OHPassage(Mesher):
 
         Each block refined along each of its directions on cubic splines
         through the coarse nodes, one between each pair of block junctions,
-        by the matrices `refine`; the O block's blade nodes put back on the
-        blade; each line off it respaced along a cubic spline through its
+        by the matrices `refine`, the blocks ahead of and behind the blade
+        then along their lines by arc length (:func:`_along_arc`); the O
+        block's blade nodes put back on the blade; each line off it respaced along a cubic spline through its
         coarse nodes, leaving the blade along its normal, from the wall
         spacing at the blade to the first cell of the block beyond it, by
         double-sided stretching whose expansion ratio varies linearly. Then,
@@ -3242,6 +3264,15 @@ class OHPassage(Mesher):
             if R_k is not None:
                 B = B @ R_k.T
             out.append(B)
+
+        # Along the blocks ahead of and behind the blade, each line's nodes
+        # at the layout's fractions of its length, so each grows from the
+        # blade to the free stream as laid out, whatever the coarse nodes do
+        for name, key in (("LE", "in"), ("Pin", "in"), ("TE", "out"), ("Pout", "out")):
+            b = LABELS.index(name)
+            u = np.asarray(lay.u[key], dtype=float)
+            f = (u - u[0]) / (u[-1] - u[0])
+            out[b] = _along_arc(out[b], f).astype(out[b].dtype)
 
         # The O block to the blade and clustered off it, its last cells as
         # long as the first ones beyond them.
@@ -5346,6 +5377,31 @@ def _spline_O(nc, *, tune):
     start = ((1, e[nc]), "not-a-knot")
     spline = scipy.interpolate.CubicSpline(np.arange(nc), e[:nc], bc_type=start)
     return np.ascontiguousarray(spline(u))
+
+
+def _along_arc(B, f):
+    """Return a block `B` (2, n, nk) with the nodes of each line along `i`
+    moved to fractions `f` (m,) of its arc length, linearly between its
+    nodes, so (2, m, nk); the end nodes exactly as they were."""
+    X = np.moveaxis(np.asarray(B, dtype=float), 2, 1)
+    d = np.diff(X, axis=2)
+    s = np.zeros(X.shape[1:])
+    np.cumsum(np.hypot(d[0], d[1]), axis=1, out=s[:, 1:])
+    T = s[:, -1:] * np.asarray(f, dtype=float)[None, :]
+    # Every line at once, each lifted clear of the one before
+    inner = s[:, 1:-1]
+    n_line = len(s)
+    lift = (2.0 * float(s[:, -1].max()) + 1.0) * np.arange(n_line)[:, None]
+    q = np.searchsorted((inner + lift).ravel(), T + lift, side="right")
+    q = np.clip(q - inner.shape[1] * np.arange(n_line)[:, None], 0, s.shape[1] - 2)
+    s_lo = np.take_along_axis(s, q, axis=1)
+    s_hi = np.take_along_axis(s, q + 1, axis=1)
+    w = (T - s_lo) / np.maximum(s_hi - s_lo, 1e-300)
+    lo = np.take_along_axis(X, q[None], axis=2)
+    hi = np.take_along_axis(X, q[None] + 1, axis=2)
+    out = lo + w[None] * (hi - lo)
+    out[:, :, 0], out[:, :, -1] = X[:, :, 0], X[:, :, -1]
+    return np.moveaxis(out, 1, 2)
 
 
 def _refine_matrix(n, pieces, dtype):
