@@ -616,6 +616,29 @@ class _Tune(Node):
     No more than `ER_O` or so, or a line pulled far from geometric must
     shrink to fit its length. One, purely geometric."""
 
+    geometric_ends: bool = True
+    """Each line along the blocks ahead of and behind the blade grown
+    geometrically, at one ratio all along it, from the cell of the line it
+    continues at the blade: the O block's outer cell, or the passage
+    block's first cell along the blade. Otherwise placed at the layout's
+    fractions alone. See :meth:`OHPassage._geometric_ends`."""
+
+    ends_smooth: float = 2.0
+    """With `geometric_ends`, lines over which the first cells of the blocks
+    ahead of and behind the passage block are smoothed across it, the
+    deviation of a Gaussian, in their logarithm, those at its corners held
+    and the rest drawn to them linearly across: the passage block's own
+    spacing along the blade there varies line to line, and its corners'
+    are the O block's. Zero for none."""
+
+    ends_slack: float = 1.2
+    """With `geometric_ends`, how far each line's first cell may differ from
+    the cell it continues, either way, so that as many lines as can share
+    one first cell as a fraction of their length, and so one spacing, and
+    those that cannot differ from it no more than they must: shearing the
+    block less, the lines' ratios differing less. One for each line its
+    own."""
+
     end_match: float = 3.0
     """How far the first cells at the ends of the blocks beyond the O block
     may be scaled to those of the blocks they meet: within this factor
@@ -790,6 +813,13 @@ class _Tune(Node):
     which each line's first cell, matched to the last inside the cut on the
     line it continues, fades back to the median's. Zero spaces every line
     alike. See :meth:`OHPassage._extrude_fractions`."""
+
+    extrude_smooth: float = 4.0
+    """Lines along the cut over which the factors `extrude_match_cells`
+    scales each line's first cell by are smoothed, the deviation of a
+    Gaussian, in their logarithm, round the pitch: the cells inside the cut
+    differ line to line, and an extruded block spaced as each would shear.
+    Zero for none."""
 
     end_corner_cells: float = 0.33
     """Fraction of the cells along the blocks ahead of and behind the blade
@@ -2618,7 +2648,8 @@ class OHPassage(Mesher):
         From the size of the cells inside the cut, growing at `ER_stream`
         to the free stream size, in a count a multigrid level can halve: one
         set (n,) for every line, or with `extrude_match_cells`, one for each
-        line across the face (n, nk), its first cell its own.
+        line across the face (n, nk), its first cell its own, the factors
+        taking it there smoothed along the face by `extrude_smooth`.
         """
         face, inner = self._cut_face(xy, inlet)
         mp_end = plane["cmap"].mp_from_m(lay.m_in if inlet else lay.m_out)
@@ -2645,6 +2676,13 @@ class OHPassage(Mesher):
         c = self.tune.end_match
         own = np.abs(face[0] - inner[0]) / np.abs(mp_end - face[0])
         F = np.clip(own / f[1], 1.0 / c, c)
+        if self.tune.extrude_smooth > 0.0:
+            # The face runs round the pitch, its last line its first one
+            # pitch on, so smoothed once round and the two kept the same
+            g = scipy.ndimage.gaussian_filter1d(
+                np.log(F[:-1]), self.tune.extrude_smooth, mode="wrap"
+            )
+            F = np.exp(np.append(g, g[0]))
         n_fade = self.tune.extrude_match_cells * (len(f) - 1)
         return np.stack([_scale_end(f, Fk, n_fade, at_end=False) for Fk in F], axis=1)
 
@@ -3198,8 +3236,11 @@ class OHPassage(Mesher):
         coarse nodes, leaving the blade along its normal, from the wall
         spacing at the blade to the first cell of the block beyond it, by
         double-sided stretching whose expansion ratio varies linearly. Then,
-        if `match`, the first cells of the blocks beyond it scaled to its
-        outer cells by :meth:`_match_beyond_O`; not on the plane the counts
+        if `match`, the first cells of the blocks beyond the O block scaled
+        to its outer cells by :meth:`_match_beyond_O`, and then the lines
+        along the blocks ahead of and behind the blade grown from the cells
+        they continue at the blade by :meth:`_geometric_ends`, last, so
+        nothing moves their nodes along them after; not on the plane the counts
         and spacings of the layout are read off, which want the free stream
         beyond it.
         """
@@ -3268,10 +3309,12 @@ class OHPassage(Mesher):
         # Along the blocks ahead of and behind the blade, each line's nodes
         # at the layout's fractions of its length, so each grows from the
         # blade to the free stream as laid out, whatever the coarse nodes do
+        dense = {}
         for name, key in (("LE", "in"), ("Pin", "in"), ("TE", "out"), ("Pout", "out")):
             b = LABELS.index(name)
             u = np.asarray(lay.u[key], dtype=float)
             f = (u - u[0]) / (u[-1] - u[0])
+            dense[name] = out[b]
             out[b] = _along_arc(out[b], f).astype(out[b].dtype)
 
         # The O block to the blade and clustered off it, its last cells as
@@ -3362,7 +3405,11 @@ class OHPassage(Mesher):
         hi = np.take_along_axis(O, q[None] + 1, axis=2)
         out[0] = (lo + w[None] * (hi - lo)).astype(dtype)
         if match and self.tune.beyond_O_match > 1.0:
-            out = self._match_beyond_O(out, lay)
+            out = self._match_beyond_O(
+                out, lay, dense if self.tune.geometric_ends else None
+            )
+        if match and self.tune.geometric_ends:
+            out = self._geometric_ends(out, lay, dense)
         if "dn" in lay.u and respace_dn:
             out[7] = _dn_lines(out[7], out[4], out[5], self.tune.ER_mix).astype(dtype)
         if "up" in lay.u and respace_dn:
@@ -3371,7 +3418,68 @@ class OHPassage(Mesher):
             ).astype(dtype)
         return out
 
-    def _match_beyond_O(self, out, lay):
+    def _geometric_ends(self, out, lay, dense):
+        """Return refined blocks `out` with each line along `i` of the
+        blocks ahead of and behind the blade respaced geometrically, at one
+        ratio all along it, the least that fills it in its count of cells
+        from its first cell at the blade: as long as the cell of the line it
+        continues there, the O block's outer cell for a line off its outer
+        face, corners too, or the passage block's first cell along the blade
+        for one off its end, smoothed across it by `ends_smooth`. Growing
+        or, on a line too short for that first cell, shrinking; the far end
+        free, the blocks beyond matching to it. Each first cell as a fraction of its line's length then drawn
+        within `ends_slack` of its own towards the median over the lines
+        ahead of the blade, or behind it, so that lines share their
+        spacing as far as that allows. The nodes placed by arc length along
+        `dense`, the lines of each block sampled finely on their coarse
+        splines."""
+        O, P = (np.asarray(b, dtype=float) for b in out[:2])
+        i3, i4, i1, i2 = lay.i_corners()
+        n = O.shape[1]
+        outer = np.linalg.norm(O[:, :, -1] - O[:, :, -2], axis=0)
+        rear = np.concatenate((np.arange(i3, -1, -1), np.arange(n - 2, i2 - 1, -1)))
+        first_P = np.linalg.norm(P[:, 1] - P[:, 0], axis=0)
+        last_P = np.linalg.norm(P[:, -1] - P[:, -2], axis=0)
+        # Each block's first cell at the blade, line by line; the passage
+        # block's end lines are the O block's corners, C1 and C4 ahead of
+        # the blade, C2 and C3 behind it
+        d0 = {
+            "LE": outer[i4 : i1 + 1],
+            "TE": outer[rear],
+            "Pin": np.concatenate(([outer[i1]], first_P[1:-1], [outer[i4]])),
+            "Pout": np.concatenate(([outer[i2]], last_P[1:-1], [outer[i3]])),
+        }
+        sigma = self.tune.ends_smooth
+        if sigma > 0.0:
+            for name in ("Pin", "Pout"):
+                g = np.log(d0[name])
+                gs = scipy.ndimage.gaussian_filter1d(g, sigma, mode="nearest")
+                t = np.linspace(0.0, 1.0, len(g))
+                gs += (g[0] - gs[0]) * (1.0 - t) + (g[-1] - gs[-1]) * t
+                d0[name] = np.exp(gs)
+        f0 = {
+            name: d0[name]
+            / np.linalg.norm(
+                np.diff(np.asarray(dense[name], float), axis=1), axis=0
+            ).sum(axis=0)
+            for name in d0
+        }
+        # One median for each pair, so the lines they share are spaced alike
+        c = self.tune.ends_slack
+        for pair in (("LE", "Pin"), ("TE", "Pout")):
+            mid = np.exp(np.median(np.log(np.concatenate([f0[n] for n in pair]))))
+            for name in pair:
+                f0[name] = np.clip(mid, f0[name] / c, f0[name] * c)
+        for name in ("LE", "Pin", "TE", "Pout"):
+            b = LABELS.index(name)
+            f = _geometric_free(f0[name], out[b].shape[1])
+            # Ahead of the blade, i = -1 is at it; behind, i = 0
+            if name in ("LE", "Pin"):
+                f = 1.0 - f[:, ::-1]
+            out[b] = _along_arc(np.asarray(dense[name], float), f).astype(out[b].dtype)
+        return out
+
+    def _match_beyond_O(self, out, lay, dense=None):
         """Return refined blocks `out` with the first cell of each line off
         the O block's outer face drawn to the O block's outer cell there.
 
@@ -3392,6 +3500,11 @@ class OHPassage(Mesher):
         with the passage block, blended back to as refined away from the
         blade. The ends of every line stay put, so the blocks still meet
         node for node.
+
+        With `dense`, the fine lines of the blocks ahead of and behind the
+        blade that :meth:`_geometric_ends` respaces them along, those blocks
+        are not respaced along themselves here, and the lines of `dense`
+        across the passage blocks are stretched as theirs are, in place.
         """
         cap = np.log(self.tune.beyond_O_match)
         frac = self.tune.beyond_O_cells
@@ -3467,17 +3580,29 @@ class OHPassage(Mesher):
 
         # The sides of the blocks ahead of and behind the blade are the edge
         # block's, k = 0 its k = -1 and k = -1 its k = 0
-        Pin = along(Pin, (t_LE[-1], t_LE[0]), at_end=True)
-        Pout = along(Pout, (t_TE[-1], t_TE[0]), at_end=False)
+        # Along the blocks ahead of and behind the blade only if not grown
+        # from the cells they continue already, by `_geometric_ends`
+        if dense is None:
+            Pin = along(Pin, (t_LE[-1], t_LE[0]), at_end=True)
+            Pout = along(Pout, (t_TE[-1], t_TE[0]), at_end=False)
+            LE = _respace_lines(
+                LE_t, None, np.log(t_LE / first(LE_t, True)), frac * (LE.shape[1] - 1)
+            ).transpose(0, 2, 1)
+            TE = _respace_lines(
+                TE_t, np.log(t_TE / first(TE_t, False)), None, frac * (TE.shape[1] - 1)
+            ).transpose(0, 2, 1)
         Pin = across(Pin, (t0[0], t1[0]), blade_last=True)
         Pout = across(Pout, (t0[-1], t1[-1]), blade_last=False)
+        if dense is not None:
+            # The fine lines `_geometric_ends` respaces these blocks along
+            # stretched across alike, so their ends meet the passage block's
+            dense["Pin"] = across(
+                np.asarray(dense["Pin"], float), (t0[0], t1[0]), blade_last=True
+            )
+            dense["Pout"] = across(
+                np.asarray(dense["Pout"], float), (t0[-1], t1[-1]), blade_last=False
+            )
         P = _restretch_lines(P, t0, t1, np.ones(P.shape[1]))
-        LE = _respace_lines(
-            LE_t, None, np.log(t_LE / first(LE_t, True)), frac * (LE.shape[1] - 1)
-        ).transpose(0, 2, 1)
-        TE = _respace_lines(
-            TE_t, np.log(t_TE / first(TE_t, False)), None, frac * (TE.shape[1] - 1)
-        ).transpose(0, 2, 1)
         out = list(out)
         for idx, B in zip((1, 2, 3, 4, 5), (P, LE, Pin, TE, Pout)):
             out[idx] = B.astype(dtype)
@@ -5381,13 +5506,14 @@ def _spline_O(nc, *, tune):
 
 def _along_arc(B, f):
     """Return a block `B` (2, n, nk) with the nodes of each line along `i`
-    moved to fractions `f` (m,) of its arc length, linearly between its
-    nodes, so (2, m, nk); the end nodes exactly as they were."""
+    moved to fractions `f` of its arc length, (m,) for every line or (nk,
+    m) for each, linearly between its nodes, so (2, m, nk); the end nodes
+    exactly as they were."""
     X = np.moveaxis(np.asarray(B, dtype=float), 2, 1)
     d = np.diff(X, axis=2)
     s = np.zeros(X.shape[1:])
     np.cumsum(np.hypot(d[0], d[1]), axis=1, out=s[:, 1:])
-    T = s[:, -1:] * np.asarray(f, dtype=float)[None, :]
+    T = s[:, -1:] * np.atleast_2d(np.asarray(f, dtype=float))
     # Every line at once, each lifted clear of the one before
     inner = s[:, 1:-1]
     n_line = len(s)
@@ -5512,6 +5638,33 @@ def _geometric_many(f0, n):
         x = np.expm1(k * np.log(r)) / np.expm1(m * np.log(r))
     x = np.where(f0 * m >= 1.0 - 1e-12, k / m, x)
     x[:, -1] = 1.0
+    return x
+
+
+def _geometric_free(f0, n):
+    """Return `n` points from 0 to 1 for each first cell `f0` (n_line,),
+    (n_line, n), the cells growing or shrinking by the same ratio all the
+    way, found by bisection on its logarithm, within ten either way."""
+    f0 = np.asarray(f0, dtype=float)[:, None]
+    m = n - 1
+    lim = np.log(10.0)
+    lo = np.full_like(f0, -lim)
+    hi = np.full_like(f0, lim)
+
+    def ramp(k, q):
+        """Sum of `k` cells, the first one, growing by `exp(q)`."""
+        flat = np.abs(q) < 1e-12
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return np.where(flat, k, np.expm1(k * q) / np.expm1(np.where(flat, 1.0, q)))
+
+    for _ in range(60):
+        q = 0.5 * (lo + hi)
+        over = f0 * ramp(m, q) > 1.0
+        hi = np.where(over, q, hi)
+        lo = np.where(over, lo, q)
+    q = 0.5 * (lo + hi)
+    x = ramp(np.arange(n)[None, :], q) / ramp(m, q)
+    x[:, 0], x[:, -1] = 0.0, 1.0
     return x
 
 

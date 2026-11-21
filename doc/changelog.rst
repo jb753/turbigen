@@ -17,6 +17,12 @@ v4.0.0
   ``end_match`` (3) for how far the block ends are matched to their
   neighbours, leaving ``geometric_O_match`` to the O block's outer cell;
   19-28% fewer cells on the bench cases
+* OH mesh blocks ahead of and behind the blade: each line grown
+  geometrically, at one ratio all along it, from the cell it continues at
+  the blade, within ``ends_slack`` (20%) of a spacing the lines share and
+  smoothed across the blocks beside the passage by ``ends_smooth``; the
+  factors matching an extruded inlet or outlet to the cells inside the cut
+  smoothed along it by ``extrude_smooth``
 * OH mesh tuning: ``o_cap``, a ceiling on the O block's cells through the
   sweeps beside ``o_hold``'s floor; ``corner_gap``, the clearance of the O
   block's corners from the edges; ``relax_pitch``, relaxing the lines
