@@ -175,7 +175,8 @@ class H(Mesher):
     """
 
     frac_TE: float = 0.1
-    """Streamwise cell at the trailing edge, as a fraction of the mid-chord cap.
+    """Streamwise cell at a trailing edge without a cusp, as a fraction of the
+    mid-chord cap; with one, :attr:`ni_cusp` sets it instead.
 
     The cap is the largest streamwise cell allowed on the blade,
     ``dspf_mid * AR_row / AR_merid``: the midspan spanwise cell in chord
@@ -183,7 +184,24 @@ class H(Mesher):
     cells the blade grid takes to grow from the trailing edge to its cap is
     the same whatever the spanwise resolution or row aspect ratio. The
     trailing edge closure is filled with cells of this size, at least one,
-    and the downstream gap and any cusp grow from it at :attr:`ER_stream`.
+    and the downstream gap grows from it at :attr:`ER_stream`.
+    """
+
+    ni_cusp: int = 8
+    """Streamwise cells along a trailing edge cusp, a multiple of eight.
+
+    The least: a cusp longer than this many of the downstream gap's largest
+    cells gets as many more, by eights, as it takes to reach its tip. The
+    trailing edge cell is the first of the count growing at
+    :attr:`ER_stream`, capped at that largest cell, that reach the cusp's
+    tip, so a thick trailing edge,
+    whose cusp is long, gets cells as coarse as a thin one's are fine, the
+    same count across each; it is no bigger than the mid-chord cap. The
+    closure is filled with cells of that size, and the downstream gap grows on
+    from the tip. A multiple of eight, as the gaps either side are, so that
+    every stretch between the row's patches is one and a resampled mesh keeps
+    its multigrid levels. Ignored without a cusp, where :attr:`frac_TE` sets
+    the trailing edge cell.
     """
 
     dspf_mid: float = 0.03
@@ -230,10 +248,10 @@ class H(Mesher):
     """Extend a blunt trailing edge into a cusp, False to mesh it square.
 
     The tip is where the two surfaces, run straight on along their own
-    trailing edge slopes, would meet, so its length is the section's. Its
-    points are the downstream gap's own, which grows from the trailing edge
-    cell at :attr:`ER_stream`, scaled together to put one on the tip at every
-    span, so they grow as fast as the grid does. Each side is a cubic matching the blade's slope and curvature where it
+    trailing edge slopes, would meet, so its length is the section's. It has
+    :attr:`ni_cusp` cells, growing from the trailing edge cell at about
+    :attr:`ER_stream`, scaled together to put one on the tip at every
+    span. Each side is a cubic matching the blade's slope and curvature where it
     leaves it, and the tip is fixed as above; see :class:`_CuspSection`. It needs a blunt trailing edge whose surfaces
     converge: a blade closing to a point is refused by
     :meth:`_check_trailing_edges`, and surfaces that never meet, or whose
@@ -295,6 +313,11 @@ class H(Mesher):
             raise ValueError(
                 f"frac_TE={self.frac_TE} is a fraction of the mid-chord cell, "
                 f"so must be over zero and at most one."
+            )
+        if self.ni_cusp < 8 or self.ni_cusp % 8:
+            raise ValueError(
+                f"ni_cusp={self.ni_cusp} must be a positive multiple of eight "
+                f"to keep the multigrid alignment."
             )
         if self.ni_down_extra % 8:
             raise ValueError(
@@ -1231,13 +1254,15 @@ class H(Mesher):
         """Evaluate streamwise grid vector for a blade row.
 
         `tte` is where the trailing edge closure starts, as a fraction of
-        chord. The closure is filled with cells of :attr:`frac_TE` times the
-        mid-chord cap, at least one, and the blade and downstream grids meet it
-        at that size. `L_cusp` is the length of a cusp past the trailing edge,
-        normalised by the downstream gap chord, or zero for none: the tip is
-        put on the downstream node nearest it in ratio, and the rest of the gap is
-        given a multiple of eight cells so the periodic patches from the tip
-        line up with a multigrid level.
+        chord. `L_cusp` is the length of a cusp past the trailing edge,
+        normalised by the downstream gap chord, or zero for none. The closure
+        is filled with cells of the trailing edge size, at least one: the first
+        of :attr:`ni_cusp` cells growing at :attr:`ER_stream` to the cusp's
+        tip, or :attr:`frac_TE` times the mid-chord cap without a cusp. The
+        blade and downstream grids meet it at that size, the cusp has
+        :attr:`ni_cusp` cells, and the rest of the gap a multiple of eight, so
+        that every stretch between the row's patches lines up with a multigrid
+        level.
 
         `dm_LE` is the LE spacing normalised by meridional chord, defaulting
         to :attr:`dm_LE`.
@@ -1266,9 +1291,39 @@ class H(Mesher):
 
         dm_mid = self.dspf_mid * AR_row / self.AR_merid
 
-        # The closure gets whole cells of no more than the target size, and
-        # that is the size the blade grid ends on and the downstream one starts.
-        n_te = max(1, int(np.ceil((1.0 - tte) / (self.frac_TE * dm_mid))))
+        # The trailing edge cell: with a cusp, the first of ni_cusp cells
+        # growing at ER_stream, no bigger than the downstream gap's largest,
+        # that reach its tip, converted from the gap's units to the chord's
+        # and no bigger than the mid-chord cell; without one, frac_TE of the
+        # mid-chord cell.
+        d_max_dn = dm_boundary[-1] * L[1]
+        if L_cusp:
+            if L_cusp >= L[1]:
+                raise ValueError(
+                    f"The trailing edge cusp reaches {L_cusp:.3g} of the "
+                    f"downstream gap, which is only {L[1]:g} long."
+                )
+            # A cusp longer than ni_cusp of the downstream gap's largest cells
+            # gets as many more, by eights, as it takes to reach its tip.
+            n_cusp = max(self.ni_cusp, 8 * int(np.ceil(L_cusp / d_max_dn / 8)))
+            if n_cusp > self.ni_cusp:
+                logger.debug(
+                    f"Cusp {L_cusp / d_max_dn:.3g} of the downstream gap's largest "
+                    f"cells long: {n_cusp} cells, not ni_cusp={self.ni_cusp}"
+                )
+            d_cusp = _capped_start(n_cusp, L_cusp, self.ER_stream, d_max_dn)
+            dm_TE_target = min(d_cusp * pitch_chord[1] / pitch_chord[-1], dm_mid)
+        else:
+            dm_TE_target = self.frac_TE * dm_mid
+
+        # The closure gets whole cells of about the target size, and that is
+        # the size the blade grid ends on and the downstream one starts. Without
+        # a cusp, none bigger than the target; with one, none smaller, so that
+        # the cusp need grow no faster than ER_stream to reach its tip.
+        n_fit = (1.0 - tte) / dm_TE_target
+        n_te = max(1, int(np.floor(n_fit) if L_cusp else np.ceil(n_fit)))
+        if L_cusp and (1.0 - tte) / n_te > dm_mid:
+            n_te = int(np.ceil(n_fit))
         dm_TE = (1.0 - tte) / n_te
 
         # Convert the LE/TE grid spacings from chord-normalised to gap-normalised
@@ -1309,37 +1364,38 @@ class H(Mesher):
 
         t_te = np.linspace(tte, 1.0, n_te + 1)
 
-        try:
-            t_downstream = clusterfunc.single.free(
-                dm_downstream_TE, dm_boundary[-1] * L[1], self.ER_stream, 0.0, L[1]
-            )
-        except clusterfunc.exceptions.ClusteringException:
-            t_downstream = clusterfunc.single.free(
-                dm_downstream_TE,
-                dm_boundary[-1] * L[1],
-                self.ER_stream,
-                0.0,
-                L[1],
-                mult=1,
-            )
-
-        # The cusp is the start of the downstream gap, up to the node at its
-        # tip; the rest of the gap is what lies beyond.
+        # The cusp is the start of the downstream gap: ni_cusp cells from the
+        # trailing edge cell, growing at the ratio that puts the last node on
+        # its tip -- ER_stream, or a little over where the closure rounded the
+        # cell down -- and the rest of the gap grows on from there.
+        d_start, x_start = dm_downstream_TE, 0.0
         if L_cusp:
-            if L_cusp >= L[1]:
-                raise ValueError(
-                    f"The trailing edge cusp reaches {L_cusp:.3g} of the "
-                    f"downstream gap, which is only {L[1]:g} long."
-                )
-            # The node that scales the grid least to put it on the tip; the
-            # scaling leaves how fast the cusp grows alone, and is the step
-            # on to it from the blade.
-            ic = 1 + int(np.argmin(np.abs(np.log(t_downstream[1:-1] / L_cusp))))
-            t_cusp = util.resample(t_downstream[: ic + 1], self.resolution_factor)
-            t_rest = t_downstream[ic:]
+            cells = _capped_cells(
+                dm_downstream_TE, n_cusp, L_cusp, self.ER_stream, d_max_dn
+            )
+            t_cusp = np.concatenate(([0.0], np.cumsum(cells)))
+            t_cusp[-1] = L_cusp
+            t_cusp = util.resample(t_cusp, self.resolution_factor, mult=8)
+            ratio = cells[-1] / cells[-2]
+            d_start = min(cells[-1] * max(ratio, 1.0), 0.999 * d_max_dn)
+            x_start = L_cusp
         else:
-            t_cusp = t_downstream[:1]
-            t_rest = t_downstream
+            t_cusp = np.zeros(1)
+
+        t_rest = None
+        for mult in (8, 1):
+            try:
+                t_rest = clusterfunc.single.free(
+                    d_start, d_max_dn, self.ER_stream, x_start, L[1], mult=mult
+                )
+                break
+            except clusterfunc.exceptions.ClusteringException:
+                pass
+        if t_rest is None:
+            # Starting at about the largest cell already, as a long cusp ends:
+            # evenly spaced, no cell bigger than it.
+            n = max(1, int(np.ceil((L[1] - x_start) / d_max_dn)))
+            t_rest = np.linspace(x_start, L[1], n + 1)
         t_rest = util.resample(t_rest, self.resolution_factor, mult=8)
         n_rest = 8 * int(np.ceil((len(t_rest) - 1) / 8)) + self.ni_down_extra
         t_rest = util.resample_to(t_rest, n_rest + 1)
@@ -1759,6 +1815,39 @@ def _meridional(xr):
     dmp = dm / (0.5 * (xr[1, 1:] + xr[1, :-1]))
     zero = np.zeros((1, xr.shape[2]))
     return tuple(np.concatenate((zero, np.cumsum(d, axis=0))) for d in (dm, dmp))
+
+
+def _capped(d0, q, n, d_max):
+    """Return `n` cells from `d0` growing by `q`, none bigger than `d_max`."""
+    return np.minimum(d0 * q ** np.arange(n), d_max)
+
+
+def _capped_start(n, L, q, d_max):
+    """Return the first of `n` cells growing by `q`, capped at `d_max`, that
+    span `L`; `n * d_max` must be at least `L`."""
+    lo, hi = 0.0, L / n
+    for _ in range(100):
+        d0 = 0.5 * (lo + hi)
+        if _capped(d0, q, n, d_max).sum() < L:
+            lo = d0
+        else:
+            hi = d0
+    return 0.5 * (lo + hi)
+
+
+def _capped_cells(d0, n, L, q_max, d_max):
+    """Return `n` cells from `d0`, capped at `d_max`, spanning `L`, growing by
+    the ratio that makes them, no more than `q_max`; or less than one, if
+    `d0` is already too big for them to grow at all."""
+    lo, hi = 1e-3, q_max
+    for _ in range(100):
+        q = 0.5 * (lo + hi)
+        if _capped(d0, q, n, d_max).sum() < L:
+            lo = q
+        else:
+            hi = q
+    cells = _capped(d0, 0.5 * (lo + hi), n, d_max)
+    return cells * (L / cells.sum())
 
 
 def add_cusp(xr, theta, u, xr_of_u, i_corner, iTE, ni_cusp, cusps):
