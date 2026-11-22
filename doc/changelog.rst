@@ -24,6 +24,10 @@ v4.0.0
   front corner square to its side, so the corner cell at B is not left a
   sliver; tip gap worst corner 24.2 to 29.3 and 28.4 to 33.3 degrees on
   the two sweep bench cases
+* OH mesh coarse cells along the blade turn it by at most ``turn_max`` 10
+  degrees, was 15, so a tight shoulder away from the edges is resolved on
+  the plane the sweeps smooth; a turbine rotor's worst corner near its hub
+  leading edge from 26 to 30 degrees, cascade 32.6 to 35.2
 * OH mesh O block: as many cells across as its lines need to grow
   geometrically from the wall spacing to the cells beyond, and each line
   grown from the wall spacing, its outer cell pulled towards the one beyond

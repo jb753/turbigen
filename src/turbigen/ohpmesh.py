@@ -312,7 +312,7 @@ class _Tune(Node):
     both halves and held through the sweeps, so the planes change too fast
     with span to be interpolated far. One for no more."""
 
-    turn_max: float = 15.0
+    turn_max: float = 10.0
     """Most the blade turns across one cell of the coarse mesh, degrees."""
 
     ER_surf: float = 1.15
