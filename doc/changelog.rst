@@ -19,6 +19,11 @@ v4.0.0
   at the same fraction all along, so the lines cross the blade square
   rather than leaning where the sides differ; a turbine rotor's tip gap
   worst corner from 14 to 27 degrees
+* OH mesh tip gap not matched along its upper side: the H block's front
+  face turned ``tip_front_square`` (0.1) of the way towards leaving each
+  front corner square to its side, so the corner cell at B is not left a
+  sliver; tip gap worst corner 24.2 to 29.3 and 28.4 to 33.3 degrees on
+  the two sweep bench cases
 * OH mesh O block: as many cells across as its lines need to grow
   geometrically from the wall spacing to the cells beyond, and each line
   grown from the wall spacing, its outer cell pulled towards the one beyond

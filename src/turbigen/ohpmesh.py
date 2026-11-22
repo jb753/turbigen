@@ -714,6 +714,15 @@ class _Tune(Node):
     camber line from each end face. Zero ends every line at the same
     fraction."""
 
+    tip_front_square: float = 0.1
+    """How far a tip gap's H block's front face is turned at each of its
+    corners, B and C, from the bowed curve across the nose towards leaving
+    square to that side, as a fraction of the way: zero leaves the curve
+    as it is, one squares it. The face is the inner face of the O block
+    round the nose too, so what it turns at a corner, that block's lines
+    turn there: only where the H block meets its upper side by a
+    non-matching interface, whose corner at B the curve leaves sharp."""
+
     # Internals: sample counts, smoothing widths and limits, best left alone
 
     n_merid: int = 4001
@@ -985,6 +994,7 @@ class _Tune(Node):
             "tip_tail_outline": (fraction, "in [0, 1]"),
             "tip_blend": (lambda v: v >= 0.0, "zero or more"),
             "tip_normal_ends": (lambda v: v >= 0.0, "zero or more"),
+            "tip_front_square": (fraction, "in [0, 1]"),
             "correct_every": (lambda v: v >= 0, "zero or more"),
             "correct_refactor": (positive, "positive"),
             "correct_contract": (lambda v: 0.0 < v < 1.0, "in (0, 1)"),
@@ -3799,7 +3809,7 @@ class OHPassage(Mesher):
                     side,
                     fade=None if side & match else fade,
                 )
-            inner, front = _gap_square(inner, corners, rear, self)
+            inner, front = _gap_square(inner, corners, rear, self, match)
             H, k_cut = _gap_H(
                 inner,
                 i_LE,
@@ -5107,7 +5117,7 @@ def _gap_corners(inner, i_LE, cam, mesher, match=1):
     return corners
 
 
-def _gap_square(inner, corners, rear, mesher):
+def _gap_square(inner, corners, rear, mesher, match=1):
     """Return inner face `inner` (2, N + 1) squared off across the nose and
     the tail between the H block's `corners`, and its front face (2, nk), as
     many nodes across as the inner face has from A back through the cut to
@@ -5140,6 +5150,35 @@ def _gap_square(inner, corners, rear, mesher):
     hit = _intersect(inner[:, iB : iC + 1], M, n)
     nose = 2.0 * (M + mesher.tune.tip_bow_front * (hit - M)) - M
 
+    def bezier(P, C, Q, t):
+        """The quadratic through control point `C`, as a cubic whose end
+        tangents are turned `tip_front_square` of the way to square to the
+        side at each end, if a front."""
+        t = t[None]
+        sq = mesher.tune.tip_front_square if match != 3 else 0.0
+        if C is not nose or not sq:
+            return (
+                (1 - t) ** 2 * P[:, None]
+                + 2 * t * (1 - t) * C[:, None]
+                + t**2 * Q[:, None]
+            )
+        ends = []
+        for E, F, i in ((P, Q, iB), (Q, P, iC)):
+            side = inner[:, i + 1] - inner[:, i - 1]
+            sq_dir = np.array([-side[1], side[0]])
+            sq_dir *= np.sign(sq_dir @ (F - E))
+            d = C - E
+            L = np.linalg.norm(d)
+            d = (1.0 - sq) * d / L + sq * sq_dir / np.linalg.norm(sq_dir)
+            ends.append(E + 2.0 / 3.0 * L * d / np.linalg.norm(d))
+        C1, C2 = ends
+        return (
+            (1 - t) ** 3 * P[:, None]
+            + 3 * t * (1 - t) ** 2 * C1[:, None]
+            + 3 * t**2 * (1 - t) * C2[:, None]
+            + t**3 * Q[:, None]
+        )
+
     out = inner.copy()
     front = None
     # Round the nose, from B to C, and round the tail, from A back through
@@ -5153,10 +5192,7 @@ def _gap_square(inner, corners, rear, mesher):
         (np.arange(iB, iC + 1), pB, pC, nose),
         (np.r_[np.arange(iA, -1, -1), np.arange(N - 1, iD - 1, -1)], pA, pD, tail),
     ):
-        t = np.linspace(0.0, 1.0, 401)
-        curve = (
-            (1 - t) ** 2 * P[:, None] + 2 * t * (1 - t) * C[:, None] + t**2 * Q[:, None]
-        )
+        curve = bezier(P, C, Q, np.linspace(0.0, 1.0, 401))
         g = util.cum_arc_length(curve)
         f = np.linspace(0.0, 1.0, len(idx))
         w = (
