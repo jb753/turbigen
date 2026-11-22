@@ -639,6 +639,13 @@ class _Tune(Node):
     block less, the lines' ratios differing less. One for each line its
     own."""
 
+    ends_corner: float = 0.25
+    """With `geometric_ends`, how far each corner line's first cell, which
+    continues both the O block's outer cell and the passage block's last
+    along the blade, lies from the first towards the second, in their
+    logarithms: zero to step only onto the passage block, one only off the
+    O block's outer face."""
+
     end_match: float = 3.0
     """How far the first cells at the ends of the blocks beyond the O block
     may be scaled to those of the blocks they meet: within this factor
@@ -951,6 +958,7 @@ class _Tune(Node):
         checks = {
             "relax": (lambda v: 0.0 < v <= 1.0, "in (0, 1]"),
             "spf_corners": (fraction, "from 0 to 1"),
+            "ends_corner": (fraction, "in [0, 1]"),
             "corner_ref": (lambda v: v in ("spf", "ends"), "spf or ends"),
             "polish_below": (lambda v: 0.0 <= v < 90.0, "from zero to 90 degrees"),
             "t_tip_O": (lambda v: 0.0 < v < 0.5, "between zero and 0.5"),
@@ -3424,10 +3432,12 @@ class OHPassage(Mesher):
         ratio all along it, the least that fills it in its count of cells
         from its first cell at the blade: as long as the cell of the line it
         continues there, the O block's outer cell for a line off its outer
-        face, corners too, or the passage block's first cell along the blade
-        for one off its end, smoothed across it by `ends_smooth`. Growing
-        or, on a line too short for that first cell, shrinking; the far end
-        free, the blocks beyond matching to it. Each first cell as a fraction of its line's length then drawn
+        face, or the passage block's first cell along the blade for one off
+        its end, smoothed across it by `ends_smooth`; at each corner, which
+        continues both, between them by `ends_corner`. Growing or, on a line too
+        short for that first cell, shrinking; the far end free, the blocks
+        beyond matching to it. Each first cell as a fraction of its line's
+        length then drawn
         within `ends_slack` of its own towards the median over the lines
         ahead of the blade, or behind it, so that lines share their
         spacing as far as that allows. The nodes placed by arc length along
@@ -3442,12 +3452,18 @@ class OHPassage(Mesher):
         last_P = np.linalg.norm(P[:, -1] - P[:, -2], axis=0)
         # Each block's first cell at the blade, line by line; the passage
         # block's end lines are the O block's corners, C1 and C4 ahead of
-        # the blade, C2 and C3 behind it
+        # the blade, C2 and C3 behind it, each continuing both the O block's
+        # outer cell and the passage block's along the blade there, which
+        # can differ by twice: between the two by `ends_corner`, on the
+        # lines both blocks there share
+        w = self.tune.ends_corner
+        c1, c4 = outer[[i1, i4]] ** (1.0 - w) * first_P[[0, -1]] ** w
+        c2, c3 = outer[[i2, i3]] ** (1.0 - w) * last_P[[0, -1]] ** w
         d0 = {
-            "LE": outer[i4 : i1 + 1],
-            "TE": outer[rear],
-            "Pin": np.concatenate(([outer[i1]], first_P[1:-1], [outer[i4]])),
-            "Pout": np.concatenate(([outer[i2]], last_P[1:-1], [outer[i3]])),
+            "LE": np.concatenate(([c4], outer[i4 + 1 : i1], [c1])),
+            "TE": np.concatenate(([c3], outer[rear[1:-1]], [c2])),
+            "Pin": np.concatenate(([c1], first_P[1:-1], [c4])),
+            "Pout": np.concatenate(([c2], last_P[1:-1], [c3])),
         }
         sigma = self.tune.ends_smooth
         if sigma > 0.0:
