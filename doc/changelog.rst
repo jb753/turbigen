@@ -5,6 +5,10 @@ v4.0.0
 ^^^^^^
 
 * Add an elliptic smoothed OH mesh option
+* OH mesh ``ds``, ``ds_LE`` and ``ds_TE`` are fractions of true chord, not
+  meridional, so a staggered blade is resolved along it as an unstaggered
+  one is; ``ds_free`` stays a fraction of meridional chord. Staggered
+  blades get fewer cells at the same settings: 12-28% on the bench cases
 * OH mesh O block: as many cells across as its lines need to grow
   geometrically from the wall spacing to the cells beyond, and each line
   grown from the wall spacing, its outer cell pulled towards the one beyond

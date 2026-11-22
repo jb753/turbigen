@@ -1030,15 +1030,15 @@ class OHPassage(Mesher):
 
     ds: float = 0.02
     """Cell size along the blade between its edges, next to the O block and
-    across the passage there, as a fraction of meridional chord."""
+    across the passage there, as a fraction of true chord."""
 
     ds_LE: float = 0.01
-    """Cell size along the blade at the leading edge, as a fraction of
-    meridional chord."""
+    """Cell size along the blade at the leading edge, as a fraction of true
+    chord."""
 
     ds_TE: float = 0.001
     """Cell size along the blade at the middle of the trailing edge, as a
-    fraction of meridional chord: a round trailing edge is much smaller than
+    fraction of true chord: a round trailing edge is much smaller than
     the leading edge, and too few nodes round it fan the O block's lines
     sharply off it."""
 
@@ -1468,8 +1468,11 @@ class OHPassage(Mesher):
 
         cmap = ConformalMap(machine.annulus, 0.5, m_in, m_out)
         r_ref = float(np.mean(_by_theta(blade, 0.5)[0][1]))
-        to_c = _chord(blade, 0.5)
-        h, h_LE, H = self.ds * to_c, self.ds_LE * to_c, self.ds_free * to_c
+        # Along the blade in true chords, as its surfaces and edges are
+        # long, whatever its stagger; the free stream in meridional chords,
+        # as the blocks beyond the blade are long
+        to_c, to_cm = _true_chord(blade, 0.5), _chord(blade, 0.5)
+        h, h_LE, H = self.ds * to_c, self.ds_LE * to_c, self.ds_free * to_cm
         h_TE = self.ds_TE * to_c
         t_O = self.tune.t_O * pitch
 
@@ -5945,6 +5948,15 @@ def _chord(blade, spf, section=None):
     r_ref = float(np.mean(upper[1]))
     chord = util.arc_length(np.stack((upper, lower)).mean(axis=0)[:2])
     return chord / r_ref
+
+
+def _true_chord(blade, spf):
+    """Return the true chord of the section at `spf`, leading edge to
+    trailing edge in the conformal plane, in the units of :func:`_chord`:
+    its meridional chord and the turn round the axis between its ends."""
+    upper, lower = _by_theta(blade, spf)
+    camber = np.stack((upper, lower)).mean(axis=0)
+    return float(np.hypot(_chord(blade, spf), camber[2, -1] - camber[2, 0]))
 
 
 def _norm_arc(curve):
