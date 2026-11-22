@@ -12,6 +12,13 @@ v4.0.0
 * OH mesh with a tip gap matched node for node all round: the smoothed
   planes twice as close in span from ``tip_match_from`` to the casing
   (``tip_span_factor``), the top of the blade among them
+* OH mesh tip gap not matched along its upper side: each line across the
+  H block ends where the camber line's normal through its node meets the
+  upper side, eased to the same fraction along it over
+  ``tip_normal_ends`` (0.1) of the camber from each end face, rather than
+  at the same fraction all along, so the lines cross the blade square
+  rather than leaning where the sides differ; a turbine rotor's tip gap
+  worst corner from 14 to 27 degrees
 * OH mesh O block: as many cells across as its lines need to grow
   geometrically from the wall spacing to the cells beyond, and each line
   grown from the wall spacing, its outer cell pulled towards the one beyond

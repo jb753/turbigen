@@ -705,6 +705,15 @@ class _Tune(Node):
     even in between. 0 blends from the front's to the rear's along the whole
     block instead."""
 
+    tip_normal_ends: float = 0.1
+    """With it, each line across a tip gap's H block, from a node of the side
+    it meets node for node, ends where the camber line's normal through that
+    node meets the other side, so the lines cross the blade square to it;
+    easing to the same fraction of that side's length as the node is along
+    its own, so they meet the end faces' corners, over this fraction of the
+    camber line from each end face. Zero ends every line at the same
+    fraction."""
+
     # Internals: sample counts, smoothing widths and limits, best left alone
 
     n_merid: int = 4001
@@ -975,6 +984,7 @@ class _Tune(Node):
             "tip_nose_outline": (fraction, "in [0, 1]"),
             "tip_tail_outline": (fraction, "in [0, 1]"),
             "tip_blend": (lambda v: v >= 0.0, "zero or more"),
+            "tip_normal_ends": (lambda v: v >= 0.0, "zero or more"),
             "correct_every": (lambda v: v >= 0, "zero or more"),
             "correct_refactor": (positive, "positive"),
             "correct_contract": (lambda v: 0.0 < v < 1.0, "in (0, 1)"),
@@ -5201,7 +5211,10 @@ def _gap_H(inner, i_LE, corners, front, cam, match, blend=0.0, *, tune):
     own, far = (lo_nodes, up_nodes) if match == 1 else (up_nodes, lo_nodes)
     f_own = util.cum_arc_length(own)
     s_far = util.cum_arc_length(far)
-    ends = _interp_rows(f_own / f_own[-1] * s_far[-1], s_far, far)
+    s_end = f_own / f_own[-1] * s_far[-1]
+    if tune.tip_normal_ends > 0.0 and match != 3:
+        s_end = _normal_ends(own, far, s_far, s_end, cam, tune.tip_normal_ends)
+    ends = _interp_rows(s_end, s_far, far)
     if match == 3:
         if far.shape[1] != own.shape[1]:
             raise ValueError(
@@ -5254,6 +5267,30 @@ def _gap_H(inner, i_LE, corners, front, cam, match, blend=0.0, *, tune):
         H += (1.0 - _smoothstep(x))[None, :, None] * bow[:, None, :]
     H[:, 0], H[:, -1] = front, rear
     return H, k_cut
+
+
+def _normal_ends(own, far, s_far, s_frac, cam, ease):
+    """Return the arc lengths along `far` (2, m), sampled at `s_far`, at
+    which the lines across a tip gap's H block from the nodes of `own`
+    (2, n) end: where the camber line's normal through each node meets
+    `far`, eased to `s_frac`, those at the same fraction of the length, over
+    `ease` of the camber line from each end, and held in order."""
+    tree = cKDTree(far.T)
+    s_own = cam.at(own)
+    s_norm = s_frac.copy()
+    for i in range(own.shape[1]):
+        _, n = cam.normal(s_own[i])
+        X = _intersect(far, own[:, i], n)
+        if X is not None:
+            s_norm[i] = _project(far, s_far, tree, X[None])[0]
+    L = ease * cam.s[-1]
+    d0, d1 = np.abs(s_own - s_own[0]), np.abs(s_own[-1] - s_own)
+    w = np.maximum(1.0 - _smoothstep(d0 / L), 1.0 - _smoothstep(d1 / L))
+    s_end = w * s_frac + (1.0 - w) * s_norm
+    # In order along the far side, from its first node to its last
+    s_end = np.clip(np.maximum.accumulate(s_end), 0.0, s_far[-1])
+    s_end[0], s_end[-1] = 0.0, s_far[-1]
+    return s_end
 
 
 def _gap_O_lines(inner, W, square, n=129, *, tune):
