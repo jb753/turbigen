@@ -9,6 +9,9 @@ v4.0.0
   meridional, so a staggered blade is resolved along it as an unstaggered
   one is; ``ds_free`` stays a fraction of meridional chord. Staggered
   blades get fewer cells at the same settings: 12-28% on the bench cases
+* OH mesh with a tip gap matched node for node all round: the smoothed
+  planes twice as close in span from ``tip_match_from`` to the casing
+  (``tip_span_factor``), the top of the blade among them
 * OH mesh O block: as many cells across as its lines need to grow
   geometrically from the wall spacing to the cells beyond, and each line
   grown from the wall spacing, its outer cell pulled towards the one beyond

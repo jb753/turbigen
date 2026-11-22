@@ -304,6 +304,14 @@ class _Tune(Node):
     """Number of spanwise planes to smooth, hub and casing included. The rest
     are interpolated between them. Zero smooths every plane."""
 
+    tip_span_factor: float = 2.0
+    """With a tip gap matched node for node all round, how many times closer
+    in span the smoothed planes are from :attr:`tip_match_from` to the
+    casing than :attr:`n_span_smooth` spaces them, the top of the blade
+    among them: there the blade nodes are blended towards a layout alike on
+    both halves and held through the sweeps, so the planes change too fast
+    with span to be interpolated far. One for no more."""
+
     turn_max: float = 15.0
     """Most the blade turns across one cell of the coarse mesh, degrees."""
 
@@ -972,6 +980,7 @@ class _Tune(Node):
             "correct_contract": (lambda v: 0.0 < v < 1.0, "in (0, 1)"),
             "correct_tol": (positive, "positive"),
             "polish_max_iter": (lambda v: v >= 1, "at least one"),
+            "tip_span_factor": (lambda v: v >= 1.0, "one or more"),
             "polish_gtol": (positive, "positive"),
             "polish_smooth": (lambda v: v >= 0, "zero or more"),
             "beyond_O_match": (lambda v: v >= 1.0, "one or more"),
@@ -2321,6 +2330,14 @@ class OHPassage(Mesher):
         # Swept on the control planes, and the correction that made carried
         # to the planes between.
         j_ctrl = np.union1d(self.control_planes(spf), [j_mid])
+        if lay.symmetric and self.tune.n_span_smooth > 1:
+            a = self.tune.tip_match_from
+            step = (spf[-1] - spf[0]) / (self.tune.n_span_smooth - 1)
+            step /= self.tune.tip_span_factor
+            n = max(int(np.ceil((spf[-1] - a) / step)), 1)
+            extra = np.linspace(a, spf[-1], n + 1)
+            j_tip = np.abs(spf[:, None] - extra[None, :]).argmin(axis=0)
+            j_ctrl = np.union1d(j_ctrl, np.append(j_tip, jtip))
         correction = [None] * len(spf)
         # Each slides its blade nodes along the blade, to the foot of the
         # perpendicular from the node outside them, which squares the O block
