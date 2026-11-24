@@ -119,18 +119,23 @@ angles; and :meth:`~Blade.evaluate_chord` and
 :meth:`~Blade.evaluate_surface_length` the meridional chord and the surface
 lengths the count rules read.
 
-**A surface is not simply the camber line offset perpendicular to itself.** A
-perpendicular offset hands back the camber's own curvature amplified by
-``1 / (1 - t kappa)`` on the concave side, so a thick section on a tightly
-curved camber line over-curves that surface --- a spike in surface curvature,
-and a kink in the Mach distribution over it --- and folds it outright once
-``t kappa`` passes one. So the pressure surface, and only that one, splits its
-thickness between the camber normal and the circumferential direction, after
-:cite:`Clark2019`: a fraction :func:`normal_fraction` of it goes on
-perpendicular, one at both ends and near zero over mid-chord, and the rest goes
-on circumferentially, which cannot fold because it moves no point along the
-chord. The nose and the trailing edge are therefore exactly the perpendicular
-offset's.
+**Each surface is the camber line offset perpendicular to itself**, by default,
+so the whole aerofoil turns with its camber line when a section is
+restaggered. A perpendicular offset hands back the camber's own curvature
+amplified by ``1 / (1 - t kappa)`` on the concave side, so a thick section on a
+tightly curved camber line over-curves that surface --- a spike in surface
+curvature, and a kink in the Mach distribution over it --- and folds it
+outright once ``t kappa`` reaches one, which is refused with a
+:class:`ValueError`. Setting
+:attr:`~turbigen.thickness.ThicknessDesign.blend_circum` instead splits the
+pressure surface's thickness, and only that one's, between the camber normal
+and the circumferential direction, after :cite:`Clark2019`: a fraction
+:func:`normal_fraction` of it goes on perpendicular, one at both ends and near
+zero over mid-chord, and the rest goes on circumferentially, which cannot fold
+because it moves no point along the chord. The nose and the trailing edge are
+then still exactly the perpendicular offset's, but the circumferential
+direction is fixed to the machine, so the pressure side thins against the
+suction side as a section is restaggered.
 
 **A round trailing edge** is the blunt one closed off by the blade, not by
 the thickness distribution, which still arrives at the thickness and wedge it
@@ -363,6 +368,33 @@ def _round_factor(m, t, cap, tanchi_TE):
     circle = np.sqrt(np.clip(r**2 - k2 * (m[on] - m_c) ** 2, 0.0, None))
     factor[on] = circle / t[on]
     return factor
+
+
+def _check_fold(spf, m, chi, sgn, t_s, t_p):
+    """Raise if a perpendicular offset folds either surface of a section.
+
+    An offset by `t` along a normal toward which the camber line curves at
+    `kappa` moves along the camber line at `1 - t kappa` of its speed, so it
+    runs backwards, folding the surface, once `t kappa` reaches one. Checked
+    on both surfaces, since a camber line that inflects is concave on each
+    side somewhere. All in the normalised meridional frame the offsets are
+    made in, with `kappa = dchi/dm cos chi` the curvature toward the normal
+    `(-sin chi, cos chi)`.
+    """
+    kappa = np.gradient(chi, m) * np.cos(chi)
+    for name, t_kappa in (
+        ("suction", sgn * t_s * kappa),
+        ("pressure", -sgn * t_p * kappa),
+    ):
+        i = np.argmax(t_kappa)
+        if t_kappa[i] >= 1.0:
+            raise ValueError(
+                f"The {name} surface folds at spf={float(spf):.4g}, m={m[i]:.4g}: "
+                f"its thickness times the camber line's curvature reaches "
+                f"{t_kappa[i]:.3g}, and a perpendicular offset folds at one. "
+                f"Thin the section there, curve its camber line less, or set "
+                f"blend_circum on the thickness."
+            )
 
 
 def to_xrrt(xrt):
@@ -1252,9 +1284,9 @@ class Blade:
         Dy : ndarray, shape (2, n)
             Thickness offset of each surface from the camber line,
             normalised by the section's meridional length. Suction first, and
-            normal to the camber line on that surface only --- see
-            :func:`normal_fraction` for how much of the other's is
-            circumferential instead.
+            normal to the camber line, unless the thickness sets
+            ``blend_circum`` --- see :func:`normal_fraction` for how much of
+            the pressure surface's is circumferential then.
         length : float
             Meridional length of the section, leading to trailing edge, along
             its own constant-span line [m].
@@ -1283,11 +1315,12 @@ class Blade:
 
         # The camber normal (-sin chi, cos chi) points to the higher-angle
         # side, and `sgn` turns it to point at the suction surface, which is
-        # the whole suction-first convention. The pressure surface shares its
-        # thickness between that normal and the circumferential direction,
-        # `(0, 1)` turned the same way: the trailing edge ramp and a
-        # `normal_fraction` of the rest go on perpendicular, and what is left
-        # circumferentially. See `normal_fraction` for why.
+        # the whole suction-first convention. With `blend_circum` the pressure
+        # surface shares its thickness between that normal and the
+        # circumferential direction, `(0, 1)` turned the same way: the
+        # trailing edge ramp and a `normal_fraction` of the rest go on
+        # perpendicular, and what is left circumferentially. See
+        # `normal_fraction` for why.
         ramp = thickness.ramp_TE(m)
 
         # A round trailing edge scales each blunt surface down onto its circle
@@ -1298,11 +1331,15 @@ class Blade:
             f_p = _round_factor(m, t_p, caps[1], camber.tanchi_TE)
             t_s, t_p, ramp = t_s * f_s, t_p * f_p, ramp * f_p
 
-        f_n = normal_fraction(m)
-        t_normal = (t_p - ramp) * f_n + ramp
-        t_circ = (t_p - ramp) * (1.0 - f_n)
-
         sgn = 1.0 if self.suction_is_upper else -1.0
+        if thickness.blend_circum:
+            f_n = normal_fraction(m)
+            t_normal = (t_p - ramp) * f_n + ramp
+            t_circ = (t_p - ramp) * (1.0 - f_n)
+        else:
+            t_normal, t_circ = t_p, 0.0
+            _check_fold(spf, m, chi, sgn, t_s, t_p)
+
         Dm_s = -sgn * t_s * np.sin(chi)
         Dm_p = sgn * t_normal * np.sin(chi)
         Dy_s = sgn * t_s * np.cos(chi)

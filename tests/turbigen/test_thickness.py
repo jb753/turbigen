@@ -10,7 +10,7 @@ blade built from one has to count, shape and mesh like any other.
 
 import numpy as np
 import pytest
-from test_blade import SPF, _all_perpendicular, blade, build
+from test_blade import SPF, blade, build
 
 import turbigen.blade
 import turbigen.util
@@ -280,16 +280,15 @@ def test_round_trips_through_a_config_dict():
 #
 
 
-def test_a_clark_blade_is_shaped_and_counted(monkeypatch):
+def test_a_clark_blade_is_shaped_and_counted():
     """A row of these is a row like any other, as far as the rest goes.
 
-    Built on the perpendicular offset, which is what leaves the lopsidedness
-    below a statement about the thickness. The pressure-side blend puts most
-    of that side's thickness on circumferentially and so lengthens its `theta`
-    departure without changing how thick that side is --- see
-    `turbigen.blade.normal_fraction`.
+    Built on the default perpendicular offset, which is what leaves the
+    lopsidedness below a statement about the thickness. The pressure-side
+    blend, `blend_circum`, puts most of that side's thickness on
+    circumferentially and so lengthens its `theta` departure without changing
+    how thick that side is --- see `turbigen.blade.normal_fraction`.
     """
-    monkeypatch.setattr(turbigen.blade, "normal_fraction", _all_perpendicular)
     machine = build(blades=blades()).design()
     row = machine.rows[0]
 

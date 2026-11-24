@@ -58,6 +58,7 @@ blades:
       tanwedge: 0.2613635146752281
       type: clark
       round_TE: true
+      blend_circum: true
   tip: 0.0
 - count:
     Co: 0.8017010213685465
@@ -88,6 +89,7 @@ blades:
       tanwedge: 0.21948571365291855
       type: clark
       round_TE: true
+      blend_circum: true
   tip: 0.02
   reference_length:
     tip: chord_mid

@@ -60,6 +60,21 @@ class ThicknessDesign(Node):
     `t_TE` must be positive.
     """
 
+    blend_circum: bool = False
+    """Blend the pressure side's thickness toward circumferential over
+    mid-chord, after :cite:`Clark2019`, rather than offset it perpendicular.
+
+    Off, both surfaces are perpendicular offsets of the camber line, which
+    turn with it when a section is restaggered. A perpendicular offset
+    amplifies the camber curvature on the concave side by
+    ``1 / (1 - t kappa)`` and folds it once ``t kappa`` reaches one, which a
+    blade refuses with a :class:`ValueError`. On, the pressure side shares
+    its thickness between the camber normal and the circumferential direction
+    as :func:`turbigen.blade.normal_fraction` says, which cannot fold; but the
+    circumferential direction is fixed to the machine, so the pressure side
+    then thins against the suction side as a section is restaggered.
+    """
+
     def _check_round_TE(self, t_TE):
         """Raise if a round trailing edge is asked of a closed one."""
         if self.round_TE and t_TE <= 0.0:
@@ -104,7 +119,8 @@ class ThicknessDesign(Node):
 
         The part of :meth:`thick_both` that a blade always hangs perpendicular
         to the camber line, the rest being blended toward circumferential on
-        the pressure surface --- see :mod:`turbigen.blade`. The same on both
+        the pressure surface when :attr:`blend_circum` is set --- see
+        :mod:`turbigen.blade`. The same on both
         surfaces, since a trailing edge thickness is split evenly between
         them.
 

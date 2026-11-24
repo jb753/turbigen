@@ -72,11 +72,6 @@ THICKNESS = {
 }
 
 
-def _all_perpendicular(m):
-    """A perpendicular fraction of one everywhere: the plain offset."""
-    return np.ones_like(np.asarray(m, dtype=float))
-
-
 def blade(dchi_LE=-8.0, dchi_TE=0.0, section=None, **kwargs):
     """A three-section blade, with the design overridden as asked.
 
@@ -120,23 +115,19 @@ def machine():
     return build().design()
 
 
-@pytest.fixture
-def perpendicular(monkeypatch):
-    """Take the pressure-side blend off, leaving the plain perpendicular offset.
-
-    Which is what the package this replaces does and the only shape the two
-    can be compared in. Patched rather than configured: the blend is a fixed
-    part of how a surface is hung off its camber line, not a design choice, so
-    there is no field to turn it off with. The geometry is evaluated when it
-    is asked for, so the patch has to be in place for the whole test.
-    """
-    monkeypatch.setattr(turbigen.blade, "normal_fraction", _all_perpendicular)
+BLENDED = {**THICKNESS, "blend_circum": True}
+"""The default thickness with the pressure-side blend on."""
 
 
 @pytest.fixture
-def machine_perpendicular(perpendicular):
-    """The same machine with the offset left perpendicular to the camber line."""
-    return build().design()
+def machine_blended():
+    """The same machine with the pressure-side blend on."""
+    return build(
+        blades=[
+            blade(section={"thickness": BLENDED}),
+            blade(dchi_LE=2.0, section={"thickness": BLENDED}),
+        ]
+    ).design()
 
 
 class OldRow:
@@ -594,7 +585,7 @@ def test_a_blade_needs_a_section():
 
 
 @pytest.mark.parametrize("i_row, dchi_LE", [(0, -8.0), (1, 2.0)])
-def test_matches_the_turbigen_implementation(machine_perpendicular, i_row, dchi_LE):
+def test_matches_the_turbigen_implementation(machine, i_row, dchi_LE):
     """Metal angles and chord agree with the old package.
 
     The surface coordinates and lengths no longer do, since sections are laid
@@ -608,12 +599,9 @@ def test_matches_the_turbigen_implementation(machine_perpendicular, i_row, dchi_
     it is asked for, which is the whole point of `evaluate_chi`. The two are
     the same design and differ by a fifth of a degree at the endwalls.
 
-    Compared with the pressure-side blend taken off, leaving the plain
-    perpendicular offset the old package applies. The blend is a deliberate
-    departure --- see `turbigen.blade.normal_fraction` --- so holding it off
-    here is what keeps this a test of the port rather than of that decision.
+    Compared with the default plain perpendicular offset, which is what the
+    old package applies.
     """
-    machine = machine_perpendicular
     old = old_blade(machine, i_row, dchi_LE=dchi_LE)
     new = machine.rows[i_row].blade
 
@@ -625,7 +613,7 @@ def test_matches_the_turbigen_implementation(machine_perpendicular, i_row, dchi_
 
 
 @pytest.mark.parametrize("i_row", [0, 1])
-def test_sections_match_their_snapshot(machine_perpendicular, i_row, snapshot):
+def test_sections_match_their_snapshot(machine, i_row, snapshot):
     """The one test that exercises the whole blade at once.
 
     Camber, thickness, recamber, stacking and the stream surface all feed
@@ -634,7 +622,7 @@ def test_sections_match_their_snapshot(machine_perpendicular, i_row, snapshot):
     against stored output, since laying sections out in arc length moves them
     off the old package's.
     """
-    blade = machine_perpendicular.rows[i_row].blade
+    blade = machine.rows[i_row].blade
     # Every tenth chordwise point, which keeps the stored file small and still
     # spans the edges and the whole chord between
     new = {
@@ -692,7 +680,7 @@ def test_camber_line_lies_between_the_surfaces(machine):
         assert np.all(xrt[2, 1:-1] < xrtu[2, 1:-1])
 
 
-def test_camber_line_is_offset_by_the_thickness(machine_perpendicular):
+def test_camber_line_is_offset_by_the_thickness(machine):
     """Each surface stands off it by the thickness the section declares.
 
     Not exactly, and not claimed to be: the offset is applied normal to the
@@ -700,12 +688,12 @@ def test_camber_line_is_offset_by_the_thickness(machine_perpendicular):
     radius, so an annulus that changes radius stretches it slightly. Within a
     thousandth of chord against a thickness a hundred times that.
 
-    With the pressure-side blend off. Sharing a thickness between two
-    directions that are not at right angles puts the surface less than that
-    thickness from the camber line, so the blend is a statement about where
-    the thickness goes, not about this distance.
+    With the pressure-side blend off, as by default. Sharing a thickness
+    between two directions that are not at right angles puts the surface less
+    than that thickness from the camber line, so the blend is a statement
+    about where the thickness goes, not about this distance.
     """
-    blade = machine_perpendicular.rows[0].blade
+    blade = machine.rows[0].blade
     m = turbigen.blade.CHORD_FRACTION
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
@@ -720,14 +708,15 @@ def test_camber_line_is_offset_by_the_thickness(machine_perpendicular):
             np.testing.assert_allclose(offset, expected, atol=2e-3 * chord)
 
 
-def test_camber_line_is_equidistant_from_a_symmetric_section(machine_perpendicular):
+def test_camber_line_is_equidistant_from_a_symmetric_section(machine):
     """The two surfaces stand off it equally, carrying equal thickness.
 
     Which is what makes it the *camber* line rather than any other curve
     drawn down the middle of the aerofoil. With the pressure-side blend off,
-    for the reason `test_camber_line_is_offset_by_the_thickness` gives.
+    as by default, for the reason `test_camber_line_is_offset_by_the_thickness`
+    gives.
     """
-    blade = machine_perpendicular.rows[0].blade
+    blade = machine.rows[0].blade
     m = turbigen.blade.CHORD_FRACTION
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
@@ -772,7 +761,7 @@ def test_camber_line_leaves_at_the_metal_angles(machine):
         np.testing.assert_allclose((chi[0], chi[-1]), blade.evaluate_chi(spf), atol=0.5)
 
 
-def test_camber_line_is_near_the_mean_of_the_surfaces(machine):
+def test_camber_line_is_near_the_mean_of_the_surfaces(machine_blended):
     """How good the approximation that everything else makes today is.
 
     **The mean of the two surfaces is not the camber line.** It was within a
@@ -786,7 +775,7 @@ def test_camber_line_is_near_the_mean_of_the_surfaces(machine):
     anything else that wants the curve the surfaces were hung off should ask
     `evaluate_camber` for it rather than take a mean.
     """
-    blade = machine.rows[0].blade
+    blade = machine_blended.rows[0].blade
     m = turbigen.blade.CHORD_FRACTION
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
@@ -982,30 +971,14 @@ def _plane(blade, spf=0.5):
     return [s / chord for s in surfaces]
 
 
-def _plane_perpendicular(blade, monkeypatch):
-    """:func:`_plane` with the blend taken off for the one evaluation.
-
-    The blade keeps the sections it has worked out, which designing it
-    already has, so it forgets them before and after: what it keeps was
-    worked out with the blend.
-    """
-    with monkeypatch.context() as patch:
-        patch.setattr(turbigen.blade, "normal_fraction", _all_perpendicular)
-        blade.__dict__.pop("_layout_by_spf", None)
-        try:
-            return _plane(blade)
-        finally:
-            blade.__dict__.pop("_layout_by_spf", None)
-
-
-def _thick_blade(t_max=0.30):
+def _thick_blade(t_max=0.30, blend=False):
     """A section thick enough on a camber curved enough to over-curve.
 
     The failure needs `t * kappa` to approach one, which the default section is
     nowhere near; this is the turning and the thickness that get there. At the
     default the perpendicular offset spikes, and by 0.4 it folds.
     """
-    thickness = {**THICKNESS, "t_max": t_max, "m_tmax": 0.35}
+    thickness = {**THICKNESS, "t_max": t_max, "m_tmax": 0.35, "blend_circum": blend}
     return (
         build(
             blades=[
@@ -1048,7 +1021,7 @@ def test_the_perpendicular_fraction_has_gone_by_mid_chord():
     assert np.all(f < 0.15)
 
 
-def test_the_blend_takes_the_spike_out_of_the_concave_surface(monkeypatch):
+def test_the_blend_takes_the_spike_out_of_the_concave_surface():
     """What the blend is for: a perpendicular offset over-curves that side.
 
     An offset surface carries the camber's curvature amplified by
@@ -1056,30 +1029,27 @@ def test_the_blend_takes_the_spike_out_of_the_concave_surface(monkeypatch):
     curvature spike well before the offset folds at `t kappa = 1`, and the
     Mach distribution kinks over it. It falls by about seven times here.
     """
-    blade = _thick_blade()
-    blended = _peak_curvature(_plane(blade)[1])
-    plain = _peak_curvature(_plane_perpendicular(blade, monkeypatch)[1])
+    blended = _peak_curvature(_plane(_thick_blade(blend=True))[1])
+    plain = _peak_curvature(_plane(_thick_blade())[1])
     assert blended < 0.25 * plain
 
 
-def test_the_blend_unfolds_a_section_the_offset_folds(monkeypatch):
-    """Past `t kappa = 1` the perpendicular offset runs backwards; this does not.
+def test_the_blend_unfolds_a_section_the_offset_folds():
+    """Past `t kappa = 1` the perpendicular offset folds; the blend does not.
 
-    Measured as the pressure surface running backwards in `x` over the middle
+    The folded section is refused, naming where. The blended one is measured
+    as its pressure surface never running backwards in `x` over the middle
     nine tenths of its points, clear of the nose, where it wraps round.
     """
-    blade = _thick_blade(t_max=0.45)
+    with pytest.raises(ValueError, match="pressure surface folds at spf=0.5"):
+        _plane(_thick_blade(t_max=0.45))
 
-    def least_step(surface):
-        x = surface[0]
-        inner = slice(len(x) // 20, -len(x) // 20)
-        return np.diff(x[inner]).min()
-
-    assert least_step(_plane_perpendicular(blade, monkeypatch)[1]) < 0.0
-    assert least_step(_plane(blade)[1]) > 0.0
+    x = _plane(_thick_blade(t_max=0.45, blend=True))[1][0]
+    inner = slice(len(x) // 20, -len(x) // 20)
+    assert np.diff(x[inner]).min() > 0.0
 
 
-def test_the_blend_leaves_the_convex_surface_alone(monkeypatch):
+def test_the_blend_leaves_the_convex_surface_alone():
     """Only the pressure surface is blended, and this is what says so.
 
     The amplification is a concave-side effect --- the convex side has its
@@ -1091,29 +1061,27 @@ def test_the_blend_leaves_the_convex_surface_alone(monkeypatch):
     across as a rescaling --- but the overhang is set at the ends, where the
     blend is perpendicular.
     """
-    blade = _thick_blade()
     np.testing.assert_allclose(
-        _plane(blade)[0], _plane_perpendicular(blade, monkeypatch)[0], atol=1e-12
+        _plane(_thick_blade(blend=True))[0], _plane(_thick_blade())[0], atol=1e-12
     )
 
 
-def test_the_blend_leaves_both_ends_alone(monkeypatch):
+def test_the_blend_leaves_both_ends_alone():
     """The trailing edge and the leading edge point are exactly the offset's.
 
     Perpendicular at both ends, so the trailing edge is the thickness it says
     and leaves symmetrically about the camber line, and the wedge angle keeps
     its meaning.
     """
-    blade = _thick_blade()
-    blended = _plane(blade)
-    plain = _plane_perpendicular(blade, monkeypatch)
+    blended = _plane(_thick_blade(blend=True))
+    plain = _plane(_thick_blade())
     for i_surface in (0, 1):
         np.testing.assert_allclose(
             blended[i_surface][:, (0, -1)], plain[i_surface][:, (0, -1)], atol=1e-12
         )
 
 
-def test_the_blend_keeps_the_nose_radius(monkeypatch):
+def test_the_blend_keeps_the_nose_radius():
     """The pressure side's curvature tends to the perpendicular offset's at the nose.
 
     Only in the limit. The perpendicular fraction falls away from the leading
@@ -1122,16 +1090,15 @@ def test_the_blend_keeps_the_nose_radius(monkeypatch):
     behind the nose, five per cent at five ten-thousandths. The radius at the
     leading edge itself, which is what `R_LE` states, is unchanged.
     """
-    blade = _thick_blade()
-    blended = _curvature(_plane(blade)[1])
-    plain = _curvature(_plane_perpendicular(blade, monkeypatch)[1])
+    blended = _curvature(_plane(_thick_blade(blend=True))[1])
+    plain = _curvature(_plane(_thick_blade())[1])
     nose = slice(2, 20)
     np.testing.assert_allclose(blended[nose], plain[nose], rtol=1e-2)
 
 
-def test_no_blend_is_the_perpendicular_offset(machine_perpendicular):
-    """With the blend off, the surfaces are exactly where the plain offset puts them."""
-    blade = machine_perpendicular.rows[0].blade
+def test_no_blend_is_the_perpendicular_offset(machine):
+    """By default, the surfaces are exactly where the plain offset puts them."""
+    blade = machine.rows[0].blade
     m = turbigen.blade.CHORD_FRACTION
 
     camber = blade.evaluate_camber(0.5, m=m)
@@ -1141,6 +1108,57 @@ def test_no_blend_is_the_perpendicular_offset(machine_perpendicular):
     for surface, t in zip(blade.evaluate_section(0.5), thickness.thick_both(m)):
         offset = turbigen.util.vecnorm(_xrrt(surface) - _xrrt(camber))
         np.testing.assert_allclose(offset, t * chord, atol=2e-3 * chord)
+
+
+@pytest.mark.parametrize("sgn, side", [(1.0, "suction"), (-1.0, "pressure")])
+def test_the_fold_is_found_on_either_surface(sgn, side):
+    """Whichever surface the camber line curves towards is the one that folds.
+
+    Checked on both, since a camber line that inflects is concave on each side
+    somewhere. A camber angle rising from -60 to 60 degrees curves toward the
+    normal `(-sin chi, cos chi)`, which `sgn` puts on the suction or the
+    pressure side; thick enough, that side folds and the other is left alone.
+    """
+    m = np.linspace(0.0, 1.0, 201)
+    chi = np.radians(-60.0 + 120.0 * m)
+    thick, thin = np.full_like(m, 0.7), np.full_like(m, 0.01)
+    t_s, t_p = (thick, thin) if side == "suction" else (thin, thick)
+    with pytest.raises(ValueError, match=f"{side} surface folds at spf=0.5"):
+        turbigen.blade._check_fold(0.5, m, chi, sgn, t_s, t_p)
+
+    # The same thickness on the convex side is no fold at all.
+    turbigen.blade._check_fold(0.5, m, chi, -sgn, t_s, t_p)
+
+
+def test_blend_circum_round_trips():
+    """The switch is written out, and read back, whichever way it is set."""
+    for value in (False, True):
+        data = {**THICKNESS, "blend_circum": value}
+        thickness = ThicknessDesign.from_dict(data)
+        assert thickness.blend_circum is value
+        assert thickness.to_dict() == {**data, "round_TE": False}
+    assert ThicknessDesign.from_dict(THICKNESS).blend_circum is False
+
+
+def test_sections_blending_differently_cannot_be_interpolated():
+    """A switch has no value between on and off."""
+    sections = [
+        {
+            "spf": spf,
+            "dchi_LE": -8.0,
+            "dchi_TE": 0.0,
+            "camber": CAMBER,
+            "thickness": thickness,
+        }
+        for spf, thickness in ((0.0, THICKNESS), (1.0, BLENDED))
+    ]
+    with pytest.raises(ValueError, match="blend_circum the same way"):
+        build(
+            blades=[
+                {"sections": sections, "count": {"type": "Co", "Co": 0.6}},
+                blade(dchi_LE=2.0),
+            ]
+        ).design().rows[0].blade.evaluate_section(0.5)
 
 
 #

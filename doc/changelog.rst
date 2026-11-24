@@ -4,6 +4,14 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* Breaking: the pressure-side circumferential thickness blend is opt-in,
+  ``blend_circum: true`` on a thickness distribution, and off by default, so
+  both surfaces are perpendicular offsets of the camber line and turn with
+  it when a section is restaggered. Pressure surfaces of existing blades
+  thicken over mid-chord. A perpendicular offset that folds, where the
+  thickness times the camber curvature reaches one, is refused with a
+  ``ValueError``; thick, highly turned sections that relied on the blend
+  set ``blend_circum: true``
 * Add an ``intrinsic`` camber line: the camber angle linear in arc length
   between the end angles plus a Bernstein perturbation in degrees, so the
   same coefficients give the same curve, rotated, when both end angles move
