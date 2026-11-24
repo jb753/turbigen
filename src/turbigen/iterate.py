@@ -1518,8 +1518,13 @@ class ClarkProfile(RowIterator):
         if self.level:
             _circulation_count(config, self.i_row)
 
+        # The control points are fractions of the camber line's arc length,
+        # and the surfaces are measured against meridional distance
+        m_ctl = result.machine.rows[self.i_row].blade.evaluate_m_of_s(
+            self.spf, self._section(config).thickness.s_ctl
+        )
         measured = turbigen.loading.measure_clark_profile(
-            result, self.i_row, self.spf, self._section(config).thickness.m_ctl
+            result, self.i_row, self.spf, m_ctl
         )
         if measured is None:
             raise MeasurementError(
@@ -1952,14 +1957,14 @@ class ClarkProfile(RowIterator):
         caused it, so it is caught while the step that caused it is still in
         hand.
         """
-        m = np.linspace(0.0, 1.0, 201)[1:-1]
+        s = np.linspace(0.0, 1.0, 201)[1:-1]
         for i_section, section in sections.items():
-            for i_surf, t in enumerate(section.thickness.thick_both(m)):
+            for i_surf, t in enumerate(section.thickness.thick_both(s)):
                 if np.any(t <= 0.0):
                     surface = ("suction", "pressure")[i_surf]
                     return (
                         f"section {i_section}'s {surface} surface with no "
-                        f"thickness at m={m[int(np.argmin(t))]:.2f}"
+                        f"thickness at s={s[int(np.argmin(t))]:.2f}"
                     )
         return None
 

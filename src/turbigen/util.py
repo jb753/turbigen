@@ -145,7 +145,9 @@ def resample(x, f, mult=None):
     if np.isclose(f, 1.0):
         return x
 
-    npts_new = np.round((len(x) - 1) * f).astype(int) + 1
+    # At least the two ends, however coarse: a single interval scaled below a
+    # half would otherwise round to no interval at all
+    npts_new = max(np.round((len(x) - 1) * f).astype(int) + 1, 2)
     if mult:
         npts_new = int(mult * np.ceil((npts_new - 1) / mult)) + 1
 

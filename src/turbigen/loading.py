@@ -347,8 +347,10 @@ def measure_clark_profile(result, i_row, spf, m):
     spf : float
         Span fraction to measure at.
     m : array_like
-        Normalised chordwise positions to sample at, as
-        :attr:`~turbigen.thickness.ClarkThickness.m_ctl` gives them.
+        Normalised meridional positions to sample at: the control points
+        :attr:`~turbigen.thickness.ClarkThickness.s_ctl`, which are fractions
+        of camber line arc length, converted with
+        :meth:`~turbigen.blade.Blade.evaluate_m_of_s`.
 
     Returns
     -------

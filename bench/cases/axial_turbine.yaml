@@ -50,7 +50,7 @@ blades:
           type: taylor
           R_LE: 0.04
           t_max: 0.12
-          m_tmax: 0.35
+          s_tmax: 0.35
           kappa_max: 0.0
           t_TE: 0.02
           tanwedge: 0.18

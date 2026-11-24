@@ -928,9 +928,9 @@ class ThicknessPlot(Post):
     """Span fractions to draw. Empty for the designed sections."""
 
     reference_csv: str = ""
-    """CSV of meridional fraction and total thickness over meridional chord,
-    to overlay for comparison, relative to the working directory. Empty for
-    none."""
+    """CSV of camber line arc length fraction and total thickness over the
+    reference length, to overlay for comparison, relative to the working
+    directory. Empty for none."""
 
     def report(self, config, result):
         rows = result.machine.rows if result.machine else ()
@@ -940,23 +940,23 @@ class ThicknessPlot(Post):
 
         import matplotlib.pyplot as plt
 
-        m = np.linspace(0.0, 1.0, N_CHORD_PLOT)
+        s = np.linspace(0.0, 1.0, N_CHORD_PLOT)
 
         figures = []
         for i_row, row in enumerate(rows):
             fig, ax = plt.subplots(layout="constrained")
             ax.set_title(f"Row {i_row} Thickness")
-            ax.set_ylabel(r"Thickness, $t/c_m$")
-            ax.set_xlabel(r"Meridional Distance, $m/c_m$")
+            ax.set_ylabel(r"Thickness, $t/\ell_\mathrm{ref}$")
+            ax.set_xlabel(r"Camber Line Arc Length, $s$")
             ax.set_xlim((0.0, 1.0))
 
             for i_spf, spf in enumerate(_span_fractions(self.spf, row.blade)):
                 _, thickness = row.blade._get_cam_thick(spf)
-                t_s, t_p = thickness.thick_both(m)
-                ax.plot(m, t_s + t_p, color=f"C{i_spf}", label=f"spf={spf:.2f}")
+                t_s, t_p = thickness.thick_both(s)
+                ax.plot(s, t_s + t_p, color=f"C{i_spf}", label=f"spf={spf:.2f}")
                 if not np.allclose(t_s, t_p):
-                    ax.plot(m, 2.0 * t_s, color=f"C{i_spf}", ls="--")
-                    ax.plot(m, 2.0 * t_p, color=f"C{i_spf}", ls=":")
+                    ax.plot(s, 2.0 * t_s, color=f"C{i_spf}", ls="--")
+                    ax.plot(s, 2.0 * t_p, color=f"C{i_spf}", ls=":")
 
             _plot_reference(ax, self.reference_csv)
             ax.set_ylim(bottom=0.0)
@@ -1202,7 +1202,10 @@ def _draw_clark_profile(ax, config, result, i_row, spf, mas, color):
 
     # Measured the same way the iterator measures, rather than read off the
     # curves above.
-    measured = measure_clark_profile(result, i_row, spf, thickness.m_ctl)
+    # The control points are fractions of the camber line's arc length, and
+    # the surfaces are measured against meridional distance
+    m_ctl = result.machine.rows[i_row].blade.evaluate_m_of_s(spf, thickness.s_ctl)
+    measured = measure_clark_profile(result, i_row, spf, m_ctl)
     if measured is None:
         return
     z_knob, fac_knob = measured.z, measured.fac

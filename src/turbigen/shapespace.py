@@ -11,8 +11,10 @@ have in common, as free functions over plain arrays. Nothing here is a
 :class:`~turbigen.thickness.ThicknessDesign`, and this is what those are
 written in terms of.
 
-A curve is written against a normalised meridional coordinate ``m``, zero at
-the leading edge and one at the trailing edge. *Shape space* is the curve
+A curve is written against a normalised chordwise coordinate ``m``, zero at
+the leading edge and one at the trailing edge: meridional distance for a
+camber line, arc length along the camber line for a thickness distribution,
+or whatever else the caller lays the shape out on. *Shape space* is the curve
 ``tau`` left after dividing a half-thickness by the class function
 ``sqrt(m) * (1 - m)``, which is what carries the square-root nose and the
 closing trailing edge; :func:`thickness_from_tau` and
@@ -45,9 +47,9 @@ import numpy as np
 
 
 def validate_domain(m):
-    """Check that a normalised meridional coordinate lies in [0, 1]."""
+    """Check that a normalised chordwise coordinate lies in [0, 1]."""
     if np.any(np.asarray(m) < 0.0) or np.any(np.asarray(m) > 1.0):
-        raise ValueError("Meridional distance m must be in the range [0, 1].")
+        raise ValueError("Normalised chordwise position must be in the range [0, 1].")
 
 
 def evaluate_bernstein(coeff, m):
@@ -60,7 +62,7 @@ def evaluate_bernstein(coeff, m):
         takes `n + 1` of them. The first and last are the values at `m = 0`
         and `m = 1`.
     m : array_like
-        Normalised meridional positions to evaluate at.
+        Normalised chordwise positions to evaluate at.
 
     Returns
     -------
@@ -190,7 +192,7 @@ def control_m(order):
     Returns
     -------
     ndarray, shape (order + 1,)
-        Normalised meridional position of each control point's peak influence.
+        Normalised chordwise position of each control point's peak influence.
 
     """
     if order < 1:
@@ -209,7 +211,7 @@ def thickness_from_tau(m, tau, t_TE):
     Parameters
     ----------
     m : array_like
-        Normalised meridional positions.
+        Normalised chordwise positions.
     tau : array_like
         Shape space curve at those positions.
     t_TE : float
@@ -232,7 +234,7 @@ def ramp_TE(m, t_TE):
     Parameters
     ----------
     m : array_like
-        Normalised meridional positions.
+        Normalised chordwise positions.
     t_TE : float
         Trailing edge thickness, the total due to both sides [--].
 
@@ -252,7 +254,7 @@ def tau_from_thickness(m, t, t_TE):
     Parameters
     ----------
     m : array_like
-        Normalised meridional positions, strictly between 0 and 1.
+        Normalised chordwise positions, strictly between 0 and 1.
     t : array_like
         Half-thickness at those positions.
     t_TE : float

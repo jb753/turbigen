@@ -119,6 +119,19 @@ angles; and :meth:`~Blade.evaluate_chord` and
 :meth:`~Blade.evaluate_surface_length` the meridional chord and the surface
 lengths the count rules read.
 
+**Thickness is laid out along the camber line.** A distribution is evaluated
+against the camber line's own normalised arc length, not meridional distance,
+and its lengths are re-expressed from the blade's reference length as fractions
+of the camber line's length, the section included as it is fitted onto its row.
+So the leading edge radius is the true radius of the nose and the wedge the true
+angle between the surfaces, in metres, at any stagger; restaggering a section
+changes it only through its camber line's length, its nose radius, maximum
+thickness and trailing edge thickness staying the metres they were written as
+while the camber line between them lengthens. :meth:`~Blade.evaluate_s` and
+:meth:`~Blade.evaluate_m_of_s` convert between that arc length and meridional
+distance, and :meth:`~Blade.evaluate_camber_length` gives the camber line's
+length, which turns a distribution's lengths into metres.
+
 **Each surface is the camber line offset perpendicular to itself**, by default,
 so the whole aerofoil turns with its camber line when a section is
 restaggered. A perpendicular offset hands back the camber's own curvature
@@ -142,11 +155,11 @@ the thickness distribution, which still arrives at the thickness and wedge it
 declares: :attr:`~turbigen.thickness.ThicknessDesign.round_TE` asks for it.
 Over the last per cent or so of chord each surface is scaled down onto the arc
 of a circle centred on the camber line, tangent to the surface and closing
-where the camber line ends --- a circle in the camber line's own frame, which
-needs the trailing edge metal angle, so the blade is where it can be drawn.
-The two arcs meet square to the camber line, and the section is rescaled onto
-the row with them as for a blunt one, so the aerofoil, cap included, spans the
-meridional chord.
+where the camber line ends --- a circle in the camber line's own frame, drawn
+against its arc length, so the blade is where it can be drawn. The two arcs
+meet square to the camber line, and the section is rescaled onto the row with
+them as for a blunt one, so the aerofoil, cap included, spans the meridional
+chord.
 
 **Every pair of surfaces is ordered suction first**, and this is the only place
 that is said: :meth:`~Blade.evaluate_section`,
@@ -248,11 +261,26 @@ def normal_fraction(m):
 
 
 N_CAP = 201
-"""Samples over the rear half of chord on which the round trailing edge's
-tangent point is first bracketed."""
+"""Samples over the rear half of the camber line on which the round trailing
+edge's tangent point is first bracketed."""
 
 N_CAP_FINE = 401
 """Samples across that bracket on which the tangent point is then found."""
+
+N_FIT = 20
+"""Most secant steps :func:`_fit_onto_row` takes before giving up."""
+
+FIT_STRIDE = 8
+"""Every how many of :data:`CHORD_FRACTION` :func:`_fit_onto_row` lays the
+section out on; it must divide ``N_CHORD - 1`` so the trailing edge is one."""
+
+FIT_TOL = 1e-10
+"""Change in the aerofoil's extent over its camber line's at which
+:func:`_fit_onto_row` stops."""
+
+FIT_WINDOW = 32
+"""Points either side of each end of the aerofoil that :func:`_fit_onto_row`
+lays out after its first step."""
 
 N_SPF_KEPT = 1024
 """Span fractions a blade keeps its sections' parameters at, before it forgets
@@ -289,37 +317,46 @@ N_SWEPT_M_TABLE = 3001
 segment either side."""
 
 
-def _TE_caps(thickness, tanchi_TE):
+def _TE_caps(thickness, near=None):
     """Return the circle that rounds off each surface's trailing edge.
 
-    The surfaces near the trailing edge are offset perpendicular to a camber
-    line that is near enough straight, so in that line's own frame a circle
-    is `(s - s_c)^2 + t^2 = r^2`, with `s` arc length along the camber line,
-    `k = 1 / cos(chi_TE)` times `m`. For each surface the circle is centred on
-    the camber line, tangent to the blunt surface, and closes where the camber
-    line ends, `s_c + r = k`. A tangent point `m_t` on a surface `t(m)` puts the
-    centre where the normal there meets the camber line,
+    In the camber line's own frame, with `thickness` in fractions of the
+    camber line's length and evaluated against arc length `s` along it, so
+    the camber line is unit speed and a circle is `(s - s_c)^2 + t^2 = r^2`
+    near a trailing edge straight enough to offset perpendicular from. For
+    each surface the circle is centred on the camber line, tangent to the
+    blunt surface, and closes where the camber line ends, `s_c + r = 1`. A
+    tangent point `s_t` on a surface `t(s)` puts the centre where the normal
+    there meets the camber line,
 
-        m_c = m_t + t t' / k^2,    r = t sqrt(1 + (t' / k)^2),
+        s_c = s_t + t t',    r = t sqrt(1 + t'^2),
 
-    so the closing condition is one equation in `m_t`, solved by bracketing
-    on the rear half of chord, where the surface is still thinning.
+    so the closing condition is one equation in `s_t`, solved by bracketing
+    on the rear half of the camber line, where the surface is still thinning.
+
+    `near`, the tangent points of a thickness scaled a little differently,
+    saves most of the coarse search: the coarse cell each lies in is taken as
+    the bracket, and the coarse points behind it checked for a later crossing
+    in the same evaluation, so the answer is the one the full search gives,
+    falling back to that search if the tangent point has moved cells.
 
     Returns
     -------
     list of tuple
-        `(m_t, m_c, r)` for each surface, suction first: where the arc starts,
-        where its centre is, and its radius in units of meridional chord.
+        `(s_t, s_c, r)` for each surface, suction first: where the arc starts,
+        where its centre is, and its radius, all in fractions of camber line
+        length.
 
     """
-    k = np.sqrt(1.0 + tanchi_TE**2)
 
-    def last_crossing(m, t):
-        """Where on `m` the closing condition is last met, and the surface's
-        thickness and slope there, by linear interpolation; or None."""
-        dt = np.gradient(t, m)
-        r = t * np.sqrt(1.0 + (dt / k) ** 2)
-        miss = m + t * dt / k**2 + r / k - 1.0
+    def last_crossing(s, t):
+        """Where on `s` the closing condition is last met, and the surface's
+        thickness and slope there, by linear interpolation; or None. Every
+        `s` it is handed is evenly spaced, which `np.gradient` is quicker
+        told as a spacing than as coordinates."""
+        dt = np.gradient(t, s[1] - s[0])
+        r = t * np.sqrt(1.0 + dt**2)
+        miss = s + t * dt + r - 1.0
         # Positive at the trailing edge, where the blunt surface has not yet
         # closed; the last sign change ahead of it is the tangent point.
         below = np.flatnonzero(miss[:-1] < 0.0)
@@ -328,46 +365,282 @@ def _TE_caps(thickness, tanchi_TE):
         i = below[-1]
         w = miss[i] / (miss[i] - miss[i + 1])
         return i, (
-            m[i] + w * (m[i + 1] - m[i]),
+            s[i] + w * (s[i + 1] - s[i]),
             *(a[i] + w * (a[i + 1] - a[i]) for a in (t, dt)),
         )
 
+    def refine(brackets):
+        """The tangent point of each surface, found across its bracket on a
+        fine grid, both in one evaluation of the distribution; or None."""
+        fine = np.stack([np.linspace(*b, N_CAP_FINE) for b in brackets])
+        t_fine = thickness.thick_both(fine.ravel())
+        found = [
+            last_crossing(fine[side], t_fine[side].reshape(fine.shape)[side])
+            for side in (0, 1)
+        ]
+        return None if any(f is None for f in found) else [f[1] for f in found]
+
+    def cap(s_t, t_t, dt_t):
+        return s_t, s_t + t_t * dt_t, t_t * np.sqrt(1.0 + dt_t**2)
+
+    s = np.linspace(0.5, 1.0, N_CAP)
+    h = s[1] - s[0]
+    if near is not None:
+        i = np.clip(np.searchsorted(s, near, side="right") - 1, 0, N_CAP - 2)
+        fine = np.stack(
+            [
+                np.linspace(max(s[j] - h, 0.5), min(s[j + 1] + h, 1.0), N_CAP_FINE)
+                for j in i
+            ]
+        )
+        # The coarse points from each bracket's start on, as the full search
+        # sees them, so its last crossing can be checked to be in this cell
+        tails = [s[j:] for j in i]
+        t = thickness.thick_both(np.concatenate([fine.ravel(), *tails]))
+        found = []
+        for side, j in enumerate(i):
+            t_side = t[side]
+            t_fine = t_side[: fine.size].reshape(fine.shape)[side]
+            start = fine.size + sum(len(tail) for tail in tails[:side])
+            t_tail = t_side[start : start + len(tails[side])]
+            coarse = last_crossing(tails[side], t_tail)
+            if coarse is None or coarse[0] != 0:
+                break
+            refined = last_crossing(fine[side], t_fine)
+            found.append(coarse[1] if refined is None else refined[1])
+        else:
+            return [cap(*f) for f in found]
+
     # Bracketed on a coarse grid, then found on a fine one across the bracket,
     # a cell either side, which costs a fraction of one fine grid throughout.
-    m = np.linspace(0.5, 1.0, N_CAP)
-    h = m[1] - m[0]
-    caps = []
-    for side, t in enumerate(thickness.thick_both(m)):
-        found = last_crossing(m, t)
-        if found is None:
-            raise ValueError(
-                "No circle tangent to the surface closes the trailing edge "
-                "within the rear half of chord; the trailing edge is too thick "
-                "to round off."
-            )
-        i = found[0]
-        fine = np.linspace(max(m[i] - h, 0.5), min(m[i + 1] + h, 1.0), N_CAP_FINE)
-        refined = last_crossing(fine, thickness.thick_both(fine)[side])
-        m_t, t_t, dt_t = (found if refined is None else refined)[1]
-        caps.append(
-            (m_t, m_t + t_t * dt_t / k**2, t_t * np.sqrt(1.0 + (dt_t / k) ** 2))
+    coarse = [last_crossing(s, t) for t in thickness.thick_both(s)]
+    if any(f is None for f in coarse):
+        raise ValueError(
+            "No circle tangent to the surface closes the trailing edge "
+            "within the rear half of the camber line; the trailing edge is "
+            "too thick to round off."
         )
-    return caps
+    found = refine(
+        [(max(s[f[0]] - h, 0.5), min(s[f[0] + 1] + h, 1.0)) for f in coarse]
+    ) or [f[1] for f in coarse]
+    return [cap(*f) for f in found]
 
 
-def _round_factor(m, t, cap, tanchi_TE):
-    """Return the factor that takes a blunt surface `t(m)` onto its round cap.
+def _round_factor(s, t, cap):
+    """Return the factor that takes a blunt surface `t(s)` onto its round cap.
 
     One ahead of the tangent point, and the ratio of the circle to the blunt
-    surface behind it, falling to zero where the camber line ends.
+    surface behind it, falling to zero where the camber line ends. All in
+    fractions of camber line length, as :func:`_TE_caps` works in.
     """
-    m_t, m_c, r = cap
-    k2 = 1.0 + tanchi_TE**2
-    on = m > m_t
-    factor = np.ones_like(m)
-    circle = np.sqrt(np.clip(r**2 - k2 * (m[on] - m_c) ** 2, 0.0, None))
+    s_t, s_c, r = cap
+    on = s > s_t
+    factor = np.ones_like(s)
+    circle = np.sqrt(np.clip(r**2 - (s[on] - s_c) ** 2, 0.0, None))
     factor[on] = circle / t[on]
     return factor
+
+
+def _cumulative_quadratic(y, x):
+    """Return the cumulative integral of `y` over `x`, zero at the start.
+
+    Each interval integrates the quadratic through its two ends and the next
+    point along, the last one the point before, which is Simpson's rule
+    generalised to unequal intervals and costs a few array operations, where
+    :func:`scipy.integrate.cumulative_simpson` takes ten times as long on the
+    ten thousand points of a section.
+    """
+    h = np.diff(x)
+    a, b = h[:-1], h[1:]
+    c = a + b
+    inc = np.empty_like(h)
+    # The first interval of each pair of neighbours, `a` long and `b` before
+    # the third point
+    inc[:-1] = (
+        a * (3.0 - a / c) / 6.0 * y[:-2]
+        + a * (3.0 * c - 2.0 * a) / (6.0 * b) * y[1:-1]
+        - a**3 / (6.0 * b * c) * y[2:]
+    )
+    # The last interval, as the second of the final pair
+    a, b = h[-2], h[-1]
+    c = a + b
+    inc[-1] = (
+        -(b**3) / (6.0 * a * c) * y[-3]
+        + b * (3.0 * c - 2.0 * b) / (6.0 * a) * y[-2]
+        + b * (3.0 - b / c) / 6.0 * y[-1]
+    )
+    return np.concatenate(([0.0], np.cumsum(inc)))
+
+
+def _arc_fraction(m, dydm):
+    """Return normalised arc length along a camber line, and its length.
+
+    By :func:`_cumulative_quadratic` over `m`, normalised meridional distance,
+    in the frame the slope `dydm` is written in, so the length `lam` is the
+    camber line's over the section's meridional length. Higher order than the
+    trapezoid because a thickness distribution is laid out against this, and
+    the trapezoid's error in it, a part in ten billion, is enough to stop a
+    restaggered section being the same one rotated to that precision. The
+    fraction is zero and one at the ends exactly.
+    """
+    arc = _cumulative_quadratic(np.hypot(1.0, dydm), m)
+    return arc / arc[-1], arc[-1]
+
+
+def _offsets(m, chi, s, lam, thickness, caps, sgn, spf, check=True):
+    """Return each surface's offset from the camber line, `Dm` then `Dy`.
+
+    In the normalised meridional frame, as fractions of the section's
+    meridional length, at normalised meridional distances `m` along a camber
+    line at angle `chi` [rad], whose normalised arc length there is `s` and
+    whose length is `lam` meridional lengths. `thickness` is in fractions of
+    the camber line's length, and `caps` its round trailing edges, None if
+    blunt. `sgn` is one if the suction surface is on the higher-angle side,
+    minus one if not, and `spf` names the section in an error. `check` false
+    skips looking for a fold, for a caller that will lay the section out again.
+
+    Returns
+    -------
+    Dm_s, Dm_p, Dy_s, Dy_p : ndarray
+        Meridional then tangential offset of each surface, suction first.
+
+    """
+    # Each surface carries its own thickness, the same number twice unless
+    # the distribution says otherwise, so the two are offset independently
+    # rather than one being the other reflected in the camber line. Laid out
+    # along the camber line, at its arc length `s`, in fractions of its
+    # length; turned into fractions of the section's meridional length, which
+    # the offsets are made in, once the caps are on.
+    t_s, t_p = thickness.thick_both(s)
+
+    # The camber normal (-sin chi, cos chi) points to the higher-angle side,
+    # and `sgn` turns it to point at the suction surface, which is the whole
+    # suction-first convention. With `blend_circum` the pressure surface
+    # shares its thickness between that normal and the circumferential
+    # direction, `(0, 1)` turned the same way: the trailing edge ramp and a
+    # `normal_fraction` of the rest go on perpendicular, and what is left
+    # circumferentially. See `normal_fraction` for why.
+    ramp = thickness.ramp_TE(s)
+
+    # A round trailing edge scales each blunt surface down onto its circle
+    # over the last part of chord, the pressure side's ramp with it, so the
+    # share of it that goes on circumferentially closes too.
+    if thickness.round_TE:
+        f_s = _round_factor(s, t_s, caps[0])
+        f_p = _round_factor(s, t_p, caps[1])
+        t_s, t_p, ramp = t_s * f_s, t_p * f_p, ramp * f_p
+    t_s, t_p, ramp = lam * t_s, lam * t_p, lam * ramp
+
+    if thickness.blend_circum:
+        f_n = normal_fraction(s)
+        t_normal = (t_p - ramp) * f_n + ramp
+        t_circ = (t_p - ramp) * (1.0 - f_n)
+    else:
+        t_normal, t_circ = t_p, 0.0
+        if check:
+            _check_fold(spf, m, chi, sgn, t_s, t_p)
+
+    return (
+        -sgn * t_s * np.sin(chi),
+        sgn * t_normal * np.sin(chi),
+        sgn * t_s * np.cos(chi),
+        -sgn * (t_normal * np.cos(chi) + t_circ),
+    )
+
+
+def _fit_onto_row(
+    thickness, factor, m, chi, s, lam, sgn, spf, p_guess=1.0, near_guess=None
+):
+    """Return the thickness scaled so the aerofoil spans its row exactly.
+
+    A section is laid out with its camber line spanning `m` from zero to one,
+    and then shrunk, whole, so that the aerofoil rather than the camber line
+    spans the section's meridional length; the surfaces overhang the camber
+    line by an `extent` over one, so the camber line is that many times
+    shorter than the section. For the thickness's lengths to be the metres
+    they were written as, it is scaled by `factor`, the reference length over
+    the camber line's length were it the section's, times that extent. The
+    extent depends on the thickness, the overhang being made of it, so the two
+    are solved together, by secant iteration on `extent(p) = p` from
+    `p_guess`, which a caller fitting neighbouring sections one after another
+    sets to the last one's extent, and `near_guess` to its round trailing
+    edge's tangent points. The overhang is a few hundredths of the
+    camber line, so each step gains at least a factor of that. On every
+    :data:`FIT_STRIDE` th point, which the ends of the aerofoil are resolved
+    well enough on to place the extent within a part in ten million of the
+    full section's.
+
+    Parameters
+    ----------
+    thickness : ThicknessDesign
+        As written, in fractions of the reference length.
+    factor : float
+        Reference length over the camber line's length were it to span the
+        section, `lam` meridional lengths.
+    m, chi, s, lam, sgn, spf
+        As for :func:`_offsets`.
+
+    Returns
+    -------
+    thickness : ThicknessDesign
+        Scaled to fractions of the camber line's length.
+    caps : list of tuple or None
+        Its round trailing edge caps, from :func:`_TE_caps`, None if blunt.
+    extent : float
+        The aerofoil's meridional extent over its camber line's.
+
+    """
+
+    m, chi, s = m[::FIT_STRIDE], chi[::FIT_STRIDE], s[::FIT_STRIDE]
+
+    def layout(p, idx, near):
+        """The surfaces' meridional positions at `idx`, thickness scaled by
+        `p` more, and the thickness and caps that were."""
+        th = thickness.scaled(factor * p)
+        caps = _TE_caps(th, near) if th.round_TE else None
+        Dm = _offsets(m[idx], chi[idx], s[idx], lam, th, caps, sgn, spf, check=False)
+        return np.stack(Dm[:2]) + m[idx], th, caps
+
+    # The extent is set at the two ends of the aerofoil, which hardly move as
+    # the thickness is scaled by a few per cent, so after the first step only
+    # the points round them are laid out, and a round trailing edge's tangent
+    # points are refined from where they were
+    ms, th, caps = layout(p_guess, slice(None), near_guess)
+    i_lo, i_hi = (np.unravel_index(f(ms), ms.shape)[1] for f in (np.argmin, np.argmax))
+    window = np.unique(
+        np.clip(
+            np.concatenate(
+                [i + np.arange(-FIT_WINDOW, FIT_WINDOW + 1) for i in (i_lo, i_hi)]
+            ),
+            0,
+            len(m) - 1,
+        )
+    )
+    near = None if caps is None else [c[0] for c in caps]
+
+    def extent(p):
+        ms, th, _ = layout(p, window, near)
+        return np.ptp(ms), th
+
+    p0, e0 = p_guess, np.ptp(ms)
+    p1, (e1, th) = e0, extent(e0)
+    for _ in range(N_FIT):
+        g0, g1 = e0 - p0, e1 - p1
+        if abs(p1 - p0) < FIT_TOL or g1 == g0:
+            break
+        p2 = p1 - g1 * (p1 - p0) / (g1 - g0)
+        p0, e0 = p1, e1
+        p1, (e1, th) = p2, extent(p2)
+    else:
+        raise ValueError(
+            f"The section at spf={float(spf):.4g} could not be fitted onto its "
+            f"row: its overhang did not settle in {N_FIT} steps."
+        )
+
+    # The caps of the section as fitted, which come out as the full search's
+    # whatever they are refined from, so they depend on the section alone
+    caps = _TE_caps(th, near) if th.round_TE else None
+    return th, caps, e1
 
 
 def _check_fold(spf, m, chi, sgn, t_s, t_p):
@@ -987,10 +1260,46 @@ class Blade:
         at, so a caller can split the surfaces there. None if the trailing
         edge is blunt.
         """
-        caps = self._at_spf(spf)[2]
+        _, _, caps, _, (s_of_m, _, _) = self._at_spf(spf)
         if caps is None:
             return None
-        return tuple(cap[0] for cap in caps)
+        # The caps are found in arc length along the camber line
+        return tuple(float(np.interp(cap[0], s_of_m, CHORD_FRACTION)) for cap in caps)
+
+    def evaluate_camber_length(self, spf):
+        """Return the length of the camber line at `spf` [m].
+
+        What the thickness distribution's lengths are fractions of once the
+        blade has re-expressed them from its reference length, so the length to
+        multiply by to turn one of them into metres: the true nose radius is
+        `R_LE` times this, for example, where the section's meridional length
+        would give the wrong answer on a staggered section.
+        """
+        _, _, _, (_, _, _, length), (_, ratio, _) = self._at_spf(spf)
+        return ratio * length
+
+    def evaluate_s(self, spf, m):
+        """Return normalised arc length along the camber line at `m`, at `spf`.
+
+        The coordinate a thickness distribution is laid out against, zero at
+        the leading edge and one at the trailing edge of the camber line, from
+        normalised meridional distance `m` along it. Interpolated between
+        :data:`CHORD_FRACTION`. :meth:`evaluate_m_of_s` is the inverse.
+        """
+        s_of_m = self._at_spf(spf)[4][0]
+        return np.interp(m, CHORD_FRACTION, s_of_m)
+
+    def evaluate_m_of_s(self, spf, s):
+        """Return normalised meridional distance at arc length fraction `s`.
+
+        The inverse of :meth:`evaluate_s`: where along the camber line, in
+        the chordwise coordinate :meth:`evaluate_section` is evaluated against,
+        a position in a thickness distribution lies. What turns
+        :attr:`~turbigen.thickness.ClarkThickness.s_ctl` into somewhere to
+        measure the flow.
+        """
+        s_of_m = self._at_spf(spf)[4][0]
+        return np.interp(s, s_of_m, CHORD_FRACTION)
 
     def _get_cam_thick(self, spf):
         """Return the camber line and thickness at span fraction `spf`.
@@ -1148,23 +1457,34 @@ class Blade:
         return scipy.interpolate.RegularGridInterpolator((spf, m), theta)
 
     @functools.cached_property
+    def _fit_guess(self):
+        """The last section's fitted extent and round trailing edge tangent
+        points, to start the next one's from; see :func:`_fit_onto_row`."""
+        return {}
+
+    @functools.cached_property
     def _by_spf(self):
         """What :meth:`_at_spf` has worked out, by span fraction."""
         return {}
 
     def _at_spf(self, spf):
         """Return the camber line, thickness and round trailing edge caps,
-        None if blunt, at span fraction `spf`, and the line the section is
-        laid out on.
+        None if blunt, at span fraction `spf`, the line the section is laid
+        out on, and the camber line's arc length.
 
         The section runs along its own constant-span line, and is laid out in
         arc length along it: the line is arc length and row meridional
         coordinate at points along it, from
         :meth:`~turbigen.annulus.RowAnnulus.section_line`, the arc length of
         the section's leading edge, and its length.
-        The thickness is re-expressed as fractions of that length, from the
-        blade's reference length, so that it is the length it was written as
-        and its shape is as written whatever the length of the section.
+        The camber line's arc length is the normalised arc length `s_of_m` at
+        each of :data:`CHORD_FRACTION`, and its length over the section's,
+        which is shorter than the camber line's own by the overhang of the
+        aerofoil at its ends. The thickness is re-expressed as fractions of the
+        camber line's length, from the blade's reference length, so its lengths
+        are the lengths they were written as however the section is staggered,
+        and its positions fractions of the camber line; see
+        :func:`_fit_onto_row`.
 
         Kept once worked out, as a mesher asks for the same span again and
         again, for the surfaces, their trailing edge, and the camber line;
@@ -1182,12 +1502,34 @@ class Blade:
             dm_LE, dm_TE, _ = self._placement(spf)
             m_line, s_line, _, s_sec = self.row_annulus.section_line(spf, dm_LE, dm_TE)
             s_LE, length = s_sec[0], s_sec[-1] - s_sec[0]
-            thickness = thickness.scaled(self.thickness_ref / length)
-            caps = None
-            if thickness.round_TE:
-                caps = _TE_caps(thickness, camber.tanchi_TE)
+            # Arc length along the camber line, over the same dense points
+            # the section is laid out on
+            dydm = camber.dydm(CHORD_FRACTION)
+            s_of_m, lam = _arc_fraction(CHORD_FRACTION, dydm)
+            s_of_m.setflags(write=False)
+            sgn = 1.0 if self.suction_is_upper else -1.0
+            thickness, caps, extent = _fit_onto_row(
+                thickness,
+                self.thickness_ref / (lam * length),
+                CHORD_FRACTION,
+                np.arctan(dydm),
+                s_of_m,
+                lam,
+                sgn,
+                spf,
+                self._fit_guess.get("extent", 1.0),
+                self._fit_guess.get("near"),
+            )
+            self._fit_guess["extent"] = extent
+            self._fit_guess["near"] = None if caps is None else [c[0] for c in caps]
             line = (s_line, m_line, s_LE, length)
-            self._by_spf[key] = (camber, thickness, caps, line)
+            self._by_spf[key] = (
+                camber,
+                thickness,
+                caps,
+                line,
+                (s_of_m, lam / extent, lam),
+            )
         return self._by_spf[key]
 
     def evaluate_chi(self, spf):
@@ -1302,59 +1644,30 @@ class Blade:
 
     def _lay_out(self, spf):
         """Work out what :meth:`_section_layout` returns at `spf`."""
-        camber, thickness, caps, (s_line, m_line, s_LE, length) = self._at_spf(spf)
+        camber, thickness, caps, line, (s, _, lam) = self._at_spf(spf)
+        s_line, m_line, s_LE, length = line
         m = CHORD_FRACTION
 
+        # Laid out with the camber line spanning `m` from zero to one, in
+        # fractions of its own meridional length, `lam` times which is its
+        # length; the thickness was fitted to this in `_at_spf`
         dydm = camber.dydm(m)
         chi = np.arctan(dydm)
-
-        # Each surface carries its own thickness, the same number twice unless
-        # the distribution says otherwise, so the two are offset independently
-        # rather than one being the other reflected in the camber line.
-        t_s, t_p = thickness.thick_both(m)
-
-        # The camber normal (-sin chi, cos chi) points to the higher-angle
-        # side, and `sgn` turns it to point at the suction surface, which is
-        # the whole suction-first convention. With `blend_circum` the pressure
-        # surface shares its thickness between that normal and the
-        # circumferential direction, `(0, 1)` turned the same way: the
-        # trailing edge ramp and a `normal_fraction` of the rest go on
-        # perpendicular, and what is left circumferentially. See
-        # `normal_fraction` for why.
-        ramp = thickness.ramp_TE(m)
-
-        # A round trailing edge scales each blunt surface down onto its circle
-        # over the last part of chord, the pressure side's ramp with it, so the
-        # share of it that goes on circumferentially closes too.
-        if thickness.round_TE:
-            f_s = _round_factor(m, t_s, caps[0], camber.tanchi_TE)
-            f_p = _round_factor(m, t_p, caps[1], camber.tanchi_TE)
-            t_s, t_p, ramp = t_s * f_s, t_p * f_p, ramp * f_p
-
         sgn = 1.0 if self.suction_is_upper else -1.0
-        if thickness.blend_circum:
-            f_n = normal_fraction(m)
-            t_normal = (t_p - ramp) * f_n + ramp
-            t_circ = (t_p - ramp) * (1.0 - f_n)
-        else:
-            t_normal, t_circ = t_p, 0.0
-            _check_fold(spf, m, chi, sgn, t_s, t_p)
-
-        Dm_s = -sgn * t_s * np.sin(chi)
-        Dm_p = sgn * t_normal * np.sin(chi)
-        Dy_s = sgn * t_s * np.cos(chi)
-        Dy_p = -sgn * (t_normal * np.cos(chi) + t_circ)
+        Dm_s, Dm_p, Dy_s, Dy_p = _offsets(m, chi, s, lam, thickness, caps, sgn, spf)
 
         ms = m + Dm_s
         mp = m + Dm_p
 
         # The surfaces overhang the camber line at the ends, so rescale onto
         # the row so that the aerofoil, not its camber line, spans leading to
-        # trailing edge.
+        # trailing edge. The whole section, so the tangential offsets too,
+        # which keeps them perpendicular to the camber line in metres.
         mcam_LE = np.min((ms.min(), mp.min()))
         mcam_TE = np.max((ms.max(), mp.max()))
         mcam_ptp = mcam_TE - mcam_LE
         mcam = (m - mcam_LE) / mcam_ptp
+        Dy_s, Dy_p = Dy_s / mcam_ptp, Dy_p / mcam_ptp
 
         # Those are fractions of the section's length along its line, so the
         # camber line and the surfaces are placed where that much of the

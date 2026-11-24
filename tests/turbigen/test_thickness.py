@@ -302,8 +302,11 @@ def test_a_clark_blade_is_shaped_and_counted():
         # the camber line the blade was built on. Measured as a distance from
         # it rather than as a signed angle, since which side of the camber the
         # suction surface falls on is the blade's business, not this test's.
+        # Laid out along a camber line longer than the reference, the nose,
+        # shared by both sides, is a larger share of the thickness than the
+        # lopsided coefficients, so the ratio is less than the coefficients'.
         xrt = row.blade.evaluate_camber(spf)
-        assert np.max(np.abs(suction[2] - xrt[2])) > 2.0 * np.max(
+        assert np.max(np.abs(suction[2] - xrt[2])) > 1.5 * np.max(
             np.abs(pressure[2] - xrt[2])
         )
 
@@ -328,13 +331,11 @@ def test_each_coefficient_acts_where_it_is_sampled(i_surface):
     """A coefficient moves its surface most near its own control point.
 
     What `turbigen.iterate.ClarkProfile` relies on: it reads the loading at
-    `m_ctl`, mapped onto each surface's fraction of length, as the error for
-    the coefficient that acts there. Checked on a finished blade, so the
-    annulus lift, the leading-to-trailing edge rescaling and the pressure-side
-    blend are all in it. The blend is what moves the pressure side's peaks:
-    a circumferential push moves a staggered surface partly along itself, so
-    each peak sits a little ahead of its sample, three and a half hundredths
-    of surface length here against under a thousandth with the blend off.
+    `s_ctl`, a fraction of camber line arc length, mapped to meridional
+    distance by the blade and then onto each surface's fraction of length, as
+    the error for the coefficient that acts there. Checked on a finished
+    blade, so the arc length layout, the annulus lift and the
+    leading-to-trailing edge rescaling are all in it.
     """
     order = design().order
     m = turbigen.blade.CHORD_FRACTION
@@ -358,7 +359,8 @@ def test_each_coefficient_acts_where_it_is_sampled(i_surface):
         _, moved = surface(coeff)
         push = np.abs(np.sum((moved - plain) * normal, axis=0))
         z_peak = z[np.argmax(push)]
-        z_ctl = np.interp(design().m_ctl[k], m, z)
+        m_ctl = blade.evaluate_m_of_s(0.5, design().s_ctl[k])
+        z_ctl = np.interp(m_ctl, m, z)
         assert abs(z_peak - z_ctl) < 0.05
 
 
@@ -390,8 +392,8 @@ def test_the_order_is_the_length_of_a_coefficient_row():
 def test_control_points_come_from_the_shared_basis():
     """One array for both surfaces, which carry the same number of coefficients."""
     thickness = design()
-    np.testing.assert_allclose(thickness.m_ctl, shapespace.control_m(thickness.order))
-    assert thickness.m_ctl.shape == (thickness.order + 1,)
+    np.testing.assert_allclose(thickness.s_ctl, shapespace.control_m(thickness.order))
+    assert thickness.s_ctl.shape == (thickness.order + 1,)
 
 
 def test_the_end_coefficients_are_the_nose_and_the_wedge():
@@ -515,7 +517,7 @@ def impeller(**kwargs):
 
 def test_impeller_is_flat_between_the_nose_and_the_taper():
     thickness = impeller()
-    m = np.linspace(thickness.m_nose, thickness.m_taper, 50)
+    m = np.linspace(thickness.s_nose, thickness.s_taper, 50)
     np.testing.assert_allclose(thickness.thick(m), 0.02, rtol=1e-14)
 
 
@@ -529,7 +531,7 @@ def test_impeller_nose_is_as_long_and_as_round_as_its_ellipse():
     """The nose ends at ellipse_ratio half-thicknesses, and its leading edge
     radius is the ellipse's, half-thickness squared over length."""
     thickness = impeller()
-    assert thickness.m_nose == pytest.approx(4.0 * 0.02)
+    assert thickness.s_nose == pytest.approx(4.0 * 0.02)
     m = np.array([1e-8, 1e-7])
     R = thickness.thick(m) ** 2 / (2.0 * m)
     np.testing.assert_allclose(R, 0.02**2 / 0.08, rtol=1e-5)
@@ -541,15 +543,15 @@ def test_impeller_nose_meets_the_flat_with_no_step_in_curvature():
     still curve at half-thickness over length squared."""
     thickness = impeller()
     dm = 1e-4
-    t = thickness.thick(thickness.m_nose + dm * np.array([-3.0, -2.0, -1.0]))
+    t = thickness.thick(thickness.s_nose + dm * np.array([-3.0, -2.0, -1.0]))
     curvature = abs(t[0] - 2.0 * t[1] + t[2]) / dm**2
-    assert curvature < 0.02 * 0.02 / thickness.m_nose**2
+    assert curvature < 0.02 * 0.02 / thickness.s_nose**2
 
 
 def test_impeller_thickens_then_thins_monotonically():
     thickness = impeller()
     t = thickness.thick(M)
-    front = M <= thickness.m_taper
+    front = M <= thickness.s_taper
     assert np.all(np.diff(t[front]) >= 0.0)
     assert np.all(np.diff(t[~front]) <= 0.0)
 
@@ -564,7 +566,7 @@ def test_impeller_scalar_in_scalar_out():
         {"t_max": 0.0},
         {"TE_ratio": 0.0},
         {"TE_ratio": 1.5},
-        {"m_taper": 1.0},
+        {"s_taper": 1.0},
         {"t_max": 0.4},  # a nose of 0.8 runs past the taper
     ],
 )

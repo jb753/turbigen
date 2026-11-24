@@ -73,7 +73,7 @@ blades:
           type: impeller
           t_max: 0.05
           ellipse_ratio: 4.0
-          m_taper: 0.6
+          s_taper: 0.6
           TE_ratio: 0.35
           round_TE: true
       - spf: 0.5

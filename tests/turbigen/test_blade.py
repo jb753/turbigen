@@ -13,6 +13,8 @@ import pickle
 
 import numpy as np
 import pytest
+import scipy.integrate
+import scipy.interpolate
 import turbigen_ref.annulus
 import turbigen_ref.blade
 import turbigen_ref.nblade
@@ -22,8 +24,10 @@ import turbigen.util
 from turbigen import (
     Blade,
     BladeDesign,
+    CircularArc,
     Config,
     DiffusionFactor,
+    IntrinsicCamber,
     Quadratic,
     ReferenceLength,
     Row,
@@ -65,7 +69,7 @@ THICKNESS = {
     "type": "taylor",
     "R_LE": 0.04,
     "t_max": 0.12,
-    "m_tmax": 0.35,
+    "s_tmax": 0.35,
     "kappa_max": 0.0,
     "t_TE": 0.02,
     "tanwedge": 0.25,
@@ -176,7 +180,8 @@ def old_blade(machine, i_row, dchi_LE=-8.0, dchi_TE=0.0):
         thick=np.tile(
             [
                 THICKNESS[key]
-                for key in ("R_LE", "t_max", "m_tmax", "kappa_max", "t_TE", "tanwedge")
+                # The old package's `m_tmax` is in the place of `s_tmax`
+                for key in ("R_LE", "t_max", "s_tmax", "kappa_max", "t_TE", "tanwedge")
             ],
             (len(SPF), 1),
         ),
@@ -475,17 +480,6 @@ def test_fixed_count_returns_what_it_was_given():
     assert machine.rows[0].n_blade == 37
 
 
-def test_circulation_count_matches_the_turbigen_implementation(machine):
-    for i_row in range(2):
-        dchi_LE = (-8.0, 2.0)[i_row]
-        expected = turbigen_ref.nblade.Co(Co=0.6).get_blade_number(
-            OldRow(machine.mean_line[:, i_row]),
-            old_blade(machine, i_row, dchi_LE=dchi_LE),
-        )
-
-        assert machine.rows[i_row].n_blade == int(np.round(expected).item())
-
-
 def test_diffusion_factor_count_matches_the_turbigen_implementation():
     count = {"type": "DFL", "DFL": 0.45}
     machine = build(
@@ -586,11 +580,12 @@ def test_a_blade_needs_a_section():
 
 @pytest.mark.parametrize("i_row, dchi_LE", [(0, -8.0), (1, 2.0)])
 def test_matches_the_turbigen_implementation(machine, i_row, dchi_LE):
-    """Metal angles and chord agree with the old package.
+    """Metal angles agree with the old package.
 
-    The surface coordinates and lengths no longer do, since sections are laid
-    out along their line in arc length; see
-    `test_sections_match_their_snapshot`.
+    The surface coordinates, lengths, chord and so blade count no longer do:
+    sections are laid out along their line in arc length, and thickness along
+    the camber line's, which moves the overhang of the nose and trailing edge
+    that the chord includes. See `test_sections_match_their_snapshot`.
 
     Compared at the section span fractions, which is everywhere the two are
     meant to agree. The old package resolves the metal angles onto the sections
@@ -598,18 +593,12 @@ def test_matches_the_turbigen_implementation(machine, i_row, dchi_LE):
     flow angle as well as the recamber; here the flow angle is evaluated where
     it is asked for, which is the whole point of `evaluate_chi`. The two are
     the same design and differ by a fifth of a degree at the endwalls.
-
-    Compared with the default plain perpendicular offset, which is what the
-    old package applies.
     """
     old = old_blade(machine, i_row, dchi_LE=dchi_LE)
     new = machine.rows[i_row].blade
 
     for spf in SPF:
         np.testing.assert_allclose(new.evaluate_chi(spf), old.get_chi(spf), atol=1e-7)
-        # The annulus adds a few parts in ten million, see
-        # test_annulus.ATOL_REF
-        np.testing.assert_allclose(new.evaluate_chord(spf), old.chord(spf), rtol=1e-6)
 
 
 @pytest.mark.parametrize("i_row", [0, 1])
@@ -680,6 +669,18 @@ def test_camber_line_lies_between_the_surfaces(machine):
         assert np.all(xrt[2, 1:-1] < xrtu[2, 1:-1])
 
 
+def _laid_out(blade, spf, m):
+    """Each surface's offset from the camber line at `m` as laid out [m].
+
+    The distribution the blade scaled to its camber line, evaluated at the
+    camber line's arc length fraction there, times its length.
+    """
+    thickness = blade._at_spf(spf)[1]
+    s = blade.evaluate_s(spf, m)
+    length = blade.evaluate_camber_length(spf)
+    return [length * t for t in thickness.thick_both(s)]
+
+
 def test_camber_line_is_offset_by_the_thickness(machine):
     """Each surface stands off it by the thickness the section declares.
 
@@ -698,12 +699,9 @@ def test_camber_line_is_offset_by_the_thickness(machine):
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         surfaces = blade.evaluate_section(spf)
-
-        _, thickness = blade._get_cam_thick(spf)
         chord = turbigen.util.arc_length(xrt[:2])
-        expected = thickness.thick(m) * chord
 
-        for surface in surfaces:
+        for surface, expected in zip(surfaces, _laid_out(blade, spf, m)):
             offset = turbigen.util.vecnorm(_xrrt(surface) - _xrrt(xrt))
             np.testing.assert_allclose(offset, expected, atol=2e-3 * chord)
 
@@ -899,7 +897,6 @@ def test_each_surface_is_offset_by_its_own_thickness(machine):
     which is why `evaluate_camber` had to exist first.
     """
     blade = _lopsided(machine)
-    thickness = LopsidedThickness()
     m = turbigen.blade.CHORD_FRACTION
 
     for spf in SPF:
@@ -907,9 +904,9 @@ def test_each_surface_is_offset_by_its_own_thickness(machine):
         surfaces = blade.evaluate_section(spf)
         chord = turbigen.util.arc_length(xrt[:2])
 
-        for surface, t in zip(surfaces, thickness.thick_both(m)):
+        for surface, expected in zip(surfaces, _laid_out(blade, spf, m)):
             offset = turbigen.util.vecnorm(_xrrt(surface) - _xrrt(xrt))
-            np.testing.assert_allclose(offset, t * chord, atol=2e-3 * chord)
+            np.testing.assert_allclose(offset, expected, atol=2e-3 * chord)
 
 
 def test_the_thicker_side_stands_further_off(machine):
@@ -978,7 +975,7 @@ def _thick_blade(t_max=0.30, blend=False):
     nowhere near; this is the turning and the thickness that get there. At the
     default the perpendicular offset spikes, and by 0.4 it folds.
     """
-    thickness = {**THICKNESS, "t_max": t_max, "m_tmax": 0.35, "blend_circum": blend}
+    thickness = {**THICKNESS, "t_max": t_max, "s_tmax": 0.35, "blend_circum": blend}
     return (
         build(
             blades=[
@@ -1103,11 +1100,10 @@ def test_no_blend_is_the_perpendicular_offset(machine):
 
     camber = blade.evaluate_camber(0.5, m=m)
     chord = turbigen.util.arc_length(camber[:2])
-    thickness = _interpolate(blade.thicknesses, blade.spf, 0.5, "const")
 
-    for surface, t in zip(blade.evaluate_section(0.5), thickness.thick_both(m)):
+    for surface, expected in zip(blade.evaluate_section(0.5), _laid_out(blade, 0.5, m)):
         offset = turbigen.util.vecnorm(_xrrt(surface) - _xrrt(camber))
-        np.testing.assert_allclose(offset, t * chord, atol=2e-3 * chord)
+        np.testing.assert_allclose(offset, expected, atol=2e-3 * chord)
 
 
 @pytest.mark.parametrize("sgn, side", [(1.0, "suction"), (-1.0, "pressure")])
@@ -1159,6 +1155,223 @@ def test_sections_blending_differently_cannot_be_interpolated():
                 blade(dchi_LE=2.0),
             ]
         ).design().rows[0].blade.evaluate_section(0.5)
+
+
+#
+# THICKNESS LAID OUT ALONG THE CAMBER LINE
+#
+# In the unwrapped meridional-tangential plane, where a section is exactly the
+# camber line and its offsets, through the same functions `_lay_out` uses, so
+# no annulus is involved. Thickness is evaluated against the camber line's
+# arc length and its lengths are fractions of the camber line's length, so a
+# section depends on its stagger only through that length.
+#
+
+
+REF = 0.1
+"""Reference length the thickness is written against in these [m]."""
+
+
+def _unwrapped(shape, ends, L_m, thickness, old=False):
+    """Return the camber line and both surfaces of a section, in metres.
+
+    `shape` a camber design between `ends` [deg], over meridional length
+    `L_m`, with `thickness` a config mapping written against :data:`REF`.
+    With `old`, laid out as before thickness followed the camber line: against
+    meridional distance, in fractions of meridional length.
+
+    Also returns the scaled thickness, the camber line's length [m], and its
+    normalised arc length by Simpson's rule on its slope, independently of the
+    blade's own trapezoid.
+    """
+    m = turbigen.blade.CHORD_FRACTION
+    dydm = shape.dydm(m, *np.tan(np.radians(ends)))
+    chi = np.arctan(dydm)
+    s, lam = turbigen.blade._arc_fraction(m, dydm)
+    if old:
+        s, lam = m, 1.0
+    th = ThicknessDesign.from_dict(thickness).scaled(REF / (lam * L_m))
+    caps = turbigen.blade._TE_caps(th) if th.round_TE else None
+    Dm_s, Dm_p, Dy_s, Dy_p = turbigen.blade._offsets(m, chi, s, lam, th, caps, 1.0, 0.5)
+    y = scipy.integrate.cumulative_simpson(dydm, x=m, initial=0.0)
+    camber = L_m * np.stack((m, y))
+    surfaces = [
+        L_m * np.stack((m + Dm, y + Dy)) for Dm, Dy in ((Dm_s, Dy_s), (Dm_p, Dy_p))
+    ]
+    arc = scipy.integrate.cumulative_simpson(np.hypot(1.0, dydm), x=m, initial=0.0)
+    return camber, surfaces, th, lam * L_m, arc / arc[-1]
+
+
+def _rotate(curve, deg):
+    c, s = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+    return np.array([[c, -s], [s, c]]) @ curve
+
+
+STRAIGHT = IntrinsicCamber(order=2)
+"""A straight camber line between equal end angles."""
+
+CURVED = IntrinsicCamber(order=4, coeff=(3.0, -2.0, 4.0))
+"""A perturbed camber line that rotates exactly with its end angles."""
+
+ROUND = {**THICKNESS, "round_TE": True}
+"""The default thickness with a round trailing edge."""
+
+
+def test_a_straight_unstaggered_section_is_laid_out_as_before():
+    """Straight at zero stagger, arc length is meridional distance."""
+    new = _unwrapped(STRAIGHT, (0.0, 0.0), 0.2, THICKNESS)
+    old = _unwrapped(STRAIGHT, (0.0, 0.0), 0.2, THICKNESS, old=True)
+    for a, b in zip(new[1], old[1]):
+        np.testing.assert_allclose(a, b, atol=1e-14)
+
+
+@pytest.mark.parametrize("xi", (0.0, 30.0, 60.0))
+@pytest.mark.parametrize("shape", ("straight", "arc"))
+def test_thickness_is_laid_out_along_the_camber_line(xi, shape):
+    """Normal to the camber line, the thickness its distribution gives at `s`.
+
+    In metres, at each arc length fraction measured off the camber line
+    itself, for a straight line and an arc turned through the same staggers.
+    """
+    shape, ends = {
+        "straight": (STRAIGHT, (xi, xi)),
+        "arc": (CircularArc(), (xi - 20.0, xi + 15.0)),
+    }[shape]
+    camber, surfaces, th, length, s = _unwrapped(shape, ends, 0.2, THICKNESS)
+    for surface, t in zip(surfaces, th.thick_both(s)):
+        offset = np.hypot(*(surface - camber))
+        np.testing.assert_allclose(offset, length * t, atol=1e-8 * REF)
+
+
+def _rotation_error(shape, ends, xi, thickness, old=False):
+    """Distance between a section turned by `xi` and the one at `ends + xi`.
+
+    The second is given a meridional length that keeps its camber line the
+    same length as the first's, so the two should be the same aerofoil; they
+    are compared at matched arc length fractions along their camber lines,
+    interpolated in `arccos(1 - 2 s)`, in which both the nose and a round
+    trailing edge, each going as a square root of distance from its end, are
+    smooth.
+    """
+    L_m = 0.2
+    _, surfaces, _, length, s = _unwrapped(shape, ends, L_m, thickness, old)
+    turned_ends = tuple(e + xi for e in ends)
+    m = turbigen.blade.CHORD_FRACTION
+    dydm = shape.dydm(m, *np.tan(np.radians(turned_ends)))
+    lam_turned = turbigen.blade._arc_fraction(m, dydm)[1]
+    _, surfaces_t, _, _, s_t = _unwrapped(
+        shape, turned_ends, length / lam_turned, thickness, old
+    )
+    error = 0.0
+    for a, b in zip(surfaces, surfaces_t):
+        u, u_t = np.arccos(1.0 - 2.0 * s), np.arccos(1.0 - 2.0 * s_t)
+        at = scipy.interpolate.CubicSpline(u, _rotate(a, xi), axis=1)(u_t)
+        error = max(error, np.max(np.hypot(*(at - b))))
+    return error
+
+
+@pytest.mark.parametrize("thickness", (THICKNESS, ROUND), ids=("blunt", "round"))
+@pytest.mark.parametrize(
+    ("shape", "ends"), ((STRAIGHT, (0.0, 0.0)), (CURVED, (-30.0, 20.0)))
+)
+@pytest.mark.parametrize("xi", (30.0, 55.0))
+def test_a_restagger_at_equal_camber_length_rotates_the_section(
+    shape, ends, xi, thickness
+):
+    """Same camber line length and shape, same aerofoil, rotated."""
+    assert _rotation_error(shape, ends, xi, thickness) < 1e-8 * REF
+
+
+@pytest.mark.parametrize(
+    ("shape", "ends"), ((STRAIGHT, (0.0, 0.0)), (CURVED, (-30.0, 20.0)))
+)
+def test_the_rotation_check_discriminates(shape, ends):
+    """The blend, and the layout before this one, both fail it."""
+    blended = {**THICKNESS, "blend_circum": True}
+    if shape is CURVED:
+        assert _rotation_error(shape, ends, 30.0, blended) > 1e-4 * REF
+    assert _rotation_error(shape, ends, 30.0, THICKNESS, old=True) > 1e-4 * REF
+
+
+def _nose_radius(surfaces, camber, window):
+    """Radius of a circle fitted to both surfaces within `window` of the nose."""
+    pts = np.concatenate([s[:, s[0] - camber[0, 0] < window] for s in surfaces], axis=1)
+    pts = np.concatenate(  # The nose is turned to point along x first
+        [pts], axis=1
+    )
+    x, y = pts
+    A = np.stack((x, y, np.ones_like(x)), axis=1)
+    a, b, c = np.linalg.lstsq(A, x**2 + y**2, rcond=None)[0]
+    return np.sqrt(c + (a / 2) ** 2 + (b / 2) ** 2)
+
+
+@pytest.mark.parametrize("xi", (0.0, 30.0, 60.0))
+def test_the_nose_radius_is_true_at_any_stagger(xi):
+    """A circle fitted to the nose has the radius asked for, in metres.
+
+    Where before it fell as the cosine of the leading edge angle.
+    """
+    R = THICKNESS["R_LE"] * REF
+    for old, expected in ((False, R), (True, R * np.cos(np.radians(xi)))):
+        camber, surfaces, _, _, _ = _unwrapped(STRAIGHT, (xi, xi), 0.2, THICKNESS, old)
+        unturned = [_rotate(s, -xi) for s in surfaces]
+        radius = _nose_radius(unturned, _rotate(camber, -xi), 1e-3 * R)
+        assert radius == pytest.approx(expected, rel=1e-2)
+
+
+@pytest.mark.parametrize("xi", (0.0, 30.0, 60.0))
+def test_the_wedge_is_the_distributions_own_slope(xi):
+    """At a blunt trailing edge each surface leaves at the slope `dt/ds`.
+
+    Against the camber line, in metres along it, so a true angle; before, the
+    slope came out as `dt/ds cos chi_TE`.
+    """
+    _, surfaces, th, _, _ = _unwrapped(STRAIGHT, (xi, xi), 0.2, THICKNESS)
+    h = 1e-6
+    slope = (th.thick(1.0) - th.thick(1.0 - h)) / h
+    for surface in surfaces:
+        x, y = _rotate(surface[:, -3:], -xi)
+        assert abs(np.polyfit(x, y, 1)[0]) == pytest.approx(abs(slope), rel=1e-3)
+
+
+@pytest.mark.parametrize("xi", (0.0, 60.0))
+def test_the_thickest_point_is_at_s_tmax(xi):
+    """The total thickness peaks at the fraction of camber line it says."""
+    _, surfaces, _, _, s = _unwrapped(STRAIGHT, (xi, xi), 0.2, THICKNESS)
+    total = np.hypot(*(surfaces[0] - surfaces[1]))
+    assert s[np.argmax(total)] == pytest.approx(THICKNESS["s_tmax"], abs=1e-3)
+
+
+@pytest.mark.parametrize("xi", (0.0, 30.0, 60.0))
+def test_a_round_trailing_edge_is_a_circle_on_the_camber_line(xi):
+    """Behind its tangent point each surface lies on its circle, in metres.
+
+    Centred on the camber line where `_TE_caps` puts it, of the radius it
+    says, both in fractions of camber line length, and closing at the camber
+    line's end.
+    """
+    camber, surfaces, th, length, s = _unwrapped(STRAIGHT, (xi, xi), 0.2, ROUND)
+    for surface, (s_t, s_c, r) in zip(surfaces, turbigen.blade._TE_caps(th)):
+        centre = np.array([np.interp(s_c, s, row) for row in camber])
+        on = s > s_t
+        distance = np.hypot(*(surface[:, on] - centre[:, None]))
+        np.testing.assert_allclose(distance, r * length, atol=1e-8 * REF)
+        np.testing.assert_allclose(surface[:, -1], camber[:, -1], atol=1e-12)
+
+
+def test_the_blade_converts_between_arc_length_and_m(machine):
+    """`evaluate_m_of_s` inverts `evaluate_s`, and the length is the line's."""
+    blade = machine.rows[0].blade
+    m = np.linspace(0.0, 1.0, 101)
+    for spf in SPF:
+        s = blade.evaluate_s(spf, m)
+        assert s[0] == 0.0 and s[-1] == 1.0 and np.all(np.diff(s) > 0.0)
+        np.testing.assert_allclose(blade.evaluate_m_of_s(spf, s), m, atol=1e-9)
+
+        # The camber line in metres, in the unwrapped plane it is built in
+        camber = to_xrrt(blade.evaluate_camber(spf))
+        length = turbigen.util.arc_length(camber)
+        assert blade.evaluate_camber_length(spf) == pytest.approx(length, rel=1e-3)
 
 
 #
@@ -1389,7 +1602,7 @@ def test_an_overshooting_thickness_is_refused_when_it_is_built():
     # A nose blunter than the blade is thick: the cubic has to bulge above
     # t_max to get from the leading edge radius down to the declared peak.
     with pytest.raises(ValueError, match="peaks at"):
-        Taylor(R_LE=0.02, t_max=0.03, m_tmax=0.35)
+        Taylor(R_LE=0.02, t_max=0.03, s_tmax=0.35)
 
 
 def test_a_valid_thickness_evaluates_without_bound_checks():
@@ -1413,7 +1626,7 @@ def test_the_peak_is_found_exactly_not_sampled():
     dense = thickness.thick(np.linspace(0.0, 1.0, 200001)).max()
 
     assert thickness.peak() == pytest.approx(dense, abs=1e-9)
-    # Built to hit t_max at m_tmax, so the peak is the declared one.
+    # Built to hit t_max at s_tmax, so the peak is the declared one.
     assert thickness.peak() == pytest.approx(thickness.t_max, abs=1e-9)
 
 
@@ -1426,8 +1639,8 @@ def test_an_invalid_interpolated_section_names_the_span_fraction():
     # Both ends are valid; their midpoint is a blunter nose on a thinner
     # blade than either, which is not.
     ends = [
-        Taylor(R_LE=0.002, t_max=0.03, m_tmax=0.35),
-        Taylor(R_LE=0.080, t_max=0.08, m_tmax=0.35),
+        Taylor(R_LE=0.002, t_max=0.03, s_tmax=0.35),
+        Taylor(R_LE=0.080, t_max=0.08, s_tmax=0.35),
     ]
 
     with pytest.raises(ValueError, match=r"spf=0\.5"):

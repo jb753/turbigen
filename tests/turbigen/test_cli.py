@@ -430,7 +430,7 @@ blades:
           type: taylor
           R_LE: 0.05
           t_max: 0.12
-          m_tmax: 0.3
+          s_tmax: 0.3
           t_TE: 0.03
           tanwedge: 0.18
 mesh:

@@ -4,6 +4,27 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* Breaking: thickness is laid out along the camber line. A distribution is
+  evaluated against normalised arc length along the camber line rather than
+  meridional distance, and its lengths are fractions of the camber line's
+  length, so ``R_LE`` is the true nose radius and ``tanwedge`` the true wedge,
+  and a restaggered section changes only through its camber line's length.
+  Every blade's geometry changes: noses grow by ``1 / cos chi_LE`` and wedges
+  by ``1 / cos chi_TE``, and chordwise features move. The aerofoil is now
+  fitted onto its row exactly, its tangential offsets shrunk with the rest
+  where before they were not, so thicknesses are the metres written. At high
+  stagger a long camber line can make a ``taylor`` nose rise past ``t_max``,
+  which is refused as an invalid section
+* Breaking: thickness positions are renamed for arc length: ``taylor``'s
+  ``m_tmax`` is ``s_tmax`` and ``impeller``'s ``m_taper`` is ``s_taper``;
+  ``ClarkThickness.m_ctl`` is ``s_ctl`` and ``Impeller.m_nose`` is
+  ``s_nose``. Old configs with ``m_tmax`` or ``m_taper`` are refused, so
+  rename the key in any to be rerun
+* ``Blade.evaluate_camber_length``, ``Blade.evaluate_s`` and
+  ``Blade.evaluate_m_of_s``
+* ``util.resample`` keeps at least the two ends of what it resamples, where a
+  single interval scaled below a half used to fail an assertion, as the H
+  mesher's trailing edge cells of a knife-edged blade could
 * Breaking: the pressure-side circumferential thickness blend is opt-in,
   ``blend_circum: true`` on a thickness distribution, and off by default, so
   both surfaces are perpendicular offsets of the camber line and turn with
