@@ -4,6 +4,17 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* Add an ``intrinsic`` camber line: the camber angle linear in arc length
+  between the end angles plus a Bernstein perturbation in degrees, so the
+  same coefficients give the same curve, rotated, when both end angles move
+  together. All-zero coefficients are a circular arc
+* Breaking: the ``Bernstein`` camber class is renamed ``BernsteinCamber``;
+  its config ``type`` is still ``bernstein``
+* Breaking: the ``upsample`` option of the ``bernstein`` camber line is
+  removed. Raise a lower-order curve with
+  ``shapespace.elevate_bernstein`` instead. Configs written before this
+  carry ``upsample: false``, which is now refused as an unknown key, so
+  delete it from any old config to be rerun
 * Add an elliptic smoothed OH mesh option
 * OH mesh ``ds``, ``ds_LE`` and ``ds_TE`` are fractions of true chord, not
   meridional, so a staggered blade is resolved along it as an unstaggered

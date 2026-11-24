@@ -41,9 +41,9 @@ level:
      - a mean-line row, a :class:`~turbigen.annulus.RowAnnulus`
      - :class:`Row` --- a :class:`Blade`, ``n_blade``, ``tip_gap``
 
-:class:`~turbigen.camber.Quadratic`, :class:`~turbigen.camber.Bernstein`,
-:class:`~turbigen.camber.ClarkCamber` and
-:class:`~turbigen.camber.CircularArc` are the built-in camber shapes. :class:`~turbigen.thickness.Taylor` is the built-in
+:class:`~turbigen.camber.Quadratic`, :class:`~turbigen.camber.BernsteinCamber`,
+:class:`~turbigen.camber.ClarkCamber`, :class:`~turbigen.camber.CircularArc`
+and :class:`~turbigen.camber.IntrinsicCamber` are the built-in camber shapes. :class:`~turbigen.thickness.Taylor` is the built-in
 thickness distribution and :class:`~turbigen.thickness.ClarkThickness` the
 two-sided alternative, which gives each surface its own thickness about the
 same camber line. All are documented in the sections below.
@@ -436,10 +436,10 @@ def _interpolator(nodes, spf_sections, extrapolate):
                 f"between, got both."
             )
 
-    # A parameter is not always one number: a Bernstein camber line carries a
-    # tuple of coefficients and a two-sided thickness one row of them per
-    # surface, so each section is flattened to one row and the shapes are put
-    # back afterwards. Sections whose parameters are different shapes describe
+    # A parameter is not always one number: a Bernstein-perturbed camber line
+    # carries a tuple of coefficients and a two-sided thickness one row of them
+    # per surface, so each section is flattened to one row and the shapes are
+    # put back afterwards. Sections whose parameters are different shapes describe
     # different designs and cannot be blended, which is the same objection as
     # blending a quadratic into a quartic.
     rows = [

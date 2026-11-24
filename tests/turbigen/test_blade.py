@@ -428,6 +428,51 @@ def test_parameters_of_different_shape_cannot_be_interpolated():
         _interpolate(ends, np.array([0.0, 1.0]), 0.5, "const")
 
 
+def _intrinsic(coeff):
+    return {"type": "intrinsic", "order": len(coeff) + 1, "coeff": list(coeff)}
+
+
+def test_a_single_intrinsic_section_builds_and_evaluates():
+    """A blade with an intrinsic camber line lays out like any other."""
+    config = build(
+        blades=[
+            blade(section={"camber": _intrinsic((3.0, -2.0, 1.0))}),
+            blade(dchi_LE=2.0),
+        ]
+    )
+    bld = config.design().rows[0].blade
+    for spf in (0.0, 0.5, 1.0):
+        surfaces = bld.evaluate_section(spf)
+        assert all(np.all(np.isfinite(surface)) for surface in surfaces)
+
+
+def test_intrinsic_sections_interpolate_spanwise():
+    """Two intrinsic sections blend their coefficients to a valid one between."""
+    sections = [
+        {
+            "spf": spf,
+            "dchi_LE": -8.0,
+            "dchi_TE": 0.0,
+            "camber": _intrinsic(coeff),
+            "thickness": THICKNESS,
+        }
+        for spf, coeff in ((0.0, (4.0, -2.0, 0.0)), (1.0, (0.0, 2.0, 4.0)))
+    ]
+    config = build(
+        blades=[
+            {"sections": sections, "count": {"type": "Co", "Co": 0.6}},
+            blade(dchi_LE=2.0),
+        ]
+    )
+    bld = config.design().rows[0].blade
+
+    middle = bld._interpolators[0](0.5)
+    assert type(middle).type == "intrinsic"
+    assert middle.coeff == pytest.approx((2.0, 0.0, 2.0))
+    surfaces = bld.evaluate_section(0.5)
+    assert all(np.all(np.isfinite(surface)) for surface in surfaces)
+
+
 #
 # BLADE NUMBER AND TIP GAP
 #
