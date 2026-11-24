@@ -79,9 +79,32 @@ def evaluate_bernstein(coeff, m):
 
     m = np.asarray(m, dtype=float)
     scalar = m.ndim == 0
-    m = np.atleast_1d(m)
+    value = coeff @ bernstein_basis(len(coeff) - 1, np.atleast_1d(m))
+    return value[0] if scalar else value
 
-    n = len(coeff) - 1
+
+def bernstein_basis(order, m):
+    """Return every Bernstein basis function of `order` at `m`.
+
+    What :func:`evaluate_bernstein` weights by its coefficients, and most of
+    its cost, so several curves of one order at the same points can share it:
+    each is its coefficients, ends included, times this.
+
+    Parameters
+    ----------
+    order : int
+        Degree of the basis.
+    m : array_like, shape (n,)
+        Normalised chordwise positions to evaluate at.
+
+    Returns
+    -------
+    ndarray, shape (order + 1, n)
+        Each basis function, in order, at each position.
+
+    """
+    m = np.asarray(m, dtype=float)
+    n = order
     binom = np.array([math.comb(n, k) for k in range(n + 1)], dtype=float)
 
     # Powers by repeated multiplication rather than by `**`. Every exponent
@@ -99,10 +122,7 @@ def evaluate_bernstein(coeff, m):
         powers_m[k] = powers_m[k - 1] * m
         powers_1m[k] = powers_1m[k - 1] * one_m
 
-    basis = binom[:, None] * powers_m * powers_1m[::-1]
-
-    value = coeff @ basis
-    return value[0] if scalar else value
+    return binom[:, None] * powers_m * powers_1m[::-1]
 
 
 def elevate_bernstein(coeff, order):

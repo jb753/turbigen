@@ -592,10 +592,11 @@ class ClarkThickness(ThicknessDesign):
         # the same wedge, so all that separates them is the perturbation.
         line = tau_LE + (shapespace.tau_TE(self.t_TE, self.tanwedge) - tau_LE) * s
 
-        return tuple(
-            line + shapespace.evaluate_bernstein((0.0, *row, 0.0), s)
-            for row in self.coeff
-        )
+        # Both surfaces on one basis, which is most of the cost
+        rows = np.array([(0.0, *row, 0.0) for row in self.coeff])
+        basis = shapespace.bernstein_basis(self.order, np.atleast_1d(s))
+        perturbation = (rows @ basis).reshape(2, *np.shape(s))
+        return tuple(line + perturbation)
 
     def thick_both(self, s):
         """Return the half-thickness of each surface, suction first.
@@ -607,8 +608,9 @@ class ClarkThickness(ThicknessDesign):
 
         s_array = np.asarray(s, dtype=float)
         t = tuple(
-            shapespace.thickness_from_tau(s_array, tau, self.t_TE)
-            for tau in self.tau(s_array)
+            shapespace.thickness_from_tau(
+                s_array, np.stack(self.tau(s_array)), self.t_TE
+            )
         )
 
         if np.isscalar(s):
@@ -709,8 +711,9 @@ class Impeller(ThicknessDesign):
         s_array = np.asarray(s, dtype=float)
         x = np.clip(s_array / self.s_nose, 0.0, 1.0)
         u = np.clip((s_array - self.s_taper) / (1.0 - self.s_taper), 0.0, 1.0)
-        nose = np.sqrt(1.0 - (1.0 - x) ** 3 * (1.0 + x))
-        taper = 1.0 - (1.0 - self.TE_ratio) * u**2
+        # Cubes multiplied out, which numpy does an order faster than `**`
+        nose = np.sqrt(1.0 - (1.0 - x) * (1.0 - x) * (1.0 - x) * (1.0 + x))
+        taper = 1.0 - (1.0 - self.TE_ratio) * u * u
         t = 0.5 * self.t_max * nose * taper
 
         return float(t.item()) if np.isscalar(s) else t

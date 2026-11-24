@@ -308,6 +308,20 @@ CHORD_FRACTION = turbigen.util.cluster_cosine(N_CHORD)
 evaluated at, 0 at its start and 1 at its end [--]."""
 CHORD_FRACTION.setflags(write=False)
 
+
+def _derivative_weights(m):
+    """Return the weights `np.gradient` applies at the interior of `m`."""
+    h0, h1 = np.diff(m)[:-1], np.diff(m)[1:]
+    return (
+        -h1 / (h0 * (h0 + h1)),
+        (h1 - h0) / (h0 * h1),
+        h0 / (h1 * (h0 + h1)),
+    )
+
+
+_CHORD_DERIVATIVE = _derivative_weights(CHORD_FRACTION)
+"""Interior weights of :func:`_derivative` on :data:`CHORD_FRACTION`."""
+
 N_SWEPT_SPF_TABLE = 101
 """Span fractions a swept blade's maps between row and section coordinates are
 tabulated at, for :meth:`Blade.interpolate_swept_m` and its inverse."""
@@ -459,7 +473,7 @@ def _cumulative_quadratic(y, x):
     inc[:-1] = (
         a * (3.0 - a / c) / 6.0 * y[:-2]
         + a * (3.0 * c - 2.0 * a) / (6.0 * b) * y[1:-1]
-        - a**3 / (6.0 * b * c) * y[2:]
+        - a * a * a / (6.0 * b * c) * y[2:]
     )
     # The last interval, as the second of the final pair
     a, b = h[-2], h[-1]
@@ -483,7 +497,9 @@ def _arc_fraction(m, dydm):
     restaggered section being the same one rotated to that precision. The
     fraction is zero and one at the ends exactly.
     """
-    arc = _cumulative_quadratic(np.hypot(1.0, dydm), m)
+    # `sqrt` of the sum rather than `np.hypot`, which is ten times slower and
+    # whose care over overflow a slope below ninety degrees does not need
+    arc = _cumulative_quadratic(np.sqrt(1.0 + dydm * dydm), m)
     return arc / arc[-1], arc[-1]
 
 
@@ -521,6 +537,7 @@ def _offsets(m, chi, s, lam, thickness, caps, sgn, spf, check=True):
     # `normal_fraction` of the rest go on perpendicular, and what is left
     # circumferentially. See `normal_fraction` for why.
     ramp = thickness.ramp_TE(s)
+    sin_chi, cos_chi = np.sin(chi), np.cos(chi)
 
     # A round trailing edge scales each blunt surface down onto its circle
     # over the last part of chord, the pressure side's ramp with it, so the
@@ -538,13 +555,13 @@ def _offsets(m, chi, s, lam, thickness, caps, sgn, spf, check=True):
     else:
         t_normal, t_circ = t_p, 0.0
         if check:
-            _check_fold(spf, m, chi, sgn, t_s, t_p)
+            _check_fold(spf, m, chi, sgn, t_s, t_p, cos_chi)
 
     return (
-        -sgn * t_s * np.sin(chi),
-        sgn * t_normal * np.sin(chi),
-        sgn * t_s * np.cos(chi),
-        -sgn * (t_normal * np.cos(chi) + t_circ),
+        -sgn * t_s * sin_chi,
+        sgn * t_normal * sin_chi,
+        sgn * t_s * cos_chi,
+        -sgn * (t_normal * cos_chi + t_circ),
     )
 
 
@@ -643,7 +660,24 @@ def _fit_onto_row(
     return th, caps, e1
 
 
-def _check_fold(spf, m, chi, sgn, t_s, t_p):
+def _derivative(f, m):
+    """Return `df/dm`, second order, as `np.gradient` gives it.
+
+    With its weights worked out once for :data:`CHORD_FRACTION`, which every
+    section is laid out on and which `np.gradient` would otherwise work them
+    out for again on every call, at several times the cost of applying them.
+    """
+    if m is not CHORD_FRACTION:
+        return np.gradient(f, m)
+    lo, mid, hi = _CHORD_DERIVATIVE
+    df = np.empty_like(f)
+    df[1:-1] = lo * f[:-2] + mid * f[1:-1] + hi * f[2:]
+    df[0] = (f[1] - f[0]) / (m[1] - m[0])
+    df[-1] = (f[-1] - f[-2]) / (m[-1] - m[-2])
+    return df
+
+
+def _check_fold(spf, m, chi, sgn, t_s, t_p, cos_chi=None):
     """Raise if a perpendicular offset folds either surface of a section.
 
     An offset by `t` along a normal toward which the camber line curves at
@@ -652,9 +686,11 @@ def _check_fold(spf, m, chi, sgn, t_s, t_p):
     on both surfaces, since a camber line that inflects is concave on each
     side somewhere. All in the normalised meridional frame the offsets are
     made in, with `kappa = dchi/dm cos chi` the curvature toward the normal
-    `(-sin chi, cos chi)`.
+    `(-sin chi, cos chi)`, whose cosine a caller that has it can pass.
     """
-    kappa = np.gradient(chi, m) * np.cos(chi)
+    if cos_chi is None:
+        cos_chi = np.cos(chi)
+    kappa = _derivative(chi, m) * cos_chi
     for name, t_kappa in (
         ("suction", sgn * t_s * kappa),
         ("pressure", -sgn * t_p * kappa),
@@ -1260,7 +1296,7 @@ class Blade:
         at, so a caller can split the surfaces there. None if the trailing
         edge is blunt.
         """
-        _, _, caps, _, (s_of_m, _, _) = self._at_spf(spf)
+        _, _, caps, _, (s_of_m, *_) = self._at_spf(spf)
         if caps is None:
             return None
         # The caps are found in arc length along the camber line
@@ -1275,7 +1311,7 @@ class Blade:
         `R_LE` times this, for example, where the section's meridional length
         would give the wrong answer on a staggered section.
         """
-        _, _, _, (_, _, _, length), (_, ratio, _) = self._at_spf(spf)
+        _, _, _, (_, _, _, length), (_, ratio, *_) = self._at_spf(spf)
         return ratio * length
 
     def evaluate_s(self, spf, m):
@@ -1508,11 +1544,14 @@ class Blade:
             s_of_m, lam = _arc_fraction(CHORD_FRACTION, dydm)
             s_of_m.setflags(write=False)
             sgn = 1.0 if self.suction_is_upper else -1.0
+            chi = np.arctan(dydm)
+            for array in (dydm, chi):
+                array.setflags(write=False)
             thickness, caps, extent = _fit_onto_row(
                 thickness,
                 self.thickness_ref / (lam * length),
                 CHORD_FRACTION,
-                np.arctan(dydm),
+                chi,
                 s_of_m,
                 lam,
                 sgn,
@@ -1528,7 +1567,7 @@ class Blade:
                 thickness,
                 caps,
                 line,
-                (s_of_m, lam / extent, lam),
+                (s_of_m, lam / extent, lam, dydm, chi),
             )
         return self._by_spf[key]
 
@@ -1644,15 +1683,13 @@ class Blade:
 
     def _lay_out(self, spf):
         """Work out what :meth:`_section_layout` returns at `spf`."""
-        camber, thickness, caps, line, (s, _, lam) = self._at_spf(spf)
+        _, thickness, caps, line, (s, _, lam, dydm, chi) = self._at_spf(spf)
         s_line, m_line, s_LE, length = line
         m = CHORD_FRACTION
 
         # Laid out with the camber line spanning `m` from zero to one, in
         # fractions of its own meridional length, `lam` times which is its
         # length; the thickness was fitted to this in `_at_spf`
-        dydm = camber.dydm(m)
-        chi = np.arctan(dydm)
         sgn = 1.0 if self.suction_is_upper else -1.0
         Dm_s, Dm_p, Dy_s, Dy_p = _offsets(m, chi, s, lam, thickness, caps, sgn, spf)
 
