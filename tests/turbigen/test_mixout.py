@@ -259,10 +259,18 @@ def test_mixing_loss_averages_the_cut_the_metrics_read(solved):
         )
 
 
-def test_a_cut_that_misses_the_grid_is_reported(solved):
+def test_a_cut_that_misses_the_grid_is_reported(solved, monkeypatch):
     """Which station failed, since a bare `None` from ember says nothing."""
     machine, grid = solved
 
+    # An offset does not do it: the annulus clamps a cut to its own inlet,
+    # which lies on the grid's inlet face. Move the first plane well clear.
+    x_min = min(float(block.x.min()) for block in grid)
+    planes = [np.array(xr, dtype=float) for xr in machine.cut_planes()]
+    planes[0][:, 0] = x_min - 1.0
+    monkeypatch.setattr(
+        type(machine), "cut_planes", lambda self, offset=None: planes
+    )
+
     with pytest.raises(ValueError, match="station 0"):
-        # An offset of many chords puts the first cut far upstream of the inlet.
-        mixout.mean_line(grid, machine, offset=50.0)
+        mixout.mean_line(grid, machine)

@@ -47,6 +47,17 @@ def _plane_entropy(grid, xr, lo=0.0, hi=1.0):
     return float(ember.average.mass_average(cut.s, cut))
 
 
+def _s_tol(*s):
+    """Absolute tolerance on an entropy difference between plane averages.
+
+    Cuts are single precision, so the resolution of an average is float32
+    epsilon on the size of the entropy itself, datum and all, not on the
+    difference being taken. A few of those covers the rounding of two averages
+    over different nodes of the same plane.
+    """
+    return 8.0 * float(np.finfo(np.float32).eps) * max(abs(float(si)) for si in s)
+
+
 def _total(values):
     """The budget summed: bands, gaps and mixing, the inlet's a credit."""
     return (
@@ -140,7 +151,8 @@ def test_the_bands_add_up_to_the_plane(gapped, fraction):  # noqa: F811
     exactly, but interpolates the entropy linearly across the partial strips at
     its ends, which the whole plane's average does not. Its size depends on
     how the entropy varies across those strips, so on the field: a few parts in
-    ten thousand.
+    ten thousand. Nor below the single precision of the cut, which on this
+    unmarched field is the size of the entropy rise itself.
     """
     config, result = gapped
     per_Ds = _per_Ds(result.actual)
@@ -153,7 +165,9 @@ def test_the_bands_add_up_to_the_plane(gapped, fraction):  # noqa: F811
             _plane_entropy(result.grid, xr) for xr in planes[2 * i_row : 2 * i_row + 2]
         )
         total = sum(values[name][i_row] for name in BANDS)
-        assert total == pytest.approx(per_Ds * (s_out - s_in), rel=5e-4)
+        assert total == pytest.approx(
+            per_Ds * (s_out - s_in), rel=5e-4, abs=abs(per_Ds) * _s_tol(s_in, s_out)
+        )
 
 
 def test_a_band_is_its_mass_averaged_entropy(gapped):  # noqa: F811
@@ -175,7 +189,9 @@ def test_a_band_is_its_mass_averaged_entropy(gapped):  # noqa: F811
 
 
 def test_a_gap_is_its_mass_averaged_entropy(gapped):  # noqa: F811
-    """From the stator's exit plane to the rotor's inlet plane, by hand."""
+    """From the stator's exit plane to the rotor's inlet plane, by hand, to the
+    single precision of the cut: the metric bands the plane and this does not,
+    so the two average over different nodes."""
     config, result = gapped
     planes = result.machine.cut_planes()
 
@@ -184,7 +200,9 @@ def test_a_gap_is_its_mass_averaged_entropy(gapped):  # noqa: F811
     values = LossBudget().evaluate(config, result)
 
     expected = _per_Ds(result.actual) * (s[1] - s[0])
-    assert values["Deta_gap"][0] == pytest.approx(expected, rel=1e-6)
+    assert values["Deta_gap"][0] == pytest.approx(
+        expected, rel=1e-6, abs=abs(_per_Ds(result.actual)) * _s_tol(*s)
+    )
 
 
 def test_mixing_is_the_ends_of_Ds_mix(gapped):  # noqa: F811
