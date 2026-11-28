@@ -186,7 +186,10 @@ def save(path, grid, config=None):
     if config is not None:
         arrays[STAMP_KEY] = np.array(design_stamp(config))
 
-    np.savez_compressed(path, **arrays)
+    # Uncompressed: deflating the state of a half-million cell mesh takes
+    # longer than the step it was saved after, and saves only a quarter of
+    # the size; `np.load` reads either, so fields written before still load.
+    np.savez(path, **arrays)
     logger.debug(f"Wrote a restart field for {len(grid)} block(s) to {path}")
 
 
