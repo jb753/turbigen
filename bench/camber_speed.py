@@ -102,12 +102,12 @@ def bench_section():
         times[name] = best(
             lambda bld=bld: bld.evaluate_section(0.5),
             n=50,
-            setup=bld._layout_by_spf.clear,
+            setup=bld._section_by_spf.clear,
         )
     cold_bld = _blade(cases["intrinsic"])
 
     def clear_all():
-        cold_bld._layout_by_spf.clear()
+        cold_bld._section_by_spf.clear()
         camber._intrinsic_table.cache_clear()
 
     times["intrinsic, table uncached"] = best(

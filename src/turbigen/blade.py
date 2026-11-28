@@ -1606,7 +1606,7 @@ class Blade:
         sweeps a longer path --- and a camber line whose metal angle *falls*
         from leading to trailing edge is convex on the upper side. Read off the
         angles rather than by comparing the two surface lengths, because the
-        assignment is needed in :meth:`_section_layout` *before* either surface
+        assignment is needed in :meth:`_lay_out` *before* either surface
         exists: it is what tells the thickness distribution's two answers which
         side of the camber line to sit on. Checked against the length
         comparison on both rows of the example machine, which turn opposite
@@ -1632,27 +1632,51 @@ class Blade:
         return chi_TE < chi_LE
 
     @functools.cached_property
-    def _layout_by_spf(self):
-        """What :meth:`_section_layout` has worked out, by span fraction."""
+    def _section_by_spf(self):
+        """What :meth:`_section_at` has worked out, by span fraction."""
         return {}
 
-    def _section_layout(self, spf):
-        """Return the camber line at `spf`, and what hangs the surfaces off it,
+    def _section_at(self, spf):
+        """Return the camber line at `spf` and the two surfaces hung off it,
         at the chordwise positions :data:`CHORD_FRACTION`.
 
         Kept once worked out, as :meth:`_at_spf` is and for the same reasons:
         a mesher asks for the surfaces and the camber line at every span it
-        meshes, which are both this. Each caller gets its own copies.
+        meshes, from each step that places nodes on them. The arrays are the
+        cached ones, so callers copy what they hand on.
 
-        The one place the camber line is built, so :meth:`evaluate_camber` and
-        :meth:`evaluate_section` cannot answer with different curves, and the
-        one place a surface is put on a side of it, so nothing downstream has
-        to know which side that was.
+        The one place the camber line and the surfaces are built together, so
+        :meth:`evaluate_camber` and :meth:`evaluate_section` cannot answer with
+        different curves.
+
+        Returns
+        -------
+        xrt : ndarray, shape (3, n)
+            Axial, radial and angular coordinates of the camber line.
+        surfaces : tuple of ndarray, shape (4, n)
+            The suction then the pressure surface, as
+            :meth:`evaluate_section` returns them.
+
+        """
+        key = (np.asarray(spf).dtype.str, float(spf))
+        if key not in self._section_by_spf:
+            if len(self._section_by_spf) >= N_SPF_KEPT:
+                self._section_by_spf.clear()
+            layout = self._lay_out(spf)
+            self._section_by_spf[key] = (layout[0], self._lift_surfaces(spf, *layout))
+        return self._section_by_spf[key]
+
+    def _lay_out(self, spf):
+        """Return the camber line at `spf`, and what hangs the surfaces off it,
+        at the chordwise positions :data:`CHORD_FRACTION`.
+
+        The one place a surface is put on a side of the camber line, so nothing
+        downstream has to know which side that was.
 
         Stops just short of a section: what it returns is the camber line and
         each surface's displacement from it, still in the normalised frame.
         Lifting those displacements onto the surfaces' own radii is
-        :meth:`evaluate_section`'s job and the only thing it adds.
+        :meth:`_lift_surfaces`'s job and the only thing it adds.
 
         Returns
         -------
@@ -1673,16 +1697,6 @@ class Blade:
             its own constant-span line [m].
 
         """
-        key = (np.asarray(spf).dtype.str, float(spf))
-        if key not in self._layout_by_spf:
-            if len(self._layout_by_spf) >= N_SPF_KEPT:
-                self._layout_by_spf.clear()
-            self._layout_by_spf[key] = self._lay_out(spf)
-        xrt, m_LTE, Dy, length = self._layout_by_spf[key]
-        return xrt.copy(), m_LTE.copy(), Dy.copy(), length
-
-    def _lay_out(self, spf):
-        """Work out what :meth:`_section_layout` returns at `spf`."""
         _, thickness, caps, line, (s, _, lam, dydm, chi) = self._at_spf(spf)
         s_line, m_line, s_LE, length = line
         m = CHORD_FRACTION
@@ -1753,9 +1767,9 @@ class Blade:
             shape of `m`.
 
         """
-        xrt = self._section_layout(spf)[0]
+        xrt = self._section_at(spf)[0]
         if m is None:
-            return xrt
+            return xrt.copy()
         m = np.asarray(m, dtype=float)
         return np.stack([np.interp(m, CHORD_FRACTION, row) for row in xrt])
 
@@ -1783,7 +1797,12 @@ class Blade:
             row.
 
         """
-        xrt, m_LTE, Dy, length = self._section_layout(spf)
+        return tuple(surface.copy() for surface in self._section_at(spf)[1])
+
+    def _lift_surfaces(self, spf, xrt, m_LTE, Dy, length):
+        """Return the two surfaces at `spf`, from the camber line and the
+        displacements :meth:`_lay_out` hangs off it, lifted onto the surfaces'
+        own radii."""
         xr, theta = xrt[:2], xrt[2]
 
         # Meridional coordinates of both surfaces, in one evaluation

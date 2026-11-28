@@ -1302,7 +1302,7 @@ class OHPassage(Mesher):
     # GEOMETRY
     #
 
-    def _wall(self, blade, cmap, t_O, corners=None, pitch=None, section=None):
+    def _wall(self, blade, cmap, t_O, corners=None, pitch=None):
         """Return the blade and where the corners of the O block sit on it.
 
         The blade as one closed line (2, n_wall), evenly spaced in arc length,
@@ -1318,7 +1318,7 @@ class OHPassage(Mesher):
         the lower side's outline nearest C2 on the blade below, and C1 where
         the normal out of C4 on the blade above lands on the upper side's.
         """
-        wall, half, s_LE = _closed_wall(blade, cmap, section)
+        wall, half, s_LE = _closed_wall(blade, cmap)
         S = util.arc_length(wall)
         s_lo, s_hi = half, S - half
         s = np.linspace(0.0, S, self.tune.n_wall)
@@ -1689,7 +1689,7 @@ class OHPassage(Mesher):
             tune=self.tune,
         )
 
-    def _wall_half_density(self, blade_wall, layout, blade, spf, section):
+    def _wall_half_density(self, blade_wall, layout, blade, spf):
         """Return the density of coarse cells along the blade on one plane, as
         :meth:`_wall` returns it, at its `n_wall` samples, for a row whose
         blade nodes are alike on both halves: half the refined density
@@ -1700,7 +1700,7 @@ class OHPassage(Mesher):
         plane = {
             "wall": wall,
             "sigma_LE": s_LE / S,
-            "chord_frac": _chord(blade, spf, section) / S,
+            "chord_frac": _chord(blade, spf) / S,
         }
         _, dens = self._plane_density(layout, plane)
         return 0.5 * dens / S
@@ -1756,7 +1756,7 @@ class OHPassage(Mesher):
         here = m_row + blade.evaluate_swept_m([0.0, 1.0], spf)
         return tuple(float(z + e - e_mid) for z, e, e_mid in zip(m_Z, here, m_edges))
 
-    def plane(self, machine, i_row, layout, cmap, blade_wall, density, section):
+    def plane(self, machine, i_row, layout, cmap, blade_wall, density):
         """Return the coarse algebraic mesh of the constant-span plane of
         `cmap`, its blade as :meth:`_wall` returns it and the density of
         coarse cells along it."""
@@ -1913,10 +1913,10 @@ class OHPassage(Mesher):
             "wall": g["wall"],
             # The section's own outline, clustered round the leading edge,
             # which the refined nodes there are put on: see `_refined`
-            "wall_section": _closed_wall(blade, cmap, section)[0],
+            "wall_section": _closed_wall(blade, cmap)[0],
             "s_loop": g["s_loop"],
             "sigma_LE": g["sigma_LE"],
-            "chord_frac": _chord(blade, spf, section) / util.arc_length(g["wall"]),
+            "chord_frac": _chord(blade, spf) / util.arc_length(g["wall"]),
         }
 
     #
@@ -2310,30 +2310,25 @@ class OHPassage(Mesher):
     def mesh_row(self, machine, i_row, spacing, spf, jtip=None):
         """Return the ember blocks of one row, with a tip gap from `jtip`."""
         lay = self.layout(machine, i_row, spacing, spf)
-        # Each plane's blade evaluated once, for its coarse counts and nodes
+        # The blade keeps each plane's section once evaluated, so the coarse
+        # counts and the nodes ask it again rather than carrying it about
         blade = machine.rows[i_row].blade
         cmaps = [ConformalMap(machine.annulus, s, lay.m_in, lay.m_out) for s in spf]
-        sections = [_section(blade, s) for s in spf]
         if jtip is not None:
             lay = dataclasses.replace(
-                lay,
-                symmetric=self._full_match(i_row, blade, cmaps[jtip], sections[jtip]),
+                lay, symmetric=self._full_match(i_row, blade, cmaps[jtip])
             )
-        walls = [
-            self._wall(blade, c, lay.t_O, lay.corners_at(c.spf), section=sec)
-            for c, sec in zip(cmaps, sections)
-        ]
+        walls = [self._wall(blade, c, lay.t_O, lay.corners_at(c.spf)) for c in cmaps]
         if lay.symmetric:
             dens = [
-                self._wall_half_density(w, lay, blade, c.spf, sec)
-                for w, c, sec in zip(walls, cmaps, sections)
+                self._wall_half_density(w, lay, blade, c.spf)
+                for w, c in zip(walls, cmaps)
             ]
         else:
             dens = [self._wall_coarse_density(w, lay) for w in walls]
         lay = self._coarse_counts(i_row, lay, walls, dens)
         planes = [
-            self.plane(machine, i_row, lay, *cwds)
-            for cwds in zip(cmaps, walls, dens, sections)
+            self.plane(machine, i_row, lay, *cwds) for cwds in zip(cmaps, walls, dens)
         ]
         j_mid = int(np.argmin(np.abs(spf - 0.5)))
 
@@ -3699,13 +3694,13 @@ class OHPassage(Mesher):
     # TIP GAP
     #
 
-    def _full_match(self, i_row, blade, cmap, section):
+    def _full_match(self, i_row, blade, cmap):
         """Whether row `i_row`'s tip gap meets its H block node for node all
         round, by :attr:`tip_match`, choosing from the drift of the blade's
-        section `section` at the top of the blade, on `cmap`, with 0."""
+        section at the top of the blade, on `cmap`, with 0."""
         if self.tune.tip_match != 0:
             return self.tune.tip_match == 1
-        drift = _pairing_drift(blade, cmap, section)
+        drift = _pairing_drift(blade, cmap)
         full = drift <= self.tune.tip_match_drift
         logger.info(
             f"Row {i_row} tip gap: pairing drift {drift:.3f} of the camber "
@@ -4805,13 +4800,13 @@ class _Camber:
         return [_intersect(Q, P, n) for Q in sides]
 
 
-def _pairing_drift(blade, cmap, section=None):
+def _pairing_drift(blade, cmap):
     """Return how far apart along the camber line points at equal fractions
     of the two surfaces' lengths lie, at most, as a fraction of its length,
-    on `blade`'s section at `cmap`'s span fraction (`section` if given): near
+    on `blade`'s section at `cmap`'s span fraction: near
     nothing on a thin blade whose surfaces are about as long, a fifth on a
     thick, highly cambered one."""
-    upper, lower = _surfaces(blade, cmap, cmap.spf, section)
+    upper, lower = _surfaces(blade, cmap, cmap.spf)
     cam = _Camber(upper, lower)
     t = np.linspace(0.0, 1.0, 401)
 
@@ -5811,18 +5806,17 @@ def _section(blade, spf):
     return upper, lower
 
 
-def _surfaces(blade, cmap, spf, section=None):
+def _surfaces(blade, cmap, spf):
     """Return the two surfaces in conformal coordinates, higher-theta first.
 
-    Each (2, n), from the leading edge to its trailing edge corner; of
-    `section`, as :func:`_section` returns it, if given. Mapped from where
-    the blade put each point along the annulus, not searched for.
+    Each (2, n), from the leading edge to its trailing edge corner. Mapped
+    from where the blade put each point along the annulus, not searched for.
     """
-    upper, lower = _section(blade, spf) if section is None else section
+    upper, lower = _section(blade, spf)
     return tuple(np.stack((cmap.mp_from_m(s[3]), s[2])) for s in (upper, lower))
 
 
-def _blade_pieces(blade, cmap, spf, section=None):
+def _blade_pieces(blade, cmap, spf):
     """Return the two surfaces and the trailing edge in conformal coordinates.
 
     Each surface (2, n) from the leading edge to its trailing edge corner,
@@ -5830,7 +5824,7 @@ def _blade_pieces(blade, cmap, spf, section=None):
     the lower. On a round trailing edge, the corners are where each surface's
     arc begins, and the trailing edge is the arc.
     """
-    upper, lower = _surfaces(blade, cmap, spf, section)
+    upper, lower = _surfaces(blade, cmap, spf)
     caps = blade.evaluate_TE_cap(spf)
     if caps is None:
         t = np.linspace(0.0, 1.0, 101)[None]
@@ -5993,7 +5987,7 @@ def _O_from_offsets(topo, X, plane, offsets, *, tune):
     return X
 
 
-def _closed_wall(blade, cmap, section=None):
+def _closed_wall(blade, cmap):
     """Return the blade as one closed line (2, n), from the middle of the
     trailing edge round the lower side, its surfaces as the section evaluates
     them, and so clustered at its leading edge.
@@ -6003,7 +5997,7 @@ def _closed_wall(blade, cmap, section=None):
     hang off; not the furthest point upstream, which on a staggered blade lies
     round the nose on one side.
     """
-    upper, lower, te = _blade_pieces(blade, cmap, cmap.spf, section)
+    upper, lower, te = _blade_pieces(blade, cmap, cmap.spf)
     s_te = util.cum_arc_length(te)
     half = 0.5 * s_te[-1]
     wall = np.concatenate(
@@ -6029,12 +6023,11 @@ def _wall_normals(wall, s, *, tune):
     return np.stack((-t[1], t[0]))
 
 
-def _chord(blade, spf, section=None):
+def _chord(blade, spf):
     """Return the meridional chord of the section at `spf`, in conformal
-    units, over the mean radius of the section; of `section`, as
-    :func:`_section` returns it, if given."""
+    units, over the mean radius of the section."""
     # One section for both, as `Blade.evaluate_chord` measures it
-    upper, lower = _by_theta(blade, spf) if section is None else section
+    upper, lower = _by_theta(blade, spf)
     r_ref = float(np.mean(upper[1]))
     chord = util.arc_length(np.stack((upper, lower)).mean(axis=0)[:2])
     return chord / r_ref

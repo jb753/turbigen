@@ -69,7 +69,7 @@ def best(bld, cold=False):
     least = np.inf
     for k in range(N_REPEAT):
         bld.__dict__.pop("_by_spf", None)
-        bld.__dict__.pop("_layout_by_spf", None)
+        bld.__dict__.pop("_section_by_spf", None)
         if cold:
             bld.__dict__.pop("_fit_guess", None)
         spf = 0.4 + 0.01 * (k % 21)
