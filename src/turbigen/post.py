@@ -2293,15 +2293,11 @@ second chain plot -- a `chic` sweep, say -- is one line here.
 
 
 STANDARD = (
-    VelocityTrianglePlot(),
     AnnulusPlot(),
     SectionsPlot(),
     ThicknessPlot(),
-    MeshPlot(),
     ConvergencePlot(),
     SurfacePlot(),
-    YplusPlot(),
-    ContourPlot(),
 )
 """Post-processors that run whether or not a config asks for them.
 

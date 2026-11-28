@@ -798,9 +798,11 @@ def test_a_report_is_written_without_any_post_processors(tmp_path):
 
 def test_a_mean_line_only_report_still_draws_its_triangles(tmp_path):
     """The velocity triangles need no annulus or grid, so even the barest
-    design has one page worth writing."""
+    design has one page worth writing, once it asks for them."""
     case = tmp_path / "case.yaml"
-    case.write_text(f"fluid: {FLUID}\nmean_line: {MEAN_LINE}\n")
+    case.write_text(
+        f"fluid: {FLUID}\nmean_line: {MEAN_LINE}\npost_process: [{{type: triangle}}]\n"
+    )
 
     assert cli.main(["report", str(case)]) == 0
 

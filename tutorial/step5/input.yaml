@@ -41,3 +41,7 @@ blades:
           kappa_max: 0.0  # Curvature at maximum thickness
           t_TE: 0.01  # Trailing edge thickness/chord
           tanwedge: 0.05  # Trailing edge wedge angle tangent
+
+# Velocity triangles are not drawn by default, so ask for them
+post_process:
+  - type: triangle

@@ -377,6 +377,7 @@ smoothly interpolated across the span.
    :language: yaml
    :caption: input.yaml
    :start-at: blades:
+   :end-before: # Velocity triangles
    :prepend:
       # ...
 
@@ -395,7 +396,18 @@ Plotting
 So far, our invocation of :program:`turbigen` has been in :ref:`design <usage-design>` mode, which
 only prints to the console. We can save more detailed plots to disk by
 running :ref:`report <usage-report>` mode, which will write a `post.pdf` report with plots of the
-design, and if CFD were run the post-processed flow field as well. Report mode also saves an `output.yaml` file which is the same as the input file but with any defaults filled in, and a transcript of the console output in `log_turbigen.txt`. So if we run:
+design, and if CFD were run the post-processed flow field as well. The velocity
+triangles are not among the plots drawn by default, so the input file asks for
+them by name:
+
+.. literalinclude:: ../tutorial/step5/input.yaml
+   :language: yaml
+   :caption: input.yaml
+   :start-at: # Velocity triangles
+   :prepend:
+      # ...
+
+Report mode also saves an `output.yaml` file which is the same as the input file but with any defaults filled in, and a transcript of the console output in `log_turbigen.txt`. So if we run:
 
 .. program-output:: turbigen report input.yaml
    :cwd: ../tutorial/step5
