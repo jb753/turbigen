@@ -35,7 +35,7 @@ import ember.block_util
 import ember.cut
 import ember.util
 import numpy as np
-import scipy.spatial
+from pykdtree.kdtree import KDTree
 
 import turbigen.blade
 import turbigen.util
@@ -441,8 +441,13 @@ def _spacing_steps(slices, pitches):
         owner = np.concatenate([np.full(len(f[2]), q) for q, f in enumerate(faces)])
         normal = np.concatenate([f[3] for f in faces])
         face_slice = np.array([f[0] for f in faces])
-        tol = 1e-6 * float(np.ptp(pts, axis=0).max())
-        tree = scipy.spatial.cKDTree(pts)
+        # Coincident to a millionth of the extent, or to the few roundings of
+        # the single precision the search is in, where that is the larger
+        tol = max(
+            1e-6 * float(np.ptp(pts, axis=0).max()),
+            16 * float(np.finfo(np.float32).eps) * float(np.abs(pts).max()),
+        )
+        tree = KDTree(np.asarray(pts, dtype=np.float32))
         for q, (n, side, nodes, own) in enumerate(faces):
             if not len(nodes):
                 continue
@@ -451,7 +456,8 @@ def _spacing_steps(slices, pitches):
             for shift in {0.0, pitch, -pitch}:
                 # The nearest few, as the block's own face nodes and those of
                 # its neighbours coincide
-                d, hit = tree.query(nodes + [0.0, shift], k=4, distance_upper_bound=tol)
+                shifted = np.asarray(nodes + [0.0, shift], dtype=np.float32)
+                d, hit = tree.query(shifted, k=4, distance_upper_bound=tol)
                 for c in range(d.shape[1]):
                     ok = np.isfinite(d[:, c]) & np.isnan(other)
                     ok[ok] &= face_slice[owner[hit[ok, c]]] != n

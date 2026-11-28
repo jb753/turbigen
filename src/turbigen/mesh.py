@@ -25,7 +25,7 @@ from typing import ClassVar
 
 import ember.patch
 import numpy as np
-from scipy.spatial import cKDTree
+from pykdtree.kdtree import KDTree
 
 from turbigen.node import Node
 
@@ -459,6 +459,7 @@ def _i_at_m(block, annulus, j, m):
     xr_wall = np.asarray(annulus.evaluate_xr(m_wall, spf)).reshape(2, -1)
     x = np.asarray(block.x[:, j, :], dtype=float)
     r = np.asarray(block.r[:, j, :], dtype=float)
-    _, idx = cKDTree(xr_wall.T).query(np.stack((x.ravel(), r.ravel()), axis=1))
+    tree = KDTree(np.asarray(xr_wall.T, dtype=np.float32))
+    _, idx = tree.query(np.stack((x.ravel(), r.ravel()), axis=1).astype(np.float32))
     m_line = m_wall[idx].reshape(x.shape).mean(axis=1)
     return int(np.argmin(np.abs(m_line - m)))

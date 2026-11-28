@@ -47,7 +47,7 @@ import dataclasses
 import logging
 
 import numpy as np
-from scipy.spatial import KDTree
+from pykdtree.kdtree import KDTree
 
 from turbigen import mixout, restart
 
@@ -183,7 +183,7 @@ def _interpolator(machine, delta):
     xr_fine = np.stack([np.interp(fine, arc, xr[:, i]) for i in (0, 1)], axis=-1)
     delta_fine = {name: np.interp(fine, arc, value) for name, value in delta.items()}
 
-    return KDTree(xr_fine), delta_fine
+    return KDTree(np.asarray(xr_fine, dtype=np.float32)), delta_fine
 
 
 def _apply_delta(grid, machine, delta):

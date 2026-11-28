@@ -24,11 +24,10 @@ import logging
 
 import ember.elliptic
 import numpy as np
-import scipy.optimize
-import scipy.sparse
-import scipy.sparse.csgraph
-import scipy.sparse.linalg
-from scipy.spatial import cKDTree
+from pykdtree.kdtree import KDTree
+
+# scipy is imported in the functions that use it, so that importing turbigen,
+# as every command does, does not pay for it.
 
 logger = logging.getLogger("turbigen")
 
@@ -37,8 +36,13 @@ MERGE_RTOL = 1e-9
 
 MERGE_ULP = 16
 """Distance below which two nodes are the same, in units of the rounding of
-the coordinates' precision at their size, where that is the larger: in single
-precision, a node shifted by a pitch rounds off its partner by about one."""
+single precision at the coordinates' size, where that is the larger: the
+search is in single precision, and a node shifted by a pitch rounds off its
+partner by about one."""
+
+MERGE_K = 8
+"""Most instances of one node the merge looks for, more than meet at any
+corner of the blocks; more raises rather than leaving one unmerged."""
 
 
 class PlaneTopology:
@@ -126,10 +130,13 @@ class PlaneTopology:
         `tol` of each other, and merged they would be one node with the wrong
         cells round it, which the sweeps then crumple about rather than undo.
         """
+        import scipy.sparse
+        import scipy.sparse.csgraph
+
         n = len(points)
         tol = max(
             MERGE_RTOL * np.ptp(points, axis=0).max(),
-            MERGE_ULP * np.finfo(points.dtype).eps * np.abs(points).max(),
+            MERGE_ULP * np.finfo(np.float32).eps * np.abs(points).max(),
         )
         face = np.zeros(n, dtype=bool)
         for b, (ni, nk) in enumerate(self.shapes):
@@ -137,13 +144,19 @@ class PlaneTopology:
             on[[0, -1], :] = on[:, [0, -1]] = True
             face[self._offsets[b] : self._offsets[b + 1]] = on.ravel()
         i_face = np.flatnonzero(face)
-        tree = cKDTree(points[i_face])
+        on_face = np.asarray(points[i_face], dtype=np.float32)
+        tree = KDTree(on_face)
 
-        pairs = [tree.query_pairs(tol, output_type="ndarray")]
+        # Every instance within `tol` of each, but itself
+        dist, j = tree.query(on_face, k=MERGE_K, distance_upper_bound=tol)
+        if np.isfinite(dist[:, -1]).any():
+            raise ValueError(f"More than {MERGE_K} instances of one node to merge.")
+        i = np.broadcast_to(np.arange(len(on_face))[:, None], j.shape)
+        near = np.isfinite(dist) & (j != i)
+        pairs = [np.stack((i[near], j[near]), axis=1)]
         if self.pitch:
-            dist, j = tree.query(
-                points[i_face] + [0.0, self.pitch], distance_upper_bound=tol
-            )
+            shifted = np.asarray(points[i_face] + [0.0, self.pitch], dtype=np.float32)
+            dist, j = tree.query(shifted, distance_upper_bound=tol)
             hit = np.isfinite(dist)
             pairs.append(np.stack((np.flatnonzero(hit), j[hit]), axis=1))
         pairs = i_face[np.concatenate(pairs)]
@@ -564,6 +577,9 @@ def polish(
             g = g + 2.0 * W * dz / n_corner
         return f, g
 
+    # Imported here so the CLI does not pay for scipy.optimize at start-up.
+    import scipy.optimize
+
     res = scipy.optimize.minimize(
         fun,
         X0[free] / scale,
@@ -686,6 +702,9 @@ def winslow_correction(topo, X, held):
     W_sl = topo.sweep_slide[0].tocoo()
 
     def factor(rows, cols, vals):
+        import scipy.sparse
+        import scipy.sparse.linalg
+
         rows, cols, vals = map(np.concatenate, (rows, cols, vals))
         moved = np.zeros(n, dtype=bool)
         moved[rows] = True

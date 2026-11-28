@@ -38,7 +38,6 @@ of the plateau. Nothing is asked of the last cell beyond the other limits.
 """
 
 import numpy as np
-from scipy.optimize import brentq
 
 import turbigen.clusterfunc.util
 from turbigen.clusterfunc.exceptions import ClusteringException
@@ -156,6 +155,9 @@ def _solve(dx0, dx1, dmax, log_ER_max, M, width):
     Assumes the length at the maximum expansion ratio reaches one and the
     length at unit expansion ratio does not.
     """
+    # Imported here so the CLI does not pay for scipy.optimize at start-up.
+    from scipy.optimize import brentq
+
     log_ER = brentq(
         lambda g: _length(dx0, dx1, dmax, g, M, width) - 1.0,
         0.0,

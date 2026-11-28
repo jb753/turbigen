@@ -32,7 +32,6 @@ import warnings
 
 import numpy as np
 import yaml
-from scipy.stats import qmc
 
 from turbigen import node
 from turbigen.design import DesignError
@@ -371,6 +370,9 @@ def _sequence(config, spec, n, start):
             "cover the space slightly less evenly than 32 or 64 would."
         )
 
+    # Imported here so the CLI does not pay for scipy.stats at start-up.
+    from scipy.stats import qmc
+
     engine = qmc.Sobol(d=len(paths), scramble=True, seed=spec.seed)
     if start:
         # Exactly the tail of one longer batch: fast_forward(k) then drawing n
@@ -442,6 +444,9 @@ def _fill(config, spec, n, start, taken):
     lo, hi = spec.limits()
     # A power of two, which scipy asks of a draw from the start of the sequence.
     draws = 1 << math.ceil(math.log2(n * DRAWS_PER_POINT))
+
+    # Imported here so the CLI does not pay for scipy.stats at start-up.
+    from scipy.stats import qmc
 
     engine = qmc.Sobol(d=len(paths), scramble=True, seed=spec.seed)
     if start:

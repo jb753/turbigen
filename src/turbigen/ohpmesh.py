@@ -64,17 +64,16 @@ import ember.elliptic
 import ember.grid
 import ember.patch
 import numpy as np
-import scipy.interpolate
-import scipy.ndimage
-import scipy.sparse
-import scipy.sparse.linalg
-from scipy.spatial import cKDTree
+from pykdtree.kdtree import KDTree
 
 from turbigen import clusterfunc, elliptic, util
 from turbigen.blade import CHORD_FRACTION
 from turbigen.hmesh import _by_theta
 from turbigen.mesh import Mesher
 from turbigen.node import Node
+
+# scipy is imported in the functions that use it, so that importing turbigen,
+# as every command does, does not pay for it.
 
 logger = logging.getLogger("turbigen")
 
@@ -160,7 +159,7 @@ class ConformalMap:
     @functools.cached_property
     def _tree(self):
         """A search tree of the samples, built only if asked for."""
-        return cKDTree(self.xr.T)
+        return KDTree(np.asarray(self.xr.T, dtype=DTYPE))
 
     def mp_from_xr(self, xr):
         """Return the conformal coordinate of points (2, n) on the surface.
@@ -1925,6 +1924,8 @@ class OHPassage(Mesher):
 
     def _sweep_operators(self, topo, corners=()):
         """Return `topo` with the operators the sweeps need attached."""
+        import scipy.sparse
+
         n = topo.n_node
         pitch = topo.pitch or 0.0
 
@@ -2152,7 +2153,7 @@ class OHPassage(Mesher):
         # node outside it start.
         line = plane["wall"].T
         s_line = util.cum_arc_length(plane["wall"])
-        tree = cKDTree(line[:-1])
+        tree = KDTree(np.asarray(line[:-1], dtype=DTYPE))
         w0 = topo._values(X, gid[:, 0], topo.shift[0][:, 0])
         w1 = topo._values(X, gid[:, 1], topo.shift[0][:, 1])
 
@@ -2204,7 +2205,7 @@ class OHPassage(Mesher):
                 **lines,
             )
 
-        seg = (tree.query(w0)[1], tree.query(w1)[1])
+        seg = tuple(tree.query(np.asarray(w, dtype=DTYPE))[1] for w in (w0, w1))
         # Only once the blade nodes are held: how far they slide is set by
         # how many sweeps they slide for
         every = self.tune.correct_every if frozen else 0
@@ -2694,6 +2695,8 @@ class OHPassage(Mesher):
         line across the face (n, nk), its first cell its own, the factors
         taking it there smoothed along the face by `extrude_smooth`.
         """
+        import scipy.ndimage
+
         face, inner = self._cut_face(xy, inlet)
         mp_end = plane["cmap"].mp_from_m(lay.m_in if inlet else lay.m_out)
         mp_cut = float(np.median(face[0]))
@@ -2833,6 +2836,8 @@ class OHPassage(Mesher):
         that the blade turns by no more than `turn_fine` across a cell, the
         cells growing from there at no more than :attr:`ER_surf`.
         """
+        import scipy.ndimage
+
         sigma, dens = lay.wall_density
         a, b = lay.sigma_LE, plane["sigma_LE"]
         moved = np.where(
@@ -3478,6 +3483,8 @@ class OHPassage(Mesher):
         spacing as far as that allows. The nodes placed by arc length along
         `dense`, the lines of each block sampled finely on their coarse
         splines."""
+        import scipy.ndimage
+
         O, P = (np.asarray(b, dtype=float) for b in out[:2])
         i3, i4, i1, i2 = lay.i_corners()
         n = O.shape[1]
@@ -3557,6 +3564,8 @@ class OHPassage(Mesher):
         are not respaced along themselves here, and the lines of `dense`
         across the passage blocks are stretched as theirs are, in place.
         """
+        import scipy.ndimage
+
         cap = np.log(self.tune.beyond_O_match)
         frac = self.tune.beyond_O_cells
         sigma = self.tune.beyond_O_smooth
@@ -4010,7 +4019,8 @@ def _dn_fractions(dn, TE, Pout, ER):
             for B in (TE, Pout)
         ]
     )
-    near = cKDTree(faces.T).query(dn[:, 0].T)[1]
+    near = KDTree(np.asarray(faces.T, dtype=DTYPE))
+    near = near.query(np.asarray(dn[:, 0].T, dtype=DTYPE))[1]
     growth = ER ** np.arange(n)
     # Every line at once, (nk, ni): its arc length, length and first cell
     s = np.zeros((nk, ni))
@@ -4219,10 +4229,11 @@ def _theta_even(xy, pitch, skew_min, dw_max, side, cap=None, weights=False):
     # The block ahead follows where they meet: its face there on the band's
     # first station, found node by node, a pitch either way if so
     shift = new[:, 0] - band[:, 0]
-    tree = cKDTree(band[:, 0].T)
+    tree = KDTree(np.asarray(band[:, 0].T, dtype=DTYPE))
     best = None
     for dd in (0.0, -1.0, 1.0):
-        dist, idx = tree.query((up[:, -1] - np.array([0.0, dd * pitch])[:, None]).T)
+        pts = (up[:, -1] - np.array([0.0, dd * pitch])[:, None]).T
+        dist, idx = tree.query(np.asarray(pts, dtype=DTYPE))
         if best is None or dist.max() < best[0].max():
             best = (dist, idx)
     idx = best[1]
@@ -4308,10 +4319,11 @@ def _relax_pitch(xy, pitch, er, length, side):
 
     # The block beyond, in the band's order of nodes across the pitch, if
     # its face meets the band's first line node for node
-    tree = cKDTree(band[:, 0].T)
+    tree = KDTree(np.asarray(band[:, 0].T, dtype=DTYPE))
     ext, perm, shift = None, None, None
     for dd in (0.0, -1.0, 1.0):
-        dist, idx = tree.query((up[:, -1] - np.array([0.0, dd * pitch])[:, None]).T)
+        pts = (up[:, -1] - np.array([0.0, dd * pitch])[:, None]).T
+        dist, idx = tree.query(np.asarray(pts, dtype=DTYPE))
         if dist.max() <= tol and len(np.unique(idx)) == band.shape[2]:
             perm = np.argsort(idx)
             shift = np.array([0.0, dd * pitch])[:, None, None]
@@ -4358,7 +4370,7 @@ def _relax_pitch(xy, pitch, er, length, side):
     else:
         # Each line along the block beyond follows the node it meets
         moved = band_new[:, 0] - band[:, 0]
-        _, idx = tree.query(up[:, -1].T)
+        _, idx = tree.query(np.asarray(up[:, -1].T, dtype=DTYPE))
         ni_up = up.shape[1]
         up_new = up.copy()
         for i in range(ni_up):
@@ -4400,7 +4412,7 @@ def _project(wall, s_wall, tree, pts):
     On the segment either side of the nearest sample, so between samples
     rather than snapped to one.
     """
-    k = np.clip(tree.query(pts)[1], 1, wall.shape[1] - 2)
+    k = np.clip(tree.query(np.asarray(pts, dtype=DTYPE))[1], 1, wall.shape[1] - 2)
     best_d = np.full(len(pts), np.inf)
     best_s = np.zeros(len(pts))
     for a, b in ((k - 1, k), (k, k + 1)):
@@ -4421,7 +4433,7 @@ def _wall_arc(plane, nodes):
     # Kept with the plane, which asks for them several times
     if "wall_tree" not in plane:
         plane["wall_s"] = util.cum_arc_length(wall)
-        plane["wall_tree"] = cKDTree(wall.T)
+        plane["wall_tree"] = KDTree(np.asarray(wall.T, dtype=DTYPE))
     s_wall = plane["wall_s"]
     S = s_wall[-1]
     s_c = _unwrap(_project(wall, s_wall, plane["wall_tree"], nodes.T), S)
@@ -4777,7 +4789,7 @@ class _Camber:
         self.s = util.cum_arc_length(self.xy)
         t = np.gradient(self.xy, self.s, axis=1)
         self.t = t / np.linalg.norm(t, axis=0)
-        self.tree = cKDTree(self.xy.T)
+        self.tree = KDTree(np.asarray(self.xy.T, dtype=DTYPE))
 
     def at(self, pts):
         """Return the arc length along the camber nearest each of `pts` (2, n)."""
@@ -5306,7 +5318,7 @@ def _normal_ends(own, far, s_far, s_frac, cam, ease):
     (2, n) end: where the camber line's normal through each node meets
     `far`, eased to `s_frac`, those at the same fraction of the length, over
     `ease` of the camber line from each end, and held in order."""
-    tree = cKDTree(far.T)
+    tree = KDTree(np.asarray(far.T, dtype=DTYPE))
     s_own = cam.at(own)
     s_norm = s_frac.copy()
     for i in range(own.shape[1]):
@@ -5537,6 +5549,8 @@ def _coarse_density(wall, h_free, turn, ER, *, tune):
     """Return nodes per unit length along a closed line (2, n), evenly spaced,
     for cells of `h_free` or less, across which it turns by no more than
     `turn` radians, growing from one to the next by `ER` at most."""
+    import scipy.ndimage
+
     d = np.gradient(wall, axis=1)
     phi = np.unwrap(np.arctan2(d[1], d[0]))
     ds = util.arc_length(wall) / (wall.shape[1] - 1)
@@ -5601,6 +5615,8 @@ def _spline_O(nc, *, tune):
     The same at every plane, so each O block's lines are splined by one
     product with their coarse nodes and the slopes off the blade.
     """
+    import scipy.interpolate
+
     u = np.linspace(0.0, nc - 1.0, tune.n_spline_o * (nc - 1) + 1)
     e = np.eye(nc + 1)
     start = ((1, e[nc]), "not-a-knot")
@@ -5643,6 +5659,8 @@ def _refine_matrix(n, pieces, dtype):
     the same in every block that shares it. The matrix is the splines through
     each coarse node alone, the refinement being linear in their values.
     """
+    import scipy.interpolate
+
     E = np.eye(n)
     parts = []
     for j, (a, b, u) in enumerate(pieces):
@@ -5651,7 +5669,13 @@ def _refine_matrix(n, pieces, dtype):
         if b - a >= 3:
             vals = scipy.interpolate.CubicSpline(x, seg, axis=0)(a + u)
         else:
-            vals = scipy.interpolate.interp1d(x, seg, axis=0)(a + u)
+            # Linear between the bracketing coarse nodes, which are one apart
+            pos = np.asarray(u, dtype=float)
+            if np.any(pos < 0.0) or np.any(pos > b - a):
+                raise ValueError("A refined node lies outside its stretch.")
+            i = np.minimum(np.floor(pos).astype(int), b - a - 1)
+            w = (pos - i)[:, None]
+            vals = (1.0 - w) * seg[i] + w * seg[i + 1]
         parts.append(vals if j == 0 else vals[1:])
     return np.concatenate(parts).astype(dtype)
 

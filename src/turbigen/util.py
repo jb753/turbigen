@@ -210,9 +210,8 @@ def interp1d_linear_extrap(x, y, axis=0):
         return spline
 
     if n == 2:
-        return scipy.interpolate.interp1d(
-            x, y, fill_value="extrapolate", axis=axis, kind="linear"
-        )
+        # Two sections are the straight line through them, inside and out.
+        return _line_through(x, y, axis)
 
     spline = scipy.interpolate.CubicSpline(x, y, axis=axis, bc_type="natural")
 
@@ -233,6 +232,24 @@ def interp1d_linear_extrap(x, y, axis=0):
         spline.extend(coefficients, xnext)
 
     return spline
+
+
+def _line_through(x, y, axis):
+    """Return the straight line through two points `x, y` along `axis`.
+
+    Shaped as a spline along `axis` is: the query's shape takes the place of
+    that axis in `y`'s.
+    """
+    (x0, x1), y = np.asarray(x, dtype=float), np.asarray(y)
+    axis = axis % y.ndim
+    y0, y1 = np.take(y, 0, axis=axis), np.take(y, 1, axis=axis)
+
+    def line(xq):
+        t = (np.asarray(xq, dtype=float) - x0) / (x1 - x0)
+        out = y0 + t.reshape(t.shape + (1,) * y0.ndim) * (y1 - y0)
+        return np.moveaxis(out, range(t.ndim), range(axis, axis + t.ndim))
+
+    return line
 
 
 EXTRAPOLATE = ("const", "linear", "cubic")
