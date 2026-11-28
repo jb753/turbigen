@@ -578,6 +578,10 @@ def redirect(args, paths):
             "off and let each write beside itself."
         )
 
+    # Kept for `report`, the one verb whose inputs stay where they were: it
+    # draws the field beside the original and writes only its pictures here.
+    args.copied_from = Path(paths[0]).resolve()
+
     return [_copy_into_workdir(args, paths[0], Path(workdir))]
 
 
@@ -1019,29 +1023,37 @@ def _report_one(args, config_path):
     The resolved config is written too, which is the one thing a report leaves
     that is not a picture. It is also the only way to get one without paying
     for a solve, `design` having promised to write nothing at all.
+
+    With `-o`, `config_path` is the copy in the workdir, but the field and the
+    history are still read from beside the config named on the command line:
+    `-o` moves where a report writes, not what it draws. The workdir is not
+    made self-contained, so a later report of the copy draws geometry and mesh
+    only, which is the same rule applied again.
     """
+    source = Path(getattr(args, "copied_from", None) or config_path)
+
     with logging_into(args, config_path) as out_dir:
         config = load_config(config_path, args)
 
-        field = pipeline.stored_field(config_path)
+        field = pipeline.stored_field(source)
         config, machine, grid = pipeline.prepare(config, field)
 
         # Looked for whether or not there is a field to go with it: a history
         # beside the config means a run happened here, and its convergence page
         # is worth drawing either way.
-        history = pipeline.read_history(config_path.parent / HISTORY_NAME)
+        history = pipeline.read_history(source.parent / HISTORY_NAME)
 
         answer = pipeline.reconstruct(config, machine, grid, history, field)
 
         result = answer or Result(machine=machine, grid=grid, history=history)
 
         post.write_report([(config, result)], out_dir, svg=args.svg)
-        _write_report_output(config, answer, out_dir)
+        _write_report_output(config, answer, out_dir, ran=source.parent / OUTPUT_NAME)
 
     return 0
 
 
-def _write_report_output(config, answer, out_dir):
+def _write_report_output(config, answer, out_dir, ran=None):
     """Write the resolved config, and the answer if this report reached one.
 
     **A report never removes a `result:` that is already there.** With an
@@ -1052,11 +1064,14 @@ def _write_report_output(config, answer, out_dir):
     That last case is the whole reason this is not simply `_write_output`. A
     config edited since it was run still draws perfectly well, and re-plotting
     it must not be the thing that discards the answer being re-plotted.
+
+    `ran` is the `output.yaml` holding the record of the solve that made the
+    field, beside the field rather than in `out_dir` when `-o` moved the report.
     """
     path = out_dir / OUTPUT_NAME
 
     if answer is not None:
-        answer = _with_run_record(path, answer)
+        answer = _with_run_record(ran or path, answer)
         case.write(path, config, answer)
         run_log.info(f"Wrote resolved configuration and its answer to {path}")
         return path
@@ -1698,10 +1713,12 @@ VERBS = (
             "is therefore the same command, with no flag between them. The "
             f"{OUTPUT_NAME} carries an answer only when the stored field is "
             "stamped as this design's solution, and a report never removes one "
-            "it cannot reproduce. The grid itself is never written, because how "
+            "it cannot reproduce. With -o the outputs go to DIR instead, while "
+            f"the {RESTART_NAME} and history are still read from beside the "
+            "config given. The grid itself is never written, because how "
             "a mesh is serialised is a property of the solver that will read it."
         ),
-        flags=(_add_svg_argument,),
+        flags=(_add_out_dir_argument, _add_svg_argument),
     ),
     Verb(
         "run",

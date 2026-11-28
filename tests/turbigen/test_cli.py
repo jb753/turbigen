@@ -2930,3 +2930,88 @@ def test_chic_without_a_chic_section_says_so(iterate_case, capsys):
     assert cli.main(["chic", str(iterate_case)]) == 1
 
     assert "needs a chic: section" in capsys.readouterr().err
+
+
+#
+# REPORT -o
+#
+# A report into a workdir writes there but draws from beside the config it was
+# given, so a re-plot elsewhere leaves the run alone and a preview leaves
+# nothing among the configs.
+#
+
+
+def test_report_out_dir_draws_the_field_beside_the_original(run_case, tmp_path):
+    """The re-plot lands in the workdir, with the run's answer and run record,
+    and the run's own directory is left exactly as it was."""
+    from turbigen import batch, case
+
+    out = run_case.parent
+    assert cli.main(["run", str(run_case)]) == 0
+    _, ran = case.read(out / cli.OUTPUT_NAME, design=False)
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+
+    workdir = tmp_path / "replot"
+    assert cli.main(["report", str(run_case), "-o", str(workdir)]) == 0
+
+    for name in (batch.INPUT_NAME, cli.OUTPUT_NAME, cli.LOG_NAME, "post.pdf"):
+        assert (workdir / name).is_file(), name
+
+    # Read from where it was, not copied or linked.
+    assert not (workdir / cli.RESTART_NAME).exists()
+    assert not (workdir / cli.HISTORY_NAME).exists()
+    assert str(out / cli.RESTART_NAME) in (workdir / cli.LOG_NAME).read_text()
+
+    # The stamp matches, so the answer is measured again, and who ran the
+    # solve comes from the run's own output.
+    _, reported = case.read(workdir / cli.OUTPUT_NAME, design=False)
+    assert reported is not None
+    assert reported.converged is ran.converged
+    assert reported.run == ran.run
+
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+
+
+def test_report_out_dir_previews_an_unrun_config(run_case, tmp_path):
+    """No field: geometry and mesh only, and nothing written beside the config."""
+    from turbigen import case
+
+    assert cli.main(["report", str(run_case), "-o", str(tmp_path / "runs" / "%")]) == 0
+
+    workdir = tmp_path / "runs" / "0000"
+    assert (workdir / "post.pdf").is_file()
+    _, result = case.read(workdir / cli.OUTPUT_NAME, design=False)
+    assert result is None
+
+    assert sorted(p.name for p in run_case.parent.iterdir()) == [run_case.name]
+
+
+def test_report_out_dir_with_a_changed_design_records_no_answer(run_case, tmp_path):
+    """An override that moves the design draws the original field but does not
+    claim its answer, which the stamp check decides as it does in place."""
+    from turbigen import case
+
+    assert cli.main(["run", str(run_case)]) == 0
+
+    workdir = tmp_path / "variant"
+    argv = ["report", str(run_case), "-o", str(workdir), "-s", "mean_line.htr=0.98"]
+    assert cli.main(argv) == 0
+
+    _, result = case.read(workdir / cli.OUTPUT_NAME, design=False)
+    assert result is None
+    assert (workdir / "post.pdf").is_file()
+
+
+def test_report_out_dir_numbers_a_new_directory_each_time(run_case, tmp_path):
+    """No -f needed or offered: a `%` directory is always new."""
+    assert cli.main(["run", str(run_case)]) == 0
+
+    pattern = str(tmp_path / "runs" / "%")
+    assert cli.main(["report", str(run_case), "-o", pattern]) == 0
+    assert cli.main(["report", str(run_case), "-o", pattern]) == 0
+
+    assert sorted(p.name for p in (tmp_path / "runs").iterdir()) == ["0000", "0001"]
+
+    # Not a flag report takes at all.
+    with pytest.raises(SystemExit):
+        cli.main(["report", str(run_case), "-o", pattern, "-f"])

@@ -171,9 +171,29 @@ else would break all three. What is written is the *document* --- what you
 asked for, not what it expands to --- because the expanded version is
 `output.yaml`, sitting next to it.
 
-On `run`, `iterate` and `chic` only. `design` writes nothing, `batch` numbers
-its own directories, and a report into an empty directory would have no field
-to find. Several targets with `-o` refuse, one directory being one run.
+On `run`, `iterate`, `chic` and `report`. `design` writes nothing and `batch`
+numbers its own directories. Several targets with `-o` refuse, one directory
+being one run.
+
+`report` is the one exception to the colocation: its inputs stay where they
+were. The config is copied into the workdir as for `run`, and `post.pdf`,
+`output.yaml` and the log land there, but `restart.npz` and `conv.cnv` are
+still read from beside the config named on the command line. That is what lets
+a config be previewed without leaving a report among the configs, and a
+finished run be re-plotted with other settings without replacing its own
+`post.pdf`:
+
+```
+turbigen report runs/0003/input.yaml -o runs/%          # re-plot run 0003 elsewhere
+turbigen report configs/baseline.yaml -o runs/%         # no field: geometry and mesh only
+```
+
+There is no `-f`: a `%` directory is always new, and a report never removes an
+answer it cannot reproduce. The `output.yaml` it writes records an answer only
+when the field is stamped as the copied config's solution, so `--set`
+overrides that change the design do not claim the original run's answer. The
+field is not copied or linked into the workdir, so a later report of the copy
+draws geometry and mesh only.
 
 This is `workdir:` returning as a flag rather than a config key, which is the
 same split `--queue` makes: the file says how a thing is done, the command line
