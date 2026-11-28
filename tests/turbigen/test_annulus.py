@@ -720,7 +720,7 @@ def test_cut_planes_land_in_the_gaps():
 
 
 def test_cut_planes_span_hub_to_casing():
-    """Two (x, r) points, which is the curve ember.cut.unstructured takes."""
+    """Two (x, r) points, which is the curve ember.cut.structured_traverse takes."""
     machine = build().design()
 
     for xr in machine.cut_planes():

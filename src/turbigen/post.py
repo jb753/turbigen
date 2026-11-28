@@ -32,6 +32,7 @@ from typing import ClassVar
 
 import ember.average
 import ember.block_util
+import ember.cut
 import ember.util
 import numpy as np
 import scipy.spatial
@@ -1266,11 +1267,6 @@ class SurfacePlot(Post):
                 )
                 continue
 
-            # `structured_meridional` walks the second axis of a three-axis
-            # block, so the surface is padded to put its spanwise axis there
-            # and the cut comes back one wide. Both halves are here rather
-            # than split across the cut helper, because the shape is this
-            # call's business and nothing else's.
             surface = surfaces[i_row][0]
             s_ref = result.machine.mean_line[:, i_row].s[0]
 
@@ -1827,15 +1823,13 @@ class SpanwisePlot(Post):
         for m in self.m_cut:
             xr = annulus.evaluate_xr(m, [0.0, 1.0]).T
             try:
-                structured = turbigen.util.cut_structured(result.grid, xr)
+                structured = ember.cut.structured_traverse(result.grid, xr)
             except ValueError as err:
-                # A plane placed between two rows of different blade count has
-                # no single pitch to wrap theta by. That is a bad cut, not a
-                # broken report, so the other planes still get drawn.
-                logger.info(f"Could not interpolate the cut at m={m}: {err}")
-                continue
-            if structured is None:
-                logger.info(f"No block reaches m={m}, skipping its spanwise plot.")
+                # A plane that misses the grid, meets a blade, or lies between
+                # two rows of different blade count has no traverse to plot.
+                # That is a bad cut, not a broken report, so the other planes
+                # still get drawn.
+                logger.info(f"Could not cut the plane at m={m}: {err}")
                 continue
 
             i_row = _cut_row(m, annulus.n_row)
@@ -2005,7 +1999,7 @@ class StationContourPlot(Post):
         figures = []
         for k in self.station:
             try:
-                _, cut, _ = turbigen.iterate._station_cut(result, k, self.offset)
+                cut, _ = turbigen.iterate._station_cut(result, k, self.offset)
             except ValueError as err:
                 logger.info(f"Could not cut station {k}: {err}")
                 continue

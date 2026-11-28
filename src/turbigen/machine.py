@@ -95,7 +95,7 @@ class Machine:
         list of ndarray
             One ``(2, 2)`` array per station, in streamwise order, each holding
             two ``(x, r)`` points, hub then casing. This is the shape
-            :func:`ember.cut.unstructured` takes.
+            :func:`ember.cut.structured_traverse` takes.
 
         """
         annulus = self.annulus

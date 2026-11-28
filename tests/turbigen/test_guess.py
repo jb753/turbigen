@@ -160,6 +160,9 @@ def test_guess_is_independent_of_the_grid_lines(machine, grid):
     for patch in block.patches:
         ist, ien = (int(i) for i in patch.ijk_lim_abs[0])
         patch.set_i_lim((ni - 1 - ien, ni - 1 - ist))
+        # The side a mixing plane's interior lies on is read off the geometry
+        # when the patch is attached, so it has to be attached again.
+        patch.attach_to_block(block)
 
     guess.apply(grid, machine)
     guess.apply(reversed_grid, machine)

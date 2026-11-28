@@ -15,8 +15,6 @@ import ember.average
 import ember.cut
 import numpy as np
 
-import turbigen.util
-
 logger = logging.getLogger("turbigen")
 
 
@@ -65,12 +63,13 @@ def mean_line(grid, machine, offset=None):
     Ds_mix_flat = np.empty(2 * machine.annulus.n_row)
 
     for i_station, xr in enumerate(machine.cut_planes(offset)):
-        cut = ember.cut.unstructured(grid, xr)
-        if cut is None:
+        try:
+            cut = ember.cut.structured_traverse(grid, xr)
+        except ValueError as err:
             raise ValueError(
-                f"The cut plane for station {i_station} at {xr.tolist()} does "
-                f"not intersect the grid."
-            )
+                f"Could not cut the plane for station {i_station} at "
+                f"{xr.tolist()}: {err}"
+            ) from err
 
         # Contract the mixed-out state from the area the cut actually spans to
         # the design annulus area, so every station is reported at the area the
@@ -92,11 +91,9 @@ def mean_line(grid, machine, offset=None):
             raise ValueError(f"Could not mix out station {i_station}: {err}") from err
 
         # Mixing loss: entropy of the uniform state less the mass-averaged
-        # entropy of the cut (the AR contraction is isentropic). `mass_average`
-        # needs a structured block, so regrid the cut as the metrics do, for a
-        # band of this plane to average the same as the whole of it.
-        structured = turbigen.util.regrid_cut(cut)
-        s_cut = float(ember.average.mass_average(structured.s, structured))
+        # entropy of the cut (the AR contraction is isentropic), both on the
+        # same cut the metrics take their bands from.
+        s_cut = float(ember.average.mass_average(cut.s, cut))
         Ds_mix_flat[i_station] = float(mixed.s) - s_cut
 
         # Dimensional state, not `mixed.conserved`. The cut carries the grid's

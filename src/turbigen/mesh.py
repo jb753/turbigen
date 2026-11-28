@@ -235,6 +235,14 @@ class Mesher(Node):
         # rounding -- a difference too small to matter physically and quite
         # large enough for something downstream to compare and disbelieve.
         grid.set_fluid(machine.mean_line.fluid)
+
+        # Periodic pairs match within a tolerance, but a structured traverse
+        # cut matches nodes by position and wants them to coincide. Snapped
+        # before the volume check and wall distance, which then see the
+        # coordinates the solver will.
+        moved = grid.snap_periodic()
+        logger.debug(f"Snapped periodic nodes, moving them by at most {moved:.3g} m.")
+
         self.check_volumes(grid)
         grid.calculate_wdist(limit_pitch=WDIST_LIMIT_PITCH)
 

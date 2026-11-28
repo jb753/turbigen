@@ -28,7 +28,7 @@ import ember.cut
 import numpy as np
 import pytest
 
-from turbigen import mixout, pipeline, util
+from turbigen import mixout, pipeline
 from turbigen.config import Config
 
 CASCADE = {
@@ -238,9 +238,9 @@ def test_mixing_loss_builds_through_the_row(solved):
 
 
 def test_mixing_loss_averages_the_cut_the_metrics_read(solved):
-    """The mass-averaged entropy behind the mixing loss is that of
-    :func:`turbigen.util.cut_structured`, so band averages a metric takes on
-    the same plane add up to it rather than to a different regrid's."""
+    """The mass-averaged entropy behind the mixing loss is that of the
+    structured traverse cut, so band averages a metric takes on the same
+    plane add up to it rather than to a different cut's."""
     machine, grid = solved
 
     _, Ds_mix = mixout.mean_line(grid, machine)
@@ -248,11 +248,10 @@ def test_mixing_loss_averages_the_cut_the_metrics_read(solved):
     nominal = machine.mean_line.flat
     for i_station, xr in enumerate(machine.cut_planes()):
         # Mixed out to the same area as mixout does, so only the averages
-        # differ if the regrids do.
-        raw = ember.cut.unstructured(grid, xr)
-        A_cut = float(np.linalg.norm(ember.average.total_area(raw)[:2]) * raw.Nb)
-        mixed = ember.average.mix_out(raw, AR=float(nominal[i_station].Am) / A_cut)
-        cut = util.cut_structured(grid, xr)
+        # differ if the cuts do.
+        cut = ember.cut.structured_traverse(grid, xr)
+        A_cut = float(np.linalg.norm(ember.average.total_area(cut)[:2]) * cut.Nb)
+        mixed = ember.average.mix_out(cut, AR=float(nominal[i_station].Am) / A_cut)
         s_cut = float(ember.average.mass_average(cut.s, cut))
         assert float(mixed.s) - s_cut == pytest.approx(
             Ds_mix.T.flat[i_station], rel=1e-6, abs=1e-9
@@ -260,7 +259,7 @@ def test_mixing_loss_averages_the_cut_the_metrics_read(solved):
 
 
 def test_a_cut_that_misses_the_grid_is_reported(solved, monkeypatch):
-    """Which station failed, since a bare `None` from ember says nothing."""
+    """Which station failed, since ember's own error does not say."""
     machine, grid = solved
 
     # An offset does not do it: the annulus clamps a cut to its own inlet,
