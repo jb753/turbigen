@@ -386,7 +386,7 @@ class Mesher(Node):
         spf = np.asarray(spf, dtype=float)
         even = np.linspace(spf[0], spf[-1], len(spf))
         for block in blocks:
-            m, s = annulus.evaluate_mspf(block.x, block.r)
+            m, s = annulus.evaluate_mspf(block.xrt[..., :2])
             u = (m - self.m_relax_out) / (annulus.m_max - self.m_relax_out)
             # NaN only beyond the ends, which no node is; left alone if so
             move = u > 0.0
@@ -396,7 +396,8 @@ class Mesher(Node):
             w = self.frac_relax_out * u * u * (3.0 - 2.0 * u)
             s_new = s[move] + w * (np.interp(s[move], spf, even) - s[move])
             x, r = np.array(block.x), np.array(block.r)
-            x[move], r[move] = annulus.evaluate_xr(m[move], s_new)
+            xr_new = annulus.evaluate_xr(m[move], s_new)
+            x[move], r[move] = xr_new[..., 0], xr_new[..., 1]
             block.set_x(x)
             block.set_r(r)
 
@@ -456,10 +457,10 @@ def _i_at_m(block, annulus, j, m):
     nodes' `m` averaged across the pitch."""
     spf = 0.0 if j == 0 else 1.0
     m_wall = np.linspace(0.0, annulus.m_max, 20001)
-    xr_wall = np.asarray(annulus.evaluate_xr(m_wall, spf)).reshape(2, -1)
+    xr_wall = annulus.evaluate_xr(m_wall, spf)
     x = np.asarray(block.x[:, j, :], dtype=float)
     r = np.asarray(block.r[:, j, :], dtype=float)
-    tree = KDTree(np.asarray(xr_wall.T, dtype=np.float32))
+    tree = KDTree(np.asarray(xr_wall, dtype=np.float32))
     _, idx = tree.query(np.stack((x.ravel(), r.ravel()), axis=1).astype(np.float32))
     m_line = m_wall[idx].reshape(x.shape).mean(axis=1)
     return int(np.argmin(np.abs(m_line - m)))

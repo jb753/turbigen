@@ -39,7 +39,7 @@ def _point_at(blade, spf, i_surf, m_point):
     m, s = blade.evaluate_arc_length(spf)
 
     j = int(np.argmin(np.abs(m - m_point)))
-    return to_xrrt(surfaces[i_surf])[:, j], float(s[i_surf][j])
+    return to_xrrt(surfaces[i_surf])[j], float(s[i_surf][j])
 
 
 @pytest.mark.parametrize("i_row", [0, 1])

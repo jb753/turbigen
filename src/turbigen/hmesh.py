@@ -48,8 +48,8 @@ def _by_theta(blade, spf):
     ordering is asked for, and it is read off `theta` rather than promised by
     the blade.
     """
-    upper, lower = (surf[:3] for surf in blade.evaluate_section(spf))
-    if upper[2].mean() < lower[2].mean():
+    upper, lower = (surf[:, :3] for surf in blade.evaluate_section(spf))
+    if upper[:, 2].mean() < lower[:, 2].mean():
         upper, lower = lower, upper
     return upper, lower
 
@@ -98,6 +98,8 @@ class _RowGrids:
 @dataclasses.dataclass(frozen=True, slots=True)
 class _RowCoords:
     xr: np.ndarray
+    """Meridional grid, shared by both surfaces, (ni, nj, 2)."""
+
     theta_lim: np.ndarray
     pitch_frac_relax: np.ndarray
     njtip: int
@@ -389,7 +391,7 @@ class H(Mesher):
         :class:`~turbigen.thickness.ClarkThickness` defaults its to zero.
         """
         for i_row, row in enumerate(machine.rows):
-            upper, lower = (surf[:, -1] for surf in row.blade.evaluate_section(0.5))
+            upper, lower = (surf[-1] for surf in row.blade.evaluate_section(0.5))
             # The angular coordinate turned into a length at the mean radius of
             # the two points, which is how `evaluate_section` offsets a surface
             # from the camber line in the first place.
@@ -460,13 +462,13 @@ class H(Mesher):
         chord_mid = annulus.evaluate_chords(0.5)[ist : ist + 3]
         chord_cas = annulus.evaluate_chords(1.0)[ist : ist + 3]
 
-        pitch_rtheta_hub = pitch_theta * xr_hub[1]
-        pitch_rtheta_cas = pitch_theta * xr_cas[1]
+        pitch_rtheta_hub = pitch_theta * xr_hub[:, 1]
+        pitch_rtheta_cas = pitch_theta * xr_cas[:, 1]
 
         pitch_chord_hub = pitch_rtheta_hub / chord_hub[1]
         pitch_chord_cas = pitch_rtheta_cas / chord_cas[1]
 
-        pitch_chord_ref = pitch_theta * xr_mid[1].mean() / chord_mid
+        pitch_chord_ref = pitch_theta * xr_mid[:, 1].mean() / chord_mid
         pitch_chord_max = np.maximum(pitch_chord_hub.max(), pitch_chord_cas.max())
         pitch_rtheta_max = np.maximum(pitch_rtheta_hub.max(), pitch_rtheta_cas.max())
 
@@ -715,10 +717,10 @@ class H(Mesher):
         theta_lim = np.zeros((2, ni, nj))
         for j in range(nj):
             xrt_u, xrt_l = _by_theta(blade, span_frac[j])
-            assert np.all(xrt_u[2] >= xrt_l[2])
+            assert np.all(xrt_u[:, 2] >= xrt_l[:, 2])
 
             stream_frac_now = stream_frac_span[:, j]
-            xr[..., j] = annulus.evaluate_xr(
+            xr[:, j] = annulus.evaluate_xr(
                 stream_frac_now + geom.ist + 1.0, span_frac[j]
             )
             theta_lim[..., j] = _theta_limits(
@@ -819,7 +821,8 @@ class H(Mesher):
         # Each station's span is the length of its own grid line, hub node to
         # casing node, which the trailing edge corner warp and the cusp have
         # moved off the nominal streamwise position
-        span = np.hypot(*(xr[:, :, -1] - xr[:, :, 0]))
+        d_span = xr[:, -1] - xr[:, 0]
+        span = np.hypot(d_span[:, 0], d_span[:, 1])
         r_blade = tip_gap / span / tip_ref
 
         # Weight of the local ratio: one over the blade and any cusp, easing
@@ -847,10 +850,11 @@ class H(Mesher):
         for i in range(len(stream_frac)):
             spf_i = 1.0 - _casing_warp(d, r[i], band)
             for c in range(2):
-                xr_new[c, i] = np.interp(spf_i, span_frac, xr[c, i])
-                theta_new[c, i] = np.interp(spf_i, span_frac, theta_lim[c, i])
+                xr_new[i, :, c] = np.interp(spf_i, span_frac, xr[i, :, c])
+            for side in range(2):
+                theta_new[side, i] = np.interp(spf_i, span_frac, theta_lim[side, i])
         # The endwalls are where they were, to the last bit
-        xr_new[:, :, (0, -1)] = xr[:, :, (0, -1)]
+        xr_new[:, (0, -1)] = xr[:, (0, -1)]
         logger.debug(
             f"Tip gap {tip_gap:.4g} m: casing band stretched by "
             f"{r.min():.3g} to {r.max():.3g}"
@@ -865,24 +869,24 @@ class H(Mesher):
         njtip = coords.njtip
 
         # 3-D coordinate array, a single allocation filled in-place
-        xrt_now = np.empty((3, ni, nj, nk))
+        xrt_now = np.empty((ni, nj, nk, 3))
 
-        # x and r: broadcast (2, ni, nj) -> (2, ni, nj, nk)
-        xrt_now[:2] = coords.xr[..., np.newaxis]
+        # x and r: broadcast (ni, nj, 2) -> (ni, nj, nk, 2)
+        xrt_now[..., :2] = coords.xr[:, :, np.newaxis]
 
         # theta: interpolate between upper/lower angular limits then flip
-        # pitchwise. Compute unflipped into xrt_now[2], then copy reversed.
+        # pitchwise. Compute unflipped into the angle, then copy reversed.
         pfr3 = np.expand_dims(coords.pitch_frac_relax, 0)
         theta_lim3 = np.expand_dims(coords.theta_lim, 3)
         assert (np.diff(theta_lim3, axis=0) <= 0.0).all()
         np.add(
             pfr3 * theta_lim3[(0,),],
             (1.0 - pfr3) * (theta_lim3[(1,),] + geom.pitch_theta),
-            out=xrt_now[2:3],
+            out=xrt_now[np.newaxis, ..., 2],
         )
-        xrt_now[2] = xrt_now[2, :, :, ::-1]
+        xrt_now[..., 2] = xrt_now[:, :, ::-1, 2]
         assert np.isfinite(geom.pitch_theta)
-        assert np.isfinite(xrt_now[2]).all()
+        assert np.isfinite(xrt_now[..., 2]).all()
 
         # Periodic patches and cusp indices
         icusp = ite + grids.ni_cusp - 1 if grids.ni_cusp else ite
@@ -939,9 +943,9 @@ class H(Mesher):
         block = ember.block.Block(shape=(ni, nj, nk))
         block.set_label(f"row{i_row}")
         block.set_Nb(machine.rows[i_row].n_blade)
-        block.set_x(xrt_now[0])
-        block.set_r(xrt_now[1])
-        block.set_t(xrt_now[2])
+        block.set_x(xrt_now[..., 0])
+        block.set_r(xrt_now[..., 1])
+        block.set_t(xrt_now[..., 2])
         block.patches.extend(patches)
 
         # Slip or still stretches of the endwalls in the ducts ahead of the
@@ -990,14 +994,14 @@ class H(Mesher):
         # that is where they are joined. So the block is degenerate at i=0 and
         # i=-1 by construction rather than by a tolerance.
         theta_lim = coords.theta_lim[:, ile : icusp + 1, jtip:]
-        xr = coords.xr[:, ile : icusp + 1, jtip:]
+        xr = coords.xr[ile : icusp + 1, jtip:]
 
         # Across the thickness: one distribution per streamwise station, sized
         # so the cell against the surface has the wall spacing all along the
         # chord and matches the passage block across the shared face. Where the
         # section is too thin to hold that spacing, near the ends, the cells are
         # even instead; Vinokur stretching makes the changeover smooth.
-        thick = (theta_lim[0] - theta_lim[1]) * xr[1]
+        thick = (theta_lim[0] - theta_lim[1]) * xr[..., 1]
         d_surf = geom.drt_norm * geom.pitch_rtheta_max
         uniform = np.linspace(0.0, 1.0, nk)
 
@@ -1024,8 +1028,8 @@ class H(Mesher):
         )
         frac = frac.reshape(ni, 1, nk)
 
-        xrt_now = np.empty((3, ni, nj, nk))
-        xrt_now[:2] = xr[..., np.newaxis]
+        xrt_now = np.empty((ni, nj, nk, 3))
+        xrt_now[..., :2] = xr[:, :, np.newaxis]
 
         # k=-1 is the upper surface, k=0 the lower, which is the sense the main
         # block ends up in after its own pitchwise flip: its k=0 face is the
@@ -1034,7 +1038,7 @@ class H(Mesher):
         np.add(
             frac * theta_lim[0][..., np.newaxis],
             (1.0 - frac) * theta_lim[1][..., np.newaxis],
-            out=xrt_now[2],
+            out=xrt_now[..., 2],
         )
         assert np.isfinite(xrt_now).all()
 
@@ -1059,9 +1063,9 @@ class H(Mesher):
         block = ember.block.Block(shape=(ni, nj, nk))
         block.set_label(f"row{i_row}_tip")
         block.set_Nb(machine.rows[i_row].n_blade)
-        block.set_x(xrt_now[0])
-        block.set_r(xrt_now[1])
-        block.set_t(xrt_now[2])
+        block.set_x(xrt_now[..., 0])
+        block.set_r(xrt_now[..., 1])
+        block.set_t(xrt_now[..., 2])
         block.patches.extend(patches)
 
         return block
@@ -1505,50 +1509,47 @@ def _theta_limits(
     Theta_max=30.0,
     deswirl_dn=False,
 ):
-    """Evaluate pitchwise limits given upper/lower surface section coordinates."""
+    """Evaluate pitchwise limits given upper/lower surface section coordinates,
+    each (n, 3) points ``(x, r, theta)``."""
 
     # Put geometric leading edge where it should be
     # Must handle axial and radial inlets differently
 
     # If x varies more than r near LE, is axial, split on min x
-    if np.ptp(xrt_u[0][:10]) > np.ptp(xrt_u[1][:10]):
+    if np.ptp(xrt_u[:10, 0]) > np.ptp(xrt_u[:10, 1]):
         ind_split = 0
-        iule = np.argmin(xrt_u[ind_split])
-        ille = np.argmin(xrt_l[ind_split])
+        iule = np.argmin(xrt_u[:, ind_split])
+        ille = np.argmin(xrt_l[:, ind_split])
     # Otherwise, is radial, split on max r
-    elif xrt_u[1][0] < xrt_u[1][-1]:
+    elif xrt_u[0, 1] < xrt_u[-1, 1]:
         ind_split = 1
-        iule = np.argmin(xrt_u[ind_split])
-        ille = np.argmin(xrt_l[ind_split])
+        iule = np.argmin(xrt_u[:, ind_split])
+        ille = np.argmin(xrt_l[:, ind_split])
     else:
         ind_split = 1
-        iule = np.argmax(xrt_u[ind_split])
-        ille = np.argmax(xrt_l[ind_split])
+        iule = np.argmax(xrt_u[:, ind_split])
+        ille = np.argmax(xrt_l[:, ind_split])
 
     # If the geometric leading edge is on upper surface
     # we need to move some points from upper to lower
-    if xrt_u[ind_split][iule] < xrt_l[ind_split][ille]:
-        xrt_l = np.concatenate(
-            (np.flip(xrt_u[:, 1 : iule + 1], axis=-1), xrt_l), axis=-1
-        )
-        xrt_u = xrt_u[:, iule:]
+    if xrt_u[iule, ind_split] < xrt_l[ille, ind_split]:
+        xrt_l = np.concatenate((np.flip(xrt_u[1 : iule + 1], axis=0), xrt_l))
+        xrt_u = xrt_u[iule:]
     # If the geometric leading edge is on lower surface
     # we need to move some points from lower to upper
-    elif xrt_u[ind_split][iule] > xrt_l[ind_split][ille]:
-        xrt_u = np.concatenate(
-            (np.flip(xrt_l[:, 1 : ille + 1], axis=-1), xrt_u), axis=-1
-        )
-        xrt_l = xrt_l[:, ille:]
+    elif xrt_u[iule, ind_split] > xrt_l[ille, ind_split]:
+        xrt_u = np.concatenate((np.flip(xrt_l[1 : ille + 1], axis=0), xrt_u))
+        xrt_l = xrt_l[ille:]
 
     # Join the curves together at trailing edge
-    if xrt_u[ind_split].max() > xrt_l[ind_split].max():
-        xrt_l = np.concatenate((xrt_l, xrt_u[:, (-1,)]), axis=-1)
+    if xrt_u[:, ind_split].max() > xrt_l[:, ind_split].max():
+        xrt_l = np.concatenate((xrt_l, xrt_u[-1:]))
     else:
-        xrt_u = np.concatenate((xrt_u, xrt_l[:, (-1,)]), axis=-1)
+        xrt_u = np.concatenate((xrt_u, xrt_l[-1:]))
 
     # Evaluate normalised meridional distances for each surface
-    m_u = util.cum_arc_length(xrt_u[:2])
-    m_l = util.cum_arc_length(xrt_l[:2])
+    m_u = util.cum_arc_length(xrt_u[:, :2])
+    m_l = util.cum_arc_length(xrt_l[:, :2])
     m_u /= m_u[-1]
     m_l /= m_l[-1]
 
@@ -1557,8 +1558,8 @@ def _theta_limits(
 
     # Interpolate the pitchwise limits
     # Values outside unit interval constant at boundary values
-    theta_u = np.interp(tq, m_u, xrt_u[2])
-    theta_l = np.interp(tq, m_l, xrt_l[2])
+    theta_u = np.interp(tq, m_u, xrt_u[:, 2])
+    theta_l = np.interp(tq, m_l, xrt_l[:, 2])
 
     # TE corner = sharpest turning point (peak curvature) of theta(m) in the
     # last ~20% chord, found on each surface and refined to sub-sample. Pick the
@@ -1578,8 +1579,8 @@ def _theta_limits(
     if np.any(theta_u < theta_l):
         raise ValueError("Blade is thicker than the calculated pitch.")
 
-    r_u = np.interp(tq, m_u, xrt_u[1])
-    r_l = np.interp(tq, m_l, xrt_l[1])
+    r_u = np.interp(tq, m_u, xrt_u[:, 1])
+    r_l = np.interp(tq, m_l, xrt_l[:, 1])
     rref = 0.5 * (r_u + r_l)
 
     # Skew the mesh upstream of LE and downstream of TE
@@ -1640,7 +1641,8 @@ def _pitch_normal_max(blade, pitch_theta, spf=(0.0, 0.5, 1.0)):
     """
     out = 0.0
     for s in spf:
-        for x, r, t in _by_theta(blade, s):
+        for xrt in _by_theta(blade, s):
+            x, r, t = xrt[:, 0], xrt[:, 1], xrt[:, 2]
             dm = np.hypot(np.diff(x), np.diff(r))
             drt = 0.5 * (r[1:] + r[:-1]) * np.diff(t)
             cos_chi = dm / np.hypot(dm, drt)
@@ -1739,7 +1741,8 @@ def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, k=None):
     """
     h = _DM_TE_SLOPE * np.arange(3.0, 0.0, -1.0)
     u = np.linspace(m_corner - 4.0 * _DM_TE_SLOPE, 1.0 + L_dn, 4001)
-    x, r = annulus.evaluate_xr(u + ist + 1.0, spf)
+    xr = annulus.evaluate_xr(u + ist + 1.0, spf)
+    x, r = xr[:, 0], xr[:, 1]
     dmp = np.hypot(np.diff(x), np.diff(r)) / (0.5 * (r[1:] + r[:-1]))
     mp = np.concatenate(((0.0,), np.cumsum(dmp)))
     mp -= np.interp(m_edge[1], u, mp)
@@ -1807,13 +1810,14 @@ def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, k=None):
 def _meridional(xr):
     """Return arc length `m` and conformal coordinate `m'` along grid lines.
 
-    `xr` is shaped (2, ni, nj). Both results are (ni, nj), zero at i = 0, and
+    `xr` is shaped (ni, nj, 2). Both results are (ni, nj), zero at i = 0, and
     summed over the chords of the grid, with `dm' = dm / r` at each chord's
     mid-radius.
     """
-    dm = np.hypot(*np.diff(xr, axis=1))
-    dmp = dm / (0.5 * (xr[1, 1:] + xr[1, :-1]))
-    zero = np.zeros((1, xr.shape[2]))
+    x, r = xr[..., 0], xr[..., 1]
+    dm = np.hypot(np.diff(x, axis=0), np.diff(r, axis=0))
+    dmp = dm / (0.5 * (r[1:] + r[:-1]))
+    zero = np.zeros((1, xr.shape[1]))
     return tuple(np.concatenate((zero, np.cumsum(d, axis=0))) for d in (dm, dmp))
 
 
@@ -1853,7 +1857,7 @@ def _capped_cells(d0, n, L, q_max, d_max):
 def add_cusp(xr, theta, u, xr_of_u, i_corner, iTE, ni_cusp, cusps):
     """Extend a square trailing edge into a cusp, at any exit pitch angle.
 
-    `xr` (2, ni, nj) is the meridional grid, shared by both surfaces, and
+    `xr` (ni, nj, 2) is the meridional grid, shared by both surfaces, and
     `theta` (2, ni, nj) the angle of each surface, or of the periodic line off
     the blade. The TE corner must be exactly at `i_corner` and the trailing
     edge at `iTE`. The new `xr` and `theta` are returned with the same number

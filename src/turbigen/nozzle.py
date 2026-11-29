@@ -80,7 +80,8 @@ def outlet_line(annulus):
         Annulus area of the outlet [m^2].
     """
     m_max = annulus.m_max
-    hub, cas = np.asarray(annulus.evaluate_xr(m_max, [0.0, 1.0]), dtype=float).T
+    ends = annulus.evaluate_xr(m_max, [0.0, 1.0])
+    hub, cas = ends[0], ends[1]
     centre = 0.5 * (hub + cas)
     span = float(np.hypot(*(cas - hub)))
     t = (cas - hub) / span
@@ -126,7 +127,7 @@ def _walls(annulus, centre, t, n, length):
     m = np.linspace(0.0, annulus.m_max, N_WALL)
     out = []
     for spf in (0.0, 1.0):
-        xr = np.asarray(annulus.evaluate_xr(m, spf), dtype=float).T - centre
+        xr = annulus.evaluate_xr(m, spf) - centre
         s = xr @ n
         # The duct from where the fade begins to the outlet, which must move
         # steadily towards the outlet to be read as a function of `s`

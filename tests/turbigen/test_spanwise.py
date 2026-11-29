@@ -364,7 +364,7 @@ def test_the_guess_follows_a_spline_profile():
     s = np.array([0.2, 0.35, 0.5, 0.8])
     for k in range(4):
         m = np.full(s.size, k + 1.0)
-        r = machine.annulus.evaluate_xr(m, s)[1]
+        r = machine.annulus.evaluate_xr(m, s)[..., 1]
         _, _, Vxrt = field.evaluate(m, s, r)
         Vm, rVt = station_flow(config, k, s)
         np.testing.assert_allclose(np.hypot(Vxrt[:, 0], Vxrt[:, 1]), Vm, rtol=1e-5)

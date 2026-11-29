@@ -221,7 +221,7 @@ class SpanPlot(Post):
         puts them all on a single meridional scale.
         """
         m = np.linspace(0.0, annulus.m_max, annulus.n_segment * N_SEGMENT_CUT + 1)
-        return annulus.evaluate_xr(m, spf).T
+        return annulus.evaluate_xr(m, spf)
 
 
 class RowPlot(SpanPlot):
@@ -369,9 +369,11 @@ def _blade_annulus_lines(blade):
 
     # The camber line takes a scalar span fraction, so the stations are walked
     # one at a time
-    xr = np.stack([blade.evaluate_camber(s, m=m[:, j])[:2] for j, s in enumerate(spf)])
-    # (station, coord, line) -> (line, coord, station)
-    return xr.transpose(2, 1, 0)
+    xr = np.stack(
+        [blade.evaluate_camber(s, m=m[:, j])[:, :2] for j, s in enumerate(spf)]
+    )
+    # (station, line, coord) -> (line, station, coord)
+    return xr.transpose(1, 0, 2)
 
 
 class AnnulusPlot(Post):
@@ -412,23 +414,25 @@ class AnnulusPlot(Post):
 
         # A cut plane is the hub-to-casing line at one meridional position
         for m_cut in self.m_cut:
-            ax.plot(*annulus.evaluate_xr(m_cut, [0.0, 1.0]), "-", color="C0")
+            xr = annulus.evaluate_xr(m_cut, [0.0, 1.0])
+            ax.plot(xr[..., 0], xr[..., 1], "-", color="C0")
 
         # Blade rows, drawn before the hub and casing so those stay on top.
         if self.show_blades:
             for row in result.machine.rows:
-                for x, r in _blade_annulus_lines(row.blade):
-                    ax.plot(x, r, "-", color="0.4")
+                for xr in _blade_annulus_lines(row.blade):
+                    ax.plot(xr[:, 0], xr[:, 1], "-", color="0.4")
 
-        ax.plot(*xr_hub, "k-")
-        ax.plot(*xr_cas, "k-")
+        ax.plot(xr_hub[:, 0], xr_hub[:, 1], "k-")
+        ax.plot(xr_cas[:, 0], xr_cas[:, 1], "k-")
 
         # Dotted hub-to-casing lines closing the annulus at inlet and exit.
         for m_end in (0.0, annulus.m_max):
-            ax.plot(*annulus.evaluate_xr(m_end, [0.0, 1.0]), "k:")
+            xr = annulus.evaluate_xr(m_end, [0.0, 1.0])
+            ax.plot(xr[..., 0], xr[..., 1], "k:")
 
         if self.show_axis:
-            ax.plot(xr_hub[0, (0, -1)], np.zeros(2), "k-.")
+            ax.plot(xr_hub[(0, -1), 0], np.zeros(2), "k-.")
 
         ax.set_title("Annulus")
         return [fig]
@@ -459,10 +463,10 @@ class SectionsPlot(RowPlot):
         xr_curve = self._span_curve(result.machine.annulus, spf)
         surfaces = result.machine.rows[i_row].blade.evaluate_section(spf)
         for i_surf, xrt in enumerate(surfaces):
-            xrt = xrt[:3, ::PLOT_STRIDE]
+            xrt = xrt[::PLOT_STRIDE, :3]
             ax.plot(
-                ember.util.unwrap_meridional(xr_curve, xrt[:2].T),
-                xrt[2],
+                ember.util.unwrap_meridional(xr_curve, xrt[:, :2]),
+                xrt[:, 2],
                 color=f"C{i_spf}",
                 label=f"spf={spf:.2f}" if i_surf == 0 else None,
             )
@@ -553,9 +557,9 @@ def _spacing_steps(slices, pitches):
         if np.ndim(x) != 2 or min(np.shape(x)) < 2:
             out.append(None)
             continue
-        P = np.stack((x, y)).astype(float)
-        di = np.linalg.norm(np.diff(P, axis=1), axis=0)
-        dk = np.linalg.norm(np.diff(P, axis=2), axis=0)
+        P = np.stack((x, y), axis=-1).astype(float)
+        di = np.linalg.norm(np.diff(P, axis=0), axis=-1)
+        dk = np.linalg.norm(np.diff(P, axis=1), axis=-1)
         lengths = (0.5 * (di[:, 1:] + di[:, :-1]), 0.5 * (dk[1:] + dk[:-1]))
         log_step = np.zeros_like(lengths[0])
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -571,12 +575,12 @@ def _spacing_steps(slices, pitches):
         out.append(np.nan_to_num(log_step, nan=0.0, posinf=0.0))
         # Each face's nodes but its ends, and the first edge in from each
         for side, nodes, normal in (
-            ("i0", P[:, 0, 1:-1], di[0, 1:-1]),
-            ("i1", P[:, -1, 1:-1], di[-1, 1:-1]),
-            ("k0", P[:, 1:-1, 0], dk[1:-1, 0]),
-            ("k1", P[:, 1:-1, -1], dk[1:-1, -1]),
+            ("i0", P[0, 1:-1], di[0, 1:-1]),
+            ("i1", P[-1, 1:-1], di[-1, 1:-1]),
+            ("k0", P[1:-1, 0], dk[1:-1, 0]),
+            ("k1", P[1:-1, -1], dk[1:-1, -1]),
         ):
-            faces.append((n, side, nodes.T, normal))
+            faces.append((n, side, nodes, normal))
     if faces:
         pts = np.concatenate([f[2] for f in faces])
         owner = np.concatenate([np.full(len(f[2]), q) for q, f in enumerate(faces)])
@@ -939,16 +943,16 @@ class MeshPlot(MachinePlot):
         """Return the span fraction half way through the tip gap `block`
         spans, from its blade tip at ``j = 0`` to the casing, at its middle."""
         i, k = block.shape[0] // 2, block.shape[2] // 2
-        x, r = (np.asarray(v[i, [0, -1], k], dtype=float) for v in (block.x, block.r))
-        return float(np.mean(annulus.evaluate_mspf(x, r)[1]))
+        xr = np.asarray(block.xrt[i, [0, -1], k, :2], dtype=float)
+        return float(np.mean(annulus.evaluate_mspf(xr)[1]))
 
     @staticmethod
     def _plane_nearest(annulus, block, spf):
         """Return the index of the constant-`j` plane of `block` nearest span
         fraction `spf`, and that plane's span fraction, at its middle node."""
         i, k = block.shape[0] // 2, block.shape[2] // 2
-        x, r = (np.asarray(v[i, :, k], dtype=float) for v in (block.x, block.r))
-        spf_j = annulus.evaluate_mspf(x, r)[1]
+        xr = np.asarray(block.xrt[i, :, k, :2], dtype=float)
+        spf_j = annulus.evaluate_mspf(xr)[1]
         j = int(np.nanargmin(np.abs(spf_j - spf)))
         return j, float(spf_j[j])
 
@@ -960,7 +964,7 @@ class MeshPlot(MachinePlot):
         spf = float(np.clip(spf, 0.0, 1.0))
         blade = row.blade
         m_edges = 2.0 * i_row + 1.0 + blade.evaluate_swept_m([0.0, 1.0], spf)
-        xr = machine.annulus.evaluate_xr(m_edges, spf).T
+        xr = machine.annulus.evaluate_xr(m_edges, spf)
         mp = ember.util.unwrap_meridional(xr_curve, xr)
         theta = blade._surface_theta(np.array([[spf, 0.0], [spf, 1.0]])).mean(axis=-1)
         half = self.closeup * abs(float(mp[1] - mp[0]))
@@ -1391,7 +1395,7 @@ class SurfacePlot(RowPlot):
 
         # Either surface would do for the nose: the thickness vanishes at
         # m = 0, so the two coincide exactly there.
-        xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][:3, 0]
+        xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
         zeta = turbigen.util.normalise_surface_distance(cut, mas, xrt_nose)
 
         # Folded onto the positive axis, so both surfaces run from the
@@ -1449,7 +1453,7 @@ class YplusPlot(RowPlot):
         # Placed on the same abscissa as the surface distribution, so the two
         # read against each other.
         mas = turbigen.util.isentropic_mach(cut, machine.mean_line[:, i_row].s[0])[:, 0]
-        xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][:3, 0]
+        xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
         zeta = turbigen.util.normalise_surface_distance(cut, mas, xrt_nose)
 
         yp = turbigen.util.cut_field(surface, yplus[i_row][0], xr)
@@ -1848,7 +1852,7 @@ class SpanwisePlot(Post):
 
         figures = []
         for m in self.m_cut:
-            xr = annulus.evaluate_xr(m, [0.0, 1.0]).T
+            xr = annulus.evaluate_xr(m, [0.0, 1.0])
             try:
                 structured = ember.cut.structured_traverse(result.grid, xr)
             except ValueError as err:

@@ -127,7 +127,8 @@ class ConformalMap:
         m = np.linspace(m_lo, m_hi, _Tune.n_merid)
         near = np.isclose(m[:, None], joins[None, :], rtol=0.0, atol=1e-9).any(axis=1)
         self.m = np.union1d(m[~near], joins)
-        self.xr = annulus.evaluate_xr(self.m, spf)
+        # LAYOUT-SHIM: ohpmesh still (2, ...)
+        self.xr = np.moveaxis(annulus.evaluate_xr(self.m, spf), -1, 0)
         ds = np.linalg.norm(np.diff(self.xr, axis=1), axis=0)
         r_mid = 0.5 * (self.xr[1, 1:] + self.xr[1, :-1])
         self.mp = np.concatenate(([0.0], np.cumsum(ds / r_mid)))
@@ -154,7 +155,9 @@ class ConformalMap:
         if mp.min() < self.mp[0] - tol or mp.max() > self.mp[-1] + tol:
             raise ValueError("Conformal coordinate outside the mapped range.")
         mp = np.clip(mp, self.mp[0], self.mp[-1])
-        return self.annulus.evaluate_xr(self.m_from_mp(mp), self.spf)
+        # LAYOUT-SHIM: ohpmesh still (2, ...)
+        xr = self.annulus.evaluate_xr(self.m_from_mp(mp), self.spf)
+        return np.moveaxis(xr, -1, 0)
 
     @functools.cached_property
     def _tree(self):
@@ -1318,7 +1321,9 @@ class OHPassage(Mesher):
         the normal out of C4 on the blade above lands on the upper side's.
         """
         wall, half, s_LE = _closed_wall(blade, cmap)
-        S = util.arc_length(wall)
+        S = util.arc_length(
+            np.moveaxis(wall, 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
         s_lo, s_hi = half, S - half
         s = np.linspace(0.0, S, self.tune.n_wall)
         wall = _at_arc(wall, s)
@@ -1495,7 +1500,7 @@ class OHPassage(Mesher):
             )
 
         cmap = ConformalMap(machine.annulus, 0.5, m_in, m_out)
-        r_ref = float(np.mean(_by_theta(blade, 0.5)[0][1]))
+        r_ref = float(np.mean(_by_theta(blade, 0.5)[0][:, 1]))
         # Along the blade in true chords, as its surfaces and edges are
         # long, whatever its stagger; the free stream in meridional chords,
         # as the blocks beyond the blade are long
@@ -1695,7 +1700,9 @@ class OHPassage(Mesher):
         :meth:`_plane_density` asks for, which each coarse cell is then split
         in two to make (:meth:`_doubled_wall`)."""
         wall, _, _, s_LE = blade_wall
-        S = util.arc_length(wall)
+        S = util.arc_length(
+            np.moveaxis(wall, 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
         plane = {
             "wall": wall,
             "sigma_LE": s_LE / S,
@@ -1915,7 +1922,10 @@ class OHPassage(Mesher):
             "wall_section": _closed_wall(blade, cmap)[0],
             "s_loop": g["s_loop"],
             "sigma_LE": g["sigma_LE"],
-            "chord_frac": _chord(blade, spf) / util.arc_length(g["wall"]),
+            "chord_frac": _chord(blade, spf)
+            / util.arc_length(
+                np.moveaxis(g["wall"], 0, -1)
+            ),  # LAYOUT-SHIM: ohpmesh still (2, ...)
         }
 
     #
@@ -2048,8 +2058,18 @@ class OHPassage(Mesher):
         starts for being near the leading edge: one within `freeze_le` of the
         perimeter of it, easing to none over `freeze_le_ramp` beyond."""
         wall = plane["wall"]
-        S = util.arc_length(wall)
-        sigma = _wall_arc(plane, topo.scatter(X)[0][:, :, 0].astype(float)) / S
+        S = util.arc_length(
+            np.moveaxis(wall, 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+        sigma = (
+            _wall_arc(
+                plane,
+                [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)][0][:, :, 0].astype(
+                    float
+                ),
+            )
+            / S
+        )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
         d = np.abs(sigma - plane["sigma_LE"])
         return 1.0 - _smoothstep(
             (d - self.tune.freeze_le) / max(self.tune.freeze_le_ramp, 1e-12)
@@ -2116,13 +2136,24 @@ class OHPassage(Mesher):
         along the blade, by arc length round it, from where `X` has it to
         where `X0` has it."""
         wall = plane["wall"]
-        S = util.arc_length(wall)
-        xy = topo.scatter(X)
-        s0 = _wall_arc(plane, topo.scatter(X0)[0][:, :, 0].astype(float))
+        S = util.arc_length(
+            np.moveaxis(wall, 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+        xy = [
+            np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)
+        ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+        s0 = _wall_arc(
+            plane,
+            [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X0)][0][:, :, 0].astype(
+                float
+            ),
+        )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
         s1 = _wall_arc(plane, xy[0][:, :, 0].astype(float))
         s = (1.0 - w) * s1 + w * s0
         xy[0][:, :, 0] = _at_arc(wall, np.mod(s, S)).astype(xy[0].dtype)
-        return topo.gather(xy)
+        return topo.gather(
+            [np.moveaxis(B_, 0, -1) for B_ in xy]
+        )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
 
     def _sweeps_once(self, topo, X, n_sweep, plane, frozen, floors=None, warm=None):
         """Return `X` after `n_sweep` point-Jacobi sweeps of Winslow's equations.
@@ -2152,7 +2183,9 @@ class OHPassage(Mesher):
         # The blade as a closed line, and where on it each blade node and the
         # node outside it start.
         line = plane["wall"].T
-        s_line = util.cum_arc_length(plane["wall"])
+        s_line = util.cum_arc_length(
+            np.moveaxis(plane["wall"], 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
         tree = KDTree(np.asarray(line[:-1], dtype=DTYPE))
         w0 = topo._values(X, gid[:, 0], topo.shift[0][:, 0])
         w1 = topo._values(X, gid[:, 1], topo.shift[0][:, 1])
@@ -2293,9 +2326,13 @@ class OHPassage(Mesher):
         """Return the fractions of each piece of the blade the coarse blade
         nodes of plane `X` lie at, and `X` with them moved to `frac` of their
         pieces if given."""
-        xy = topo.scatter(np.asarray(X))
+        xy = [
+            np.moveaxis(B_, -1, 0) for B_ in topo.scatter(np.asarray(X))
+        ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
         wall = plane["wall"]
-        S = util.arc_length(wall)
+        S = util.arc_length(
+            np.moveaxis(wall, 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
         s_c = _wall_arc(plane, xy[0][:, :, 0].astype(float))
         ends = (0, *lay.i_corners_coarse(), len(s_c) - 1)
         own = []
@@ -2306,7 +2343,9 @@ class OHPassage(Mesher):
         for (a, b), f in zip(itertools.pairwise(ends), frac):
             s_c[a : b + 1] = s_c[a] + f * (s_c[b] - s_c[a])
         xy[0][:, :, 0] = _at_arc(wall, np.mod(s_c, S)).astype(xy[0].dtype)
-        return frac, topo.gather(xy)
+        return frac, topo.gather(
+            [np.moveaxis(B_, 0, -1) for B_ in xy]
+        )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
 
     def mesh_row(self, machine, i_row, spacing, spf, jtip=None):
         """Return the ember blocks of one row, with a tip gap from `jtip`."""
@@ -2341,7 +2380,9 @@ class OHPassage(Mesher):
             (self.tune.tip_match_from, float(spf[jtip])) if lay.symmetric else None
         )
         hold = topo.gid[0][:, : self.tune.hold_coarse + 1].ravel()
-        X_alg = [topo.gather(p["xy"]) for p in planes]
+        X_alg = [
+            topo.gather([np.moveaxis(B_, 0, -1) for B_ in p["xy"]]) for p in planes
+        ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
 
         # Swept on the control planes, and the correction that made carried
         # to the planes between.
@@ -2379,7 +2420,10 @@ class OHPassage(Mesher):
             # block's outer face.
             if self.tune.polish_below:
                 X += self._polish_shift(
-                    topo, hold, topo.scatter(X), self.tune.polish_coarse_rings
+                    topo,
+                    hold,
+                    [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)],
+                    self.tune.polish_coarse_rings,  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
                 )
             if not self.tune.theta_even:
                 keep(j, X)
@@ -2389,12 +2433,16 @@ class OHPassage(Mesher):
                 swept[j] = X
                 logger.debug(f"Row {i_row} spf={spf[j]:.3f} swept")
                 return
-            xy = topo.scatter(X)
+            xy = [
+                np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)
+            ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
             for side in ("in", "out"):
                 xy = _theta_even(
                     xy, lay.pitch, self.tune.theta_skew_min, self.tune.dw_max, side
                 )
-            X = topo.gather(xy).astype(X.dtype)
+            X = topo.gather([np.moveaxis(B_, 0, -1) for B_ in xy]).astype(
+                X.dtype
+            )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
             keep(j, X)
             logger.debug(f"Row {i_row} spf={spf[j]:.3f} swept")
 
@@ -2418,12 +2466,20 @@ class OHPassage(Mesher):
             if not self.tune.theta_lean or not self.tune.theta_even:
                 return
             xy = self._theta_even_span(
-                [topo.scatter(swept[j]) for j in j_ctrl],
+                [
+                    [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(swept[j])]
+                    for j in j_ctrl
+                ],  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
                 [planes[j] for j in j_ctrl],
                 lay.pitch,
             )
             for j, B in zip(j_ctrl, xy):
-                keep(j, topo.gather(B).astype(swept[j].dtype))
+                keep(
+                    j,
+                    topo.gather([np.moveaxis(B_, 0, -1) for B_ in B]).astype(
+                        swept[j].dtype
+                    ),
+                )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
 
         def between(values):
             """Fill in `values` at the planes between the control planes."""
@@ -2502,9 +2558,14 @@ class OHPassage(Mesher):
         # The refined cells along each piece of the blade counted again
         # between the corners as the sweeps left them, and the refinement
         # along the blade taken from where the coarse nodes lie at mid-span.
-        xy_mid = topo.scatter(X_smooth[j_mid])
+        xy_mid = [
+            np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X_smooth[j_mid])
+        ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
         lay = self._recount_wall(
-            lay, planes, [topo.scatter(X) for X in X_smooth], machine.rows[i_row]
+            lay,
+            planes,
+            [[np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)] for X in X_smooth],
+            machine.rows[i_row],  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
         )
         lay = self._wall_u(lay, planes[j_mid], xy_mid)
         refine = self._refine_matrices(lay, planes[j_mid]["xy"])
@@ -2529,7 +2590,13 @@ class OHPassage(Mesher):
             lay = self._up_u(lay, mid)
             refine = self._refine_matrices(lay, planes[j_mid]["xy"])
         per_plane = [
-            self._refined(topo.scatter(X), plane, lay, refine, respace_dn=False)
+            self._refined(
+                [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)],
+                plane,
+                lay,
+                refine,
+                respace_dn=False,
+            )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
             for X, plane in zip(X_smooth, planes)
         ]
         # The blocks between the blade and a mixing plane, behind it and
@@ -2576,9 +2643,16 @@ class OHPassage(Mesher):
                         fine, hold, per_plane[j], self.tune.polish_fine_rings
                     )
                 else:
-                    shift[j] = np.zeros_like(fine.gather(per_plane[j]))
+                    shift[j] = np.zeros_like(
+                        fine.gather([np.moveaxis(B_, 0, -1) for B_ in per_plane[j]])
+                    )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
             for j, d in enumerate(between(shift)):
-                per_plane[j] = fine.scatter(fine.gather(per_plane[j]) + d)
+                per_plane[j] = [
+                    np.moveaxis(B_, -1, 0)
+                    for B_ in fine.scatter(
+                        fine.gather([np.moveaxis(B_, 0, -1) for B_ in per_plane[j]]) + d
+                    )
+                ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
 
         # The inlet and outlet blocks extruded from the cut, with the same
         # stations at every span, set at mid-span.
@@ -2796,7 +2870,9 @@ class OHPassage(Mesher):
             return self._doubled_wall(lay)
         need = np.zeros(len(lay.n_wall))
         for plane, xy in zip(planes, xys):
-            S = util.arc_length(plane["wall"])
+            S = util.arc_length(
+                np.moveaxis(plane["wall"], 0, -1)
+            )  # LAYOUT-SHIM: ohpmesh still (2, ...)
             s_c = _wall_arc(plane, xy[0][:, :, 0])
             c = s_c[np.cumsum((0, *lay.n_wall))] / S
             sigma, dens = _round_twice(*self._plane_density(lay, plane))
@@ -2882,7 +2958,9 @@ class OHPassage(Mesher):
         if lay.symmetric:
             return lay
         wall = plane["wall"]
-        S = util.arc_length(wall)
+        S = util.arc_length(
+            np.moveaxis(wall, 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
         s_c = _wall_arc(plane, xy[0][:, :, 0])
         e = np.cumsum((0, *lay.n_wall))
         m = dict(zip(("rl", "side_lo", "front", "side_up", "ru"), lay.nf_wall))
@@ -3295,7 +3373,9 @@ class OHPassage(Mesher):
         # The O block's blade nodes refined through where they lie along the
         # blade, monotonically, so they stay on it and in order round it.
         wall = plane["wall"]
-        S = util.arc_length(wall)
+        S = util.arc_length(
+            np.moveaxis(wall, 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
         s_c = _wall_arc(plane, xy[0][:, :, 0])
         s_f = np.concatenate(
             [
@@ -3376,7 +3456,9 @@ class OHPassage(Mesher):
         # jumping at each of its points. At the same fraction of the way round.
         i0, i1 = self._front_nodes(lay)
         section = plane["wall_section"]
-        s_sec = np.mod(s_f[i0 : i1 + 1], S) * (util.arc_length(section) / S)
+        s_sec = np.mod(s_f[i0 : i1 + 1], S) * (
+            util.arc_length(np.moveaxis(section, 0, -1)) / S
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
         O[:, i0 : i1 + 1, 0] = _at_arc(section, s_sec)
         normal[:, i0 : i1 + 1] = _wall_normals(section, s_sec, tune=self.tune)
         dtype = O.dtype
@@ -3682,7 +3764,9 @@ class OHPassage(Mesher):
             for corner in (g[:-1, :-1], g[1:, :-1], g[1:, 1:], g[:-1, 1:]):
                 poor.append(corner[bad])
         poor = np.unique(np.concatenate(poor))
-        X = topo.gather(xy)
+        X = topo.gather(
+            [np.moveaxis(B_, 0, -1) for B_ in xy]
+        )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
         if not len(poor):
             return np.zeros_like(X)
         polished = elliptic.polish(
@@ -4401,7 +4485,11 @@ def _plane_topology(xy, pitch, stencils=True):
     if shapes[7][0] > 2:
         slide[7][0, :] = True
     return elliptic.PlaneTopology(
-        xy, pitch=pitch, fixed=fixed, slide=slide, stencils=stencils
+        [np.moveaxis(B, 0, -1) for B in xy],  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+        pitch=pitch,
+        fixed=fixed,
+        slide=slide,
+        stencils=stencils,
     )
 
 
@@ -4432,7 +4520,9 @@ def _wall_arc(plane, nodes):
     wall = plane["wall"]
     # Kept with the plane, which asks for them several times
     if "wall_tree" not in plane:
-        plane["wall_s"] = util.cum_arc_length(wall)
+        plane["wall_s"] = util.cum_arc_length(
+            np.moveaxis(wall, 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
         plane["wall_tree"] = KDTree(np.asarray(wall.T, dtype=DTYPE))
     s_wall = plane["wall_s"]
     S = s_wall[-1]
@@ -4746,7 +4836,9 @@ def _inscribed_radius(P, n_in, wall):
     spread between the two sides.
     """
     Q = wall.T
-    h2 = (util.arc_length(wall) / (wall.shape[1] - 1)) ** 2
+    h2 = (
+        util.arc_length(np.moveaxis(wall, 0, -1)) / (wall.shape[1] - 1)
+    ) ** 2  # LAYOUT-SHIM: ohpmesh still (2, ...)
     r = np.empty(P.shape[1])
     # The circle tangent at a through b has radius |b - a|^2 / (2 (b - a) . n_a);
     # the largest inside is the least of these over the points on its inward
@@ -4786,7 +4878,9 @@ class _Camber:
 
     def __init__(self, upper, lower):
         self.xy = 0.5 * (upper + lower)
-        self.s = util.cum_arc_length(self.xy)
+        self.s = util.cum_arc_length(
+            np.moveaxis(self.xy, 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
         t = np.gradient(self.xy, self.s, axis=1)
         self.t = t / np.linalg.norm(t, axis=0)
         self.tree = KDTree(np.asarray(self.xy.T, dtype=DTYPE))
@@ -4823,7 +4917,9 @@ def _pairing_drift(blade, cmap):
     t = np.linspace(0.0, 1.0, 401)
 
     def at_fractions(P):
-        s = util.cum_arc_length(P)
+        s = util.cum_arc_length(
+            np.moveaxis(P, 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
         return _interp_rows(t * s[-1], s, P)
 
     u = cam.at(at_fractions(upper)) - cam.at(at_fractions(lower))
@@ -4953,7 +5049,9 @@ def _gap_spread(inner, corners, rear, i_LE, match, fade=None):
         i0, i1, u0 = iA, iB, _on_polyline(inner[:, : i_LE + 1], rear[0])
     else:
         i0, i1, u0 = iD, iC, i_LE + _on_polyline(inner[:, i_LE:], rear[1])
-    s = util.cum_arc_length(inner)
+    s = util.cum_arc_length(
+        np.moveaxis(inner, 0, -1)
+    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
     s0 = np.interp(u0, np.arange(len(s)), s)
     step = 1 if i1 > i0 else -1
     idx = np.arange(i0, i1 + step, step)
@@ -4981,7 +5079,9 @@ def _gap_lean(inner, W, corners, cam, lean, rear=False):
     them. Round the tail they are spread again when it is squared off."""
     iA, iB, iC, iD = corners
     N = inner.shape[1] - 1
-    s = util.cum_arc_length(inner)
+    s = util.cum_arc_length(
+        np.moveaxis(inner, 0, -1)
+    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
     pairs = ((iA, iB), (iD, iC)) if rear else ((iB, iA), (iC, iD))
     u = cam.at(inner[:, [pairs[0][0], pairs[1][0]]])
     target = 0.5 * (u[0] + u[1])
@@ -5046,7 +5146,9 @@ def _gap_rear_bisect(inner, W, corners, mesher, lean, passes=4):
     corners, found again over `passes`."""
     iA, iB, iC, iD = corners
     N = inner.shape[1] - 1
-    s = util.cum_arc_length(inner)
+    s = util.cum_arc_length(
+        np.moveaxis(inner, 0, -1)
+    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
     tan = np.tan(np.radians(lean))
     slides = {iA: 0.0, iD: 0.0}
     ends = {iA: (iB, iA + 1, iA - 1), iD: (iC, iD - 1, iD + 1)}
@@ -5200,7 +5302,9 @@ def _gap_square(inner, corners, rear, mesher, match=1):
         (np.r_[np.arange(iA, -1, -1), np.arange(N - 1, iD - 1, -1)], pA, pD, tail),
     ):
         curve = bezier(P, C, Q, np.linspace(0.0, 1.0, 401))
-        g = util.cum_arc_length(curve)
+        g = util.cum_arc_length(
+            np.moveaxis(curve, 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
         f = np.linspace(0.0, 1.0, len(idx))
         w = (
             mesher.tune.tip_nose_outline
@@ -5209,7 +5313,9 @@ def _gap_square(inner, corners, rear, mesher, match=1):
         )
         if w:
             # Part way to as the nodes before squaring lie along it
-            a = util.cum_arc_length(inner[:, idx])
+            a = util.cum_arc_length(
+                np.moveaxis(inner[:, idx], 0, -1)
+            )  # LAYOUT-SHIM: ohpmesh still (2, ...)
             f = (1.0 - w) * f + w * a / a[-1]
         out[:, idx] = _interp_rows(f, g / g[-1], curve)
         if front is None:
@@ -5252,8 +5358,12 @@ def _gap_H(inner, i_LE, corners, front, cam, match, blend=0.0, *, tune):
     # the matched side, spread as it is, so they neither fold nor bunch
     lo_nodes, up_nodes = inner[:, iB : iA - 1 : -1], inner[:, iC : iD + 1]
     own, far = (lo_nodes, up_nodes) if match == 1 else (up_nodes, lo_nodes)
-    f_own = util.cum_arc_length(own)
-    s_far = util.cum_arc_length(far)
+    f_own = util.cum_arc_length(
+        np.moveaxis(own, 0, -1)
+    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    s_far = util.cum_arc_length(
+        np.moveaxis(far, 0, -1)
+    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
     s_end = f_own / f_own[-1] * s_far[-1]
     if tune.tip_normal_ends > 0.0 and match != 3:
         s_end = _normal_ends(own, far, s_far, s_end, cam, tune.tip_normal_ends)
@@ -5279,10 +5389,14 @@ def _gap_H(inner, i_LE, corners, front, cam, match, blend=0.0, *, tune):
     k_cut = iA
 
     def fractions(Q):
-        f = util.cum_arc_length(Q)
+        f = util.cum_arc_length(
+            np.moveaxis(Q, 0, -1)
+        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
         return f / f[-1]
 
-    s_own = util.cum_arc_length(own)
+    s_own = util.cum_arc_length(
+        np.moveaxis(own, 0, -1)
+    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
     f_front, f_rear = fractions(front), fractions(rear)
     if blend > 0.0:
         # Each end's weight easing smoothly from one at its face to nothing a
@@ -5553,11 +5667,15 @@ def _coarse_density(wall, h_free, turn, ER, *, tune):
 
     d = np.gradient(wall, axis=1)
     phi = np.unwrap(np.arctan2(d[1], d[0]))
-    ds = util.arc_length(wall) / (wall.shape[1] - 1)
+    ds = util.arc_length(np.moveaxis(wall, 0, -1)) / (
+        wall.shape[1] - 1
+    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
     kappa = np.abs(np.gradient(phi)) / ds
     kappa = scipy.ndimage.uniform_filter1d(kappa, tune.n_smooth_turn, mode="wrap")
     h = 1.0 / np.maximum(kappa / turn, 1.0 / h_free)
-    return 1.0 / _grow_limited(h, util.cum_arc_length(wall), ER - 1.0)
+    return 1.0 / _grow_limited(
+        h, util.cum_arc_length(np.moveaxis(wall, 0, -1)), ER - 1.0
+    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
 
 
 def _grow_limited(h, s, g):
@@ -5824,7 +5942,8 @@ _J = np.array([0.0, 1.0])
 def _section(blade, spf):
     """Return the two surfaces (4, `N_CHORD`) at `spf`, higher-theta first:
     `x`, `r`, `theta`, and the annulus meridional coordinate."""
-    upper, lower = blade.evaluate_section(spf)
+    # LAYOUT-SHIM: ohpmesh still (4, n)
+    upper, lower = (np.moveaxis(s, -1, 0) for s in blade.evaluate_section(spf))
     if upper[2].mean() < lower[2].mean():
         upper, lower = lower, upper
     return upper, lower
@@ -5864,7 +5983,9 @@ def _blade_pieces(blade, cmap, spf):
 
 def _at_arc(curve, s):
     """Return points on a polyline (2, n) at arc lengths `s` from its start."""
-    return _interp_rows(s, util.cum_arc_length(curve), curve)
+    return _interp_rows(
+        s, util.cum_arc_length(np.moveaxis(curve, 0, -1)), curve
+    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
 
 
 def _round_twice(sigma, dens):
@@ -5919,24 +6040,33 @@ def _wall_frac(topo, X, plane):
     of the way round its blade from the middle of the trailing edge."""
     wall = plane["wall"]
     return _wall_arc(
-        plane, topo.scatter(X)[0][:, :, 0].astype(float)
-    ) / util.arc_length(wall)
+        plane,
+        [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)][0][:, :, 0].astype(
+            float
+        ),  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+    ) / util.arc_length(np.moveaxis(wall, 0, -1))  # LAYOUT-SHIM: ohpmesh still (2, ...)
 
 
 def _wall_at_frac(topo, X, plane, f):
     """Return plane `X` with the O block's blade nodes put at fractions `f`
     of the way round its blade."""
     wall = plane["wall"]
-    S = util.arc_length(wall)
-    xy = topo.scatter(X)
+    S = util.arc_length(np.moveaxis(wall, 0, -1))  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    xy = [
+        np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)
+    ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
     xy[0][:, :, 0] = _at_arc(wall, np.mod(f * S, S)).astype(xy[0].dtype)
-    return topo.gather(xy)
+    return topo.gather(
+        [np.moveaxis(B_, 0, -1) for B_ in xy]
+    )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
 
 
 def _O_offsets(topo, X, plane, *, tune):
     """Return the offsets (2, ni, nk) of the O block's nodes in plane `X`
     along and normal to the blade from their lines' blade nodes."""
-    O = np.asarray(topo.scatter(X)[0], dtype=float)
+    O = np.asarray(
+        [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)][0], dtype=float
+    )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
     b, t, n = _O_frame(plane, O, tune=tune)
     d = O - b[:, :, None]
     return np.stack(
@@ -5964,7 +6094,9 @@ def _O_from_offsets(topo, X, plane, offsets, *, tune):
     the carried correction, does not fold there, and the offsets keep the
     rest of the layer as they made it.
     """
-    O = np.asarray(topo.scatter(X)[0], dtype=float)
+    O = np.asarray(
+        [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)][0], dtype=float
+    )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
     b, t, n = _O_frame(plane, O, tune=tune)
     new = (
         b[:, :, None]
@@ -6022,7 +6154,9 @@ def _closed_wall(blade, cmap):
     round the nose on one side.
     """
     upper, lower, te = _blade_pieces(blade, cmap, cmap.spf)
-    s_te = util.cum_arc_length(te)
+    s_te = util.cum_arc_length(
+        np.moveaxis(te, 0, -1)
+    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
     half = 0.5 * s_te[-1]
     wall = np.concatenate(
         (
@@ -6033,14 +6167,18 @@ def _closed_wall(blade, cmap):
         ),
         axis=1,
     )
-    return wall, half, (s_te[-1] - half) + util.arc_length(lower)
+    return (
+        wall,
+        half,
+        (s_te[-1] - half) + util.arc_length(np.moveaxis(lower, 0, -1)),
+    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
 
 
 def _wall_normals(wall, s, *, tune):
     """Return the outward unit normals (2, n) of the blade, closed line
     `wall`, at arc lengths `s` along it, as :func:`_outward_normals` makes
     them."""
-    S = util.arc_length(wall)
+    S = util.arc_length(np.moveaxis(wall, 0, -1))  # LAYOUT-SHIM: ohpmesh still (2, ...)
     eps = S / tune.n_wall
     t = _at_arc(wall, np.mod(s + eps, S)) - _at_arc(wall, np.mod(s - eps, S))
     t /= np.linalg.norm(t, axis=0)
@@ -6051,9 +6189,12 @@ def _chord(blade, spf):
     """Return the meridional chord of the section at `spf`, in conformal
     units, over the mean radius of the section."""
     # One section for both, as `Blade.evaluate_chord` measures it
-    upper, lower = _by_theta(blade, spf)
+    # LAYOUT-SHIM: ohpmesh still (3, n)
+    upper, lower = (np.moveaxis(s, -1, 0) for s in _by_theta(blade, spf))
     r_ref = float(np.mean(upper[1]))
-    chord = util.arc_length(np.stack((upper, lower)).mean(axis=0)[:2])
+    chord = util.arc_length(
+        np.moveaxis(np.stack((upper, lower)).mean(axis=0)[:2], 0, -1)
+    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
     return chord / r_ref
 
 
@@ -6061,7 +6202,8 @@ def _true_chord(blade, spf):
     """Return the true chord of the section at `spf`, leading edge to
     trailing edge in the conformal plane, in the units of :func:`_chord`:
     its meridional chord and the turn round the axis between its ends."""
-    upper, lower = _by_theta(blade, spf)
+    # LAYOUT-SHIM: ohpmesh still (3, n)
+    upper, lower = (np.moveaxis(s, -1, 0) for s in _by_theta(blade, spf))
     camber = np.stack((upper, lower)).mean(axis=0)
     return float(np.hypot(_chord(blade, spf), camber[2, -1] - camber[2, 0]))
 
@@ -6103,7 +6245,8 @@ def _periodic_line(blade, cmap, pitch, *, tune):
         np.linspace(1.0 - tune.end_fit, 1.0, tune.n_end_fit),
     )
     m_all, inverse = np.unique(np.concatenate((m_line, *m_ends)), return_inverse=True)
-    cam = blade.evaluate_camber(cmap.spf, m=m_all)
+    # LAYOUT-SHIM: ohpmesh still (3, n)
+    cam = np.moveaxis(blade.evaluate_camber(cmap.spf, m=m_all), -1, 0)
     mp_all = cmap.mp_from_xr(cam[:2])
     i_line, i_LE, i_TE = np.split(inverse, np.cumsum([len(m_line), tune.n_end_fit]))
     mp, theta = mp_all[i_line], cam[2][i_line] + 0.5 * pitch

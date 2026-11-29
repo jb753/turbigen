@@ -707,16 +707,19 @@ def _check_fold(spf, m, chi, sgn, t_s, t_p, cos_chi=None):
 
 
 def to_xrrt(xrt):
-    """Return `xrt` with its angle turned into a distance.
+    """Return points `xrt`, shape (..., 3) or more, with their angle turned
+    into a distance, shape (..., 3).
 
     `evaluate_section` reports angular position as `theta`, in radians, which
     `arc_length` cannot make a distance out of on its own; multiplying by
-    radius turns the third row into `r * theta`, a physical length like the
+    radius turns the third component into `r * theta`, a physical length like the
     other two, so a curve reported this way measures true arc length rather
     than something angle dominates near the axis and distance dominates far
     from it.
     """
-    return np.stack((*xrt[:2], xrt[1] * xrt[2]))
+    xrt = np.asarray(xrt)
+    r = xrt[..., 1]
+    return np.stack((xrt[..., 0], r, r * xrt[..., 2]), axis=-1)
 
 
 def _nested(values):
@@ -1483,13 +1486,13 @@ class Blade:
         m = CHORD_FRACTION[::stride]
         theta = np.empty((N_SPF_TABLE, N_M_TABLE, 2))
         for i, spf_now in enumerate(spf):
-            sections = (surf[:, ::stride] for surf in self.evaluate_section(spf_now))
+            sections = (surf[::stride] for surf in self.evaluate_section(spf_now))
             for side, surf in enumerate(sections):
                 m_surf = self.evaluate_unswept_m(
-                    surf[3] - self.row_annulus.m_LE, spf_now
+                    surf[:, 3] - self.row_annulus.m_LE, spf_now
                 )
                 order = np.argsort(m_surf)
-                theta[i, :, side] = np.interp(m, m_surf[order], surf[2][order])
+                theta[i, :, side] = np.interp(m, m_surf[order], surf[order, 2])
         return scipy.interpolate.RegularGridInterpolator((spf, m), theta)
 
     @functools.cached_property
@@ -1651,9 +1654,9 @@ class Blade:
 
         Returns
         -------
-        xrt : ndarray, shape (3, n)
+        xrt : ndarray, shape (n, 3)
             Axial, radial and angular coordinates of the camber line.
-        surfaces : tuple of ndarray, shape (4, n)
+        surfaces : tuple of ndarray, shape (n, 4)
             The suction then the pressure surface, as
             :meth:`evaluate_section` returns them.
 
@@ -1680,7 +1683,7 @@ class Blade:
 
         Returns
         -------
-        xrt : ndarray, shape (3, n)
+        xrt : ndarray, shape (n, 3)
             Axial, radial and angular coordinates of the camber line.
         m_LTE : ndarray, shape (2, n)
             Row meridional coordinate of each surface, which is on the
@@ -1731,13 +1734,14 @@ class Blade:
 
         # Project the camber angle onto the annulus, along the true arc length,
         # so the built angle is the camber line's at every point
-        theta = turbigen.util.cumtrapz0(dydm / xr[1], mcam * length)
+        theta = turbigen.util.cumtrapz0(dydm / xr[..., 1], mcam * length)
 
         # Stack the sections, then turn each about the axis
         theta -= np.interp(self.m_stack, mcam, theta)
         theta += self._placement(spf)[2]
 
-        return np.stack((*xr, theta)), m_LTE, np.stack((Dy_s, Dy_p)), length
+        xrt = np.stack((xr[..., 0], xr[..., 1], theta), axis=-1)
+        return xrt, m_LTE, np.stack((Dy_s, Dy_p)), length
 
     def evaluate_camber(self, spf, m=None):
         """Return coordinates of the camber line at `spf`.
@@ -1762,16 +1766,18 @@ class Blade:
 
         Returns
         -------
-        xrt : ndarray, shape (3, ...)
-            Axial, radial and angular coordinates of the camber line, then the
-            shape of `m`.
+        xrt : ndarray, shape (..., 3)
+            Axial, radial and angular coordinates of the camber line, the
+            leading axes the shape of `m`.
 
         """
         xrt = self._section_at(spf)[0]
         if m is None:
             return xrt.copy()
         m = np.asarray(m, dtype=float)
-        return np.stack([np.interp(m, CHORD_FRACTION, row) for row in xrt])
+        return np.stack(
+            [np.interp(m, CHORD_FRACTION, xrt[:, i]) for i in range(3)], axis=-1
+        )
 
     def evaluate_section(self, spf):
         """Return coordinates of the two surfaces at `spf`, suction first.
@@ -1786,7 +1792,7 @@ class Blade:
 
         Returns
         -------
-        xrtm_suction, xrtm_pressure : ndarray, shape (4, N_CHORD)
+        xrtm_suction, xrtm_pressure : ndarray, shape (N_CHORD, 4)
             Axial, radial and angular coordinates of each surface, then the
             annulus meridional coordinate each point was placed at, which
             locates it exactly where a search for it in `x, r` only nearly
@@ -1794,7 +1800,7 @@ class Blade:
             module docstring, and :attr:`suction_is_upper` for how that is
             decided. Which of them carries the higher angular coordinate is a
             question for whoever needs it, answered by looking at the third
-            row.
+            component.
 
         """
         return tuple(surface.copy() for surface in self._section_at(spf)[1])
@@ -1803,25 +1809,27 @@ class Blade:
         """Return the two surfaces at `spf`, from the camber line and the
         displacements :meth:`_lay_out` hangs off it, lifted onto the surfaces'
         own radii."""
-        xr, theta = xrt[:2], xrt[2]
+        r, theta = xrt[:, 1], xrt[:, 2]
 
         # Meridional coordinates of both surfaces, in one evaluation
-        xr_both = np.moveaxis(self.row_annulus.evaluate_xr(m_LTE, spf), 1, 0)
+        xr_both = self.row_annulus.evaluate_xr(m_LTE, spf)
 
         surfaces = []
         for m_surf, Dy_surf, xr_surf in zip(m_LTE, Dy, xr_both):
             # Angular offset to it, at the mean radius between the camber line
             # and the surface
-            dt = Dy_surf * length / xr[1]
-            drt = dt * 0.5 * (xr[1] + xr_surf[1])
+            dt = Dy_surf * length / r
+            drt = dt * 0.5 * (r + xr_surf[..., 1])
 
             surfaces.append(
                 np.stack(
                     (
-                        *xr_surf,
-                        (theta * xr_surf[1] + drt) / xr_surf[1],
+                        xr_surf[..., 0],
+                        xr_surf[..., 1],
+                        (theta * xr_surf[..., 1] + drt) / xr_surf[..., 1],
                         self.row_annulus.m_LE + m_surf,
-                    )
+                    ),
+                    axis=-1,
                 )
             )
 
@@ -1833,7 +1841,7 @@ class Blade:
 
     def evaluate_chord(self, spf):
         """Return the meridional length of the camber line at `spf` [m]."""
-        xr = np.stack(self.evaluate_section(spf)).mean(axis=0)[:2]
+        xr = np.stack(self.evaluate_section(spf)).mean(axis=0)[:, :2]
         return turbigen.util.arc_length(xr)
 
     def evaluate_arc_length(self, spf):

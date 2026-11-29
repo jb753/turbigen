@@ -966,7 +966,7 @@ def _incidence(result, surface, i_row, spf, tolerance=0.0):
     # The thickness vanishes at m = 0, so the first point of either surface is
     # the nose. It anchors the stagnation search window, which is what makes
     # the search robust on a strongly asymmetric leading edge.
-    xrt_nose = blade.evaluate_section(spf)[0][:3, 0]
+    xrt_nose = blade.evaluate_section(spf)[0][0, :3]
 
     i_stag, found = turbigen.util.get_i_stag(cut, xrt_LE=xrt_nose)
     if not found[0]:
@@ -980,7 +980,7 @@ def _incidence(result, surface, i_row, spf, tolerance=0.0):
     # Downstream meridional direction at the leading edge, off the same
     # annulus curve the cut was taken along. Arc length around a nose is
     # positive on both sides of it and cannot say which way is downstream.
-    e_m = xr[:, 1] - xr[:, 0]
+    e_m = xr[1] - xr[0]
     e_m = e_m / np.linalg.norm(e_m)
 
     chi = float(blade.evaluate_chi(spf)[0])

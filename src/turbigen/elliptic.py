@@ -56,7 +56,7 @@ class PlaneTopology:
     Parameters
     ----------
     xy : list of ndarray
-        Coordinates of each block, shape (2, ni, nk). Nodes shared between
+        Coordinates of each block, shape (ni, nk, 2). Nodes shared between
         blocks must coincide, or be one `pitch` apart in `y`.
     pitch : float, optional
         Period in `y`. None for a mesh with no periodic boundary.
@@ -75,10 +75,10 @@ class PlaneTopology:
     """
 
     def __init__(self, xy, pitch=None, fixed=None, slide=None, stencils=True):
-        self.shapes = [blk.shape[1:] for blk in xy]
+        self.shapes = [blk.shape[:2] for blk in xy]
         self.pitch = pitch
 
-        points = np.concatenate([blk.reshape(2, -1).T for blk in xy])
+        points = np.concatenate([blk.reshape(-1, 2) for blk in xy])
         self._offsets = np.cumsum([0] + [ni * nk for ni, nk in self.shapes])
 
         gid, shift, rep = self._merge(points)
@@ -323,20 +323,20 @@ class PlaneTopology:
         their precision."""
         X = np.empty((self.n_node, 2), dtype=np.result_type(*xy))
         for b, blk in enumerate(xy):
-            pts = blk.reshape(2, -1).T.copy()
+            pts = blk.reshape(-1, 2).copy()
             if self.pitch:
                 pts[:, 1] -= self.shift[b].ravel() * self.pitch
             X[self.gid[b].ravel()] = pts
         return X
 
     def scatter(self, X):
-        """Return per-block coordinates (2, ni, nk) from node coordinates."""
+        """Return per-block coordinates (ni, nk, 2) from node coordinates."""
         out = []
         for b in range(len(self.shapes)):
             blk = X[self.gid[b]].copy()
             if self.pitch:
                 blk[..., 1] += self.shift[b] * self.pitch
-            out.append(np.moveaxis(blk, -1, 0))
+            out.append(blk)
         return out
 
     def _values(self, X, g, s):
@@ -619,10 +619,10 @@ def _smoothed_targets(topo, X, n_pass):
     la, lb = [], []
     for B, g in zip(topo.scatter(np.asarray(X, dtype=float)), topo.gid):
         L = []
-        for axis in (1, 2):
-            d = np.linalg.norm(np.diff(B, axis=axis), axis=0)
-            line = np.moveaxis(np.log(np.maximum(d, 1e-300)), axis - 1, 0)
-            nodes = np.moveaxis(g, axis - 1, 0)
+        for axis in (0, 1):
+            d = np.linalg.norm(np.diff(B, axis=axis), axis=-1)
+            line = np.moveaxis(np.log(np.maximum(d, 1e-300)), axis, 0)
+            nodes = np.moveaxis(g, axis, 0)
             closed = bool((nodes[0] == nodes[-1]).all())
             hold0, hold1 = fixed[nodes[0]], fixed[nodes[-1]]
             for _ in range(n_pass if len(line) > 1 else 0):
@@ -636,7 +636,7 @@ def _smoothed_targets(topo, X, n_pass):
                 new[0] = np.where(hold0, line[0], 0.75 * line[0] + 0.25 * line[1])
                 new[-1] = np.where(hold1, line[-1], 0.75 * line[-1] + 0.25 * line[-2])
                 line = new
-            L.append(np.exp(np.moveaxis(line, 0, axis - 1)))
+            L.append(np.exp(np.moveaxis(line, 0, axis)))
         Li, Lk = L
         la.append((0.5 * (Li[:, :-1] + Li[:, 1:])).ravel())
         lb.append((0.5 * (Lk[:-1, :] + Lk[1:, :])).ravel())

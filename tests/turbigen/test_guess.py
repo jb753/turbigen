@@ -67,7 +67,7 @@ def test_guess_reproduces_the_mean_line(machine):
     flat = machine.mean_line.flat
     m = np.arange(1, flat.size + 1, dtype=float)
     spf = np.full_like(m, 0.5)
-    r = machine.annulus.evaluate_xr(m, spf)[1]
+    r = machine.annulus.evaluate_xr(m, spf)[..., 1]
 
     P, T, Vxrt = field.evaluate(m, spf, r)
 
@@ -84,7 +84,7 @@ def test_relative_flow_leaves_each_row_at_its_design_angle(machine, spf):
     for i, row in enumerate(machine.rows):
         m = np.array([2.0 * i + 1.0, 2.0 * i + 2.0])
         spf_now = np.full(2, spf)
-        r = machine.annulus.evaluate_xr(m, spf_now)[1]
+        r = machine.annulus.evaluate_xr(m, spf_now)[..., 1]
         _, _, Vxrt = field.evaluate(m, spf_now, r)
         Omega = machine.mean_line.Omega[0, i]
         Alpha = np.degrees(
@@ -192,14 +192,16 @@ def test_flow_runs_along_the_hub_and_casing(machine, grid):
         for j in (0, -1):
             x = np.asarray(block.x[:, j, :], dtype=float)
             r = np.asarray(block.r[:, j, :], dtype=float)
-            m, spf = annulus.evaluate_mspf(block.x[:, j, :], block.r[:, j, :])
+            m, spf = annulus.evaluate_mspf(block.xrt[:, j, :, :2])
             dm = 1e-4
             tangent = annulus.evaluate_xr(m + dm, spf) - annulus.evaluate_xr(
                 m - dm, spf
             )
-            cross = block.Vx[:, j, :] * tangent[1] - block.Vr[:, j, :] * tangent[0]
+            tangent_x, tangent_r = tangent[..., 0], tangent[..., 1]
+            cross = block.Vx[:, j, :] * tangent_r - block.Vr[:, j, :] * tangent_x
             Vm = np.hypot(block.Vx[:, j, :], block.Vr[:, j, :])
-            assert np.all(np.abs(cross) / np.hypot(*tangent) < 1e-2 * Vm + 1e-6)
+            length = np.hypot(tangent_x, tangent_r)
+            assert np.all(np.abs(cross) / length < 1e-2 * Vm + 1e-6)
             del x, r
 
 
@@ -218,7 +220,7 @@ def test_swirl_varies_across_the_span(machine, grid):
 def _passages(machine, block, i_row):
     """Row `i_row`'s passage lookup over `block`, as the guess makes it."""
     field = guess._Field(machine)
-    m, spf = field.mspf(block.x.reshape(-1), block.r.reshape(-1))
+    m, spf = field.mspf(block.xrt[..., :2].reshape(-1, 2))
     r = np.asarray(block.r, dtype=float).reshape(-1)
     t = np.asarray(block.t, dtype=float).reshape(-1)
     return field.passage(i_row, m, spf, r, t)
@@ -241,7 +243,7 @@ def test_blend_turns_the_flow_onto_the_blade_surfaces(machine, meshed, monkeypat
     blended = copy.deepcopy(meshed)
     guess.apply(blended, machine)
     field = guess._Field(machine)
-    table = guess._Table(field, [(block.x, block.r) for block in blended])
+    table = guess._Table(field, [block.xrt[..., :2] for block in blended])
 
     checked = 0
     for i_row, (blocks, Omega) in enumerate(
@@ -270,7 +272,7 @@ def test_blend_turns_the_flow_onto_the_blade_surfaces(machine, meshed, monkeypat
             # looked up on, so that this is the blend's doing and not the
             # table's
             r = block.r.reshape(-1).astype(float)
-            _, _, W, _ = table.lookup(block.x, block.r)
+            _, _, W, _ = table.lookup(block.xrt[..., :2])
             W[:, 2] -= Omega * r
             b = block
             W_now = np.stack((b.Vx, b.Vr, b.Vt - Omega * b.r), axis=-1).reshape(-1, 3)
@@ -440,14 +442,14 @@ def test_a_blade_corner_is_clear_of_both_walls(machine, unblocked):
                 assert np.all(np.abs(through) < 1e-4 * speed + 1e-3)
 
                 x, r = block.x[corner, j, k], block.r[corner, j, k]
-                m, spf = annulus.evaluate_mspf(x, r)
+                m, spf = annulus.evaluate_mspf(np.stack((x, r), axis=-1))
                 dm = 1e-4
                 tangent = annulus.evaluate_xr(m + dm, spf) - annulus.evaluate_xr(
                     m - dm, spf
                 )
-                tangent = tangent / np.hypot(*tangent)
+                tangent = tangent / np.linalg.norm(tangent, axis=-1, keepdims=True)
                 Vx, Vr = block.Vx[corner, j, k], block.Vr[corner, j, k]
-                cross = Vx * tangent[1] - Vr * tangent[0]
+                cross = Vx * tangent[..., 1] - Vr * tangent[..., 0]
                 assert np.all(np.abs(cross) < 1e-3 * speed + 1e-3)
 
 

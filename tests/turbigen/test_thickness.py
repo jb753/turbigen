@@ -306,8 +306,8 @@ def test_a_clark_blade_is_shaped_and_counted():
         # shared by both sides, is a larger share of the thickness than the
         # lopsided coefficients, so the ratio is less than the coefficients'.
         xrt = row.blade.evaluate_camber(spf)
-        assert np.max(np.abs(suction[2] - xrt[2])) > 1.5 * np.max(
-            np.abs(pressure[2] - xrt[2])
+        assert np.max(np.abs(suction[:, 2] - xrt[:, 2])) > 1.5 * np.max(
+            np.abs(pressure[:, 2] - xrt[:, 2])
         )
 
 
@@ -344,20 +344,21 @@ def test_each_coefficient_acts_where_it_is_sampled(i_surface):
         thickness = {**CLARK, "coeff": coeff}
         blade = build(blades=blades([thickness] * len(SPF))).design().rows[0].blade
         xrt = blade.evaluate_section(0.5)[i_surface]
-        return blade, np.stack((xrt[0], xrt[1] * xrt[2]))
+        return blade, np.stack((xrt[:, 0], xrt[:, 1] * xrt[:, 2]), axis=-1)
 
     blade, plain = surface(CLARK["coeff"])
     _, s = blade.evaluate_arc_length(0.5)
     z = s[i_surface] / s[i_surface][-1]
 
-    tangent = np.gradient(plain, axis=1)
-    normal = np.stack((-tangent[1], tangent[0])) / np.hypot(*tangent)
+    tangent = np.gradient(plain, axis=0)
+    t0, t1 = tangent[:, 0], tangent[:, 1]
+    normal = np.stack((-t1, t0), axis=-1) / np.hypot(t0, t1)[:, None]
 
     for k in range(1, order):
         coeff = [list(row) for row in CLARK["coeff"]]
         coeff[i_surface][k - 1] += 1e-3
         _, moved = surface(coeff)
-        push = np.abs(np.sum((moved - plain) * normal, axis=0))
+        push = np.abs(np.sum((moved - plain) * normal, axis=-1))
         z_peak = z[np.argmax(push)]
         m_ctl = blade.evaluate_m_of_s(0.5, design().s_ctl[k])
         z_ctl = np.interp(m_ctl, m, z)

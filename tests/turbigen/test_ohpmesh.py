@@ -309,7 +309,7 @@ def test_the_guess_follows_the_mean_line_in_every_block(machine, grid):
     lo, hi = Vt.min(), Vt.max()
     slack = 0.15 * (hi - lo)
     for block in grid:
-        m, spf = field.mspf(block.x.reshape(-1), block.r.reshape(-1))
+        m, spf = field.mspf(block.xrt[..., :2].reshape(-1, 2))
         _, _, Vxrt = field.evaluate(m, spf, block.r.reshape(-1).astype(float))
         assert lo - slack < Vxrt[:, 2].min(), block.label
         assert Vxrt[:, 2].max() < hi + slack, block.label
@@ -327,7 +327,7 @@ def test_outlet_relaxation_moves_every_block_past_it_alike(machine, grid):
     relaxed = OHPassage.from_dict(mesh).mesh(machine)
 
     for before, after in zip(grid, relaxed):
-        m, _ = annulus.evaluate_mspf(before.x, before.r)
+        m, _ = annulus.evaluate_mspf(before.xrt[..., :2])
         up = m < m_relax
         np.testing.assert_array_equal(after.x[up], before.x[up])
         np.testing.assert_array_equal(after.r[up], before.r[up])
@@ -336,7 +336,7 @@ def test_outlet_relaxation_moves_every_block_past_it_alike(machine, grid):
     assert len(pairs) == sum(len(block.patches.periodic) for block in relaxed)
 
     dn = blocks_of_row(relaxed, len(machine.rows) - 1)["dn"]
-    _, spf = annulus.evaluate_mspf(dn.x[-1], dn.r[-1])
+    _, spf = annulus.evaluate_mspf(dn.xrt[-1, ..., :2])
     np.testing.assert_allclose(np.diff(spf, axis=0), 1.0 / (dn.shape[1] - 1), atol=1e-5)
 
 
@@ -377,8 +377,8 @@ def test_inviscid_ducts_end_at_their_grid_lines_and_the_casing_turns_short_of_th
         (dn, outlet["inviscid_casing_out"], m_stretch[3], -1),
     ):
         i = patch.ien if patch.ist == 0 else patch.ist
-        m_line, _ = machine.annulus.evaluate_mspf(block.x[i, j], block.r[i, j])
-        spacing = np.ptp(machine.annulus.evaluate_mspf(block.x[:, j], block.r[:, j])[0])
+        m_line, _ = machine.annulus.evaluate_mspf(block.xrt[i, j, :, :2])
+        spacing = np.ptp(machine.annulus.evaluate_mspf(block.xrt[:, j, :, :2])[0])
         assert abs(np.median(m_line) - m) < spacing / (block.shape[0] - 1)
     (casing,) = patches(dn, "RotatingPatch").values()
     assert casing.ien == outlet["inviscid_casing_out"].ist
@@ -399,7 +399,7 @@ def test_the_conformal_map_is_exact_across_the_joins_of_the_annulus(machine):
     cmap = ConformalMap(machine.annulus, 0.3, 0.2, 2.8)
     m = (np.array([1.0, 2.0])[:, None] + np.linspace(-3e-4, 3e-4, 61)).ravel()
     xr = machine.annulus.evaluate_xr(m, 0.3)
-    mp = cmap.mp_from_xr(xr)
+    mp = cmap.mp_from_xr(np.moveaxis(xr, -1, 0))  # LAYOUT-SHIM: ohpmesh
     np.testing.assert_allclose(cmap.mp_from_m(m), mp, rtol=0, atol=1e-9 * np.ptp(mp))
     np.testing.assert_allclose(cmap.m_from_mp(mp), m, rtol=0, atol=1e-9)
 

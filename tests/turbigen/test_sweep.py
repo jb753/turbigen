@@ -166,7 +166,7 @@ def test_a_swept_blade_starts_where_its_edge_is():
     swept = build(blades=[blade(section=SWEEP), blade()]).design().rows[0].blade
     for spf in (0.0, 0.5, 1.0):
         surfaces = swept.evaluate_section(spf)
-        m_row = np.concatenate([surf[3] for surf in surfaces])
+        m_row = np.concatenate([surf[:, 3] for surf in surfaces])
         m_row -= swept.row_annulus.m_LE
         np.testing.assert_allclose(
             [m_row.min(), m_row.max()],
@@ -231,8 +231,8 @@ def test_a_constant_rotation_turns_the_whole_blade():
         for turned, still in zip(
             rotated.evaluate_section(spf), plain.evaluate_section(spf)
         ):
-            np.testing.assert_allclose(turned[:2], still[:2], atol=1e-12)
-            np.testing.assert_allclose(turned[2] - still[2], offset, atol=1e-9)
+            np.testing.assert_allclose(turned[:, :2], still[:, :2], atol=1e-12)
+            np.testing.assert_allclose(turned[:, 2] - still[:, 2], offset, atol=1e-9)
 
 
 def test_a_linear_rotation_leans_the_stacking_line():
@@ -243,7 +243,7 @@ def test_a_linear_rotation_leans_the_stacking_line():
 
     m = np.linspace(0.0, 1.0, 1001)
     for spf in (0.2, 0.35, 0.5, 0.8):
-        theta = leaned.evaluate_camber(spf, m=m)[2]
+        theta = leaned.evaluate_camber(spf, m=m)[:, 2]
         # The camber line passes through the stacking point turned by dtheta
         np.testing.assert_allclose(
             np.interp(leaned.m_stack, m, theta), 0.2 * spf, atol=1e-3
@@ -333,7 +333,7 @@ def test_unswept_cuts_are_where_they_were(machine):
         ]
     np.testing.assert_allclose(machine._m_cut(), expected, rtol=1e-14)
     for m, xr in zip(expected, machine.cut_planes()):
-        np.testing.assert_allclose(xr, machine.annulus.evaluate_xr(m, [0.0, 1.0]).T)
+        np.testing.assert_allclose(xr, machine.annulus.evaluate_xr(m, [0.0, 1.0]))
 
 
 def test_the_cuts_clear_the_furthest_edges(machine):
@@ -483,8 +483,8 @@ def test_a_swept_surface_is_at_the_edge_of_its_passage(pinched):
     m = turbigen.blade.CHORD_FRACTION
     mid = (m > 0.2) & (m < 0.8)
     for expected, surf in zip((0.0, 1.0), row.blade.evaluate_section(0.5)):
-        m_row = surf[3][mid] - row.blade.row_annulus.m_LE
-        frac = row.evaluate_pitch_fraction(m_row, 0.5, surf[2][mid], snap=True)
+        m_row = surf[mid, 3] - row.blade.row_annulus.m_LE
+        frac = row.evaluate_pitch_fraction(m_row, 0.5, surf[mid, 2], snap=True)
         np.testing.assert_allclose(frac, expected, atol=1e-3)
 
 
@@ -492,7 +492,7 @@ def test_the_blend_is_confined_to_the_swept_blade(pinched):
     field = turbigen.guess._Field(pinched)
     m = np.linspace(0.9, 2.1, 241)
     spf = np.full_like(m, 0.5)
-    r = pinched.annulus.evaluate_xr(m, spf)[1]
+    r = pinched.annulus.evaluate_xr(m, spf)[..., 1]
     passage = field.passage(0, m, spf, r, np.zeros_like(m))
 
     m_LE, m_TE = 1.0 + pinched.rows[0].blade.evaluate_swept_m([0.0, 1.0], 0.5)
@@ -507,7 +507,7 @@ def test_the_guess_of_a_swept_machine_is_finite(pinched):
     m = rng.uniform(0.0, pinched.annulus.m_max, 5000)
     spf = rng.uniform(0.0, 1.0, 5000)
     t = rng.uniform(-0.3, 0.3, 5000)
-    r = pinched.annulus.evaluate_xr(m, spf)[1]
+    r = pinched.annulus.evaluate_xr(m, spf)[..., 1]
     P, T, V = field.evaluate(m, spf, r)
     for i in range(2):
         passage = field.passage(i, m, spf, r, t)
@@ -561,14 +561,18 @@ def _on_blade(machine, i_row, x, r, t, spf, tol=1e-3):
 
     row = machine.rows[i_row]
     surfaces = np.concatenate(
-        [_xyz(*s[:3]) for s in row.blade.evaluate_section(spf)], axis=0
+        [
+            _xyz(s[:, 0], s[:, 1], s[:, 2])
+            for s in row.blade.evaluate_section(spf)
+        ],
+        axis=0,
     )
     tree = cKDTree(surfaces)
     chord = row.blade.evaluate_chord(spf)
     d = np.min(
         [tree.query(_xyz(x, r, t + k * row.pitch))[0] for k in (-1, 0, 1)], axis=0
     )
-    m = machine.annulus.evaluate_mspf(x, r)[0] - row.blade.row_annulus.m_LE
+    m = machine.annulus.evaluate_mspf(np.stack((x, r), axis=-1))[0] - row.blade.row_annulus.m_LE
     return d < tol * chord, m
 
 
@@ -576,7 +580,7 @@ def test_the_h_mesh_puts_the_blade_between_its_swept_edges(swept_h):
     machine, grid = swept_h
     for i_row, (block,) in enumerate(grid.rows):
         for j in (0, block.shape[1] // 2):
-            spf = float(machine.annulus.evaluate_mspf(block.x[0, j, 0], block.r[0, j, 0])[1])
+            spf = float(machine.annulus.evaluate_mspf(block.xrt[0, j, 0, :2])[1])
             on, m = _on_blade(
                 machine, i_row, *(v[:, j, 0] for v in (block.x, block.r, block.t)), spf
             )
@@ -589,7 +593,7 @@ def test_the_passage_mesh_puts_the_blade_between_its_swept_edges(swept_ohp):
     for i_row, blocks in enumerate(grid.rows):
         (O,) = [b for b in blocks if b.label.endswith("_O")]
         for j in (0, O.shape[1] // 2):
-            spf = float(machine.annulus.evaluate_mspf(O.x[0, j, 0], O.r[0, j, 0])[1])
+            spf = float(machine.annulus.evaluate_mspf(O.xrt[0, j, 0, :2])[1])
             on, m = _on_blade(
                 machine, i_row, *(v[:, j, 0] for v in (O.x, O.r, O.t)), spf
             )

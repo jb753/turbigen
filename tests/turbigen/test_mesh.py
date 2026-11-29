@@ -78,7 +78,11 @@ class AsOldBlade:
         # is given the blade's own instead, which are what `hmesh` meshes, so
         # the two mesh the same curves.
         del sampling
-        upper, lower = (surf[:3] for surf in self.blade.evaluate_section(spf))
+        # LAYOUT-REF: the old mesher takes coordinates first
+        upper, lower = (
+            np.moveaxis(surf[:, :3], -1, 0)
+            for surf in self.blade.evaluate_section(spf)
+        )
         if upper[2].mean() < lower[2].mean():
             upper, lower = lower, upper
         return upper, lower
@@ -802,13 +806,13 @@ def test_outlet_relaxation_evens_the_span_at_the_outlet_only(machine, grid, dm):
     relaxed = H.from_dict(mesh).mesh(machine)
 
     for before, after in zip(grid, relaxed):
-        m, _ = annulus.evaluate_mspf(before.x, before.r)
+        m, _ = annulus.evaluate_mspf(before.xrt[..., :2])
         up = m < m_relax
         np.testing.assert_array_equal(after.x[up], before.x[up])
         np.testing.assert_array_equal(after.r[up], before.r[up])
 
     last = relaxed[f"row{len(machine.rows) - 1}"]
-    _, spf = annulus.evaluate_mspf(last.x[-1], last.r[-1])
+    _, spf = annulus.evaluate_mspf(last.xrt[-1, ..., :2])
     np.testing.assert_allclose(
         np.diff(spf, axis=0), 1.0 / (last.shape[1] - 1), atol=1e-5
     )
@@ -842,8 +846,8 @@ def _at_m(machine, block, patch, j, m):
     """Whether the end of `patch` away from the inlet or outlet lies at the
     grid line along endwall `j` nearest `m`."""
     i = patch.ien if patch.ist == 0 else patch.ist
-    m_line, _ = machine.annulus.evaluate_mspf(block.x[i, j], block.r[i, j])
-    m_all, _ = machine.annulus.evaluate_mspf(block.x[:, j], block.r[:, j])
+    m_line, _ = machine.annulus.evaluate_mspf(block.xrt[i, j, :, :2])
+    m_all, _ = machine.annulus.evaluate_mspf(block.xrt[:, j, :, :2])
     return abs(np.median(m_line) - m) < np.ptp(m_all) / (block.shape[0] - 1)
 
 

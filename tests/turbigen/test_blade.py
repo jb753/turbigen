@@ -288,7 +288,7 @@ def test_sections_are_stacked_at_the_stacking_point():
     m = turbigen.blade.CHORD_FRACTION
     for spf in (0.0, 0.5, 1.0):
         xrtu, xrtl = machine.rows[0].blade.evaluate_section(spf)
-        theta_camber = 0.5 * (xrtu[2] + xrtl[2])
+        theta_camber = 0.5 * (xrtu[:, 2] + xrtl[:, 2])
         assert abs(np.interp(0.25, m, theta_camber)) < 1e-3
 
 
@@ -615,7 +615,8 @@ def test_sections_match_their_snapshot(machine, i_row, snapshot):
     # Every tenth chordwise point, which keeps the stored file small and still
     # spans the edges and the whole chord between
     new = {
-        f"spf{spf}_{side}": surface[:3, ::10]
+        # LAYOUT-REF: the snapshot is stored with coordinates first
+        f"spf{spf}_{side}": np.moveaxis(surface[::10, :3], -1, 0)
         for spf in SPF
         for side, surface in zip(("upper", "lower"), blade.evaluate_section(spf))
     }
@@ -647,12 +648,15 @@ def _by_theta(surfaces):
     nesting the camber line between them need not assume which is which.
     """
     upper, lower = surfaces
-    return (upper, lower) if upper[2].mean() >= lower[2].mean() else (lower, upper)
+    if upper[:, 2].mean() >= lower[:, 2].mean():
+        return upper, lower
+    return lower, upper
 
 
 def _xrrt(xrt):
     """A section with its angle turned into a distance, for measuring with."""
-    return np.stack((xrt[0], xrt[1], xrt[1] * xrt[2]))
+    r = xrt[..., 1]
+    return np.stack((xrt[..., 0], r, r * xrt[..., 2]), axis=-1)
 
 
 def test_camber_line_lies_between_the_surfaces(machine):
@@ -665,8 +669,8 @@ def test_camber_line_lies_between_the_surfaces(machine):
 
         # The ends are excluded: the thickness vanishes at the nose, so there
         # the three curves meet rather than nest.
-        assert np.all(xrt[2, 1:-1] > xrtl[2, 1:-1])
-        assert np.all(xrt[2, 1:-1] < xrtu[2, 1:-1])
+        assert np.all(xrt[1:-1, 2] > xrtl[1:-1, 2])
+        assert np.all(xrt[1:-1, 2] < xrtu[1:-1, 2])
 
 
 def _laid_out(blade, spf, m):
@@ -699,10 +703,14 @@ def test_camber_line_is_offset_by_the_thickness(machine):
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         surfaces = blade.evaluate_section(spf)
-        chord = turbigen.util.arc_length(xrt[:2])
+        chord = turbigen.util.arc_length(
+            xrt[:, :2]
+        )
 
         for surface, expected in zip(surfaces, _laid_out(blade, spf, m)):
-            offset = turbigen.util.vecnorm(_xrrt(surface) - _xrrt(xrt))
+            offset = turbigen.util.vecnorm(
+                _xrrt(surface) - _xrrt(xrt)
+            )
             np.testing.assert_allclose(offset, expected, atol=2e-3 * chord)
 
 
@@ -719,10 +727,16 @@ def test_camber_line_is_equidistant_from_a_symmetric_section(machine):
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         xrtu, xrtl = blade.evaluate_section(spf)
-        chord = turbigen.util.arc_length(xrt[:2])
+        chord = turbigen.util.arc_length(
+            xrt[:, :2]
+        )
 
-        upper = turbigen.util.vecnorm(_xrrt(xrtu) - _xrrt(xrt))
-        lower = turbigen.util.vecnorm(_xrrt(xrtl) - _xrrt(xrt))
+        upper = turbigen.util.vecnorm(
+            _xrrt(xrtu) - _xrrt(xrt)
+        )
+        lower = turbigen.util.vecnorm(
+            _xrrt(xrtl) - _xrrt(xrt)
+        )
         assert np.max(np.abs(upper - lower)) < 1e-3 * chord
 
 
@@ -737,9 +751,9 @@ def test_camber_line_stops_short_of_the_aerofoil(machine):
         xrt = blade.evaluate_camber(spf)
         xrtu, xrtl = blade.evaluate_section(spf)
 
-        x_LE = min(xrtu[0].min(), xrtl[0].min())
-        x_TE = max(xrtu[0].max(), xrtl[0].max())
-        assert x_LE < xrt[0, 0] < xrt[0, -1] < x_TE
+        x_LE = min(xrtu[:, 0].min(), xrtl[:, 0].min())
+        x_TE = max(xrtu[:, 0].max(), xrtl[:, 0].max())
+        assert x_LE < xrt[0, 0] < xrt[-1, 0] < x_TE
 
 
 def test_camber_line_leaves_at_the_metal_angles(machine):
@@ -752,8 +766,10 @@ def test_camber_line_leaves_at_the_metal_angles(machine):
     blade = machine.rows[0].blade
     for spf in SPF:
         xrt = blade.evaluate_camber(spf)
-        s = turbigen.util.cum_arc_length(xrt[:2])
-        rt = xrt[1] * xrt[2]
+        s = turbigen.util.cum_arc_length(
+            xrt[:, :2]
+        )
+        rt = xrt[:, 1] * xrt[:, 2]
         chi = np.degrees(np.arctan(np.gradient(rt, s)))
 
         np.testing.assert_allclose((chi[0], chi[-1]), blade.evaluate_chi(spf), atol=0.5)
@@ -778,9 +794,14 @@ def test_camber_line_is_near_the_mean_of_the_surfaces(machine_blended):
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         mean = np.mean(blade.evaluate_section(spf), axis=0)
-        chord = turbigen.util.arc_length(xrt[:2])
+        chord = turbigen.util.arc_length(
+            xrt[:, :2]
+        )
 
-        assert np.max(turbigen.util.vecnorm(_xrrt(mean) - _xrrt(xrt))) < 5e-2 * chord
+        assert (
+            np.max(turbigen.util.vecnorm(_xrrt(mean) - _xrrt(xrt)))
+            < 5e-2 * chord
+        )
 
 
 def test_camber_line_is_where_it_is_whatever_is_asked(machine):
@@ -789,16 +810,18 @@ def test_camber_line_is_where_it_is_whatever_is_asked(machine):
     are asked for at once."""
     blade = machine.rows[0].blade
     xrt = blade.evaluate_camber(0.5)
-    assert xrt.shape == (3, turbigen.blade.N_CHORD)
+    assert xrt.shape == (turbigen.blade.N_CHORD, 3)
 
     m = turbigen.blade.CHORD_FRACTION
     own = [0, 2500, -1]
-    np.testing.assert_array_equal(blade.evaluate_camber(0.5, m=m[own]), xrt[:, own])
-    one = blade.evaluate_camber(0.5, m=[0.37])[:, 0]
+    np.testing.assert_array_equal(blade.evaluate_camber(0.5, m=m[own]), xrt[own])
+    one = blade.evaluate_camber(0.5, m=[0.37])[0]
     three = blade.evaluate_camber(0.5, m=[0.0, 0.37, 1.0])
-    np.testing.assert_array_equal(one, three[:, 1])
-    np.testing.assert_allclose(one, [np.interp(0.37, m, row) for row in xrt])
-    assert blade.evaluate_camber(0.5, m=np.linspace(0.0, 1.0, 101)).shape == (3, 101)
+    np.testing.assert_array_equal(one, three[1])
+    np.testing.assert_allclose(
+        one, [np.interp(0.37, m, row) for row in np.moveaxis(xrt, -1, 0)]
+    )
+    assert blade.evaluate_camber(0.5, m=np.linspace(0.0, 1.0, 101)).shape == (101, 3)
 
 
 def test_camber_line_is_stacked_at_the_stacking_point():
@@ -808,7 +831,7 @@ def test_camber_line_is_stacked_at_the_stacking_point():
     m = np.linspace(0.0, 1.0, 101)
     for spf in (0.0, 0.5, 1.0):
         xrt = machine.rows[0].blade.evaluate_camber(spf, m=m)
-        assert abs(np.interp(0.25, m, xrt[2])) < 1e-3
+        assert abs(np.interp(0.25, m, xrt[:, 2])) < 1e-3
 
 
 def test_camber_line_is_rotated_by_dtheta():
@@ -825,8 +848,8 @@ def test_camber_line_is_rotated_by_dtheta():
     for spf in (0.0, 1.0):
         turned = rotated.evaluate_camber(spf)
         still = plain.evaluate_camber(spf)
-        np.testing.assert_allclose(turned[:2], still[:2], atol=1e-12)
-        np.testing.assert_allclose(turned[2] - still[2], offset, atol=1e-9)
+        np.testing.assert_allclose(turned[:, :2], still[:, :2], atol=1e-12)
+        np.testing.assert_allclose(turned[:, 2] - still[:, 2], offset, atol=1e-9)
 
 
 #
@@ -902,10 +925,14 @@ def test_each_surface_is_offset_by_its_own_thickness(machine):
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         surfaces = blade.evaluate_section(spf)
-        chord = turbigen.util.arc_length(xrt[:2])
+        chord = turbigen.util.arc_length(
+            xrt[:, :2]
+        )
 
         for surface, expected in zip(surfaces, _laid_out(blade, spf, m)):
-            offset = turbigen.util.vecnorm(_xrrt(surface) - _xrrt(xrt))
+            offset = turbigen.util.vecnorm(
+                _xrrt(surface) - _xrrt(xrt)
+            )
             np.testing.assert_allclose(offset, expected, atol=2e-3 * chord)
 
 
@@ -921,8 +948,12 @@ def test_the_thicker_side_stands_further_off(machine):
     xrt = blade.evaluate_camber(0.5, m=m)
     xrtu, xrtl = blade.evaluate_section(0.5)
 
-    upper = turbigen.util.vecnorm(_xrrt(xrtu) - _xrrt(xrt)).max()
-    lower = turbigen.util.vecnorm(_xrrt(xrtl) - _xrrt(xrt)).max()
+    upper = turbigen.util.vecnorm(
+        _xrrt(xrtu) - _xrrt(xrt)
+    ).max()
+    lower = turbigen.util.vecnorm(
+        _xrrt(xrtl) - _xrrt(xrt)
+    ).max()
     assert upper > 4.0 * lower
 
 
@@ -938,9 +969,14 @@ def test_a_lopsided_section_is_not_the_mean_of_its_surfaces(machine):
 
     xrt = blade.evaluate_camber(0.5, m=m)
     mean = np.mean(blade.evaluate_section(0.5), axis=0)
-    chord = turbigen.util.arc_length(xrt[:2])
+    chord = turbigen.util.arc_length(
+        xrt[:, :2]
+    )
 
-    assert np.max(turbigen.util.vecnorm(_xrrt(mean) - _xrrt(xrt))) > 0.01 * chord
+    assert (
+        np.max(turbigen.util.vecnorm(_xrrt(mean) - _xrrt(xrt)))
+        > 0.01 * chord
+    )
 
 
 #
@@ -955,16 +991,22 @@ def test_a_lopsided_section_is_not_the_mean_of_its_surfaces(machine):
 
 
 def _curvature(c):
-    """Signed curvature of a plane curve sampled at `c`, shape (2, n)."""
-    d1 = np.gradient(c, axis=1)
-    d2 = np.gradient(d1, axis=1)
-    return (d1[0] * d2[1] - d1[1] * d2[0]) / (d1[0] ** 2 + d1[1] ** 2) ** 1.5
+    """Signed curvature of a plane curve sampled at `c`, shape (n, 2)."""
+    d1 = np.gradient(c, axis=0)
+    d2 = np.gradient(d1, axis=0)
+    x1, y1 = d1[:, 0], d1[:, 1]
+    return (x1 * d2[:, 1] - y1 * d2[:, 0]) / (x1**2 + y1**2) ** 1.5
 
 
 def _plane(blade, spf=0.5):
     """Both surfaces of a section in the (x, r theta) plane, normalised by chord."""
-    surfaces = [np.stack((s[0], s[1] * s[2])) for s in blade.evaluate_section(spf)]
-    chord = max(s[0].max() for s in surfaces) - min(s[0].min() for s in surfaces)
+    surfaces = [
+        np.stack((s[:, 0], s[:, 1] * s[:, 2]), axis=-1)
+        for s in blade.evaluate_section(spf)
+    ]
+    chord = max(s[:, 0].max() for s in surfaces) - min(
+        s[:, 0].min() for s in surfaces
+    )
     return [s / chord for s in surfaces]
 
 
@@ -997,8 +1039,11 @@ def _peak_curvature(surface):
     takes is the section's business, not the blend's.
     """
     z = np.linspace(0.0, 1.0, 4001)
-    s = np.concatenate(([0.0], np.cumsum(np.hypot(*np.diff(surface, axis=1)))))
-    resampled = np.stack([np.interp(z, s / s[-1], c) for c in surface])
+    d = np.diff(surface, axis=0)
+    s = np.concatenate(([0.0], np.cumsum(np.hypot(d[:, 0], d[:, 1]))))
+    resampled = np.stack(
+        [np.interp(z, s / s[-1], surface[:, i]) for i in range(2)], axis=-1
+    )
     mid = (z > 0.15) & (z < 0.60)
     return np.abs(_curvature(resampled)[mid]).max()
 
@@ -1041,7 +1086,7 @@ def test_the_blend_unfolds_a_section_the_offset_folds():
     with pytest.raises(ValueError, match="pressure surface folds at spf=0.5"):
         _plane(_thick_blade(t_max=0.45))
 
-    x = _plane(_thick_blade(t_max=0.45, blend=True))[1][0]
+    x = _plane(_thick_blade(t_max=0.45, blend=True))[1][:, 0]
     inner = slice(len(x) // 20, -len(x) // 20)
     assert np.diff(x[inner]).min() > 0.0
 
@@ -1074,7 +1119,7 @@ def test_the_blend_leaves_both_ends_alone():
     plain = _plane(_thick_blade())
     for i_surface in (0, 1):
         np.testing.assert_allclose(
-            blended[i_surface][:, (0, -1)], plain[i_surface][:, (0, -1)], atol=1e-12
+            blended[i_surface][[0, -1]], plain[i_surface][[0, -1]], atol=1e-12
         )
 
 
@@ -1099,10 +1144,14 @@ def test_no_blend_is_the_perpendicular_offset(machine):
     m = turbigen.blade.CHORD_FRACTION
 
     camber = blade.evaluate_camber(0.5, m=m)
-    chord = turbigen.util.arc_length(camber[:2])
+    chord = turbigen.util.arc_length(
+        camber[:, :2]
+    )
 
     for surface, expected in zip(blade.evaluate_section(0.5), _laid_out(blade, 0.5, m)):
-        offset = turbigen.util.vecnorm(_xrrt(surface) - _xrrt(camber))
+        offset = turbigen.util.vecnorm(
+            _xrrt(surface) - _xrrt(camber)
+        )
         np.testing.assert_allclose(offset, expected, atol=2e-3 * chord)
 
 
@@ -1370,7 +1419,9 @@ def test_the_blade_converts_between_arc_length_and_m(machine):
 
         # The camber line in metres, in the unwrapped plane it is built in
         camber = to_xrrt(blade.evaluate_camber(spf))
-        length = turbigen.util.arc_length(camber)
+        length = turbigen.util.arc_length(
+            camber
+        )
         assert blade.evaluate_camber_length(spf) == pytest.approx(length, rel=1e-3)
 
 
@@ -1425,12 +1476,16 @@ def test_the_suction_surface_is_the_longer_one(machine, i_row):
     blade = machine.rows[i_row].blade
     for spf in SPF:
         suction, pressure = blade.evaluate_section(spf)
-        length_suction = turbigen.util.arc_length(to_xrrt(suction))
-        length_pressure = turbigen.util.arc_length(to_xrrt(pressure))
+        length_suction = turbigen.util.arc_length(
+            to_xrrt(suction)
+        )
+        length_pressure = turbigen.util.arc_length(
+            to_xrrt(pressure)
+        )
         assert length_suction > length_pressure
 
         chi_LE, chi_TE = blade.evaluate_chi(spf)
-        assert (suction[2].mean() >= pressure[2].mean()) == (chi_TE < chi_LE)
+        assert (suction[:, 2].mean() >= pressure[:, 2].mean()) == (chi_TE < chi_LE)
 
 
 def test_a_flat_blade_keeps_a_stable_surface_order(machine):
@@ -1477,7 +1532,9 @@ def test_arc_length_places_a_point_measured_off_the_surface(machine):
     m_fine, s_fine = blade.evaluate_arc_length(spf)
     m_coarse = m_fine[::5]
     s_coarse = [
-        turbigen.util.cum_arc_length(turbigen.blade.to_xrrt(surface[:, ::5]))
+        turbigen.util.cum_arc_length(
+            turbigen.blade.to_xrrt(surface[::5])
+        )
         for surface in blade.evaluate_section(spf)
     ]
 
@@ -1661,8 +1718,8 @@ def round_machine():
 
 def _rtheta(surfaces):
     """Both surfaces in (x, r theta) at their mean radius, suction first."""
-    r_ref = surfaces[0][1].mean()
-    return [np.stack((s[0], r_ref * s[2])) for s in surfaces]
+    r_ref = surfaces[0][:, 1].mean()
+    return [np.stack((s[:, 0], r_ref * s[:, 2]), axis=-1) for s in surfaces]
 
 
 def test_a_blunt_trailing_edge_has_no_cap(machine):
@@ -1675,7 +1732,7 @@ def test_a_round_trailing_edge_closes_the_section(round_machine, spf):
     b = round_machine.rows[0].blade
     suction, pressure = _rtheta(b.evaluate_section(spf))
     chord = b.evaluate_chord(spf)
-    assert np.linalg.norm(suction[:, -1] - pressure[:, -1]) < 1e-5 * chord
+    assert np.linalg.norm(suction[-1] - pressure[-1]) < 1e-5 * chord
 
 
 def test_a_round_trailing_edge_is_a_circle_of_half_its_thickness(round_machine):
@@ -1685,9 +1742,10 @@ def test_a_round_trailing_edge_is_a_circle_of_half_its_thickness(round_machine):
     for surf, m_t in zip(_rtheta(b.evaluate_section(0.5)), b.evaluate_TE_cap(0.5)):
         # Radius of curvature over the middle of the arc, clear of its ends.
         on = (m > m_t + 0.2 * (1.0 - m_t)) & (m < 1.0 - 0.2 * (1.0 - m_t))
-        d1 = np.gradient(surf, axis=1)
-        d2 = np.gradient(d1, axis=1)
-        kappa = (d1[0] * d2[1] - d1[1] * d2[0]) / np.linalg.norm(d1, axis=0) ** 3
+        d1 = np.gradient(surf, axis=0)
+        d2 = np.gradient(d1, axis=0)
+        cross = d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]
+        kappa = cross / np.linalg.norm(d1, axis=1) ** 3
         R = 1.0 / np.abs(kappa[on]) / chord
         assert R.max() / R.min() < 1.1
         # Tangent to a surface that is still thinning, so a little more than
@@ -1699,8 +1757,8 @@ def test_a_round_trailing_edge_meets_the_surface_without_a_kink(round_machine):
     b = round_machine.rows[0].blade
     m = turbigen.blade.CHORD_FRACTION
     for surf, m_t in zip(_rtheta(b.evaluate_section(0.5)), b.evaluate_TE_cap(0.5)):
-        d = np.diff(surf, axis=1)
-        turn = np.abs(np.diff(np.unwrap(np.arctan2(d[1], d[0]))))
+        d = np.diff(surf, axis=0)
+        turn = np.abs(np.diff(np.unwrap(np.arctan2(d[:, 1], d[:, 0]))))
         i = int(np.searchsorted(m, m_t))
         # The turn from one sample to the next at the tangent point is no
         # bigger than its neighbours', where a corner would be a spike.
@@ -1750,7 +1808,7 @@ def _surfaces_at(machine, spf=0.5, m=0.5):
     i = np.argmin(np.abs(turbigen.blade.CHORD_FRACTION - m))
     out = []
     for surf in row.blade.evaluate_section(spf):
-        out.append((surf[3, i] - row.blade.row_annulus.m_LE, surf[2, i]))
+        out.append((surf[i, 3] - row.blade.row_annulus.m_LE, surf[i, 2]))
     return row, out
 
 

@@ -122,9 +122,7 @@ def locate_arc_length(blade, spf, xrt):
     # Nearest point on each surface, then whichever of the two is nearer. The
     # sign is the surface it landed on, suction first as everything is.
     nearest = [
-        turbigen.util.vecnorm(
-            turbigen.blade.to_xrrt(xrt_surf) - np.asarray(xrt)[:, None]
-        )
+        turbigen.util.vecnorm(turbigen.blade.to_xrrt(xrt_surf) - np.asarray(xrt))
         for xrt_surf in surfaces
     ]
     i_surf = int(np.argmin([distance.min() for distance in nearest]))
@@ -277,17 +275,15 @@ def surfaces(result, i_row, spf):
         return None
     blade, cut, mas, ma_TE = cut_all
 
-    xrrt = np.stack((cut.x[:, 0], cut.r[:, 0], cut.r[:, 0] * cut.t[:, 0]))
+    xrrt = np.stack((cut.x[:, 0], cut.r[:, 0], cut.r[:, 0] * cut.t[:, 0]), axis=-1)
 
     # Split the loop at its own leading edge. The cut runs from one trailing
     # edge round to the other, so it crosses the nose exactly once and finding
     # that crossing is one nearest-node search rather than a match of every
     # node against both surfaces.
-    xrt_nose = blade.evaluate_section(spf)[0][:3, 0]
+    xrt_nose = blade.evaluate_section(spf)[0][0, :3]
     i_nose = int(
-        np.argmin(
-            turbigen.util.vecnorm(xrrt - turbigen.blade.to_xrrt(xrt_nose)[:, None])
-        )
+        np.argmin(turbigen.util.vecnorm(xrrt - turbigen.blade.to_xrrt(xrt_nose)))
     )
 
     # Each half measured from the nose outwards, and normalised by its own
@@ -308,7 +304,7 @@ def surfaces(result, i_row, spf):
         distance = np.abs(zeta[half] - zeta[i_nose])
         extent = distance[-1] or 1.0
 
-        middle = xrrt[:, half][:, len(distance) // 2]
+        middle = xrrt[half][len(distance) // 2]
         i_surf = 0 if locate_arc_length(blade, spf, middle) >= 0.0 else 1
 
         z[i_surf] = distance / extent

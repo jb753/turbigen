@@ -127,7 +127,7 @@ def apply(grid, machine):
             )
 
     field = _Field(machine)
-    table = _Table(field, [(block.x, block.r) for block in grid])
+    table = _Table(field, [block.xrt[..., :2] for block in grid])
     Omega_row = np.asarray(machine.mean_line.Omega, dtype=float)[0]
     Omega_block = {
         id(block): Omega
@@ -139,7 +139,7 @@ def apply(grid, machine):
         Omega = Omega_block.get(id(block), 0.0)
         r, t = (np.asarray(v, dtype=float).reshape(-1) for v in (block.r, block.t))
 
-        P, T, W, sections = table.lookup(block.x, block.r)
+        P, T, W, sections = table.lookup(block.xrt[..., :2])
         W[:, 2] -= Omega * r
         for section in sections:
             if section is not None:
@@ -191,9 +191,9 @@ class _Field:
         self.T_along = np.asarray(along.T, dtype=float)
         self.Vm_along = np.asarray(along.Vm, dtype=float)
 
-    def mspf(self, x, r):
+    def mspf(self, xr):
         """Annulus coordinates of meridional points, held inside the annulus."""
-        m, spf = self.annulus.evaluate_mspf(x, r)
+        m, spf = self.annulus.evaluate_mspf(xr)
         if np.isnan(m).any():
             raise ValueError(
                 f"{np.isnan(m).sum()} grid node(s) lie outside the annulus the "
@@ -209,9 +209,9 @@ class _Field:
         hi = np.clip(m + DM_DERIVATIVE, 0.0, self.annulus.m_max)
         dxr = (
             self.annulus.evaluate_xr(hi, spf) - self.annulus.evaluate_xr(lo, spf)
-        ) / (hi - lo)
-        dl_dm = np.hypot(*dxr)
-        return dxr / dl_dm, dl_dm
+        ) / (hi - lo)[..., None]
+        dl_dm = np.hypot(dxr[..., 0], dxr[..., 1])
+        return dxr / dl_dm[..., None], dl_dm
 
     def rVt(self, m, spf, r=None, Vm=None):
         """Angular momentum per unit mass [m^2/s].
@@ -226,7 +226,7 @@ class _Field:
         annulus and :meth:`Vm`, unless a caller that has them passes them in.
         """
         if r is None:
-            r = self.annulus.evaluate_xr(m, spf)[1]
+            r = self.annulus.evaluate_xr(m, spf)[..., 1]
         if Vm is None:
             Vm = self.Vm(m, spf)
         edges = [self._edges(i, spf) for i in range(len(self.rows))]
@@ -308,7 +308,8 @@ class _Field:
             np.interp(m, self.m_along, self.Vm_along)
             / np.interp(m, self.m_station, self.Vm_station)
         )
-        (dx, dr), _ = self.direction(m, spf)
+        tangent, _ = self.direction(m, spf)
+        dx, dr = tangent[..., 0], tangent[..., 1]
         Vt = self.rVt(m, spf, r, Vm_design) / r
         return P, T, np.stack((Vm * dx, Vm * dr, Vt), axis=-1)
 
@@ -447,7 +448,8 @@ class _Table:
 
         # Square cells, sized on the thinnest span and the shortest chord
         m = np.linspace(0.0, annulus.m_max, N_DUCT_TABLE)
-        span = np.hypot(*(annulus.evaluate_xr(m, 1.0) - annulus.evaluate_xr(m, 0.0)))
+        dxr = annulus.evaluate_xr(m, 1.0) - annulus.evaluate_xr(m, 0.0)
+        span = np.hypot(dxr[..., 0], dxr[..., 1])
         chords = [
             np.hypot(
                 *(
@@ -461,8 +463,8 @@ class _Table:
         h = min(span.min(), *chords) / N_TABLE_CELLS
 
         # Padded a cell beyond the nodes, so every node has a cell
-        lo = np.array([min(float(np.min(c[k])) for c in coords) for k in range(2)])
-        hi = np.array([max(float(np.max(c[k])) for c in coords) for k in range(2)])
+        lo = np.array([min(float(np.min(c[..., k])) for c in coords) for k in range(2)])
+        hi = np.array([max(float(np.max(c[..., k])) for c in coords) for k in range(2)])
         lo, hi = lo - h, hi + h
         h = max(h, np.sqrt(np.prod(hi - lo) / N_TABLE_MAX))
         self.lo, self.h = lo, h
@@ -470,8 +472,8 @@ class _Table:
 
         # The cells holding a node, and their corners
         used = np.zeros(self.shape, dtype=bool)
-        for x, r in coords:
-            i, j, _, _ = self._cell(x, r)
+        for xr in coords:
+            i, j, _, _ = self._cell(xr)
             used[i, j] = True
         cells = used[:-1, :-1]
         corner = np.zeros(self.shape, dtype=bool)
@@ -479,13 +481,12 @@ class _Table:
             for dj in (0, 1):
                 corner[di : di + cells.shape[0], dj : dj + cells.shape[1]] |= cells
         i, j = np.nonzero(corner)
-        x = lo[0] + h * i
-        r = lo[1] + h * j
+        xr = lo + h * np.stack((i, j), axis=-1)
 
         # Points beyond the ends left out, a row of NaN standing in for them
-        m, spf = annulus.evaluate_mspf(x, r)
+        m, spf = annulus.evaluate_mspf(xr)
         ok = np.isfinite(m) & np.isfinite(spf)
-        i, j, x, r, m, spf = (a[ok] for a in (i, j, x, r, m, spf))
+        i, j, r, m, spf = (a[ok] for a in (i, j, xr[:, 1], m, spf))
         m = np.clip(m, 0.0, annulus.m_max)
         slot = np.full(self.shape, len(m), dtype=np.int64)
         slot[i, j] = np.arange(len(m))
@@ -514,29 +515,30 @@ class _Table:
             f"{len(m)} points evaluated"
         )
 
-    def _cell(self, x, r):
+    def _cell(self, xr):
         """The table cell holding each point and where in it the point lies."""
-        u = (np.asarray(x, dtype=float).reshape(-1) - self.lo[0]) / self.h
-        v = (np.asarray(r, dtype=float).reshape(-1) - self.lo[1]) / self.h
+        points = np.asarray(xr, dtype=float).reshape(-1, 2)
+        u = (points[:, 0] - self.lo[0]) / self.h
+        v = (points[:, 1] - self.lo[1]) / self.h
         i = np.clip(np.floor(u).astype(np.int64), 0, self.shape[0] - 2)
         j = np.clip(np.floor(v).astype(np.int64), 0, self.shape[1] - 2)
         return i, j, u - i, v - j
 
-    def lookup(self, x, r):
+    def lookup(self, xr):
         """The design's field at nodes, flattened.
 
         Returns pressure, temperature and polar velocity, as
         :meth:`_Field.evaluate`, and for each row a :meth:`_Field.section` of
         the nodes between its edges, or None if there are none.
 
-        `x` and `r` in the grid's own precision, in which a node exactly on an
-        end of the annulus, rounded to it, is still inside when it is placed
+        `xr`, shape (..., 2), in the grid's own precision, in which a node
+        exactly on an end of the annulus, rounded to it, is still inside when it is placed
         exactly. Only nodes among those the table was built for: it holds no
         cells but theirs.
         """
         field = self.field
-        r_node = np.asarray(r, dtype=float).reshape(-1)
-        i, j, u, v = self._cell(x, r)
+        r_node = np.asarray(xr[..., 1], dtype=float).reshape(-1)
+        i, j, u, v = self._cell(xr)
         weights = np.stack(((1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v), 1)
         values = np.einsum("nk,nkq->nq", weights, self.corners[self.cell[i, j]])
         exact = np.flatnonzero(~np.isfinite(values[:, 0]))
@@ -546,9 +548,7 @@ class _Table:
 
         # The rest placed and evaluated one by one
         if len(exact):
-            x_own = np.asarray(x).reshape(-1)[exact]
-            r_own = np.asarray(r).reshape(-1)[exact]
-            m_exact, spf_exact = field.mspf(x_own, r_own)
+            m_exact, spf_exact = field.mspf(np.asarray(xr).reshape(-1, 2)[exact])
             P[exact], T[exact], Vxrt[exact] = field.evaluate(
                 m_exact, spf_exact, r_node[exact]
             )
@@ -592,7 +592,7 @@ def _surface_table(field, i_row):
     spf, m_sec = blade._surface_theta.grid
     S, M = (a.reshape(-1) for a in np.meshgrid(spf, m_sec, indexing="ij"))
     m = 2.0 * i_row + 1.0 + blade.interpolate_swept_m(M, S)
-    r = field.annulus.evaluate_xr(m, S)[1]
+    r = field.annulus.evaluate_xr(m, S)[..., 1]
     s = field.surfaces(i_row, m, S, r, M)
     values = np.column_stack((s["upper"], s["lower"], s["width"], s["Alpha_surface"]))
     flat = values.reshape(len(spf) * len(m_sec), -1)
@@ -740,8 +740,8 @@ def _tangent(surface, axis):
     return np.moveaxis(out, 0, axis)
 
 
-def _meridional_normal(field, x, r, t, inward):
-    """Return the unit normal to a hub or casing at nodes `x`, `r`, `t`.
+def _meridional_normal(field, xr, t, inward):
+    """Return the unit normal to a hub or casing at nodes `xr`, `t`.
 
     In the meridional plane, square to the annulus's own line of constant span
     fraction through each node, the direction the guess runs the flow along
@@ -750,9 +750,11 @@ def _meridional_normal(field, x, r, t, inward):
     leading edge. Turned to Cartesians at each node's angle `t` and pointed
     along `inward`.
     """
-    m, spf = field.mspf(np.ravel(x), np.ravel(r))
-    (dx, dr), _ = field.direction(m, spf)
-    n_x, n_r = -dr.reshape(x.shape), dx.reshape(x.shape)
+    shape = xr.shape[:-1]
+    m, spf = field.mspf(np.reshape(xr, (-1, 2)))
+    tangent, _ = field.direction(m, spf)
+    dx, dr = tangent[..., 0], tangent[..., 1]
+    n_x, n_r = -dr.reshape(shape), dx.reshape(shape)
     n = np.stack((n_x, n_r * np.cos(t), n_r * np.sin(t)), axis=-1)
     return n * np.sign(np.sum(n * inward, axis=-1, keepdims=True))
 
@@ -828,10 +830,8 @@ def _unblock_walls(block, Omega, pitch_theta, field):
         if revolution:
             # In the grid's own precision, in which a node on the hub or
             # casing is on the annulus, as for the guess itself
-            x_own, r_own = (
-                np.moveaxis(np.asarray(a), axis, 0)[flip][0] for a in (block.x, block.r)
-            )
-            n = _meridional_normal(field, x_own, r_own, tf[0], next_layer - surface)
+            xr_own = np.moveaxis(np.asarray(block.xrt[..., :2]), axis, 0)[flip][0]
+            n = _meridional_normal(field, xr_own, tf[0], next_layer - surface)
 
         reach = w > 0.0
         index = np.moveaxis(flat_index, axis, 0)[flip][: len(w)][reach]

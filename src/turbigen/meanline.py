@@ -670,12 +670,14 @@ class MeanLine(ember.block.Block):
         # Geometry from the annulus
         xr_hub = annulus.evaluate_xr(m, 0.0)
         xr_cas = annulus.evaluate_xr(m, 1.0)
-        r = np.sqrt(0.5 * (xr_hub[1] ** 2 + xr_cas[1] ** 2))
+        r = np.sqrt(0.5 * (xr_hub[..., 1] ** 2 + xr_cas[..., 1] ** 2))
         Am = annulus.evaluate_Am(m)
         dm = 1e-4
         xr_lo = annulus.evaluate_xr(np.clip(m - dm, 0.0, annulus.m_max), 0.5)
         xr_hi = annulus.evaluate_xr(np.clip(m + dm, 0.0, annulus.m_max), 0.5)
-        dx, dr = (xr_hi - xr_lo) / np.hypot(*(xr_hi - xr_lo))
+        dxr = xr_hi - xr_lo
+        dxr /= np.hypot(dxr[..., 0], dxr[..., 1])[..., None]
+        dx, dr = dxr[..., 0], dxr[..., 1]
 
         # Static enthalpy as a function of meridional velocity, h = H - c Vm^2/2
         Omega_now = np.where(in_row, Omega[lo], 0.0)

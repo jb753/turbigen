@@ -89,40 +89,39 @@ def cumtrapz0(x, *args, axis=-1):
 #
 
 
-def arc_length(xr, axis=1):
+def arc_length(xr):
     """Return the total arc length of a curve.
 
     Parameters
     ----------
-    xr : array, shape (2, npts)
-        Coordinates, stacked on the first axis.
-    axis : int
-        Axis running along the curve.
+    xr : array, shape (npts, ..., n)
+        Points along the curve, the first axis running along it and the last
+        holding their components.
 
     """
-    dxr = np.diff(xr, n=1, axis=axis) ** 2.0
-    return np.sum(np.sqrt(np.sum(dxr, axis=0, keepdims=True)), axis=axis).squeeze()
+    dxr = np.diff(xr, n=1, axis=0) ** 2.0
+    return np.sum(np.sqrt(np.sum(dxr, axis=-1)), axis=0)
 
 
-def cum_arc_length(xr, axis=1):
+def cum_arc_length(xr):
     """Return the arc length to each point of a curve, starting from zero.
 
     Parameters
     ----------
-    xr : array, shape (2, npts)
-        Coordinates, stacked on the first axis.
-    axis : int
-        Axis running along the curve.
+    xr : array, shape (npts, ..., n)
+        Points along the curve, the first axis running along it and the last
+        holding their components.
 
     """
-    dxr = np.diff(xr, n=1, axis=axis) ** 2.0
-    ds = np.sqrt(np.sum(dxr, axis=0, keepdims=True))
-    return cumsum0(ds, axis=axis)[0]
+    dxr = np.diff(xr, n=1, axis=0) ** 2.0
+    return cumsum0(np.sqrt(np.sum(dxr, axis=-1)), axis=0)
 
 
 def vecnorm(x):
-    """Return the length of each vector in `x`, stacked on the first axis."""
-    return np.sqrt(np.einsum("i...,i...", x, x))
+    """Return the length of each vector in `x`, components on the last axis."""
+    # Not `einsum`, which over a contiguous last axis adds the terms in another
+    # order, and moves the last bit
+    return np.sqrt(np.sum(x * x, axis=-1))
 
 
 def resample(x, f, mult=None):
@@ -371,11 +370,11 @@ def get_zeta(block):
     y = block.r * np.sin(block.t)
     z = block.r * np.cos(block.t)
 
-    xyz = np.stack((x, y, z))
-    dxyz = np.diff(xyz, n=1, axis=1) ** 2.0
-    ds = np.sqrt(np.sum(dxyz, axis=0, keepdims=True))
+    xyz = np.stack((x, y, z), axis=-1)
+    dxyz = np.diff(xyz, n=1, axis=0) ** 2.0
+    ds = np.sqrt(np.sum(dxyz, axis=-1))
 
-    return np.insert(np.cumsum(ds, axis=1), 0, 0.0, axis=1)[0]
+    return np.insert(np.cumsum(ds, axis=0), 0, 0.0, axis=0)
 
 
 def get_i_stag(block, xrt_LE=None):
@@ -1276,7 +1275,7 @@ def cut_section(surface, annulus, i_row, spf, n=N_SPAN_CUT):
         trimmed off as flow rather than wall, or within about 1e-4 of span
         from an endwall, where the chords of the curve sag outside the mesh.
     xr : ndarray
-        The ``(2, n)`` meridional curve the cut was taken along, which is the
+        The ``(n, 2)`` meridional curve the cut was taken along, which is the
         only thing that knows which way is downstream: arc length around a
         nose is positive on both sides of it and cannot say.
 
@@ -1286,7 +1285,7 @@ def cut_section(surface, annulus, i_row, spf, n=N_SPAN_CUT):
     m = np.linspace(2 * i_row + 1, 2 * i_row + 2, n)
     xr = annulus.evaluate_xr(m, spf)
 
-    xrt, conserved = _span_cut(surface, xr.T, surface.xrt, surface.conserved)
+    xrt, conserved = _span_cut(surface, xr, surface.xrt, surface.conserved)
     if np.isnan(xrt[:, 0]).any():
         return None, xr
 
@@ -1640,22 +1639,22 @@ def _layer_integrals(B, wrap):
     and NaN together.
     """
     x, r, t = (np.asarray(v, dtype=float) for v in (B.x, B.r, B.t))
-    X = np.stack((x, r * np.cos(t), r * np.sin(t)))
+    X = np.stack((x, r * np.cos(t), r * np.sin(t)), axis=-1)
 
     # The wall's normal from its tangents, round the O block's seam (its first
     # and last `i` the same node) if it wraps, turned into the flow
-    wall = X[..., 0]
+    wall = X[:, :, 0]
     if wrap:
-        ring = wall[:, :-1]
-        t_i = np.roll(ring, -1, axis=1) - np.roll(ring, 1, axis=1)
-        t_i = np.concatenate((t_i, t_i[:, :1]), axis=1)
+        ring = wall[:-1]
+        t_i = np.roll(ring, -1, axis=0) - np.roll(ring, 1, axis=0)
+        t_i = np.concatenate((t_i, t_i[:1]), axis=0)
     else:
-        t_i = np.gradient(wall, axis=1)
-    t_j = np.gradient(wall, axis=2)
-    n = np.cross(t_i, t_j, axis=0)
-    n /= np.linalg.norm(n, axis=0)
-    n *= np.sign(np.sum(n * (X[..., 1] - wall), axis=0))
-    dist = np.sum((X - wall[..., None]) * n[..., None], axis=0)
+        t_i = np.gradient(wall, axis=0)
+    t_j = np.gradient(wall, axis=1)
+    n = np.cross(t_i, t_j)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    n *= np.sign(np.sum(n * (X[:, :, 1] - wall), axis=-1, keepdims=True))
+    dist = np.sum((X - wall[:, :, None]) * n[:, :, None], axis=-1)
 
     # The velocity against the isentropic velocity at each point, from the free
     # stream at the edge: the outer face, then twice where the profile reaches it
@@ -1698,7 +1697,7 @@ def cut_field(surface, field, xr):
     field : ndarray
         ``(ni, nj)`` values at the nodes of `surface`.
     xr : ndarray
-        The ``(2, n)`` curve `cut_section` returned.
+        The ``(n, 2)`` curve `cut_section` returned.
 
     Returns
     -------
@@ -1706,7 +1705,7 @@ def cut_field(surface, field, xr):
         ``(ni,)`` values on the cut, NaN where a line does not cross it.
 
     """
-    return _span_cut(surface, xr.T, field)[0]
+    return _span_cut(surface, xr, field)[0]
 
 
 def suction_surface(grid, machine, i_row, spf, H=None, surfaces=None):
@@ -1739,7 +1738,7 @@ def suction_surface(grid, machine, i_row, spf, H=None, surfaces=None):
         return None, None, None
 
     mas = isentropic_mach(cut, machine.mean_line[:, i_row].s[0])[:, 0]
-    xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][:3, 0]
+    xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
     zeta = normalise_surface_distance(cut, mas, xrt_nose)
 
     h = cut_field(surface, H[i_row][0], xr)

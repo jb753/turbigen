@@ -167,7 +167,7 @@ def test_merge_weight_is_a_parameter_not_a_type():
 def test_chords_reproduce_the_requested_axial_chords(machine):
     """Row segments have the axial chord they were given."""
     xr = machine.annulus.evaluate_xr(np.array([1.0, 2.0, 3.0, 4.0]), 0.5)
-    cx_row = np.diff(xr[0])[::2]
+    cx_row = np.diff(xr[..., 0])[::2]
 
     np.testing.assert_allclose(cx_row, ANNULUS["cx_row"], rtol=1e-6)
 
@@ -301,7 +301,7 @@ def test_an_impeller_area_is_linear_in_radius_through_the_row():
     edge's in step with the mid-line radius."""
     annulus = radial().annulus
     m = np.linspace(1.0, 2.0, 41)
-    r = annulus.evaluate_xr(m, 0.5)[1]
+    r = annulus.evaluate_xr(m, 0.5)[..., 1]
     A = annulus.evaluate_Am(m)
     target = A[0] + (A[-1] - A[0]) * (r - r[0]) / (r[-1] - r[0])
     np.testing.assert_allclose(A, target, rtol=0.01)
@@ -331,13 +331,15 @@ def test_an_impeller_outlet_hub_is_straight():
     edge's hub to the outlet's, all along."""
     annulus = radial().annulus
     m = np.linspace(2.0, annulus.m_max, 41)
-    x, r = annulus.evaluate_xr(m, 0.0)
+    xr = annulus.evaluate_xr(m, 0.0)
+    x, r = xr[..., 0], xr[..., 1]
     t = np.array([x[-1] - x[0], r[-1] - r[0]])
     t /= np.linalg.norm(t)
     off = np.abs((x - x[0]) * t[1] - (r - r[0]) * t[0])
     assert off.max() < 1e-6 * float(annulus.evaluate_span(2.0))
     # The casing does move off its own straight line, to make the nozzle
-    xc, rc = annulus.evaluate_xr(m, 1.0)
+    xr = annulus.evaluate_xr(m, 1.0)
+    xc, rc = xr[..., 0], xr[..., 1]
     tc = np.array([xc[-1] - xc[0], rc[-1] - rc[0]])
     tc /= np.linalg.norm(tc)
     offc = np.abs((xc - xc[0]) * tc[1] - (rc - rc[0]) * tc[0])
@@ -427,7 +429,8 @@ def test_matches_the_turbigen_implementation(weight):
     for spf in (0.0, 0.5, 1.0):
         np.testing.assert_allclose(
             machine.annulus.evaluate_xr(m, spf),
-            old.evaluate_xr(m, spf),
+            # LAYOUT-REF: the reference package keeps coordinates first
+            np.moveaxis(old.evaluate_xr(m, spf), 0, -1),
             atol=ATOL_REF,
             err_msg=f"differs from the turbigen annulus at spf={spf}",
         )
@@ -491,7 +494,7 @@ def test_aspect_ratios_place_the_stations():
     Dx = requested_lengths(flat) * np.cos(np.radians(Beta_avg))
 
     m = np.arange(machine.annulus.n_segment + 1, dtype=float)
-    x_mid = machine.annulus.evaluate_xr(m, 0.5)[0]
+    x_mid = machine.annulus.evaluate_xr(m, 0.5)[..., 0]
 
     np.testing.assert_allclose(np.diff(x_mid), Dx, rtol=1e-6)
 
@@ -635,7 +638,8 @@ def test_aspect_ratio_matches_its_snapshot(weight, snapshot):
 
     m = np.linspace(0.0, annulus.m_max, 37)
     spfs = (0.0, 0.5, 1.0)
-    new = {f"spf{spf}": annulus.evaluate_xr(m, spf) for spf in spfs}
+    # LAYOUT-REF: the snapshot is stored with coordinates first
+    new = {f"spf{spf}": np.moveaxis(annulus.evaluate_xr(m, spf), -1, 0) for spf in spfs}
     stored = snapshot(f"annulus_aspect_ratio_{weight}", **new)
     for spf in spfs:
         np.testing.assert_allclose(
@@ -703,7 +707,7 @@ def test_cut_planes_land_in_the_gaps():
 
     # Recover the m of each cut from its axial position, via the mid-span line.
     m_dense = np.linspace(0.0, annulus.m_max, 20001)
-    x_dense = annulus.evaluate_xr(m_dense, 0.5)[0]
+    x_dense = annulus.evaluate_xr(m_dense, 0.5)[..., 0]
 
     for i_station, xr in enumerate(machine.cut_planes()):
         x_cut = float(xr.mean(axis=0)[0])
@@ -745,7 +749,7 @@ def test_inverse_map_round_trips(make, weight):
     m = np.concatenate([[0.0, annulus.m_max], rng.uniform(0.0, annulus.m_max, 2000)])
     spf = np.concatenate([[0.0, 1.0], rng.uniform(-0.2, 1.2, 2000)])
 
-    m_back, spf_back = annulus.evaluate_mspf(*annulus.evaluate_xr(m, spf))
+    m_back, spf_back = annulus.evaluate_mspf(annulus.evaluate_xr(m, spf))
 
     np.testing.assert_allclose(m_back, m, atol=1e-10)
     np.testing.assert_allclose(spf_back, spf, atol=1e-10)
@@ -755,19 +759,20 @@ def test_inverse_map_keeps_the_shape_of_its_arguments():
     annulus = build().design().annulus
     m = np.linspace(0.5, 4.5, 12).reshape(3, 4)
 
-    mspf = annulus.evaluate_mspf(*annulus.evaluate_xr(m, 0.25))
+    m_back, spf_back = annulus.evaluate_mspf(annulus.evaluate_xr(m, 0.25))
 
-    assert mspf.shape == (2, 3, 4)
-    np.testing.assert_allclose(mspf[0], m, atol=1e-10)
-    assert annulus.evaluate_mspf(*annulus.evaluate_xr(2.5, 0.3)).shape == (2,)
+    assert m_back.shape == spf_back.shape == (3, 4)
+    np.testing.assert_allclose(m_back, m, atol=1e-10)
+    m_back, spf_back = annulus.evaluate_mspf(annulus.evaluate_xr(2.5, 0.3))
+    assert m_back.shape == spf_back.shape == ()
 
 
 def test_inverse_map_is_nan_beyond_the_inlet_and_outlet():
     """`evaluate_xr` clamps `m`, so points past the ends have no inverse."""
     annulus = build().design().annulus
-    (x_in, r_in), (x_out, r_out) = annulus.evaluate_xr([0.0, annulus.m_max], 0.5).T
+    (x_in, r_in), (x_out, r_out) = annulus.evaluate_xr([0.0, annulus.m_max], 0.5)
 
-    mspf = annulus.evaluate_mspf([x_in - 0.01, x_out + 0.01], [r_in, r_out])
+    mspf = annulus.evaluate_mspf([[x_in - 0.01, r_in], [x_out + 0.01, r_out]])
 
     assert np.isnan(mspf).all()
 
@@ -778,7 +783,7 @@ def test_inverse_map_keeps_single_precision():
     m = np.linspace(0.1, annulus.m_max - 0.1, 50)
     xr = annulus.evaluate_xr(m, 0.5).astype(np.float32)
 
-    m_back, spf_back = annulus.evaluate_mspf(*xr)
+    m_back, spf_back = annulus.evaluate_mspf(xr)
 
     assert m_back.dtype == spf_back.dtype == np.float32
     np.testing.assert_allclose(m_back, m, atol=1e-5)
@@ -790,7 +795,7 @@ def test_row_inverse_map_counts_from_the_leading_edge():
     row = build().design().annulus.extract_row(1)
     m = np.array([-0.5, 0.0, 0.5, 1.0, 1.5])
 
-    m_back, spf_back = row.evaluate_mspf(*row.evaluate_xr(m, 0.4))
+    m_back, spf_back = row.evaluate_mspf(row.evaluate_xr(m, 0.4))
 
     np.testing.assert_allclose(m_back, m, atol=1e-10)
     np.testing.assert_allclose(spf_back, 0.4, atol=1e-10)
@@ -802,7 +807,7 @@ def test_inverse_map_tolerance_can_be_tightened_to_rounding():
     m = rng.uniform(0.0, annulus.m_max, 2000)
     spf = rng.uniform(0.0, 1.0, 2000)
 
-    m_back, spf_back = annulus.evaluate_mspf(*annulus.evaluate_xr(m, spf), tol=1e-12)
+    m_back, spf_back = annulus.evaluate_mspf(annulus.evaluate_xr(m, spf), tol=1e-12)
 
     np.testing.assert_allclose(m_back, m, atol=1e-14)
     np.testing.assert_allclose(spf_back, spf, atol=1e-14)
@@ -814,7 +819,7 @@ def test_inverse_map_counts_single_precision_outlet_nodes_inside():
     annulus = build().design().annulus
     xr = annulus.evaluate_xr(annulus.m_max, np.linspace(0.0, 1.0, 9))
 
-    m, spf = annulus.evaluate_mspf(*xr.astype(np.float32))
+    m, spf = annulus.evaluate_mspf(xr.astype(np.float32))
 
     np.testing.assert_allclose(m, annulus.m_max, atol=1e-5)
     np.testing.assert_allclose(spf, np.linspace(0.0, 1.0, 9), atol=1e-5)
