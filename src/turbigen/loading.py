@@ -172,7 +172,7 @@ def mach_ratio(machine, i_row):
     """Return ``Ma_2 / Ma_1`` across row `i_row`, in the relative frame.
 
     Relative because a surface distribution is a relative-frame quantity ---
-    `isentropic_mach` builds it from `ho_rel` --- so an absolute ratio would
+    `isentropic_mach` reads it in the cut's frame --- so an absolute ratio would
     describe a rotor the blade does not see. The two are the same for a
     stationary row.
 

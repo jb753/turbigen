@@ -202,14 +202,9 @@ def isentropic_velocity(cut, s_ref):
         Nodal edge velocity [m/s].
 
     """
-    # Set in place on a copy, not chained off one: ember's setters return
-    # nothing, as `post._isentropic_mach` also has to work around.
-    isen = cut.copy(keep_patches=False)
-    isen.set_P_s(cut.P, s_ref)
-
-    # `ho_rel` is in the frame the cut carries, which is the wall's own; the
-    # isentropic static enthalpy has no velocity in it and so no frame.
-    return np.sqrt(2.0 * np.maximum(cut.ho_rel - isen.h, 0.0))
+    # The local rothalpy, so the stagnation enthalpy is the local `ho_rel`, in
+    # the frame the cut carries, which is the wall's own
+    return cut.get_Vs_rel(cut.I, s_ref)
 
 
 def _to_faces(nodal):

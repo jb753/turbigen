@@ -1329,26 +1329,22 @@ def isentropic_mach(cut, s_ref):
 
     Expanded isentropically from the row inlet entropy to the local static
     pressure, so the result reads as the Mach number the blade would see with
-    no loss upstream of the point in question.
+    no loss upstream of the point in question. Over the sound speed of that
+    same isentropic state, as the textbook definition from a stagnation to a
+    static pressure has it, not the local one, which at the wall has recovered
+    to nearly its stagnation value.
+
+    The stagnation state is the isentropic one at the highest pressure on the
+    surface, so that the stagnation point sits exactly at rest. Its enthalpy is
+    held over the whole surface in the cut's frame, so a rotor's surfaces are
+    read without the change in blade speed along them.
     """
-    # Set in place on a copy, not chained off one: ember's setters return
-    # nothing, whatever the idiom in the package this is ported from suggests.
-    isen = cut.copy()
-    isen.set_P_s(cut.P, s_ref)
+    i = np.unravel_index(np.argmax(cut.P), cut.shape)
+    stag = cut[i].copy(keep_patches=False)
+    stag.set_P_s(cut.P[i], s_ref)
 
-    # Stagnation enthalpy and sound speed are taken as surface means so that
-    # only local static pressure drives the distribution. Left local, radial
-    # redistribution of ho_rel and variation in a split the two surfaces apart
-    # at the trailing edge, where they must meet.
-    ho = np.mean(cut.ho_rel)
-    a_ref = np.mean(isen.a)
-
-    # Shift so the lowest point sits exactly at rest rather than slightly
-    # below it, which the discrete field can otherwise produce.
-    hs = isen.h
-    hs = hs + np.min(ho - hs)
-
-    return np.sqrt(2.0 * np.maximum(ho - hs, 0.0)) / a_ref
+    # Rothalpy that leaves the stagnation enthalpy uniform in the cut's frame
+    return cut.get_Mas_rel(float(stag.h) - 0.5 * cut.U**2, s_ref)
 
 
 def normalise_surface_distance(cut, mas, xrt_nose):
@@ -1683,16 +1679,14 @@ def _layer_integrals(B, wrap):
     # The velocity against the isentropic velocity at each point, from the free
     # stream at the edge: the outer face, then twice where the profile reaches it
     s, I = np.asarray(B.s), np.asarray(B.I)
-    U2, V = 0.5 * np.asarray(B.U) ** 2, np.asarray(B.V_rel)
-    isen = B.copy(keep_patches=False)
+    V = np.asarray(B.V_rel)
     nk = B.shape[2]
     edge = np.full(B.shape[:2], nk - 1)
     for _ in range(3):
         at = edge[..., None]
         s_e = np.take_along_axis(s, at, axis=-1)
         I_e = np.take_along_axis(I, at, axis=-1)
-        isen.set_P_s(B.P, np.broadcast_to(s_e, B.shape).copy())
-        V_I = np.sqrt(np.maximum(2.0 * (I_e + U2 - isen.h), 0.0))
+        V_I = B.get_Vs_rel(I_e, s_e)
         with np.errstate(divide="ignore", invalid="ignore"):
             ratio = V / V_I
         reached = ratio >= EDGE_RATIO
