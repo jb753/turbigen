@@ -1167,25 +1167,6 @@ mesh's, not the curve's.
 """
 
 
-def cut_spanwise(grid, xr_cut):
-    """Return the constant-span cut of `grid` along the curve `xr_cut`.
-
-    :func:`ember.cut.structured_multiblock`: one or more 2D blocks per row the
-    curve crosses, streamwise by pitchwise, each with its own row's blade
-    count. Empty where the curve misses the grid, rather than raising as
-    ember does, so a span fraction no block reaches is skipped like any other
-    cut that finds nothing.
-    """
-    try:
-        return ember.cut.structured_multiblock(grid, xr_cut)
-    except ValueError as err:
-        # Only a miss is an empty cut; a cut that leaves a gap between its
-        # pieces is a broken grid and should say so.
-        if "cross" in str(err) or "misses" in str(err):
-            return []
-        raise
-
-
 def _span_cut(surface, xr_cut, *fields):
     """Interpolate `fields` to where each spanwise line of `surface` meets a curve.
 

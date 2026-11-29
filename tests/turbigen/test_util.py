@@ -40,17 +40,6 @@ def grid(machine):
     return grid
 
 
-def test_a_spanwise_cut_that_misses_everything_is_empty(grid):
-    """A curve nowhere near the machine cuts nothing, rather than raising.
-
-    ember raises on a miss; a span fraction no block reaches is skipped like
-    any other cut that finds nothing, so this is where that is decided.
-    """
-    far = np.stack((np.linspace(0.0, 1.0, 51), np.full(51, 99.0)), axis=1)
-
-    assert len(util.cut_spanwise(grid, far)) == 0
-
-
 def test_a_cut_landing_on_a_gridline_is_found_on_every_line(grid):
     """The case a strict sign change misses, and it is the common one.
 

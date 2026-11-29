@@ -530,6 +530,59 @@ def test_contour_plot_draws_a_blade_to_blade_view(bladed, solved):
     assert ax.get_aspect() == 1.0
 
 
+def test_contour_plot_draws_the_endwalls(bladed, solved):
+    """A span fraction on the hub or casing is cut just off it, not refused."""
+    figures = ContourPlot(spf=(0.0, 1.0)).report(bladed, solved)
+
+    assert len(figures) == 2
+
+
+def _span_plots():
+    """Every post-processor with a span fraction field."""
+    import dataclasses
+
+    import turbigen.post
+
+    found, todo = [], list(turbigen.post.Post.__subclasses__())
+    while todo:
+        cls = todo.pop()
+        todo += cls.__subclasses__()
+        if "spf" in {f.name for f in dataclasses.fields(cls)}:
+            found.append(cls)
+    return sorted(found, key=lambda cls: cls.__name__)
+
+
+def test_the_span_plots_are_all_found():
+    """The search below is not quietly finding nothing."""
+    names = {cls.__name__ for cls in _span_plots()}
+    assert {"ContourPlot", "SurfacePlot", "MeshPlot", "SectionsPlot"} <= names
+
+
+@pytest.mark.parametrize("spf", [-0.01, 1.01])
+@pytest.mark.parametrize("cls", _span_plots(), ids=lambda cls: cls.__name__)
+def test_a_span_fraction_off_the_annulus_is_refused(cls, spf):
+    """Checked when the plot is configured, not when the cut comes back empty."""
+    with pytest.raises(ValueError, match="0 <= spf <= 1"):
+        cls(spf=(0.5, spf))
+
+
+@pytest.mark.parametrize("cls", _span_plots(), ids=lambda cls: cls.__name__)
+def test_span_fractions_on_the_endwalls_are_accepted(cls):
+    """Both ends of the span are inside it."""
+    assert cls(spf=(0.0, 1.0)).spf == (0.0, 1.0)
+
+
+def test_contour_plot_with_no_span_fractions_draws_the_designed_sections(
+    bladed, solved
+):
+    """One rule for an empty `spf`: the designed sections, here every row's."""
+    designed = {float(s) for row in solved.machine.rows for s in row.blade.spf}
+
+    figures = ContourPlot(spf=()).report(bladed, solved)
+
+    assert len(figures) == len(designed)
+
+
 def test_contour_plot_frames_the_whole_machine(bladed, solved):
     """Nothing is clipped meridionally: the ducts and every row are in frame."""
     figures = ContourPlot().report(bladed, solved)
@@ -1029,9 +1082,11 @@ def test_yplus_plot_without_a_grid_is_empty(config, result):
     assert YplusPlot().report(config, result) == []
 
 
-def test_yplus_plot_with_no_span_fractions_is_empty(bladed, solved):
-    """How a config turns the standard y+ plot off."""
-    assert YplusPlot(spf=()).report(bladed, solved) == []
+def test_yplus_plot_with_no_span_fractions_draws_the_designed_sections(bladed, solved):
+    """One rule for an empty `spf`: the row's designed sections."""
+    (figure,) = YplusPlot(spf=()).report(bladed, solved)
+
+    assert len(figure.axes[0].lines) == len(solved.machine.rows[0].blade.spf)
 
 
 def test_station_contour_plot_draws_one_figure_per_station(bladed, solved):
