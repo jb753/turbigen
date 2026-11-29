@@ -179,7 +179,12 @@ def test_guess_is_independent_of_the_grid_lines(machine, grid):
 
 def test_flow_runs_along_the_hub_and_casing(machine, grid):
     """Meridional velocity along the lines of constant span fraction, so
-    parallel to the endwalls wherever they slope."""
+    parallel to the endwalls wherever they slope.
+
+    To within the (x, r) table the guess is looked up on: its direction is
+    interpolated across a cell, which on a curved wall turns it by a fraction
+    of a degree.
+    """
     guess.apply(grid, machine)
     annulus = machine.annulus
 
@@ -194,7 +199,7 @@ def test_flow_runs_along_the_hub_and_casing(machine, grid):
             )
             cross = block.Vx[:, j, :] * tangent[1] - block.Vr[:, j, :] * tangent[0]
             Vm = np.hypot(block.Vx[:, j, :], block.Vr[:, j, :])
-            assert np.all(np.abs(cross) / np.hypot(*tangent) < 1e-3 * Vm + 1e-6)
+            assert np.all(np.abs(cross) / np.hypot(*tangent) < 1e-2 * Vm + 1e-6)
             del x, r
 
 
@@ -236,6 +241,7 @@ def test_blend_turns_the_flow_onto_the_blade_surfaces(machine, meshed, monkeypat
     blended = copy.deepcopy(meshed)
     guess.apply(blended, machine)
     field = guess._Field(machine)
+    table = guess._Table(field, [(block.x, block.r) for block in blended])
 
     checked = 0
     for i_row, (blocks, Omega) in enumerate(
@@ -260,9 +266,11 @@ def test_blend_turns_the_flow_onto_the_blade_surfaces(machine, meshed, monkeypat
                 np.testing.assert_allclose(after, surface, atol=np.radians(2.0))
                 checked += 1
 
+            # The speed the guess had before the blend, from the table it is
+            # looked up on, so that this is the blend's doing and not the
+            # table's
             r = block.r.reshape(-1).astype(float)
-            m, spf = field.mspf(block.x.reshape(-1), block.r.reshape(-1))
-            _, _, W = field.evaluate(m, spf, r)
+            _, _, W, _ = table.lookup(block.x, block.r)
             W[:, 2] -= Omega * r
             b = block
             W_now = np.stack((b.Vx, b.Vr, b.Vt - Omega * b.r), axis=-1).reshape(-1, 3)

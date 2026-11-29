@@ -201,8 +201,10 @@ def test_report_of_a_mean_line_design_is_not_an_error(case):
 
     The geometry and flow plots degrade to no figures when what they need is
     missing, but the velocity triangles are drawn from the mean line alone --
-    so even this case leaves a `post.pdf`, of that one page.
+    so even this case leaves a `post.pdf`, of that one page, once it asks for
+    them.
     """
+    case.write_text(case.read_text() + "post_process: [{type: triangle}]\n")
     assert cli.main(["report", str(case)]) == 0
 
     assert (case.parent / cli.LOG_NAME).is_file()
