@@ -11,17 +11,18 @@ The field is a function of position and the design alone, evaluated at each
 node from its coordinates, so it is the same field whatever the mesh topology
 and however the grid lines run:
 
-* **Thermodynamic state** from the mean line, linear in the annulus
-  meridional coordinate between its stations through a row. In the ducts
-  ahead of, between and behind the rows it is the mean line carried along the
-  annulus conserving mass, stagnation enthalpy, angular momentum and entropy,
-  :meth:`~turbigen.meanline.MeanLine.interpolate_to`, so that a duct whose
-  area or radius changes, such as a vaneless diffuser, starts with the
-  pressure rise and the mass flow it should have.
+* **Thermodynamic state** from the mean line carried along the annulus,
+  :meth:`~turbigen.meanline.MeanLine.interpolate_to`: in the ducts ahead of,
+  between and behind the rows conserving mass, stagnation enthalpy, angular
+  momentum and entropy, so that a duct whose area or radius changes, such as
+  a vaneless diffuser, starts with the pressure rise and the mass flow it
+  should have; through a row conserving mass and rothalpy. One curve through
+  rows and ducts alike, on the annulus's own area, so it has no step at a row
+  edge where the annulus departs from the mean line's area.
 * **Meridional speed** from the :mod:`spanwise design <turbigen.spanwise>`
-  at each station, linear in the same coordinate between them, along the line
-  of constant span fraction through the node, so parallel to hub and casing.
-  In a duct the profile is scaled to the level continuity gives there.
+  at each station, linear in the annulus meridional coordinate between them,
+  along the line of constant span fraction through the node, so parallel to
+  hub and casing, and scaled to the level continuity gives there.
 * **Swirl** from the spanwise design each blade was designed with. Through
   a row, between its edges at each span, swept or not, the relative flow
   angle turns from its inlet to its exit value in the shape of the camber line
@@ -43,6 +44,14 @@ and however the grid lines run:
   rises towards stagnation in a layer a few millimetres thick, with nothing
   in the velocity field to hold that pressure difference up, and the solver
   releases it as the same pulse round the nose.
+
+Everything but the last two depends on meridional position alone, so it is
+evaluated once on a rectangular table in ``(x, r)``, :class:`_Table`, and each
+node looks it up bilinearly at its own coordinates. Only the table points are
+placed in the annulus, which is the expensive part, and the lookup needs
+nothing from the mesher, so it works whatever the topology and follows nodes
+moved after meshing. What needs a node's angle, how far across the passage it
+lies, is per node.
 
 It is deliberately crude --- it exists to give the solver a sane start, not to
 be right.
@@ -90,6 +99,15 @@ M_EDGE = 0.05
 leading edge and out to the trailing edge [--]. A surface's angle there runs
 round the edge, which is no direction for the flow next to it."""
 
+N_TABLE_CELLS = 40
+"""Cells of the ``(x, r)`` table across the thinnest span of the annulus, or
+the shortest meridional chord of a row if that is less [--]."""
+
+N_TABLE_MAX = 16_000_000
+"""Most cells in the table's bounding box, beyond which its step is coarsened
+[--]. Only the cells holding nodes are evaluated, so this bounds the memory of
+its index, not the work."""
+
 
 def apply(grid, machine):
     """Write an initial flow field into `grid`, in place.
@@ -109,6 +127,7 @@ def apply(grid, machine):
             )
 
     field = _Field(machine)
+    table = _Table(field, [(block.x, block.r) for block in grid])
     Omega_row = np.asarray(machine.mean_line.Omega, dtype=float)[0]
     Omega_block = {
         id(block): Omega
@@ -120,26 +139,11 @@ def apply(grid, machine):
         Omega = Omega_block.get(id(block), 0.0)
         r, t = (np.asarray(v, dtype=float).reshape(-1) for v in (block.r, block.t))
 
-        # The design's field depends on the meridional position alone, so
-        # where the grid lines in one direction stay at one, as an H mesh's
-        # do pitchwise, it is evaluated on one plane and repeated along it
-        plane = _meridional_plane(block)
-        x_mer, r_mer = block.x[plane], block.r[plane]
-        # Placed in the grid's own precision, so that a node on an end of the
-        # annulus, rounded to it, is still inside
-        m_mer, spf_mer = field.mspf(x_mer.reshape(-1), r_mer.reshape(-1))
-        r_mer_flat = np.asarray(r_mer, dtype=float).reshape(-1)
-        P, T, Vxrt = field.evaluate(m_mer, spf_mer, r_mer_flat)
-
-        P, T = (_spread(a, x_mer.shape, block.shape) for a in (P, T))
-        W = _spread(Vxrt, x_mer.shape, block.shape).copy()
+        P, T, W, sections = table.lookup(block.x, block.r)
         W[:, 2] -= Omega * r
-        for i in range(len(field.rows)):
-            section = field.section(i, m_mer, spf_mer, r_mer_flat)
-            if section is None:
-                continue
-            section = _spread_section(section, x_mer.shape, block.shape)
-            _blend(W, field.across(section, t[section["index"]]))
+        for section in sections:
+            if section is not None:
+                _blend(W, field.across(section, t[section["index"]]))
 
         block.set_P_T(P.reshape(block.shape), T.reshape(block.shape))
         W[:, 2] += Omega * r
@@ -162,46 +166,6 @@ def apply(grid, machine):
     logger.debug("Applied a guess from the design")
 
 
-def _meridional_plane(block):
-    """Index of one plane of `block` holding all its meridional positions.
-
-    The first plane along an axis on which `x` and `r` do not change, kept as
-    a plane of length one, else the whole block.
-    """
-    x, r = block.x, block.r
-    for axis in (2, 0, 1):
-        first = (slice(None),) * axis + (slice(0, 1),)
-        if np.array_equal(x, np.broadcast_to(x[first], x.shape)) and np.array_equal(
-            r, np.broadcast_to(r[first], r.shape)
-        ):
-            return first
-    return (slice(None),)
-
-
-def _spread(a, plane_shape, shape):
-    """Values at the nodes of a plane, `a` flat over them, repeated over a
-    block of `shape` and flattened again, any trailing axes of `a` kept."""
-    tail = a.shape[1:]
-    a = a.reshape(*plane_shape, *tail)
-    return np.broadcast_to(a, (*shape, *tail)).reshape(-1, *tail)
-
-
-def _spread_section(section, plane_shape, shape):
-    """A :meth:`_Field.section` over the nodes of a plane, repeated over a
-    block of `shape`, its `index` into the block's flattened nodes."""
-    if plane_shape == tuple(shape):
-        return section
-    slot = np.full(int(np.prod(plane_shape)), -1, dtype=np.int64)
-    slot[section["index"]] = np.arange(len(section["index"]))
-    slot = _spread(slot, plane_shape, shape)
-    index = np.flatnonzero(slot >= 0)
-    pick = slot[index]
-    return {
-        key: (value[pick] if isinstance(value, np.ndarray) else value)
-        for key, value in section.items()
-    } | {"index": index}
-
-
 class _Field:
     """The design's flow as a function of annulus coordinates."""
 
@@ -211,19 +175,21 @@ class _Field:
         self.rows = machine.rows
         flat = self.ml.flat
         self.m_station = np.arange(1, flat.size + 1, dtype=float)
-        self.P = np.asarray(flat.P, dtype=float)
-        self.T = np.asarray(flat.T, dtype=float)
         self.spanwise = machine.spanwise
         self.mu = float(np.mean(self.ml.mu))
         self.turning = [_turning(row.blade) for row in self.rows]
         self.Vm_station = np.asarray(flat.Vm, dtype=float)
 
-        # The mean line carried along the annulus, for the ducts
-        self.m_duct = np.linspace(0.0, self.annulus.m_max, N_DUCT_TABLE)
-        duct = self.ml.interpolate_to(self.annulus, self.m_duct)
-        self.P_duct = np.asarray(duct.P, dtype=float)
-        self.T_duct = np.asarray(duct.T, dtype=float)
-        self.Vm_duct = np.asarray(duct.Vm, dtype=float)
+        # The mean line carried along the whole annulus, rows and ducts alike,
+        # so that the state is one curve through every edge: an annulus need
+        # not have the mean line's area at a station, as one merged through
+        # its end segments does not, and the stations would then disagree
+        # with the ducts either side of them
+        self.m_along = np.linspace(0.0, self.annulus.m_max, N_DUCT_TABLE)
+        along = self.ml.interpolate_to(self.annulus, self.m_along)
+        self.P_along = np.asarray(along.P, dtype=float)
+        self.T_along = np.asarray(along.T, dtype=float)
+        self.Vm_along = np.asarray(along.Vm, dtype=float)
 
     def mspf(self, x, r):
         """Annulus coordinates of meridional points, held inside the annulus."""
@@ -236,16 +202,6 @@ class _Field:
         m, spf = m.astype(float), spf.astype(float)
         return np.clip(m, 0.0, self.annulus.m_max), spf
 
-    def _station(self, values, m):
-        return np.interp(m, self.m_station, values)
-
-    def in_duct(self, m):
-        """Whether points are outside every row, edges belonging to rows."""
-        duct = np.ones(np.shape(m), dtype=bool)
-        for i in range(len(self.rows)):
-            duct &= ~((m >= 2.0 * i + 1.0) & (m <= 2.0 * i + 2.0))
-        return duct
-
     def direction(self, m, spf):
         """Unit meridional tangent along the line of constant span fraction,
         and the length of that line per unit `m` [m]."""
@@ -257,7 +213,7 @@ class _Field:
         dl_dm = np.hypot(*dxr)
         return dxr / dl_dm, dl_dm
 
-    def rVt(self, m, spf):
+    def rVt(self, m, spf, r=None, Vm=None):
         """Angular momentum per unit mass [m^2/s].
 
         Through a row, between its edges at each span fraction, swept or not,
@@ -265,9 +221,14 @@ class _Field:
         the shape of the camber line there. Upstream of the first row,
         downstream of the last, and in each gap, it is the edge values carried
         across, linearly in `m` between two rows' edges.
+
+        The radius and the design's meridional speed at the points, from the
+        annulus and :meth:`Vm`, unless a caller that has them passes them in.
         """
-        r = self.annulus.evaluate_xr(m, spf)[1]
-        Vm = self.Vm(m, spf)
+        if r is None:
+            r = self.annulus.evaluate_xr(m, spf)[1]
+        if Vm is None:
+            Vm = self.Vm(m, spf)
         edges = [self._edges(i, spf) for i in range(len(self.rows))]
 
         # Where along each row's sections the points lie, which alone says
@@ -338,20 +299,17 @@ class _Field:
 
     def evaluate(self, m, spf, r):
         """Pressure, temperature and polar velocity at points."""
-        P = self._station(self.P, m)
-        T = self._station(self.T, m)
-        Vm = self.Vm(m, spf)
+        P = np.interp(m, self.m_along, self.P_along)
+        T = np.interp(m, self.m_along, self.T_along)
 
-        duct = self.in_duct(m)
-        if duct.any():
-            m_duct = m[duct]
-            P[duct] = np.interp(m_duct, self.m_duct, self.P_duct)
-            T[duct] = np.interp(m_duct, self.m_duct, self.T_duct)
-            Vm[duct] *= np.interp(m_duct, self.m_duct, self.Vm_duct) / self._station(
-                self.Vm_station, m_duct
-            )
+        # The spanwise profile scaled to the level continuity gives
+        Vm_design = self.Vm(m, spf)
+        Vm = Vm_design * (
+            np.interp(m, self.m_along, self.Vm_along)
+            / np.interp(m, self.m_station, self.Vm_station)
+        )
         (dx, dr), _ = self.direction(m, spf)
-        Vt = self.rVt(m, spf) / r
+        Vt = self.rVt(m, spf, r, Vm_design) / r
         return P, T, np.stack((Vm * dx, Vm * dr, Vt), axis=-1)
 
     def passage(self, i_row, m, spf, r, t):
@@ -370,23 +328,36 @@ class _Field:
         """The part of :meth:`passage` that depends on meridional position.
 
         Everything but how far across the passage the points lie, which
-        :meth:`across` adds from their angles; split so that a grid whose
-        nodes repeat meridional positions, as an H mesh's do pitchwise, finds
-        this once for each.
+        :meth:`across` adds from their angles; split so that it can be
+        tabulated in ``(x, r)``, :class:`_Table`.
         """
-        row = self.rows[i_row]
-        blade = row.blade
-        m_LE = 2.0 * i_row + 1.0
-        m_row = m - m_LE
-        # Along the section, 0 and 1 at its edges, swept or not
-        m_sec = blade.interpolate_unswept_m(m_row, spf)
+        m_sec = self.m_sec(i_row, m, spf)
         near = (m_sec >= 0.0) & (m_sec <= 1.0)
         if not near.any():
             return None
 
         index = np.flatnonzero(near)
-        m_row, m_sec, spf, r = (v[index] for v in (m_row, m_sec, spf, r))
-        _, dl_dm = self.direction(m_row + m_LE, spf)
+        return {
+            "index": index,
+            **self.surfaces(i_row, m[index], spf[index], r[index], m_sec[index]),
+        }
+
+    def m_sec(self, i_row, m, spf):
+        """Where points lie along the sections of row `i_row`, 0 and 1 at its
+        edges, swept or not [--]."""
+        return self.rows[i_row].blade.interpolate_unswept_m(
+            m - (2.0 * i_row + 1.0), spf
+        )
+
+    def surfaces(self, i_row, m, spf, r, m_sec):
+        """The blade surfaces of row `i_row` at points along its sections:
+        their angles, the passage width between them, and the flow angle that
+        runs along each, beyond the edges as at them."""
+        row = self.rows[i_row]
+        blade = row.blade
+        m_LE = 2.0 * i_row + 1.0
+        m_row = m - m_LE
+        _, dl_dm = self.direction(m, spf)
         m_clip = np.clip(m_sec, 0.0, 1.0)
         spf_clip = np.clip(spf, 0.0, 1.0)
         lo, hi = m_clip - DM_DERIVATIVE, m_clip + DM_DERIVATIVE
@@ -406,7 +377,6 @@ class _Field:
         dtheta_dl = (theta_hi - theta_lo) / (hi - lo)[:, None] / dl_dm[:, None]
 
         return {
-            "index": index,
             "m_row": m_row,
             "m_sec": m_sec,
             "spf": spf,
@@ -440,6 +410,213 @@ class _Field:
         solid = np.clip(1.0 - 2.0 * depth / np.maximum(thick, 1e-12), 0.0, 1.0)
 
         return {**section, "frac": frac, "solid": solid}
+
+
+class _Table:
+    """The design's field on a rectangular grid in ``(x, r)``.
+
+    Everything :class:`_Field` gives that depends on meridional position alone
+    --- pressure, temperature, meridional velocity and angular momentum, and
+    where the point lies in span and along each row's sections --- evaluated
+    once at the table's points and looked up bilinearly at each node's own
+    coordinates. Placing a point in the annulus is most of the cost of
+    evaluating it, and there are far fewer table points than nodes.
+
+    The blade surfaces are not tabulated in ``(x, r)``: their angle swings
+    round a leading edge on the scale of its radius, far finer than a table
+    cell. They are looked up per row on the blade's own table of its surfaces,
+    in span fraction and position along the sections, clustered at the edges,
+    from the coordinates the ``(x, r)`` table gives.
+
+    Only the points at the corners of cells holding a node are evaluated, so a
+    radial annulus, which fills little of its bounding box, wastes nothing.
+    Corners outside the hub or casing are evaluated at their span fraction
+    extrapolated across it, so a cell straddling a wall reads a smooth field.
+    A cell reaching upstream of the inlet or downstream of the outlet has no
+    field at those corners, and the nodes in it are evaluated exactly.
+
+    Angular momentum is tabulated rather than swirl, and divided by each
+    node's own radius. Which nodes lie inside a row follows from the
+    interpolated position along its sections, so its edges smear by up to a
+    cell, which is fine for a guess.
+    """
+
+    def __init__(self, field, coords):
+        self.field = field
+        annulus = field.annulus
+
+        # Square cells, sized on the thinnest span and the shortest chord
+        m = np.linspace(0.0, annulus.m_max, N_DUCT_TABLE)
+        span = np.hypot(*(annulus.evaluate_xr(m, 1.0) - annulus.evaluate_xr(m, 0.0)))
+        chords = [
+            np.hypot(
+                *(
+                    annulus.evaluate_xr(2.0 * i + 2.0, spf)
+                    - annulus.evaluate_xr(2.0 * i + 1.0, spf)
+                )
+            )
+            for i in range(len(field.rows))
+            for spf in (0.0, 0.5, 1.0)
+        ]
+        h = min(span.min(), *chords) / N_TABLE_CELLS
+
+        # Padded a cell beyond the nodes, so every node has a cell
+        lo = np.array([min(float(np.min(c[k])) for c in coords) for k in range(2)])
+        hi = np.array([max(float(np.max(c[k])) for c in coords) for k in range(2)])
+        lo, hi = lo - h, hi + h
+        h = max(h, np.sqrt(np.prod(hi - lo) / N_TABLE_MAX))
+        self.lo, self.h = lo, h
+        self.shape = tuple(int(n) for n in np.ceil((hi - lo) / h) + 1)
+
+        # The cells holding a node, and their corners
+        used = np.zeros(self.shape, dtype=bool)
+        for x, r in coords:
+            i, j, _, _ = self._cell(x, r)
+            used[i, j] = True
+        cells = used[:-1, :-1]
+        corner = np.zeros(self.shape, dtype=bool)
+        for di in (0, 1):
+            for dj in (0, 1):
+                corner[di : di + cells.shape[0], dj : dj + cells.shape[1]] |= cells
+        i, j = np.nonzero(corner)
+        x = lo[0] + h * i
+        r = lo[1] + h * j
+
+        # Points beyond the ends left out, a row of NaN standing in for them
+        m, spf = annulus.evaluate_mspf(x, r)
+        ok = np.isfinite(m) & np.isfinite(spf)
+        i, j, x, r, m, spf = (a[ok] for a in (i, j, x, r, m, spf))
+        m = np.clip(m, 0.0, annulus.m_max)
+        slot = np.full(self.shape, len(m), dtype=np.int64)
+        slot[i, j] = np.arange(len(m))
+
+        P, T, Vxrt = field.evaluate(m, spf, r)
+        Vxrt[:, 2] *= r
+        m_sec = [field.m_sec(i_row, m, spf) for i_row in range(len(field.rows))]
+        values = np.column_stack((P, T, Vxrt, spf, *m_sec))
+        values = np.concatenate((values, np.full((1, values.shape[1]), np.nan)))
+
+        # Each used cell's four corners side by side, so that a node reads its
+        # cell in one gather rather than four
+        i, j = np.nonzero(used)
+        self.cell = np.full(self.shape, -1, dtype=np.int64)
+        self.cell[i, j] = np.arange(len(i))
+        self.corners = values[
+            np.stack(
+                (slot[i, j], slot[i + 1, j], slot[i, j + 1], slot[i + 1, j + 1]), 1
+            )
+        ]
+
+        self.surfaces = [_surface_table(field, i) for i in range(len(field.rows))]
+
+        logger.debug(
+            f"Guess table: {self.shape[0]} x {self.shape[1]} at {1e3 * h:.3g} mm, "
+            f"{len(m)} points evaluated"
+        )
+
+    def _cell(self, x, r):
+        """The table cell holding each point and where in it the point lies."""
+        u = (np.asarray(x, dtype=float).reshape(-1) - self.lo[0]) / self.h
+        v = (np.asarray(r, dtype=float).reshape(-1) - self.lo[1]) / self.h
+        i = np.clip(np.floor(u).astype(np.int64), 0, self.shape[0] - 2)
+        j = np.clip(np.floor(v).astype(np.int64), 0, self.shape[1] - 2)
+        return i, j, u - i, v - j
+
+    def lookup(self, x, r):
+        """The design's field at nodes, flattened.
+
+        Returns pressure, temperature and polar velocity, as
+        :meth:`_Field.evaluate`, and for each row a :meth:`_Field.section` of
+        the nodes between its edges, or None if there are none.
+
+        `x` and `r` in the grid's own precision, in which a node exactly on an
+        end of the annulus, rounded to it, is still inside when it is placed
+        exactly. Only nodes among those the table was built for: it holds no
+        cells but theirs.
+        """
+        field = self.field
+        r_node = np.asarray(r, dtype=float).reshape(-1)
+        i, j, u, v = self._cell(x, r)
+        weights = np.stack(((1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v), 1)
+        values = np.einsum("nk,nkq->nq", weights, self.corners[self.cell[i, j]])
+        exact = np.flatnonzero(~np.isfinite(values[:, 0]))
+
+        P, T, Vxrt, spf = values[:, 0], values[:, 1], values[:, 2:5], values[:, 5]
+        Vxrt[:, 2] /= r_node
+
+        # The rest placed and evaluated one by one
+        if len(exact):
+            x_own = np.asarray(x).reshape(-1)[exact]
+            r_own = np.asarray(r).reshape(-1)[exact]
+            m_exact, spf_exact = field.mspf(x_own, r_own)
+            P[exact], T[exact], Vxrt[exact] = field.evaluate(
+                m_exact, spf_exact, r_node[exact]
+            )
+
+        sections = []
+        for i_row, surface in enumerate(self.surfaces):
+            m_sec = values[:, 6 + i_row]
+            index = np.flatnonzero((m_sec >= 0.0) & (m_sec <= 1.0))
+            looked_up = surface(spf[index], m_sec[index])
+            section = {
+                "index": index,
+                "m_sec": m_sec[index],
+                "upper": looked_up[:, 0],
+                "lower": looked_up[:, 1],
+                "width": looked_up[:, 2],
+                "Alpha_surface": looked_up[:, 3:5],
+                "row": field.rows[i_row],
+            }
+            if len(exact):
+                more = field.section(i_row, m_exact, spf_exact, r_node[exact])
+                if more is not None:
+                    more["index"] = exact[more["index"]]
+                    for key in ("index", "m_sec", "upper", "lower", "width"):
+                        section[key] = np.concatenate((section[key], more[key]))
+                    section["Alpha_surface"] = np.concatenate(
+                        (section["Alpha_surface"], more["Alpha_surface"])
+                    )
+            sections.append(section if len(section["index"]) else None)
+
+        return P, T, Vxrt, sections
+
+
+def _surface_table(field, i_row):
+    """The blade surfaces of row `i_row`, as :meth:`_Field.surfaces` gives
+    them, as a function of ``(spf, m_sec)``, tabulated once.
+
+    On the knots of the blade's own table of its surface angles, clustered at
+    the edges, so the lookup is no coarser than the one it stands in for.
+    """
+    blade = field.rows[i_row].blade
+    spf, m_sec = blade._surface_theta.grid
+    S, M = (a.reshape(-1) for a in np.meshgrid(spf, m_sec, indexing="ij"))
+    m = 2.0 * i_row + 1.0 + blade.interpolate_swept_m(M, S)
+    r = field.annulus.evaluate_xr(m, S)[1]
+    s = field.surfaces(i_row, m, S, r, M)
+    values = np.column_stack((s["upper"], s["lower"], s["width"], s["Alpha_surface"]))
+    flat = values.reshape(len(spf) * len(m_sec), -1)
+
+    def lookup(spf_at, m_sec_at):
+        """Bilinear in both, each clipped onto the table. A fraction of the
+        cost of scipy's, which over a whole grid is most of the lookup."""
+        corners, weights = [], []
+        for knots, at in ((spf, spf_at), (m_sec, m_sec_at)):
+            at = np.clip(at, knots[0], knots[-1])
+            k = np.clip(np.searchsorted(knots, at) - 1, 0, len(knots) - 2)
+            corners.append(k)
+            weights.append((at - knots[k]) / (knots[k + 1] - knots[k]))
+        (i, j), (u, v) = corners, weights
+        k = i * len(m_sec) + j
+        n_m = len(m_sec)
+        return (
+            ((1 - u) * (1 - v))[:, None] * np.take(flat, k, axis=0)
+            + (u * (1 - v))[:, None] * np.take(flat, k + n_m, axis=0)
+            + ((1 - u) * v)[:, None] * np.take(flat, k + 1, axis=0)
+            + (u * v)[:, None] * np.take(flat, k + n_m + 1, axis=0)
+        )
+
+    return lookup
 
 
 def _turning(blade):
