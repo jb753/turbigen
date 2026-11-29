@@ -1078,6 +1078,11 @@ class ConvergencePlot(Post):
 
     type: ClassVar[str] = "convergence"
 
+    semilogy: bool = True
+    """Draw the size of each integral error on a log scale, from 0.01% to
+    100%, rather than its signed value on a linear one. Steady convergence
+    is then a straight line, and the floor it settles on reads directly."""
+
     def report(self, config, result):
         history = result.history
         if history is None:
@@ -1121,8 +1126,21 @@ class ConvergencePlot(Post):
         # integer percentages, so a unit on the axis would only repeat them.
         fig_error, axs = plt.subplots(1, 3, layout="constrained")
         for axi, (y, title) in zip(axs, panels):
-            axi.plot(steps, y)
             axi.set_title(title)
+
+            # A fixed four decades, so marches compare panel to panel and run
+            # to run. Exact zeros, as the final work and loss are by
+            # construction, are left out rather than clipped onto the axis.
+            if self.semilogy:
+                size = np.abs(y)
+                axi.semilogy(steps, np.where(size > 0.0, size, np.nan))
+                axi.set_ylim(1e-2, 1e2)
+                axi.yaxis.set_minor_locator(mticker.NullLocator())
+                if steps[-1] > steps[0]:
+                    axi.set_xlim(steps[0], steps[-1])
+                continue
+
+            axi.plot(steps, y)
 
             # Symmetric about zero so the approach reads by eye, autoscaled to
             # the swing but never tighter than +-2%: a converged trace should

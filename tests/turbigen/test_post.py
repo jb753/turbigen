@@ -411,6 +411,30 @@ def test_convergence_plot_draws_residuals_and_errors(bladed, solved):
     assert len(errors.axes) == 3
 
 
+def test_convergence_errors_are_on_a_log_scale_by_default(bladed, solved):
+    """Their size over four decades, the final work and loss being exactly
+    zero and so left out, not drawn on the axis."""
+    _, errors = ConvergencePlot().report(bladed, solved)
+
+    for ax in errors.axes:
+        assert ax.get_yscale() == "log"
+        assert ax.get_ylim() == pytest.approx((1e-2, 1e2))
+        y = ax.lines[0].get_ydata()
+        assert np.all(y[np.isfinite(y)] > 0.0)
+    for ax in errors.axes[1:]:
+        assert np.isnan(ax.lines[0].get_ydata()[-1])
+
+
+def test_convergence_errors_can_be_signed_and_linear(bladed, solved):
+    """With `semilogy` off, the signed error, symmetric about zero."""
+    _, errors = ConvergencePlot(semilogy=False).report(bladed, solved)
+
+    for ax in errors.axes:
+        assert ax.get_yscale() == "linear"
+        lo, hi = ax.get_ylim()
+        assert lo == pytest.approx(-hi)
+
+
 def test_convergence_plot_without_a_march_is_empty(bladed, meshed):
     """Every verb but `run` reaches here with no history at all."""
     assert ConvergencePlot().report(bladed, meshed) == []
