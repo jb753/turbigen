@@ -16,6 +16,7 @@ Test cases:
 - test_actual_reports_the_speed_the_grid_ran_at: and Omega, which does not
 - test_actual_is_a_plausible_flow: finite, positive, roughly the design
 - test_actual_is_not_reinterpreted_by_the_datum: the P/T/V transfer
+- test_actual_carries_the_mass_flow_through_the_cut: flow oblique to station
 - test_mixing_loss_has_the_shape_of_the_mean_line: one value per station
 - test_mixing_loss_is_a_real_entropy_rise: positive through the wake
 - test_mixing_loss_builds_through_the_row: exit lossier than inlet
@@ -191,6 +192,38 @@ def test_actual_is_not_reinterpreted_by_the_datum(solved):
     T = np.asarray(actual.flat.T, dtype=float)
     T_nominal = np.asarray(machine.mean_line.flat.T, dtype=float)
     assert np.all(np.abs(T - T_nominal) < 0.25 * T_nominal)
+
+
+def test_actual_carries_the_mass_flow_through_the_cut(solved):
+    """The mean line's mass flow is the flux through the cut, however the flow
+    is pitched to the station line.
+
+    A uniform state, its velocity pitched at 10 deg to the cascade's radial
+    station lines. The solver and the mixing conserve the flux normal to the
+    cut, rho (V.n) A; the mean line's continuity is rho Vm Am. Holding the
+    flow's own pitch, rho Vm Am over-reads that flux by 1 / cos(10 deg).
+    """
+    machine, grid = solved
+
+    pitch = np.radians(10.0)
+    grid = grid.copy()
+    for block in grid:
+        shape = block.shape
+        block.set_P_T(np.full(shape, 1e5), np.full(shape, 300.0))
+        V = np.zeros((*shape, 3))
+        V[..., 0] = 100.0 * np.cos(pitch)
+        V[..., 1] = 100.0 * np.sin(pitch)
+        V[..., 2] = 30.0
+        block.set_Vxrt(V)
+
+    actual, _ = mixout.mean_line(grid, machine)
+
+    for i_station, xr in enumerate(machine.cut_planes()):
+        cut = ember.cut.structured_traverse(grid, xr)
+        mdot_cut = float(ember.average.flow_mass(cut)) * cut.Nb
+        assert float(actual.flat[i_station].mdot) == pytest.approx(
+            mdot_cut, rel=1e-5
+        ), f"station {i_station}"
 
 
 #

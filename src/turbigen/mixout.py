@@ -14,6 +14,7 @@ import logging
 import ember.average
 import ember.cut
 import numpy as np
+from ember import set_iterative
 
 logger = logging.getLogger("turbigen")
 
@@ -106,6 +107,30 @@ def mean_line(grid, machine, offset=None):
         station.set_Vx(float(mixed.Vx))
         station.set_Vr(float(mixed.Vr))
         station.set_Vt(float(mixed.Vt))
+
+        # The mean line's continuity is rho Vm Am, with its pitch the station
+        # line's normal, so Vm is the component through the station. The
+        # mixed-out flow keeps its own pitch, which over-reads the flux normal
+        # to the cut by 1 / cos of its angle to that normal. Re-expressed
+        # isentropically along the nominal station's pitch at the mass flow
+        # through the cut, holding stagnation enthalpy, entropy and swirl, so
+        # the losses are unchanged.
+        mdot_cut = float(ember.average.flow_mass(cut)) * cut.Nb
+        try:
+            set_iterative.set_ho_s_rhoVm_Vt_Beta(
+                station,
+                float(station.ho),
+                float(station.s),
+                mdot_cut / Am_nominal,
+                float(station.Vt),
+                Beta=float(nominal[i_station].Beta),
+                supersonic=bool(mixed.Vm > mixed.a),
+            )
+        except RuntimeError as err:
+            raise ValueError(
+                f"Could not pass the mass flow of station {i_station} through "
+                f"its design area: {err}"
+            ) from err
 
     Ds_mix = Ds_mix_flat.reshape((machine.annulus.n_row, 2)).T
 
