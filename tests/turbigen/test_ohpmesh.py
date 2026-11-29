@@ -209,7 +209,7 @@ def test_the_cells_in_the_gap_are_not_badly_skewed(grid):
         block = row[name]
         rt = block.r * block.t
         worst = min(
-            _cell_angles(np.stack((block.x[:, j, :], rt[:, j, :]))).min()
+            _cell_angles(np.stack((block.x[:, j, :], rt[:, j, :]), axis=-1)).min()
             for j in range(block.shape[1])
         )
         assert worst > 10.0, name
@@ -290,7 +290,7 @@ def test_the_cells_in_the_main_blocks_are_not_badly_skewed(grid):
             continue
         rt = block.r * block.t
         worst = min(
-            _cell_angles(np.stack((block.x[:, j, :], rt[:, j, :]))).min()
+            _cell_angles(np.stack((block.x[:, j, :], rt[:, j, :]), axis=-1)).min()
             for j in range(block.shape[1])
         )
         assert worst > 25.0, block.label
@@ -399,7 +399,7 @@ def test_the_conformal_map_is_exact_across_the_joins_of_the_annulus(machine):
     cmap = ConformalMap(machine.annulus, 0.3, 0.2, 2.8)
     m = (np.array([1.0, 2.0])[:, None] + np.linspace(-3e-4, 3e-4, 61)).ravel()
     xr = machine.annulus.evaluate_xr(m, 0.3)
-    mp = cmap.mp_from_xr(np.moveaxis(xr, -1, 0))  # LAYOUT-SHIM: ohpmesh
+    mp = cmap.mp_from_xr(xr)
     np.testing.assert_allclose(cmap.mp_from_m(m), mp, rtol=0, atol=1e-9 * np.ptp(mp))
     np.testing.assert_allclose(cmap.m_from_mp(mp), m, rtol=0, atol=1e-9)
 

@@ -127,10 +127,9 @@ class ConformalMap:
         m = np.linspace(m_lo, m_hi, _Tune.n_merid)
         near = np.isclose(m[:, None], joins[None, :], rtol=0.0, atol=1e-9).any(axis=1)
         self.m = np.union1d(m[~near], joins)
-        # LAYOUT-SHIM: ohpmesh still (2, ...)
-        self.xr = np.moveaxis(annulus.evaluate_xr(self.m, spf), -1, 0)
-        ds = np.linalg.norm(np.diff(self.xr, axis=1), axis=0)
-        r_mid = 0.5 * (self.xr[1, 1:] + self.xr[1, :-1])
+        self.xr = annulus.evaluate_xr(self.m, spf)
+        ds = np.linalg.norm(np.diff(self.xr, axis=0), axis=-1)
+        r_mid = 0.5 * (self.xr[1:, 1] + self.xr[:-1, 1])
         self.mp = np.concatenate(([0.0], np.cumsum(ds / r_mid)))
 
     def m_from_mp(self, mp):
@@ -142,7 +141,7 @@ class ConformalMap:
         return np.interp(m, self.m, self.mp)
 
     def xr_from_mp(self, mp):
-        """Return axial and radial coordinates (2, ...) on the surface at `mp`.
+        """Return axial and radial coordinates (..., 2) on the surface at `mp`.
 
         Evaluated on the annulus itself rather than interpolated, so every node
         lies exactly on the surface it was meshed on.
@@ -155,24 +154,22 @@ class ConformalMap:
         if mp.min() < self.mp[0] - tol or mp.max() > self.mp[-1] + tol:
             raise ValueError("Conformal coordinate outside the mapped range.")
         mp = np.clip(mp, self.mp[0], self.mp[-1])
-        # LAYOUT-SHIM: ohpmesh still (2, ...)
-        xr = self.annulus.evaluate_xr(self.m_from_mp(mp), self.spf)
-        return np.moveaxis(xr, -1, 0)
+        return self.annulus.evaluate_xr(self.m_from_mp(mp), self.spf)
 
     @functools.cached_property
     def _tree(self):
         """A search tree of the samples, built only if asked for."""
-        return KDTree(np.asarray(self.xr.T, dtype=DTYPE))
+        return KDTree(np.asarray(self.xr, dtype=DTYPE))
 
     def mp_from_xr(self, xr):
-        """Return the conformal coordinate of points (2, n) on the surface.
+        """Return the conformal coordinate of points (..., 2) on the surface.
 
         Each point is projected onto the nearer of the two sampled segments
         either side of its nearest sample.
         """
-        pts = np.reshape(xr, (2, -1)).T
+        pts = np.reshape(xr, (-1, 2))
         mp = _project(self.xr, self.mp, self._tree, pts)
-        return mp.reshape(np.shape(xr)[1:])
+        return mp.reshape(np.shape(xr)[:-1])
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1307,7 +1304,7 @@ class OHPassage(Mesher):
     def _wall(self, blade, cmap, t_O, corners=None, pitch=None):
         """Return the blade and where the corners of the O block sit on it.
 
-        The blade as one closed line (2, n_wall), evenly spaced in arc length,
+        The blade as one closed line (n_wall, 2), evenly spaced in arc length,
         in the O block's order, from the middle of the trailing edge round the
         lower side; the arc lengths along it of the ends of its pieces, from
         the middle of the trailing edge through each corner of the O block;
@@ -1321,9 +1318,7 @@ class OHPassage(Mesher):
         the normal out of C4 on the blade above lands on the upper side's.
         """
         wall, half, s_LE = _closed_wall(blade, cmap)
-        S = util.arc_length(
-            np.moveaxis(wall, 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+        S = util.arc_length(wall)
         s_lo, s_hi = half, S - half
         s = np.linspace(0.0, S, self.tune.n_wall)
         wall = _at_arc(wall, s)
@@ -1337,18 +1332,21 @@ class OHPassage(Mesher):
         # The box turned about the furthest point upstream, which sets the
         # corners as they were tuned; the leading edge proper, `s_LE`, sets
         # the spacing along the blade and the tip gap's sides.
-        i_LE = int(np.argmin(wall[0]))
+        i_LE = int(np.argmin(wall[:, 0]))
         s_up = s[i_LE]
-        chord = wall[:, 0] - wall[:, i_LE]
+        chord = wall[0] - wall[i_LE]
         stag = np.clip(
             np.arctan2(chord[1], chord[0]),
             -np.radians(self.tune.stagger_max),
             np.radians(self.tune.stagger_max),
         )
         c, sn = np.cos(stag), np.sin(stag)
-        rel = outline - wall[:, i_LE : i_LE + 1]
-        rot = np.stack((c * rel[0] + sn * rel[1], -sn * rel[0] + c * rel[1]))
-        lo, hi = rot.min(axis=1), rot.max(axis=1)
+        rel = outline - wall[i_LE]
+        rot = np.stack(
+            (c * rel[:, 0] + sn * rel[:, 1], -sn * rel[:, 0] + c * rel[:, 1]),
+            axis=-1,
+        )
+        lo, hi = rot.min(axis=0), rot.max(axis=0)
         box = {
             "C3": (hi[0], lo[1]),
             "C4": (lo[0], lo[1]),
@@ -1356,7 +1354,7 @@ class OHPassage(Mesher):
             "C2": (hi[0], hi[1]),
         }
         s_C = {
-            k: s[int(np.argmin(np.hypot(rot[0] - b[0], rot[1] - b[1])))]
+            k: s[int(np.argmin(np.hypot(rot[:, 0] - b[0], rot[:, 1] - b[1])))]
             for k, b in box.items()
         }
         gap = self.tune.corner_gap * S
@@ -1366,19 +1364,19 @@ class OHPassage(Mesher):
             """Corner `name` at the point of the outline in `side` nearest
             corner `other` on the blade `shift` pitches above."""
             i = int(np.argmin(np.abs(s - s_C[other])))
-            to = outline - (outline[:, i] + shift * pitch * _J)[:, None]
-            s_C[name] = s[side][np.argmin(np.hypot(*to[:, side]))]
+            to = (outline - (outline[i] + shift * pitch * _J))[side]
+            s_C[name] = s[side][np.argmin(np.hypot(to[:, 0], to[:, 1]))]
 
         def normal_lands(name, side, other, shift):
             """Corner `name` where the normal out of corner `other` on the
             blade `shift` pitches above lands on the outline in `side`, if it
             does."""
             i = int(np.argmin(np.abs(s - s_C[other])))
-            A = outline[:, i] + shift * pitch * _J
-            n = normals[:, i]
-            rel = outline[:, side] - A[:, None]
-            ahead = rel[0] * n[0] + rel[1] * n[1] > 0.0
-            off = np.abs(rel[0] * n[1] - rel[1] * n[0])
+            A = outline[i] + shift * pitch * _J
+            n = normals[i]
+            rel = outline[side] - A
+            ahead = rel[:, 0] * n[0] + rel[:, 1] * n[1] > 0.0
+            off = np.abs(rel[:, 0] * n[1] - rel[:, 1] * n[0])
             if ahead.any():
                 s_C[name] = s[side][ahead][np.argmin(off[ahead])]
 
@@ -1427,7 +1425,7 @@ class OHPassage(Mesher):
             ]
         )
         loop = _interp_rows(s_loop, s, wall)
-        loop[:, -1] = loop[:, 0]
+        loop[-1] = loop[0]
         outer = loop + t_O * _outward_normals(loop, tune=self.tune)
         ends = np.cumsum((0, *n_wall))
         i3, i4, i1, i2 = (int(ends[i]) for i in i_C)
@@ -1439,10 +1437,10 @@ class OHPassage(Mesher):
             "sigma_LE": s_LE / marks[-1],
             "loop": loop,
             "outer": outer,
-            "C1": outer[:, i1],
-            "C2": outer[:, i2],
-            "C3": outer[:, i3],
-            "C4": outer[:, i4],
+            "C1": outer[i1],
+            "C2": outer[i2],
+            "C3": outer[i3],
+            "C4": outer[i4],
         }
 
     #
@@ -1583,7 +1581,7 @@ class OHPassage(Mesher):
         # Streamwise, in conformal lengths at `r_free`, so free stream cells
         # are as long in metres at any radius; across the passage, where the
         # count per pitch is fixed, in conformal units as they are.
-        r_free = float(cmap.xr[1].min())
+        r_free = float(cmap.xr[:, 1].min())
         k_in, to_mp_in, w_in = _radius_metric(cmap, min(C1[0], C4[0]), mp_Zin, r_free)
         k_out, to_mp_out, w_out = _radius_metric(
             cmap, max(C2[0], C3[0]), mp_Zout, r_free
@@ -1700,9 +1698,7 @@ class OHPassage(Mesher):
         :meth:`_plane_density` asks for, which each coarse cell is then split
         in two to make (:meth:`_doubled_wall`)."""
         wall, _, _, s_LE = blade_wall
-        S = util.arc_length(
-            np.moveaxis(wall, 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+        S = util.arc_length(wall)
         plane = {
             "wall": wall,
             "sigma_LE": s_LE / S,
@@ -1823,7 +1819,7 @@ class OHPassage(Mesher):
         # against the O block there, and leaves worse cells than straight.
         along = {}
         for name, i in zip(("C4", "C1", "C2"), (i4, i1, i2)):
-            t = outer[:, i + 1] - outer[:, i - 1]
+            t = outer[i + 1] - outer[i - 1]
             t /= np.linalg.norm(t)
             n = np.array([-t[1], t[0]])
             along[name] = (t, n)
@@ -1846,16 +1842,16 @@ class OHPassage(Mesher):
         across_in = _bend(C1 - pJ, leave("C1", 1), C4, -leave("C4", -1), layout.n_P)
         across_out = _line(C2 - pJ, C3, np.linspace(0.0, 1.0, layout.n_P + 1))
 
-        f_O = uniform(layout.n_O)[None, None]
-        O = loop[..., None] + f_O * (outer - loop)[..., None]
+        f_O = uniform(layout.n_O)[None, :, None]
+        O = loop[:, None] + f_O * (outer - loop)[:, None]
         f_P = uniform(layout.n_P)
         P = _tfi(
-            outer[:, i1 : i2 + 1] - pJ[:, None],
-            np.flip(outer[:, i3 : i4 + 1], axis=1),
+            outer[i1 : i2 + 1] - pJ,
+            np.flip(outer[i3 : i4 + 1], axis=0),
             across_in,
             across_out,
         )
-        front = outer[:, i4 : i1 + 1]
+        front = outer[i4 : i1 + 1]
         LE = _tfi(
             mid_in,
             top_in,
@@ -1863,12 +1859,12 @@ class OHPassage(Mesher):
             front,
         )
         Pin = _tfi(
-            top_in - pJ[:, None],
+            top_in - pJ,
             mid_in,
             _line(Q_top - pJ, Q_mid, f_P),
-            P[:, 0, :],
+            P[0],
         )
-        rear = np.concatenate((outer[:, i3::-1], outer[:, -2 : i2 - 1 : -1]), axis=1)
+        rear = np.concatenate((outer[i3::-1], outer[-2 : i2 - 1 : -1]))
         TE = _tfi(
             mid_out,
             top_out,
@@ -1876,9 +1872,9 @@ class OHPassage(Mesher):
             _line(R_mid, R_top, _norm_arc(rear)),
         )
         Pout = _tfi(
-            top_out - pJ[:, None],
+            top_out - pJ,
             mid_out,
-            P[:, -1, :],
+            P[-1],
             _line(R_top - pJ, R_mid, f_P),
         )
         # An inlet or outlet block extruded after the sweeps is one free
@@ -1890,7 +1886,7 @@ class OHPassage(Mesher):
         if layout.extrude_out:
             r_cut = float(cmap.xr_from_mp(mp_Zout)[1])
             mp_out = mp_Zout + layout.H_coarse * layout.r_free / r_cut
-        Z_in = np.concatenate((Pin[:, 0, :], LE[:, 0, 1:]), axis=1)
+        Z_in = np.concatenate((Pin[0], LE[0, 1:]))
         T_in = np.array([mp_in, Q_top[1]])
         f_up = uniform(layout.n_up)
         up = _tfi(
@@ -1899,7 +1895,7 @@ class OHPassage(Mesher):
             _line(T_in - pJ, T_in, _norm_arc(Z_in)),
             Z_in,
         )
-        Z_out = np.concatenate((Pout[:, -1, :], TE[:, -1, 1:]), axis=1)
+        Z_out = np.concatenate((Pout[-1], TE[-1, 1:]))
         T_out = np.array([mp_out, R_top[1]])
         f_dn = uniform(layout.n_dn)
         dn = _tfi(
@@ -1922,10 +1918,7 @@ class OHPassage(Mesher):
             "wall_section": _closed_wall(blade, cmap)[0],
             "s_loop": g["s_loop"],
             "sigma_LE": g["sigma_LE"],
-            "chord_frac": _chord(blade, spf)
-            / util.arc_length(
-                np.moveaxis(g["wall"], 0, -1)
-            ),  # LAYOUT-SHIM: ohpmesh still (2, ...)
+            "chord_frac": _chord(blade, spf) / util.arc_length(g["wall"]),
         }
 
     #
@@ -2057,19 +2050,8 @@ class OHPassage(Mesher):
         """Return how far each blade node of plane `X` is held where it
         starts for being near the leading edge: one within `freeze_le` of the
         perimeter of it, easing to none over `freeze_le_ramp` beyond."""
-        wall = plane["wall"]
-        S = util.arc_length(
-            np.moveaxis(wall, 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
-        sigma = (
-            _wall_arc(
-                plane,
-                [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)][0][:, :, 0].astype(
-                    float
-                ),
-            )
-            / S
-        )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+        S = util.arc_length(plane["wall"])
+        sigma = _wall_arc(plane, topo.scatter(X)[0][:, 0].astype(float)) / S
         d = np.abs(sigma - plane["sigma_LE"])
         return 1.0 - _smoothstep(
             (d - self.tune.freeze_le) / max(self.tune.freeze_le_ramp, 1e-12)
@@ -2136,24 +2118,13 @@ class OHPassage(Mesher):
         along the blade, by arc length round it, from where `X` has it to
         where `X0` has it."""
         wall = plane["wall"]
-        S = util.arc_length(
-            np.moveaxis(wall, 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
-        xy = [
-            np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)
-        ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
-        s0 = _wall_arc(
-            plane,
-            [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X0)][0][:, :, 0].astype(
-                float
-            ),
-        )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
-        s1 = _wall_arc(plane, xy[0][:, :, 0].astype(float))
+        S = util.arc_length(wall)
+        xy = topo.scatter(X)
+        s0 = _wall_arc(plane, topo.scatter(X0)[0][:, 0].astype(float))
+        s1 = _wall_arc(plane, xy[0][:, 0].astype(float))
         s = (1.0 - w) * s1 + w * s0
-        xy[0][:, :, 0] = _at_arc(wall, np.mod(s, S)).astype(xy[0].dtype)
-        return topo.gather(
-            [np.moveaxis(B_, 0, -1) for B_ in xy]
-        )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+        xy[0][:, 0] = _at_arc(wall, np.mod(s, S)).astype(xy[0].dtype)
+        return topo.gather(xy)
 
     def _sweeps_once(self, topo, X, n_sweep, plane, frozen, floors=None, warm=None):
         """Return `X` after `n_sweep` point-Jacobi sweeps of Winslow's equations.
@@ -2182,10 +2153,8 @@ class OHPassage(Mesher):
         gid, shift = topo.gid[0], topo.shift[0] * pitch
         # The blade as a closed line, and where on it each blade node and the
         # node outside it start.
-        line = plane["wall"].T
-        s_line = util.cum_arc_length(
-            np.moveaxis(plane["wall"], 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+        line = plane["wall"]
+        s_line = util.cum_arc_length(line)
         tree = KDTree(np.asarray(line[:-1], dtype=DTYPE))
         w0 = topo._values(X, gid[:, 0], topo.shift[0][:, 0])
         w1 = topo._values(X, gid[:, 1], topo.shift[0][:, 1])
@@ -2316,7 +2285,7 @@ class OHPassage(Mesher):
         find their places along the blade.
         """
         S = s_line[-1]
-        sigma = _project(line.T, s_line, tree, np.asarray(w0, dtype=float)) / S
+        sigma = _project(line, s_line, tree, np.asarray(w0, dtype=float)) / S
         a = plane["sigma_LE"]
         # From the middle of the trailing edge (0) to the leading edge (1).
         t = np.where(sigma <= a, sigma / a, (1.0 - sigma) / (1.0 - a))
@@ -2326,14 +2295,10 @@ class OHPassage(Mesher):
         """Return the fractions of each piece of the blade the coarse blade
         nodes of plane `X` lie at, and `X` with them moved to `frac` of their
         pieces if given."""
-        xy = [
-            np.moveaxis(B_, -1, 0) for B_ in topo.scatter(np.asarray(X))
-        ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+        xy = topo.scatter(np.asarray(X))
         wall = plane["wall"]
-        S = util.arc_length(
-            np.moveaxis(wall, 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
-        s_c = _wall_arc(plane, xy[0][:, :, 0].astype(float))
+        S = util.arc_length(wall)
+        s_c = _wall_arc(plane, xy[0][:, 0].astype(float))
         ends = (0, *lay.i_corners_coarse(), len(s_c) - 1)
         own = []
         for a, b in itertools.pairwise(ends):
@@ -2342,10 +2307,8 @@ class OHPassage(Mesher):
             return own, X
         for (a, b), f in zip(itertools.pairwise(ends), frac):
             s_c[a : b + 1] = s_c[a] + f * (s_c[b] - s_c[a])
-        xy[0][:, :, 0] = _at_arc(wall, np.mod(s_c, S)).astype(xy[0].dtype)
-        return frac, topo.gather(
-            [np.moveaxis(B_, 0, -1) for B_ in xy]
-        )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+        xy[0][:, 0] = _at_arc(wall, np.mod(s_c, S)).astype(xy[0].dtype)
+        return frac, topo.gather(xy)
 
     def mesh_row(self, machine, i_row, spacing, spf, jtip=None):
         """Return the ember blocks of one row, with a tip gap from `jtip`."""
@@ -2380,9 +2343,7 @@ class OHPassage(Mesher):
             (self.tune.tip_match_from, float(spf[jtip])) if lay.symmetric else None
         )
         hold = topo.gid[0][:, : self.tune.hold_coarse + 1].ravel()
-        X_alg = [
-            topo.gather([np.moveaxis(B_, 0, -1) for B_ in p["xy"]]) for p in planes
-        ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+        X_alg = [topo.gather(p["xy"]) for p in planes]
 
         # Swept on the control planes, and the correction that made carried
         # to the planes between.
@@ -2420,10 +2381,7 @@ class OHPassage(Mesher):
             # block's outer face.
             if self.tune.polish_below:
                 X += self._polish_shift(
-                    topo,
-                    hold,
-                    [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)],
-                    self.tune.polish_coarse_rings,  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+                    topo, hold, topo.scatter(X), self.tune.polish_coarse_rings
                 )
             if not self.tune.theta_even:
                 keep(j, X)
@@ -2433,16 +2391,12 @@ class OHPassage(Mesher):
                 swept[j] = X
                 logger.debug(f"Row {i_row} spf={spf[j]:.3f} swept")
                 return
-            xy = [
-                np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)
-            ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+            xy = topo.scatter(X)
             for side in ("in", "out"):
                 xy = _theta_even(
                     xy, lay.pitch, self.tune.theta_skew_min, self.tune.dw_max, side
                 )
-            X = topo.gather([np.moveaxis(B_, 0, -1) for B_ in xy]).astype(
-                X.dtype
-            )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+            X = topo.gather(xy).astype(X.dtype)
             keep(j, X)
             logger.debug(f"Row {i_row} spf={spf[j]:.3f} swept")
 
@@ -2466,20 +2420,12 @@ class OHPassage(Mesher):
             if not self.tune.theta_lean or not self.tune.theta_even:
                 return
             xy = self._theta_even_span(
-                [
-                    [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(swept[j])]
-                    for j in j_ctrl
-                ],  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+                [topo.scatter(swept[j]) for j in j_ctrl],
                 [planes[j] for j in j_ctrl],
                 lay.pitch,
             )
             for j, B in zip(j_ctrl, xy):
-                keep(
-                    j,
-                    topo.gather([np.moveaxis(B_, 0, -1) for B_ in B]).astype(
-                        swept[j].dtype
-                    ),
-                )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+                keep(j, topo.gather(B).astype(swept[j].dtype))
 
         def between(values):
             """Fill in `values` at the planes between the control planes."""
@@ -2558,14 +2504,9 @@ class OHPassage(Mesher):
         # The refined cells along each piece of the blade counted again
         # between the corners as the sweeps left them, and the refinement
         # along the blade taken from where the coarse nodes lie at mid-span.
-        xy_mid = [
-            np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X_smooth[j_mid])
-        ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+        xy_mid = topo.scatter(X_smooth[j_mid])
         lay = self._recount_wall(
-            lay,
-            planes,
-            [[np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)] for X in X_smooth],
-            machine.rows[i_row],  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+            lay, planes, [topo.scatter(X) for X in X_smooth], machine.rows[i_row]
         )
         lay = self._wall_u(lay, planes[j_mid], xy_mid)
         refine = self._refine_matrices(lay, planes[j_mid]["xy"])
@@ -2590,13 +2531,7 @@ class OHPassage(Mesher):
             lay = self._up_u(lay, mid)
             refine = self._refine_matrices(lay, planes[j_mid]["xy"])
         per_plane = [
-            self._refined(
-                [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)],
-                plane,
-                lay,
-                refine,
-                respace_dn=False,
-            )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+            self._refined(topo.scatter(X), plane, lay, refine, respace_dn=False)
             for X, plane in zip(X_smooth, planes)
         ]
         # The blocks between the blade and a mixing plane, behind it and
@@ -2643,16 +2578,9 @@ class OHPassage(Mesher):
                         fine, hold, per_plane[j], self.tune.polish_fine_rings
                     )
                 else:
-                    shift[j] = np.zeros_like(
-                        fine.gather([np.moveaxis(B_, 0, -1) for B_ in per_plane[j]])
-                    )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+                    shift[j] = np.zeros_like(fine.gather(per_plane[j]))
             for j, d in enumerate(between(shift)):
-                per_plane[j] = [
-                    np.moveaxis(B_, -1, 0)
-                    for B_ in fine.scatter(
-                        fine.gather([np.moveaxis(B_, 0, -1) for B_ in per_plane[j]]) + d
-                    )
-                ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+                per_plane[j] = fine.scatter(fine.gather(per_plane[j]) + d)
 
         # The inlet and outlet blocks extruded from the cut, with the same
         # stations at every span, set at mid-span.
@@ -2669,7 +2597,7 @@ class OHPassage(Mesher):
                 new = xy
                 # The ramp's length in the plane's own units, from the
                 # blade's meridional chord on it
-                length = self.tune.relax_pitch_length * np.ptp(planes[j]["wall"][0])
+                length = self.tune.relax_pitch_length * np.ptp(planes[j]["wall"][:, 0])
                 for side in ("in", "out"):
                     new = _relax_pitch(new, lay.pitch, self.tune.ER_pitch, length, side)
                 per_plane[j] = [np.asarray(B).astype(A.dtype) for A, B in zip(xy, new)]
@@ -2679,7 +2607,7 @@ class OHPassage(Mesher):
         worst = {}
         for j, xy in enumerate(per_plane):
             for name, B in zip(LABELS, xy):
-                if min(B.shape[1:]) < 2:
+                if min(B.shape[:2]) < 2:
                     continue
                 a = float(_cell_angles(np.asarray(B, dtype=float)).min())
                 if name not in worst or a < worst[name][0]:
@@ -2694,16 +2622,16 @@ class OHPassage(Mesher):
 
     @staticmethod
     def _cut_face(xy, inlet):
-        """Return the cut face (2, nk) of a refined plane `xy`, and the nodes
+        """Return the cut face (nk, 2) of a refined plane `xy`, and the nodes
         one cell inside it, ahead of or behind the blade."""
         if inlet:
             _, _, LE, Pin = xy[:4]
-            face = np.concatenate((Pin[:, 0, :], LE[:, 0, 1:]), axis=1)
-            inner = np.concatenate((Pin[:, 1, :], LE[:, 1, 1:]), axis=1)
+            face = np.concatenate((Pin[0], LE[0, 1:]))
+            inner = np.concatenate((Pin[1], LE[1, 1:]))
         else:
             TE, Pout = xy[4:6]
-            face = np.concatenate((Pout[:, -1, :], TE[:, -1, 1:]), axis=1)
-            inner = np.concatenate((Pout[:, -2, :], TE[:, -2, 1:]), axis=1)
+            face = np.concatenate((Pout[-1], TE[-1, 1:]))
+            inner = np.concatenate((Pout[-2], TE[-2, 1:]))
         return face.astype(float), inner.astype(float)
 
     def _theta_even_span(self, xy, planes, pitch):
@@ -2736,15 +2664,16 @@ class OHPassage(Mesher):
             # nodes move per unit weight, scaled by radius
             P, move = [], []
             for (_, _, band, full), plane in zip(found, planes):
-                xr = plane["cmap"].xr_from_mp(band[0])
+                xr = plane["cmap"].xr_from_mp(band[..., 0])
                 P.append(xr)
-                move.append((xr[1] * np.linalg.norm(full - band, axis=0)).max(axis=1))
+                off = np.linalg.norm(full - band, axis=-1)
+                move.append((xr[..., 1] * off).max(axis=1))
             for a in range(1, len(W)):
-                apart = np.linalg.norm(P[a] - P[a - 1], axis=0).min(axis=1)
+                apart = np.linalg.norm(P[a] - P[a - 1], axis=-1).min(axis=1)
                 step = tan * apart / np.maximum(np.maximum(move[a], move[a - 1]), 1e-30)
                 W[a] = np.minimum(W[a], W[a - 1] + step)
             for a in range(len(W) - 1, 0, -1):
-                apart = np.linalg.norm(P[a] - P[a - 1], axis=0).min(axis=1)
+                apart = np.linalg.norm(P[a] - P[a - 1], axis=-1).min(axis=1)
                 step = tan * apart / np.maximum(np.maximum(move[a], move[a - 1]), 1e-30)
                 W[a - 1] = np.minimum(W[a - 1], W[a] + step)
             logger.debug(
@@ -2773,12 +2702,12 @@ class OHPassage(Mesher):
 
         face, inner = self._cut_face(xy, inlet)
         mp_end = plane["cmap"].mp_from_m(lay.m_in if inlet else lay.m_out)
-        mp_cut = float(np.median(face[0]))
+        mp_cut = float(np.median(face[:, 0]))
         # In conformal lengths at `r_free`, as the blocks inside the cut, so
         # the free stream cell is as long in metres out to the end
         k, to_mp, w = _radius_metric(plane["cmap"], mp_cut, float(mp_end), lay.r_free)
-        D = float(np.median(np.abs(mp_end - face[0]))) * k
-        h0 = float(np.median(np.linalg.norm(face - inner, axis=0))) * w
+        D = float(np.median(np.abs(mp_end - face[:, 0]))) * k
+        h0 = float(np.median(np.linalg.norm(face - inner, axis=-1))) * w
         # No cell longer than half the way, which may be short where the
         # inlet or outlet lies not far beyond the cut.
         h1 = min(max(lay.H, h0), 0.5 * D)
@@ -2794,7 +2723,7 @@ class OHPassage(Mesher):
         # `extrude_match_cells` of the stations; the blocks inside the cut
         # are spaced alike along every line no more than the median is
         c = self.tune.end_match
-        own = np.abs(face[0] - inner[0]) / np.abs(mp_end - face[0])
+        own = np.abs(face[:, 0] - inner[:, 0]) / np.abs(mp_end - face[:, 0])
         F = np.clip(own / f[1], 1.0 / c, c)
         if self.tune.extrude_smooth > 0.0:
             # The face runs round the pitch, its last line its first one
@@ -2821,12 +2750,13 @@ class OHPassage(Mesher):
         """
         face, inner = self._cut_face(xy, inlet)
         mp_end = plane["cmap"].mp_from_m(lay.m_in if inlet else lay.m_out)
-        chord = float(np.ptp(plane["wall"][0]))
-        slope = (face[1] - inner[1]) / (face[0] - inner[0])
+        chord = float(np.ptp(plane["wall"][:, 0]))
+        mp0, theta0 = face[:, 0], face[:, 1]
+        slope = (theta0 - inner[:, 1]) / (mp0 - inner[:, 0])
         f = f if np.ndim(f) == 2 else f[:, None]
-        mp = face[0][None] + f * (mp_end - face[0])[None]
-        d = np.abs(mp - face[0][None])
-        sense = np.sign(mp_end - face[0])[None]
+        mp = mp0[None] + f * (mp_end - mp0)[None]
+        d = np.abs(mp - mp0[None])
+        sense = np.sign(mp_end - mp0)[None]
         # Every line turns as the pitch-mean slope does, straightening over
         # `straighten` chords; its own departure from that mean, with which
         # it leaves the cut along its grid line, fades within a fraction of
@@ -2836,20 +2766,20 @@ class OHPassage(Mesher):
         R = self.tune.straighten * chord
         run = np.where(d < R, d - d**2 / (2.0 * R), 0.5 * R)
         mean = float(np.mean(slope[:-1]))
-        gap = np.diff(face[1])
+        gap = np.diff(theta0)
         near = np.minimum(np.r_[gap[-1], gap], np.r_[gap, gap[0]])
         excess = np.abs(slope - mean)
         reach = self.tune.extrude_gap * near / np.maximum(excess, 1e-300)
         own = reach * -np.expm1(-d / np.maximum(reach, 1e-300)[None])
-        theta = face[1][None] + sense * (mean * run + (slope - mean)[None] * own)
-        nk = face.shape[1]
+        theta = theta0[None] + sense * (mean * run + (slope - mean)[None] * own)
+        nk = len(face)
         even = theta[:, :1] + lay.pitch * np.linspace(0.0, 1.0, nk)[None]
         w = _smoothstep(d / (self.tune.even_theta * chord))
         theta = (1.0 - w) * theta + w * even
-        B = np.stack((mp, theta)).astype(xy[0].dtype)
-        B[:, 0] = face
+        B = np.stack((mp, theta), axis=-1).astype(xy[0].dtype)
+        B[0] = face
         if inlet:
-            xy[6] = B[:, ::-1]
+            xy[6] = B[::-1]
         else:
             xy[7] = B
 
@@ -2870,10 +2800,8 @@ class OHPassage(Mesher):
             return self._doubled_wall(lay)
         need = np.zeros(len(lay.n_wall))
         for plane, xy in zip(planes, xys):
-            S = util.arc_length(
-                np.moveaxis(plane["wall"], 0, -1)
-            )  # LAYOUT-SHIM: ohpmesh still (2, ...)
-            s_c = _wall_arc(plane, xy[0][:, :, 0])
+            S = util.arc_length(plane["wall"])
+            s_c = _wall_arc(plane, xy[0][:, 0])
             c = s_c[np.cumsum((0, *lay.n_wall))] / S
             sigma, dens = _round_twice(*self._plane_density(lay, plane))
             here = [_integral(sigma, dens, a, b) for a, b in itertools.pairwise(c)]
@@ -2925,8 +2853,8 @@ class OHPassage(Mesher):
         # round it is not in proportion to along the span.
         h = plane["chord_frac"] / lay.chord_frac / np.interp(sw, moved, dens)
         # Cell lengths, as fractions of the way round, to turn by turn_fine.
-        d = np.gradient(wall, axis=1)
-        phi = np.unwrap(np.arctan2(d[1], d[0]))
+        d = np.gradient(wall, axis=0)
+        phi = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
         turn = np.abs(np.gradient(phi, sw))
         turn = scipy.ndimage.uniform_filter1d(
             turn, self.tune.n_smooth_turn, mode="wrap"
@@ -2957,11 +2885,8 @@ class OHPassage(Mesher):
         """
         if lay.symmetric:
             return lay
-        wall = plane["wall"]
-        S = util.arc_length(
-            np.moveaxis(wall, 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
-        s_c = _wall_arc(plane, xy[0][:, :, 0])
+        S = util.arc_length(plane["wall"])
+        s_c = _wall_arc(plane, xy[0][:, 0])
         e = np.cumsum((0, *lay.n_wall))
         m = dict(zip(("rl", "side_lo", "front", "side_up", "ru"), lay.nf_wall))
         counts = np.array(lay.nf_wall)
@@ -3037,8 +2962,8 @@ class OHPassage(Mesher):
         n_rl, n_ru = lay.n_wall[0], lay.n_wall[4]
         dtype = xy[1].dtype
         R_P = _refine_matrix(lay.n_P + 1, [(0, lay.n_P, lay.u["P"])], dtype)
-        across = xy[5][:, -1, :] @ R_P.T
-        h_across = np.linalg.norm(np.diff(across, axis=1), axis=0)
+        across = _refine_k(xy[5][-1], R_P)
+        h_across = np.linalg.norm(np.diff(across, axis=0), axis=-1)
         d_eff = d
         for _ in range(self.tune.n_match_rear):
             trial = scaled(g)
@@ -3050,8 +2975,8 @@ class OHPassage(Mesher):
                 (n_rl, n_rl + n_ru, _reverse(along(d_eff, 4, m["ru"]), n_ru)),
             ]
             R_rear = _refine_matrix(n_rl + n_ru + 1, rear, dtype)
-            behind = xy[4][:, -1, :] @ R_rear.T
-            h_rear = np.linalg.norm(np.diff(behind, axis=1), axis=0)
+            behind = _refine_k(xy[4][-1], R_rear)
+            h_rear = np.linalg.norm(np.diff(behind, axis=0), axis=-1)
             logger.debug(
                 f"Rear over across at C3 {h_rear[0] / h_across[-1]:.3f}, "
                 f"at C2 {h_rear[-1] / h_across[0]:.3f}"
@@ -3080,7 +3005,7 @@ class OHPassage(Mesher):
         blended across from the spacing along the blade to it."""
         c = self.tune.end_match
         n_sd = lay.n_wall[1]
-        spokes = dict(_corner_spokes(mid, lay, mid[0][:, :, -1]))
+        spokes = dict(_corner_spokes(mid, lay, mid[0][:, -1]))
         i3, i4, i1, i2 = lay.i_corners()
         u = dict(lay.u)
         # In the O block's direction, the lower side from C3 to C4 and the
@@ -3112,7 +3037,7 @@ class OHPassage(Mesher):
         def first(B, k0):
             """First cells along `k` from face `k0` (0 or -1), each `i`."""
             k1 = 1 if k0 == 0 else -2
-            return np.linalg.norm(B[:, :, k1] - B[:, :, k0], axis=0)
+            return np.linalg.norm(B[:, k1] - B[:, k0], axis=-1)
 
         def factor(edge, passage, k_edge, k_passage, near_blade):
             """In the geometric mean over the quarter of the face nearest
@@ -3147,7 +3072,7 @@ class OHPassage(Mesher):
         refined plane `mid` has them; within `end_match` either way,
         and faded to none over `end_corner_cells` of the way along."""
         c = self.tune.end_match
-        spokes = _corner_spokes(mid, lay, mid[0][:, :, -1])
+        spokes = _corner_spokes(mid, lay, mid[0][:, -1])
         u = dict(lay.u)
         for name, key, at_end in (("in", "LE", True), ("out", "TE", False)):
             r = [
@@ -3184,9 +3109,7 @@ class OHPassage(Mesher):
         plane to ahead of the blade, from mid-span's refined plane `mid`: as
         :meth:`_dn_u` has the block behind the blade, its first cell where it
         meets the blocks round the leading edge and ahead of the passage."""
-        n = self._mix_count(
-            *(np.asarray(mid[b], dtype=float)[:, ::-1] for b in (2, 3, 6))
-        )
+        n = self._mix_count(*(np.asarray(mid[b], dtype=float)[::-1] for b in (2, 3, 6)))
         logger.debug(f"Upstream block: {n} cells")
         return dataclasses.replace(
             lay, u={**lay.u, "up": np.linspace(0.0, lay.n_up, n + 1)}
@@ -3194,16 +3117,14 @@ class OHPassage(Mesher):
 
     def _mix_count(self, TE, Pout, dn):
         """Return the fewest cells, a multiple of eight, along a block `dn`
-        (2, ni, nk) from where it meets blocks `TE` and `Pout` at their
+        (ni, nk, 2) from where it meets blocks `TE` and `Pout` at their
         `i = -1` faces, at its own `i = 0`, to a mixing plane: see
         :meth:`_dn_u`."""
         d0 = float(
-            np.mean(
-                [np.linalg.norm(B[:, -1] - B[:, -2], axis=0).mean() for B in (TE, Pout)]
-            )
+            np.mean([np.linalg.norm(B[-1] - B[-2], axis=-1).mean() for B in (TE, Pout)])
         )
-        L = float(np.linalg.norm(np.diff(dn, axis=1), axis=0).sum(axis=0).mean())
-        width = float(np.linalg.norm(np.diff(dn, axis=2), axis=0).mean())
+        L = float(np.linalg.norm(np.diff(dn, axis=0), axis=-1).sum(axis=0).mean())
+        width = float(np.linalg.norm(np.diff(dn, axis=1), axis=-1).mean())
         ER = self.tune.ER_mix
         cap = max(self.tune.AR_mix * width, d0 * ER)
         n = 8
@@ -3233,11 +3154,11 @@ class OHPassage(Mesher):
         median over the lines, to the nearest count a multigrid level can
         halve, at least eight: the outer cells of the rest are then pulled
         towards `h` by :attr:`_Tune.geometric_O_match` at most.
-        `xy` is the O block (2, ni, nk) refined round the blade.
+        `xy` is the O block (ni, nk, 2) refined round the blade.
         """
         O = np.asarray(xy, dtype=float)
-        L = np.linalg.norm(np.diff(O, axis=2), axis=0).sum(axis=1)
-        d = lay.d_wall / plane["cmap"].xr_from_mp(O[0, :, 0])[1]
+        L = np.linalg.norm(np.diff(O, axis=1), axis=-1).sum(axis=1)
+        d = lay.d_wall / plane["cmap"].xr_from_mp(O[:, 0, 0])[:, 1]
         h = np.maximum(np.asarray(beyond, dtype=float), d * (1.0 + 1e-6))
         r = (L - d) / np.maximum(L - h, 1e-30)
         ideal = 1.0 + np.where(
@@ -3338,7 +3259,7 @@ class OHPassage(Mesher):
         refine = {
             name: tuple(
                 None if pieces is None else _refine_matrix(n, pieces, B.dtype)
-                for n, pieces in zip(B.shape[1:], plan[name])
+                for n, pieces in zip(B.shape[:2], plan[name])
             )
             for name, B in zip(LABELS, xy)
         }
@@ -3347,7 +3268,7 @@ class OHPassage(Mesher):
         refine["Pin_far"] = _refine_matrix(n_P + 1, across_in_far, xy[1].dtype)
         refine["Pout_far"] = _refine_matrix(n_P + 1, across_out_far, xy[1].dtype)
         refine["O_face"] = _refine_matrix(
-            xy[0].shape[1], self._wall_pieces(_face_lay(lay)), xy[0].dtype
+            xy[0].shape[0], self._wall_pieces(_face_lay(lay)), xy[0].dtype
         )
         return refine
 
@@ -3373,10 +3294,8 @@ class OHPassage(Mesher):
         # The O block's blade nodes refined through where they lie along the
         # blade, monotonically, so they stay on it and in order round it.
         wall = plane["wall"]
-        S = util.arc_length(
-            np.moveaxis(wall, 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
-        s_c = _wall_arc(plane, xy[0][:, :, 0])
+        S = util.arc_length(wall)
+        s_c = _wall_arc(plane, xy[0][:, 0])
         s_f = np.concatenate(
             [
                 _pchip_unit(s_c[a : b + 1], v)[(0 if j == 0 else 1) :]
@@ -3401,37 +3320,37 @@ class OHPassage(Mesher):
                 # Along the upper side of the blade at k = 0 and the lower at
                 # k = -1, each as the O block it meets is refined, and
                 # blended linearly across.
-                w = np.linspace(0.0, 1.0, B.shape[2], dtype=B.dtype)
-                B = (R_i @ B) * (1.0 - w) + (refine["P_lo"] @ B) * w
+                w = np.linspace(0.0, 1.0, B.shape[1], dtype=B.dtype)[:, None]
+                B = _refine_i(R_i, B) * (1.0 - w) + _refine_i(refine["P_lo"], B) * w
                 # Across, from as ahead of the blade at i = 0 to as behind
                 # it at i = -1, smoothly
-                t = np.linspace(0.0, 1.0, B.shape[1])
-                t = (t * t * (3.0 - 2.0 * t)).astype(B.dtype)[:, None]
-                B = (B @ R_k.T) * (1.0 - t) + (B @ refine["P_out"].T) * t
+                t = np.linspace(0.0, 1.0, B.shape[0])
+                t = (t * t * (3.0 - 2.0 * t)).astype(B.dtype)[:, None, None]
+                B = _refine_k(B, R_k) * (1.0 - t) + _refine_k(B, refine["P_out"]) * t
                 out.append(B)
                 continue
             if name in ("Pin", "Pout"):
                 # Across, from as next to the blade to as at the far end,
                 # smoothly along `i`: ahead of the blade, i = -1 is next to
                 # it; behind, i = 0
-                B = R_i @ B
-                t = np.linspace(0.0, 1.0, B.shape[1])
+                B = _refine_i(R_i, B)
+                t = np.linspace(0.0, 1.0, B.shape[0])
                 t = t * t * (3.0 - 2.0 * t)
-                t = (1.0 - t if name == "Pin" else t).astype(B.dtype)[:, None]
+                t = (1.0 - t if name == "Pin" else t).astype(B.dtype)[:, None, None]
                 far = refine[f"{name}_far"]
-                out.append((B @ R_k.T) * (1.0 - t) + (B @ far.T) * t)
+                out.append(_refine_k(B, R_k) * (1.0 - t) + _refine_k(B, far) * t)
                 continue
             elif name == "O":
                 # Along the blade as the blade nodes are spaced, blended
                 # across the block to the outer face as the passage block
                 # beyond it is
-                w = np.linspace(0.0, 1.0, B.shape[2])
-                w = (w * w * (3.0 - 2.0 * w)).astype(B.dtype)
-                B = (R_i @ B) * (1.0 - w) + (refine["O_face"] @ B) * w
+                w = np.linspace(0.0, 1.0, B.shape[1])
+                w = (w * w * (3.0 - 2.0 * w)).astype(B.dtype)[:, None]
+                B = _refine_i(R_i, B) * (1.0 - w) + _refine_i(refine["O_face"], B) * w
             elif R_i is not None:
-                B = R_i @ B
+                B = _refine_i(R_i, B)
             if R_k is not None:
-                B = B @ R_k.T
+                B = _refine_k(B, R_k)
             out.append(B)
 
         # Along the blocks ahead of and behind the blade, each line's nodes
@@ -3448,7 +3367,7 @@ class OHPassage(Mesher):
         # The O block to the blade and clustered off it, its last cells as
         # long as the first ones beyond them.
         O = out[0]
-        O[:, :, 0] = _at_arc(wall, np.mod(s_f, S))
+        O[:, 0] = _at_arc(wall, np.mod(s_f, S))
         normal = _wall_normals(wall, s_f, tune=self.tune)
         # Round the leading edge, on the section's own outline: `wall` is even
         # in arc length, coarser there than the refined cells round a sharp
@@ -3456,29 +3375,27 @@ class OHPassage(Mesher):
         # jumping at each of its points. At the same fraction of the way round.
         i0, i1 = self._front_nodes(lay)
         section = plane["wall_section"]
-        s_sec = np.mod(s_f[i0 : i1 + 1], S) * (
-            util.arc_length(np.moveaxis(section, 0, -1)) / S
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
-        O[:, i0 : i1 + 1, 0] = _at_arc(section, s_sec)
-        normal[:, i0 : i1 + 1] = _wall_normals(section, s_sec, tune=self.tune)
+        s_sec = np.mod(s_f[i0 : i1 + 1], S) * (util.arc_length(section) / S)
+        O[i0 : i1 + 1, 0] = _at_arc(section, s_sec)
+        normal[i0 : i1 + 1] = _wall_normals(section, s_sec, tune=self.tune)
         dtype = O.dtype
         # Each line a cubic spline through its coarse nodes, leaving the
         # blade along its normal, sampled finely, so the nodes respaced along
         # it leave the blade square and do not cut the corners where the
         # lines between coarse nodes bend.
         O = O.astype(float)
-        speed = np.linalg.norm(O[:, :, 1] - O[:, :, 0], axis=0)
-        start = normal * speed
-        O = (
-            np.concatenate((O, start[:, :, None]), axis=2)
-            @ _spline_O(O.shape[2], tune=self.tune).T
+        speed = np.linalg.norm(O[:, 1] - O[:, 0], axis=-1)
+        start = normal * speed[:, None]
+        O = _refine_k(
+            np.concatenate((O, start[:, None]), axis=1),
+            _spline_O(O.shape[1], tune=self.tune),
         )
         nk = lay.nk_O
-        d_wall = lay.d_wall / plane["cmap"].xr_from_mp(O[0, :, 0])[1]
-        d = np.diff(O, axis=2)
+        d_wall = lay.d_wall / plane["cmap"].xr_from_mp(O[:, 0, 0])[:, 1]
+        d = np.diff(O, axis=1)
         d *= d
-        s = np.zeros(O.shape[1:])
-        np.cumsum(np.sqrt(d[0] + d[1]), axis=1, out=s[:, 1:])
+        s = np.zeros(O.shape[:2])
+        np.cumsum(np.sqrt(d[..., 0] + d[..., 1]), axis=1, out=s[:, 1:])
         L = s[:, -1]
         # Geometric growth along each line from the wall spacing, no coarser
         # than even, the same expansion ratio all along it, so neighbouring
@@ -3511,7 +3428,7 @@ class OHPassage(Mesher):
                 # factor corrected over `o_corner_width` lines either side
                 n_ring = len(q)
                 i_ring = np.arange(n_ring)
-                for i_c, cells in _corner_spokes(out, lay, O[:, :, -1]):
+                for i_c, cells in _corner_spokes(out, lay, O[:, -1]):
                     target = np.exp(np.mean(np.log(list(cells.values()))))
                     dq = np.clip(np.log(target / L[i_c] / g1[i_c]), -c, c) - q[i_c]
                     t = np.abs((i_ring - i_c + n_ring // 2) % n_ring - n_ring // 2)
@@ -3531,9 +3448,9 @@ class OHPassage(Mesher):
         s_lo = np.take_along_axis(s, q, axis=1)
         s_hi = np.take_along_axis(s, q + 1, axis=1)
         w = (T - s_lo) / np.maximum(s_hi - s_lo, 1e-30)
-        lo = np.take_along_axis(O, q[None], axis=2)
-        hi = np.take_along_axis(O, q[None] + 1, axis=2)
-        out[0] = (lo + w[None] * (hi - lo)).astype(dtype)
+        lo = np.take_along_axis(O, q[..., None], axis=1)
+        hi = np.take_along_axis(O, q[..., None] + 1, axis=1)
+        out[0] = (lo + w[..., None] * (hi - lo)).astype(dtype)
         if match and self.tune.beyond_O_match > 1.0:
             out = self._match_beyond_O(
                 out, lay, dense if self.tune.geometric_ends else None
@@ -3569,11 +3486,11 @@ class OHPassage(Mesher):
 
         O, P = (np.asarray(b, dtype=float) for b in out[:2])
         i3, i4, i1, i2 = lay.i_corners()
-        n = O.shape[1]
-        outer = np.linalg.norm(O[:, :, -1] - O[:, :, -2], axis=0)
+        n = O.shape[0]
+        outer = np.linalg.norm(O[:, -1] - O[:, -2], axis=-1)
         rear = np.concatenate((np.arange(i3, -1, -1), np.arange(n - 2, i2 - 1, -1)))
-        first_P = np.linalg.norm(P[:, 1] - P[:, 0], axis=0)
-        last_P = np.linalg.norm(P[:, -1] - P[:, -2], axis=0)
+        first_P = np.linalg.norm(P[1] - P[0], axis=-1)
+        last_P = np.linalg.norm(P[-1] - P[-2], axis=-1)
         # Each block's first cell at the blade, line by line; the passage
         # block's end lines are the O block's corners, C1 and C4 ahead of
         # the blade, C2 and C3 behind it, each continuing both the O block's
@@ -3600,7 +3517,7 @@ class OHPassage(Mesher):
         f0 = {
             name: d0[name]
             / np.linalg.norm(
-                np.diff(np.asarray(dense[name], float), axis=1), axis=0
+                np.diff(np.asarray(dense[name], float), axis=0), axis=-1
             ).sum(axis=0)
             for name in d0
         }
@@ -3612,7 +3529,7 @@ class OHPassage(Mesher):
                 f0[name] = np.clip(mid, f0[name] / c, f0[name] * c)
         for name in ("LE", "Pin", "TE", "Pout"):
             b = LABELS.index(name)
-            f = _geometric_free(f0[name], out[b].shape[1])
+            f = _geometric_free(f0[name], out[b].shape[0])
             # Ahead of the blade, i = -1 is at it; behind, i = 0
             if name in ("LE", "Pin"):
                 f = 1.0 - f[:, ::-1]
@@ -3653,15 +3570,15 @@ class OHPassage(Mesher):
         sigma = self.tune.beyond_O_smooth
         dtype = out[0].dtype
         O, P, LE, Pin, TE, Pout = (np.asarray(b, dtype=float) for b in out[:6])
-        a = np.linalg.norm(O[:, :, -1] - O[:, :, -2], axis=0)
+        a = np.linalg.norm(O[:, -1] - O[:, -2], axis=-1)
         i3, i4, i1, i2 = lay.i_corners()
-        n = O.shape[1]
+        n = O.shape[0]
         rear = np.concatenate((np.arange(i3, -1, -1), np.arange(n - 2, i2 - 1, -1)))
 
         def first(X, end):
             """Each line's cell at its start, or at its end if `end`."""
             k0, k1 = (-1, -2) if end else (0, 1)
-            return np.linalg.norm(X[:, :, k0] - X[:, :, k1], axis=0)
+            return np.linalg.norm(X[:, k0] - X[:, k1], axis=-1)
 
         def target(cell, X, end):
             """Each line's end cell drawn to `cell`, within the cap and
@@ -3688,8 +3605,8 @@ class OHPassage(Mesher):
         t1 = target(a[np.arange(i4, i3 - 1, -1)], P, True)
         # Edge blocks, away from the blade: round the front LE's i = -1 on
         # the O block, round the rear TE's i = 0
-        LE_t = LE.transpose(0, 2, 1)
-        TE_t = TE.transpose(0, 2, 1)
+        LE_t = LE.swapaxes(0, 1)
+        TE_t = TE.swapaxes(0, 1)
         t_LE = target(a[i4 : i1 + 1], LE_t, True)
         t_TE = target(a[rear], TE_t, False)
 
@@ -3697,22 +3614,22 @@ class OHPassage(Mesher):
             """Lines along `B` away from the blade, drawn at the blade, at
             its last `i` if `at_end`, towards `cells`, those its k = 0 and
             k = -1 sides are drawn to, faded in across."""
-            Bt = B.transpose(0, 2, 1)
-            k = np.arange(Bt.shape[1])
-            nf = frac * (Bt.shape[1] - 1)
+            Bt = B.swapaxes(0, 1)
+            k = np.arange(Bt.shape[0])
+            nf = frac * (Bt.shape[0] - 1)
             g = toward(cells[0], Bt, at_end, fade(k, nf)) + toward(
                 cells[1], Bt, at_end, fade(k[::-1], nf)
             )
-            nf_i = frac * (Bt.shape[2] - 1)
+            nf_i = frac * (Bt.shape[1] - 1)
             Bt = _respace_lines(Bt, None if at_end else g, g if at_end else None, nf_i)
-            return Bt.transpose(0, 2, 1)
+            return Bt.swapaxes(0, 1)
 
         def across(B, cells, blade_last):
             """Lines across `B` stretched afresh to the passage block's end
             line's `cells`, blended back to as refined away from the blade,
             which is at its last `i` if `blade_last`, else its first."""
-            i = np.arange(B.shape[1])
-            w = fade(i[::-1] if blade_last else i, frac * (B.shape[1] - 1))
+            i = np.arange(B.shape[0])
+            w = fade(i[::-1] if blade_last else i, frac * (B.shape[0] - 1))
             return _restretch_lines(
                 B,
                 first(B, False) * np.exp(toward(cells[0], B, False, 1.0)),
@@ -3728,11 +3645,11 @@ class OHPassage(Mesher):
             Pin = along(Pin, (t_LE[-1], t_LE[0]), at_end=True)
             Pout = along(Pout, (t_TE[-1], t_TE[0]), at_end=False)
             LE = _respace_lines(
-                LE_t, None, np.log(t_LE / first(LE_t, True)), frac * (LE.shape[1] - 1)
-            ).transpose(0, 2, 1)
+                LE_t, None, np.log(t_LE / first(LE_t, True)), frac * (LE.shape[0] - 1)
+            ).swapaxes(0, 1)
             TE = _respace_lines(
-                TE_t, np.log(t_TE / first(TE_t, False)), None, frac * (TE.shape[1] - 1)
-            ).transpose(0, 2, 1)
+                TE_t, np.log(t_TE / first(TE_t, False)), None, frac * (TE.shape[0] - 1)
+            ).swapaxes(0, 1)
         Pin = across(Pin, (t0[0], t1[0]), blade_last=True)
         Pout = across(Pout, (t0[-1], t1[-1]), blade_last=False)
         if dense is not None:
@@ -3744,7 +3661,7 @@ class OHPassage(Mesher):
             dense["Pout"] = across(
                 np.asarray(dense["Pout"], float), (t0[-1], t1[-1]), blade_last=False
             )
-        P = _restretch_lines(P, t0, t1, np.ones(P.shape[1]))
+        P = _restretch_lines(P, t0, t1, np.ones(P.shape[0]))
         out = list(out)
         for idx, B in zip((1, 2, 3, 4, 5), (P, LE, Pin, TE, Pout)):
             out[idx] = B.astype(dtype)
@@ -3764,9 +3681,7 @@ class OHPassage(Mesher):
             for corner in (g[:-1, :-1], g[1:, :-1], g[1:, 1:], g[:-1, 1:]):
                 poor.append(corner[bad])
         poor = np.unique(np.concatenate(poor))
-        X = topo.gather(
-            [np.moveaxis(B_, 0, -1) for B_ in xy]
-        )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+        X = topo.gather(xy)
         if not len(poor):
             return np.zeros_like(X)
         polished = elliptic.polish(
@@ -3845,20 +3760,20 @@ class OHPassage(Mesher):
         planes : list of dict
             The planes in the gap, from the tip of the blade to the casing.
         per_plane : list of list
-            The finished blocks (2, ni, nk) of each of `planes`.
+            The finished blocks (ni, nk, 2) of each of `planes`.
 
         Returns
         -------
         gap : list of list
-            The O and H blocks (2, ni, nk) of each plane.
+            The O and H blocks (ni, nk, 2) of each plane.
         corners : tuple of int
             `iA`, `iB`, `iC`, `iD`.
         k_cut : int
             The `k` of the H block's rear face on the cut.
 
         """
-        walls = [np.asarray(xy[0][:, :, 0], dtype=float) for xy in per_plane]
-        i_LE = int(np.argmin(walls[0][0]))
+        walls = [np.asarray(xy[0][:, 0], dtype=float) for xy in per_plane]
+        i_LE = int(np.argmin(walls[0][:, 0]))
         # Sides of the H block meeting the O block node for node: 1 the
         # lower, 3 both
         match = 3 if layout.symmetric else 1
@@ -3876,7 +3791,7 @@ class OHPassage(Mesher):
                 inner = _gap_rear_bisect(
                     inner, W, corners, self, self.tune.tip_rear_lean
                 )
-            rear = (inner[:, corners[0]], inner[:, corners[3]])
+            rear = (inner[corners[0]], inner[corners[3]])
             if self.tune.tip_front_lean:
                 inner = _gap_lean(inner, W, corners, cam, self.tune.tip_front_lean)
             # Both sides, each rear corner landing where the rear line meets
@@ -3909,21 +3824,21 @@ class OHPassage(Mesher):
                 tune=self.tune,
             )
             O = _gap_O_lines(inner, W, self.tune.tip_O_square, tune=self.tune)
-            d_wall = layout.d_wall / cmap.xr_from_mp(W[0])[1]
+            d_wall = layout.d_wall / cmap.xr_from_mp(W[:, 0])[:, 1]
             if nk_O is None:
                 # Counted once, at the tip of the blade, as the corners are:
                 # a block has one count on every plane
                 nk_O = _gap_O_count(O, d_wall, self.tune)
             O = _respace_gap_O(O, d_wall, nk_O)
             O = O.astype(DTYPE)
-            O[:, :, -1] = W
+            O[:, -1] = W
             gap.append([O, H.astype(DTYPE)])
             for B in gap[-1]:
                 assert np.isfinite(B).all(), "non-finite coordinates in tip gap"
 
         q_tip = min(_cell_angles(B).min() for xy in gap for B in xy)
         logger.debug(
-            f"Tip gap: O {gap[0][0].shape[1:]}, H {gap[0][1].shape[1:]}, "
+            f"Tip gap: O {gap[0][0].shape[:2]}, H {gap[0][1].shape[:2]}, "
             f"corners {corners}, rear cut at k={k_cut}, "
             f"worst cell corner {q_tip:.1f} deg"
         )
@@ -3932,23 +3847,23 @@ class OHPassage(Mesher):
     def blocks(self, machine, i_row, planes, per_plane, labels):
         """Return bare ember blocks, without patches, from finished planes.
 
-        `per_plane` holds the blocks (2, ni, nk) of each of `planes` in its
+        `per_plane` holds the blocks (ni, nk, 2) of each of `planes` in its
         conformal coordinates, in the order `labels` names them.
         """
         nj = len(planes)
         blocks = []
         for b, name in enumerate(labels):
-            ni, nk = per_plane[0][b].shape[1:]
-            xrt = np.empty((3, ni, nj, nk), dtype=per_plane[0][b].dtype)
+            ni, nk = per_plane[0][b].shape[:2]
+            xrt = np.empty((ni, nj, nk, 3), dtype=per_plane[0][b].dtype)
             for j, (plane, xy) in enumerate(zip(planes, per_plane)):
-                xrt[:2, :, j, :] = plane["cmap"].xr_from_mp(xy[b][0])
-                xrt[2, :, j, :] = xy[b][1]
+                xrt[:, j, :, :2] = plane["cmap"].xr_from_mp(xy[b][..., 0])
+                xrt[:, j, :, 2] = xy[b][..., 1]
             block = ember.block.Block(shape=(ni, nj, nk))
             block.set_label(f"row{i_row}_{name}")
             block.set_Nb(machine.rows[i_row].n_blade)
-            block.set_x(xrt[0])
-            block.set_r(xrt[1])
-            block.set_t(xrt[2])
+            block.set_x(xrt[..., 0])
+            block.set_r(xrt[..., 1])
+            block.set_t(xrt[..., 2])
             for dim, n in zip("ijk", block.shape):
                 # The tip gap's H block is as long as the blade has nodes
                 # between its corners, and as wide as round its tail, not
@@ -4072,14 +3987,14 @@ class OHPassage(Mesher):
 
 def _dn_lines(dn, TE, Pout, ER):
     """Return the block from behind the blade to the mixing plane, `dn`
-    (2, ni, nk), respaced along each of its lines in `i` by
+    (ni, nk, 2), respaced along each of its lines in `i` by
     :func:`_dn_fractions`."""
     return _dn_apply(dn, _dn_fractions(dn, TE, Pout, ER))
 
 
 def _dn_fractions(dn, TE, Pout, ER):
     """Return where the nodes of each line in `i` of the block from behind
-    the blade to the mixing plane, `dn` (2, ni, nk), go, as fractions of the
+    the blade to the mixing plane, `dn` (ni, nk, 2), go, as fractions of the
     line's length (nk, ni).
 
     Each line's first cell as near the last cell of the line of `TE` or
@@ -4088,27 +4003,25 @@ def _dn_fractions(dn, TE, Pout, ER):
     count at the shortest first cell allowed is spaced evenly.
     """
     dn = np.asarray(dn, dtype=float)
-    ni, nk = dn.shape[1:]
+    ni, nk = dn.shape[:2]
     n = ni - 1
     # The last cell of the line meeting each of dn's at its start
-    faces = np.concatenate(
-        [np.asarray(B, dtype=float)[:, -1] for B in (TE, Pout)], axis=1
-    )
+    faces = np.concatenate([np.asarray(B, dtype=float)[-1] for B in (TE, Pout)])
     lasts = np.concatenate(
         [
             np.linalg.norm(
-                np.asarray(B, dtype=float)[:, -1] - np.asarray(B, dtype=float)[:, -2],
-                axis=0,
+                np.asarray(B, dtype=float)[-1] - np.asarray(B, dtype=float)[-2],
+                axis=-1,
             )
             for B in (TE, Pout)
         ]
     )
-    near = KDTree(np.asarray(faces.T, dtype=DTYPE))
-    near = near.query(np.asarray(dn[:, 0].T, dtype=DTYPE))[1]
+    near = KDTree(np.asarray(faces, dtype=DTYPE))
+    near = near.query(np.asarray(dn[0], dtype=DTYPE))[1]
     growth = ER ** np.arange(n)
     # Every line at once, (nk, ni): its arc length, length and first cell
     s = np.zeros((nk, ni))
-    np.cumsum(np.linalg.norm(np.diff(dn, axis=1), axis=0).T, axis=1, out=s[:, 1:])
+    np.cumsum(np.linalg.norm(np.diff(dn, axis=0), axis=-1).T, axis=1, out=s[:, 1:])
     L, d0 = s[:, -1], lasts[near]
     grown = d0[:, None] * growth
     # Too short to grow from it: as long a first cell as fits, evenly
@@ -4136,32 +4049,32 @@ def _dn_fractions(dn, TE, Pout, ER):
 
 def _up_fractions(up, LE, Pin, ER):
     """Return :func:`_dn_fractions` for the block from a mixing plane to
-    ahead of the blade, `up` (2, ni, nk), whose `i = -1` face meets the
+    ahead of the blade, `up` (ni, nk, 2), whose `i = -1` face meets the
     `i = 0` faces of `LE` and `Pin`: each line's last cell grown from theirs,
     as fractions of its length from the mixing plane (nk, ni)."""
     f = _dn_fractions(
-        np.asarray(up)[:, ::-1], np.asarray(LE)[:, ::-1], np.asarray(Pin)[:, ::-1], ER
+        np.asarray(up)[::-1], np.asarray(LE)[::-1], np.asarray(Pin)[::-1], ER
     )
     return 1.0 - f[:, ::-1]
 
 
 def _dn_apply(dn, f):
-    """Return `dn` (2, ni, nk) with the nodes of each of its lines in `i`
+    """Return `dn` (ni, nk, 2) with the nodes of each of its lines in `i`
     moved by arc length along it to fractions `f` (nk, ni) of its length,
     its ends staying put."""
     dn = np.asarray(dn, dtype=float)
-    nk = dn.shape[2]
+    nk = dn.shape[1]
     s = np.zeros(f.shape)
-    np.cumsum(np.linalg.norm(np.diff(dn, axis=1), axis=0).T, axis=1, out=s[:, 1:])
+    np.cumsum(np.linalg.norm(np.diff(dn, axis=0), axis=-1).T, axis=1, out=s[:, 1:])
     out = dn.copy()
     for k in range(nk):
         for c in range(2):
-            out[c, :, k] = np.interp(f[k] * s[k, -1], s[k], dn[c, :, k])
+            out[:, k, c] = np.interp(f[k] * s[k, -1], s[k], dn[:, k, c])
     return out
 
 
 def _theta_even(xy, pitch, skew_min, dw_max, side, cap=None, weights=False):
-    """Return blocks `xy` (2, ni, nk) with the blocks round one edge of the
+    """Return blocks `xy` (ni, nk, 2) with the blocks round one edge of the
     blade, LE and Pin ahead of it for `side` "in" or TE and Pout behind it
     for "out", blended towards nodes even in theta across the pitch.
 
@@ -4181,46 +4094,46 @@ def _theta_even(xy, pitch, skew_min, dw_max, side, cap=None, weights=False):
 
     With `cap`, each station's weight is no more than it. With `weights`,
     also return the weights, the band as it was, and the band fully even
-    in theta, each (2, ni, nk), or None for all three if there is no band.
+    in theta, each (ni, nk, 2), or None for all three if there is no band.
     """
     out = [np.asarray(B, dtype=float) for B in xy]
     # The blocks round this edge, ordered with where they end at i = 0 and
     # the block beyond with it at i = -1, as ahead of the blade they are
     b_edge, b_pass, b_beyond = (2, 3, 6) if side == "in" else (4, 5, 7)
-    flip = (lambda B: B[:, ::-1]) if side == "out" else (lambda B: B)
+    flip = (lambda B: B[::-1]) if side == "out" else (lambda B: B)
     LE, Pin, up = (flip(out[b]) for b in (b_edge, b_pass, b_beyond))
-    tol = 1e-9 * max(np.ptp(LE[0]), np.ptp(Pin[0]))
+    tol = 1e-9 * max(np.ptp(LE[..., 0]), np.ptp(Pin[..., 0]))
 
     # The band: Pin then LE, joined where they meet, a pitch apart if so
     def end(B, k):
-        return B[:, :, k]
+        return B[:, k]
 
     join = None
     for kp in (0, -1):
         for kl in (0, -1):
             for d in (-1.0, 0.0, 1.0):
-                gap = end(Pin, kp) - end(LE, kl) - np.array([[0.0], [d * pitch]])
+                gap = end(Pin, kp) - end(LE, kl) - np.array([0.0, d * pitch])
                 if np.abs(gap).max() < tol:
                     join = (kp, kl, d)
     if join is None:
         return (out, None, None, None) if weights else out
     kp, kl, d = join
-    A = Pin if kp == -1 else Pin[:, :, ::-1]
-    B = (LE if kl == 0 else LE[:, :, ::-1]) + np.array([0.0, d * pitch])[:, None, None]
-    band = np.concatenate((A, B[:, :, 1:]), axis=2)
-    ni, nk = band.shape[1:]
+    A = Pin if kp == -1 else Pin[:, ::-1]
+    B = (LE if kl == 0 else LE[:, ::-1]) + np.array([0.0, d * pitch])
+    band = np.concatenate((A, B[:, 1:]), axis=1)
+    ni, nk = band.shape[:2]
 
     def arc(line):
         return np.concatenate(
-            ([0.0], np.cumsum(np.linalg.norm(np.diff(line, axis=1), axis=0)))
+            ([0.0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=-1)))
         )
 
     def station(i):
         """The `k` line at station i, its arc length and, if it runs one way
         in theta, the arc length at which it would be even in theta."""
-        line = band[:, i, :]
+        line = band[i]
         s = arc(line)
-        y = line[1]
+        y = line[:, 1]
         if not (np.all(np.diff(y) > 0) or np.all(np.diff(y) < 0)):
             return line, s, None
         y_even = np.linspace(y[0], y[-1], nk)
@@ -4248,14 +4161,14 @@ def _theta_even(xy, pitch, skew_min, dw_max, side, cap=None, weights=False):
         return np.all(_strip_angles(b)(a) >= floors[k] - 1e-9)
 
     # The floors of every strip of the band as it was, at once
-    floors = list(np.minimum(_strip_angles(band[:, 1:])(band[:, :-1]), skew_min))
+    floors = list(np.minimum(_strip_angles(band[1:])(band[:-1]), skew_min))
     for i in range(ni - 2, -1, -1):
-        angles = _strip_angles(new[:, i + 1])
+        angles = _strip_angles(new[i + 1])
         floor = floors[i]
         hi = min(1.0, w[i + 1] + dw_max, cap[i])
         lo = min(w[i + 1], hi)
         line, s, s_even = stations[i] = station(i)
-        full[:, i] = blended(line, s, s_even, 1.0)
+        full[i] = blended(line, s, s_even, 1.0)
 
         def ok(wi):
             return np.all(angles(blended(line, s, s_even, wi)) >= floor - 1e-9)
@@ -4274,7 +4187,7 @@ def _theta_even(xy, pitch, skew_min, dw_max, side, cap=None, weights=False):
                 mid = 0.5 * (lo + hi)
                 lo, hi = (mid, hi) if ok(mid) else (lo, mid)
         w[i] = lo
-        new[:, i] = blended(line, s, s_even, lo)
+        new[i] = blended(line, s, s_even, lo)
         # Where none at this station keeps the floor, the stations nearer
         # the blade took too much: each lowered in turn, as little as keeps
         # the cells either side of it, until the floor holds. All of them at
@@ -4282,21 +4195,21 @@ def _theta_even(xy, pitch, skew_min, dw_max, side, cap=None, weights=False):
         k = i
         while (
             not (kept and k == i)
-            and not holds(k, new[:, k], new[:, k + 1])
+            and not holds(k, new[k], new[k + 1])
             and k + 1 < ni - 1
         ):
             m = k + 1
 
             def both(wm):
                 line_m = blended(*stations[m], wm)
-                return holds(k, new[:, k], line_m) and holds(m, line_m, new[:, m + 1])
+                return holds(k, new[k], line_m) and holds(m, line_m, new[m + 1])
 
             lo, hi = 0.0, w[m]
             for _ in range(THETA_BISECT):
                 mid = 0.5 * (lo + hi)
                 lo, hi = (mid, hi) if both(mid) else (lo, mid)
             w[m] = lo
-            new[:, m] = blended(*stations[m], lo)
+            new[m] = blended(*stations[m], lo)
             k = m
     logger.debug(
         f"Theta-even blend, side {side}, from where the blocks end to the "
@@ -4304,33 +4217,33 @@ def _theta_even(xy, pitch, skew_min, dw_max, side, cap=None, weights=False):
     )
 
     # Back into the two blocks
-    nA = A.shape[2]
-    A_new, B_new = new[:, :, :nA], new[:, :, nA - 1 :]
-    B_new = B_new - np.array([0.0, d * pitch])[:, None, None]
-    out[b_pass] = flip(A_new if kp == -1 else A_new[:, :, ::-1])
-    out[b_edge] = flip(B_new if kl == 0 else B_new[:, :, ::-1])
+    nA = A.shape[1]
+    A_new, B_new = new[:, :nA], new[:, nA - 1 :]
+    B_new = B_new - np.array([0.0, d * pitch])
+    out[b_pass] = flip(A_new if kp == -1 else A_new[:, ::-1])
+    out[b_edge] = flip(B_new if kl == 0 else B_new[:, ::-1])
 
     # The block ahead follows where they meet: its face there on the band's
     # first station, found node by node, a pitch either way if so
-    shift = new[:, 0] - band[:, 0]
-    tree = KDTree(np.asarray(band[:, 0].T, dtype=DTYPE))
+    shift = new[0] - band[0]
+    tree = KDTree(np.asarray(band[0], dtype=DTYPE))
     best = None
     for dd in (0.0, -1.0, 1.0):
-        pts = (up[:, -1] - np.array([0.0, dd * pitch])[:, None]).T
+        pts = up[-1] - np.array([0.0, dd * pitch])
         dist, idx = tree.query(np.asarray(pts, dtype=DTYPE))
         if best is None or dist.max() < best[0].max():
             best = (dist, idx)
     idx = best[1]
-    ni_up = up.shape[1]
+    ni_up = up.shape[0]
     up_new = up.copy()
     for i in range(ni_up):
         # Each line along the block moved in theta as its node on the face
         # is, the same all along, so its cells keep their shape; in m' only
         # where it meets the band, fading to none at its other end, the
         # inlet or outlet, which slides in theta only
-        step = shift[:, idx].copy()
-        step[0] *= i / (ni_up - 1)
-        up_new[:, i] = up[:, i] + step
+        step = shift[idx].copy()
+        step[:, 0] *= i / (ni_up - 1)
+        up_new[i] = up[i] + step
     out[b_beyond] = flip(up_new)
     return (out, w, band, full) if weights else out
 
@@ -4359,7 +4272,7 @@ def _ratio_limited(d, er, cyclic=True, passes=200):
 
 
 def _relax_pitch(xy, pitch, er, length, side):
-    """Return blocks `xy` (2, ni, nk) with the lines across the pitch round
+    """Return blocks `xy` (ni, nk, 2) with the lines across the pitch round
     one edge of the blade relaxed towards their smoothest spacing within
     expansion ratio `er`: LE and Pin, and the inlet block beyond them, for
     `side` "in"; TE, Pout and the outlet block for "out". One refined plane
@@ -4380,9 +4293,9 @@ def _relax_pitch(xy, pitch, er, length, side):
     """
     out = [np.asarray(B, dtype=float) for B in xy]
     b_edge, b_pass, b_beyond = (2, 3, 6) if side == "in" else (4, 5, 7)
-    flip = (lambda B: B[:, ::-1]) if side == "out" else (lambda B: B)
+    flip = (lambda B: B[::-1]) if side == "out" else (lambda B: B)
     LE, Pin, up = (flip(out[b]) for b in (b_edge, b_pass, b_beyond))
-    tol = 1e-9 * max(np.ptp(LE[0]), np.ptp(Pin[0]))
+    tol = 1e-9 * max(np.ptp(LE[..., 0]), np.ptp(Pin[..., 0]))
 
     # The band across the pitch: Pin then LE, joined where they meet, a
     # pitch apart if so, as in _theta_even
@@ -4390,77 +4303,77 @@ def _relax_pitch(xy, pitch, er, length, side):
     for kp in (0, -1):
         for kl in (0, -1):
             for d in (-1.0, 0.0, 1.0):
-                gap = Pin[:, :, kp] - LE[:, :, kl] - np.array([[0.0], [d * pitch]])
+                gap = Pin[:, kp] - LE[:, kl] - np.array([0.0, d * pitch])
                 if np.abs(gap).max() < tol:
                     join = (kp, kl, d)
     if join is None:
         return out
     kp, kl, d = join
-    A = Pin if kp == -1 else Pin[:, :, ::-1]
-    B = (LE if kl == 0 else LE[:, :, ::-1]) + np.array([0.0, d * pitch])[:, None, None]
-    band = np.concatenate((A, B[:, :, 1:]), axis=2)
-    nA = A.shape[2]
+    A = Pin if kp == -1 else Pin[:, ::-1]
+    B = (LE if kl == 0 else LE[:, ::-1]) + np.array([0.0, d * pitch])
+    band = np.concatenate((A, B[:, 1:]), axis=1)
+    nA = A.shape[1]
 
     # The block beyond, in the band's order of nodes across the pitch, if
     # its face meets the band's first line node for node
-    tree = KDTree(np.asarray(band[:, 0].T, dtype=DTYPE))
+    tree = KDTree(np.asarray(band[0], dtype=DTYPE))
     ext, perm, shift = None, None, None
     for dd in (0.0, -1.0, 1.0):
-        pts = (up[:, -1] - np.array([0.0, dd * pitch])[:, None]).T
+        pts = up[-1] - np.array([0.0, dd * pitch])
         dist, idx = tree.query(np.asarray(pts, dtype=DTYPE))
-        if dist.max() <= tol and len(np.unique(idx)) == band.shape[2]:
+        if dist.max() <= tol and len(np.unique(idx)) == band.shape[1]:
             perm = np.argsort(idx)
-            shift = np.array([0.0, dd * pitch])[:, None, None]
-            ext = up[:, :, perm] - shift
+            shift = np.array([0.0, dd * pitch])
+            ext = up[:, perm] - shift
             break
 
     # The lines, from the far end of the block beyond, or of the band, to
     # the blade: the band's from i = 0, the block beyond's before them
-    lines = band if ext is None else np.concatenate((ext[:, :-1], band), axis=1)
-    n_line, nk = lines.shape[1:]
+    lines = band if ext is None else np.concatenate((ext[:-1], band))
+    n_line = len(lines)
 
     def arc(line):
         return np.concatenate(
-            ([0.0], np.cumsum(np.linalg.norm(np.diff(line, axis=1), axis=0)))
+            ([0.0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=-1)))
         )
 
-    s = np.stack([arc(lines[:, i]) for i in range(n_line)])
+    s = np.stack([arc(lines[i]) for i in range(n_line)])
     target = np.empty_like(s)
     for i in range(n_line):
         cells = _ratio_limited(np.diff(s[i]), er)
         target[i] = np.concatenate(([0.0], np.cumsum(cells)))
         target[i, -1] = s[i, -1]
     # Distance of each line from the blade, the mean along the lines between
-    gaps = np.linalg.norm(np.diff(lines, axis=1), axis=0).mean(axis=1)
+    gaps = np.linalg.norm(np.diff(lines, axis=0), axis=-1).mean(axis=1)
     dist = np.concatenate((np.cumsum(gaps[::-1])[::-1], [0.0]))
     w = _smoothstep(dist / length)
     w[-1] = 0.0
     new = np.empty_like(lines)
     for i in range(n_line):
         s_new = (1.0 - w[i]) * s[i] + w[i] * target[i]
-        new[:, i] = _interp_rows(s_new, s[i], lines[:, i])
+        new[i] = _interp_rows(s_new, s[i], lines[i])
 
     # Back into the blocks
-    n_ext = 0 if ext is None else ext.shape[1] - 1
-    band_new = new[:, n_ext:]
-    A_new, B_new = band_new[:, :, :nA], band_new[:, :, nA - 1 :]
-    B_new = B_new - np.array([0.0, d * pitch])[:, None, None]
-    out[b_pass] = flip(A_new if kp == -1 else A_new[:, :, ::-1])
-    out[b_edge] = flip(B_new if kl == 0 else B_new[:, :, ::-1])
+    n_ext = 0 if ext is None else len(ext) - 1
+    band_new = new[n_ext:]
+    A_new, B_new = band_new[:, :nA], band_new[:, nA - 1 :]
+    B_new = B_new - np.array([0.0, d * pitch])
+    out[b_pass] = flip(A_new if kp == -1 else A_new[:, ::-1])
+    out[b_edge] = flip(B_new if kl == 0 else B_new[:, ::-1])
     if ext is not None:
         up_new = np.empty_like(up)
-        up_new[:, :, perm] = np.concatenate((new[:, :n_ext], band_new[:, :1]), axis=1)
+        up_new[:, perm] = np.concatenate((new[:n_ext], band_new[:1]))
         out[b_beyond] = flip(up_new + shift)
     else:
         # Each line along the block beyond follows the node it meets
-        moved = band_new[:, 0] - band[:, 0]
-        _, idx = tree.query(np.asarray(up[:, -1].T, dtype=DTYPE))
-        ni_up = up.shape[1]
+        moved = band_new[0] - band[0]
+        _, idx = tree.query(np.asarray(up[-1], dtype=DTYPE))
+        ni_up = up.shape[0]
         up_new = up.copy()
         for i in range(ni_up):
-            step = moved[:, idx].copy()
-            step[0] *= i / (ni_up - 1)
-            up_new[:, i] = up[:, i] + step
+            step = moved[idx].copy()
+            step[:, 0] *= i / (ni_up - 1)
+            up_new[i] = up[i] + step
         out[b_beyond] = flip(up_new)
     return out
 
@@ -4470,7 +4383,7 @@ def _plane_topology(xy, pitch, stencils=True):
     refined: the O block's blade nodes fixed, the inlet and outlet sliding,
     and where the blocks ahead of and behind the blade end; with the
     sweeps' `stencils`, or only what the polish needs."""
-    shapes = [B.shape[1:] for B in xy]
+    shapes = [B.shape[:2] for B in xy]
     fixed = [np.zeros(sh, dtype=bool) for sh in shapes]
     slide = [np.zeros(sh, dtype=bool) for sh in shapes]
     fixed[0][:, 0] = True
@@ -4485,7 +4398,7 @@ def _plane_topology(xy, pitch, stencils=True):
     if shapes[7][0] > 2:
         slide[7][0, :] = True
     return elliptic.PlaneTopology(
-        [np.moveaxis(B, 0, -1) for B in xy],  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+        xy,
         pitch=pitch,
         fixed=fixed,
         slide=slide,
@@ -4494,17 +4407,17 @@ def _plane_topology(xy, pitch, stencils=True):
 
 
 def _project(wall, s_wall, tree, pts):
-    """Return `s_wall`, sampled along `wall` (2, n), at the point of `wall`
+    """Return `s_wall`, sampled along `wall` (n, 2), at the point of `wall`
     nearest each of `pts` (m, 2).
 
     On the segment either side of the nearest sample, so between samples
     rather than snapped to one.
     """
-    k = np.clip(tree.query(np.asarray(pts, dtype=DTYPE))[1], 1, wall.shape[1] - 2)
+    k = np.clip(tree.query(np.asarray(pts, dtype=DTYPE))[1], 1, len(wall) - 2)
     best_d = np.full(len(pts), np.inf)
     best_s = np.zeros(len(pts))
     for a, b in ((k - 1, k), (k, k + 1)):
-        A, B = wall[:, a].T, wall[:, b].T
+        A, B = wall[a], wall[b]
         AB = B - A
         t = np.clip(np.sum((pts - A) * AB, axis=1) / np.sum(AB * AB, axis=1), 0, 1)
         d = np.linalg.norm(A + t[:, None] * AB - pts, axis=1)
@@ -4515,18 +4428,16 @@ def _project(wall, s_wall, tree, pts):
 
 
 def _wall_arc(plane, nodes):
-    """Return where `nodes` (2, n) lie along the closed line of `plane`'s
+    """Return where `nodes` (n, 2) lie along the closed line of `plane`'s
     blade, unwrapped to increase from the first, which the last closes on."""
     wall = plane["wall"]
     # Kept with the plane, which asks for them several times
     if "wall_tree" not in plane:
-        plane["wall_s"] = util.cum_arc_length(
-            np.moveaxis(wall, 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
-        plane["wall_tree"] = KDTree(np.asarray(wall.T, dtype=DTYPE))
+        plane["wall_s"] = util.cum_arc_length(wall)
+        plane["wall_tree"] = KDTree(np.asarray(wall, dtype=DTYPE))
     s_wall = plane["wall_s"]
     S = s_wall[-1]
-    s_c = _unwrap(_project(wall, s_wall, plane["wall_tree"], nodes.T), S)
+    s_c = _unwrap(_project(wall, s_wall, plane["wall_tree"], nodes), S)
     s_c[-1] = s_c[0] + S
     return s_c
 
@@ -4546,16 +4457,16 @@ def _unwrap(s, S):
 
 
 def _bend(A, dA, B, dB, n):
-    """Return `n + 1` points (2, n + 1) on a cubic from `A` to `B`, leaving `A`
+    """Return `n + 1` points (n + 1, 2) on a cubic from `A` to `B`, leaving `A`
     along `dA` and arriving at `B` along `dB`, evenly in its parameter."""
     L = np.linalg.norm(B - A) / 3.0
-    t = np.linspace(0.0, 1.0, n + 1)[None]
+    t = np.linspace(0.0, 1.0, n + 1)[:, None]
     P1, P2 = A + L * dA, B - L * dB
     return (
-        (1 - t) ** 3 * A[:, None]
-        + 3 * (1 - t) ** 2 * t * P1[:, None]
-        + 3 * (1 - t) * t**2 * P2[:, None]
-        + t**3 * B[:, None]
+        (1 - t) ** 3 * A
+        + 3 * (1 - t) ** 2 * t * P1
+        + 3 * (1 - t) * t**2 * P2
+        + t**3 * B
     )
 
 
@@ -4618,7 +4529,7 @@ def _face_lay(lay):
 def _corner_spokes(out, lay, face):
     """Return, for each corner of the O block of refined blocks `out`, its
     `i` and the first cells of the lines out of it but the O block's own
-    line in: along the O block's outer face `face` (2, ni) either way, into
+    line in: along the O block's outer face `face` (ni, 2) either way, into
     the passage block, and into the block ahead of or behind the blade,
     keyed "face-", "face+", "P" and "LE" or "TE"."""
     P, LE, TE = out[1], out[2], out[4]
@@ -4629,8 +4540,8 @@ def _corner_spokes(out, lay, face):
 
     def along(i):
         return {
-            "face-": cell(face[:, i - 1], face[:, i]),
-            "face+": cell(face[:, i], face[:, i + 1]),
+            "face-": cell(face[i - 1], face[i]),
+            "face+": cell(face[i], face[i + 1]),
         }
 
     return [
@@ -4638,32 +4549,32 @@ def _corner_spokes(out, lay, face):
             i1,
             {
                 **along(i1),
-                "P": cell(P[:, 0, 0], P[:, 0, 1]),
-                "LE": cell(LE[:, -1, -1], LE[:, -2, -1]),
+                "P": cell(P[0, 0], P[0, 1]),
+                "LE": cell(LE[-1, -1], LE[-2, -1]),
             },
         ),
         (
             i2,
             {
                 **along(i2),
-                "P": cell(P[:, -1, 0], P[:, -1, 1]),
-                "TE": cell(TE[:, 0, -1], TE[:, 1, -1]),
+                "P": cell(P[-1, 0], P[-1, 1]),
+                "TE": cell(TE[0, -1], TE[1, -1]),
             },
         ),
         (
             i4,
             {
                 **along(i4),
-                "P": cell(P[:, 0, -1], P[:, 0, -2]),
-                "LE": cell(LE[:, -1, 0], LE[:, -2, 0]),
+                "P": cell(P[0, -1], P[0, -2]),
+                "LE": cell(LE[-1, 0], LE[-2, 0]),
             },
         ),
         (
             i3,
             {
                 **along(i3),
-                "P": cell(P[:, -1, -1], P[:, -1, -2]),
-                "TE": cell(TE[:, 0, 0], TE[:, 1, 0]),
+                "P": cell(P[-1, -1], P[-1, -2]),
+                "TE": cell(TE[0, 0], TE[1, 0]),
             },
         ),
     ]
@@ -4689,7 +4600,7 @@ def _scale_end(u, F, n_fade, at_end):
 
 
 def _respace_lines(X, g0, g1, n_fade):
-    """Return lines `X` (2, n_line, n) with their nodes moved along them so
+    """Return lines `X` (n_line, n, 2) with their nodes moved along them so
     the cell at the start of each is scaled by `exp(g0)` and the cell at the
     end by `exp(g1)`, per line, either None for none.
 
@@ -4701,7 +4612,7 @@ def _respace_lines(X, g0, g1, n_fade):
     line as it was, linearly between its old nodes.
     """
     X = np.asarray(X, dtype=float)
-    d = np.maximum(np.linalg.norm(np.diff(X, axis=2), axis=0), 1e-300)
+    d = np.maximum(np.linalg.norm(np.diff(X, axis=1), axis=-1), 1e-300)
     n_line, n = d.shape
     s = np.zeros((n_line, n + 1))
     np.cumsum(d, axis=1, out=s[:, 1:])
@@ -4747,13 +4658,13 @@ def _respace_lines(X, g0, g1, n_fade):
 
 
 def _restretch_lines(X, c0, c1, w):
-    """Return lines `X` (2, n_line, n) with their nodes moved along them to
+    """Return lines `X` (n_line, n, 2) with their nodes moved along them to
     double-sided stretching, its expansion ratio varying linearly, between
     end cells `c0` and `c1`, per line; blended with the nodes as they were
     by `w`, per line, one wholly stretched, none as they were. The end
     cells held to no more than a third of the line each."""
     X = np.asarray(X, dtype=float)
-    d = np.maximum(np.linalg.norm(np.diff(X, axis=2), axis=0), 1e-300)
+    d = np.maximum(np.linalg.norm(np.diff(X, axis=1), axis=-1), 1e-300)
     s = np.zeros((d.shape[0], d.shape[1] + 1))
     np.cumsum(d, axis=1, out=s[:, 1:])
     L = s[:, -1:]
@@ -4767,12 +4678,12 @@ def _restretch_lines(X, c0, c1, w):
 
 
 def _along(X, s, T):
-    """Return lines `X` (2, n_line, n), at arc lengths `s` along them, with
+    """Return lines `X` (n_line, n, 2), at arc lengths `s` along them, with
     their nodes moved to arc lengths `T`, linearly between the old ones."""
     out = np.empty_like(X)
-    for c in range(X.shape[0]):
-        for m in range(X.shape[1]):
-            out[c, m] = np.interp(T[m], s[m], X[c, m])
+    for c in range(X.shape[-1]):
+        for m in range(X.shape[0]):
+            out[m, :, c] = np.interp(T[m], s[m], X[m, :, c])
     return out
 
 
@@ -4788,37 +4699,37 @@ def _beyond_O(out, lay):
     by up to twice either way.
     """
     O, P, LE, _, TE = out[:5]
-    n = O.shape[1]
+    n = O.shape[0]
     i3, i4, i1, i2 = lay.i_corners()
     total = np.zeros(n)
     count = np.zeros(n)
     rear = np.concatenate((np.arange(i3, -1, -1), np.arange(n - 2, i2 - 1, -1)))
     for idx, face, next_ in (
-        (np.arange(i1, i2 + 1), P[:, :, 0], P[:, :, 1]),
-        (np.arange(i4, i3 - 1, -1), P[:, :, -1], P[:, :, -2]),
-        (np.arange(i4, i1 + 1), LE[:, -1, :], LE[:, -2, :]),
-        (rear, TE[:, 0, :], TE[:, 1, :]),
+        (np.arange(i1, i2 + 1), P[:, 0], P[:, 1]),
+        (np.arange(i4, i3 - 1, -1), P[:, -1], P[:, -2]),
+        (np.arange(i4, i1 + 1), LE[-1], LE[-2]),
+        (rear, TE[0], TE[1]),
     ):
-        assert len(idx) == face.shape[1], "O block outer face out of step"
-        total[idx] += np.linalg.norm(next_ - face, axis=0)
+        assert len(idx) == len(face), "O block outer face out of step"
+        total[idx] += np.linalg.norm(next_ - face, axis=-1)
         count[idx] += 1
     count[-1], total[-1] = count[0], total[0]
     return total / count
 
 
 def _cross(a, b):
-    """Return the 2D cross product of `a` and `b`, (2, ...) alike."""
-    return a[0] * b[1] - a[1] * b[0]
+    """Return the 2D cross product of `a` and `b`, (..., 2) alike."""
+    return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
 
 
 def _intersect(Q, P, n):
     """Return where the line through `P` along `n` (2,) crosses polyline `Q`
-    (2, M) nearest `P`, or None if it does not."""
-    A, d = Q[:, :-1], np.diff(Q, axis=1)
-    den = _cross(n[:, None], d)
+    (M, 2) nearest `P`, or None if it does not."""
+    A, d = Q[:-1], np.diff(Q, axis=0)
+    den = _cross(n, d)
     with np.errstate(divide="ignore", invalid="ignore"):
-        t = _cross(A - P[:, None], d) / den
-        u = _cross(A - P[:, None], n[:, None]) / den
+        t = _cross(A - P, d) / den
+        u = _cross(A - P, n) / den
     ok = np.isfinite(t) & (u >= 0.0) & (u <= 1.0)
     if not ok.any():
         return None
@@ -4828,25 +4739,22 @@ def _intersect(Q, P, n):
 
 def _inscribed_radius(P, n_in, wall):
     """Return the radius of the largest circle inside the blade, closed line
-    `wall`, that touches it at each of points `P` (2, n) on it, whose inward
-    normals are `n_in` (2, n).
+    `wall`, that touches it at each of points `P` (n, 2) on it, whose inward
+    normals are `n_in` (n, 2).
 
     Through the finely sampled blade rather than the mesh's nodes, so that
     it varies smoothly from node to node however unevenly the nodes are
     spread between the two sides.
     """
-    Q = wall.T
-    h2 = (
-        util.arc_length(np.moveaxis(wall, 0, -1)) / (wall.shape[1] - 1)
-    ) ** 2  # LAYOUT-SHIM: ohpmesh still (2, ...)
-    r = np.empty(P.shape[1])
+    h2 = (util.arc_length(wall) / (len(wall) - 1)) ** 2
+    r = np.empty(len(P))
     # The circle tangent at a through b has radius |b - a|^2 / (2 (b - a) . n_a);
     # the largest inside is the least of these over the points on its inward
     # side, those within a sample of a left out, where the slightest error in
     # the normal makes it vanish. A few nodes at a time, to bound the memory.
-    for a in range(0, P.shape[1], 16):
-        rel = Q[None] - P[:, a : a + 16].T[:, None]
-        along = np.einsum("abc,ac->ab", rel, n_in[:, a : a + 16].T)
+    for a in range(0, len(P), 16):
+        rel = wall[None] - P[a : a + 16][:, None]
+        along = np.einsum("abc,ac->ab", rel, n_in[a : a + 16])
         dist2 = np.sum(rel**2, axis=-1)
         with np.errstate(divide="ignore", invalid="ignore"):
             rad = dist2 / (2.0 * along)
@@ -4856,7 +4764,7 @@ def _inscribed_radius(P, n_in, wall):
 
 
 def _gap_offset(W, wall, frac, *, tune):
-    """Return outline `W` (2, N + 1) offset inwards along the blade's normal.
+    """Return outline `W` (N + 1, 2) offset inwards along the blade's normal.
 
     Along the normal of the blade, closed line `wall`, at each node, by
     `frac` of the blade's greatest thickness, the diameter of the largest
@@ -4864,11 +4772,11 @@ def _gap_offset(W, wall, frac, *, tune):
     inside it that touches it at that node, round the edges where the blade
     is thinner.
     """
-    n = _wall_normals(wall, _wall_arc({"wall": wall}, W), tune=tune)[:, :-1]
-    r = _inscribed_radius(W[:, :-1], -n, wall)
+    n = _wall_normals(wall, _wall_arc({"wall": wall}, W), tune=tune)[:-1]
+    r = _inscribed_radius(W[:-1], -n, wall)
     d = np.minimum(frac * 2.0 * r.max(), tune.gap_cap * r)
-    inner = W - np.append(d, d[0]) * np.append(n, n[:, :1], axis=1)
-    inner[:, -1] = inner[:, 0]
+    inner = W - np.append(d, d[0])[:, None] * np.concatenate((n, n[:1]))
+    inner[-1] = inner[0]
     return inner
 
 
@@ -4878,16 +4786,14 @@ class _Camber:
 
     def __init__(self, upper, lower):
         self.xy = 0.5 * (upper + lower)
-        self.s = util.cum_arc_length(
-            np.moveaxis(self.xy, 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
-        t = np.gradient(self.xy, self.s, axis=1)
-        self.t = t / np.linalg.norm(t, axis=0)
-        self.tree = KDTree(np.asarray(self.xy.T, dtype=DTYPE))
+        self.s = util.cum_arc_length(self.xy)
+        t = np.gradient(self.xy, self.s, axis=0)
+        self.t = t / np.linalg.norm(t, axis=-1, keepdims=True)
+        self.tree = KDTree(np.asarray(self.xy, dtype=DTYPE))
 
     def at(self, pts):
-        """Return the arc length along the camber nearest each of `pts` (2, n)."""
-        return _project(self.xy, self.s, self.tree, np.atleast_2d(pts.T))
+        """Return the arc length along the camber nearest each of `pts` (n, 2)."""
+        return _project(self.xy, self.s, self.tree, np.atleast_2d(pts))
 
     def tangent(self, s):
         """Return the unit tangent (2,) at arc length `s`, towards the tail."""
@@ -4917,9 +4823,7 @@ def _pairing_drift(blade, cmap):
     t = np.linspace(0.0, 1.0, 401)
 
     def at_fractions(P):
-        s = util.cum_arc_length(
-            np.moveaxis(P, 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+        s = util.cum_arc_length(P)
         return _interp_rows(t * s[-1], s, P)
 
     u = cam.at(at_fractions(upper)) - cam.at(at_fractions(lower))
@@ -4928,14 +4832,14 @@ def _pairing_drift(blade, cmap):
 
 class _GapScan:
     """Lines normal to the camber line of a tip gap's inner face `inner`
-    (2, N + 1), at `n_gap_scan` points from its nose to its tail: where each
+    (N + 1, 2), at `n_gap_scan` points from its nose to its tail: where each
     meets the two sides, the width across there, and the H block's corners
     on them."""
 
     def __init__(self, inner, i_LE, cam, mesher):
         self.inner, self.i_LE = inner, i_LE
-        self.sides = (inner[:, : i_LE + 1], inner[:, i_LE:])
-        s_nose, s_tail = cam.at(inner[:, [i_LE, 0]])
+        self.sides = (inner[: i_LE + 1], inner[i_LE:])
+        s_nose, s_tail = cam.at(inner[[i_LE, 0]])
         self.s = np.linspace(s_nose, s_tail, mesher.tune.n_gap_scan)
         self.u = np.linspace(0.0, 1.0, mesher.tune.n_gap_scan)
         self.across = [cam.across(s, self.sides) for s in self.s]
@@ -4959,7 +4863,7 @@ class _GapScan:
     def _nearest(self, j):
         """Return the nodes of each side nearest where line `j` meets it."""
         return tuple(
-            offset + int(np.argmin(np.linalg.norm(Q - P[:, None], axis=0)))
+            offset + int(np.argmin(np.linalg.norm(Q - P, axis=-1)))
             for Q, P, offset in zip(self.sides, self.across[j], (0, self.i_LE))
         )
 
@@ -4968,7 +4872,7 @@ def _gap_rear_search(
     inner, i_LE, cam, scan, to_tail, multiple=8, most=0, symmetric=False
 ):
     """Return the rear corners (iA, iD) of a tip gap's H block, nodes of
-    inner face `inner` (2, N + 1), whose line is nearest normal to the
+    inner face `inner` (N + 1, 2), whose line is nearest normal to the
     camber.
 
     Over every A on side 1 behind the front corner B of `scan`, and every
@@ -4984,9 +4888,9 @@ def _gap_rear_search(
     from the cut, D the `N - A`-th node, the halves of the inner face being
     alike.
     """
-    N = inner.shape[1] - 1
+    N = len(inner) - 1
     iB, iC = scan.iB, scan.iC
-    s_tail = cam.at(inner[:, [0]])[0]
+    s_tail = cam.at(inner[[0]])[0]
     ok = scan.ok
     best = (None, None)
     for iA in range(1, iB):
@@ -4999,8 +4903,8 @@ def _gap_rear_search(
             iD = iA + N - count
             if iD <= iC:
                 break
-            v = inner[:, iD] - inner[:, iA]
-            s_mid = float(cam.at(0.5 * (inner[:, iA] + inner[:, iD])[:, None])[0])
+            v = inner[iD] - inner[iA]
+            s_mid = float(cam.at(0.5 * (inner[iA] + inner[iD]))[0])
             half = 0.5 * np.interp(s_mid, scan.s[ok], scan.width[ok])
             back = (s_tail - s_mid) / half
             if back < to_tail:
@@ -5023,17 +4927,17 @@ def _gap_rear_search(
 
 
 def _on_polyline(Q, p):
-    """Return the fractional index along polyline `Q` (2, n) of point `p` on
+    """Return the fractional index along polyline `Q` (n, 2) of point `p` on
     it, or nearest it."""
-    a, seg = Q[:, :-1], np.diff(Q, axis=1)
-    t = np.sum((p[:, None] - a) * seg, axis=0) / np.sum(seg**2, axis=0)
+    a, seg = Q[:-1], np.diff(Q, axis=0)
+    t = np.sum((p - a) * seg, axis=-1) / np.sum(seg**2, axis=-1)
     t = np.clip(t, 0.0, 1.0)
-    k = int(np.argmin(np.linalg.norm(a + t * seg - p[:, None], axis=0)))
+    k = int(np.argmin(np.linalg.norm(a + t[:, None] * seg - p, axis=-1)))
     return k + float(t[k])
 
 
 def _gap_spread(inner, corners, rear, i_LE, match, fade=None):
-    """Return inner face `inner` (2, N + 1) with the nodes of side `match`
+    """Return inner face `inner` (N + 1, 2) with the nodes of side `match`
     between the H block's corners spread along it, so that its rear corner
     lands where the rear line meets that side, at `rear` (pA, pD), and its
     front corner stays: each keeps its fraction of the arc length between.
@@ -5046,12 +4950,10 @@ def _gap_spread(inner, corners, rear, i_LE, match, fade=None):
     that far along the side from the rear corner, the rest staying put."""
     iA, iB, iC, iD = corners
     if match == 1:
-        i0, i1, u0 = iA, iB, _on_polyline(inner[:, : i_LE + 1], rear[0])
+        i0, i1, u0 = iA, iB, _on_polyline(inner[: i_LE + 1], rear[0])
     else:
-        i0, i1, u0 = iD, iC, i_LE + _on_polyline(inner[:, i_LE:], rear[1])
-    s = util.cum_arc_length(
-        np.moveaxis(inner, 0, -1)
-    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+        i0, i1, u0 = iD, iC, i_LE + _on_polyline(inner[i_LE:], rear[1])
+    s = util.cum_arc_length(inner)
     s0 = np.interp(u0, np.arange(len(s)), s)
     step = 1 if i1 > i0 else -1
     idx = np.arange(i0, i1 + step, step)
@@ -5062,12 +4964,12 @@ def _gap_spread(inner, corners, rear, i_LE, match, fade=None):
             s_new - s[idx]
         )
     out = inner.copy()
-    out[:, idx] = _interp_rows(s_new, s, inner)
+    out[idx] = _interp_rows(s_new, s, inner)
     return out
 
 
 def _gap_lean(inner, W, corners, cam, lean, rear=False):
-    """Return inner face `inner` (2, N + 1) with the H block's front corners
+    """Return inner face `inner` (N + 1, 2) with the H block's front corners
     B and C, or with `rear` its rear corners A and D, slid along it towards
     the place along camber `cam` midway between them, each no further than
     leans the O block's line from it to outline `W` `lean` degrees off the
@@ -5078,12 +4980,10 @@ def _gap_lean(inner, W, corners, cam, lean, rear=False):
     that slid towards it: :func:`_gap_square` spaces the nose part way to
     them. Round the tail they are spread again when it is squared off."""
     iA, iB, iC, iD = corners
-    N = inner.shape[1] - 1
-    s = util.cum_arc_length(
-        np.moveaxis(inner, 0, -1)
-    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    N = len(inner) - 1
+    s = util.cum_arc_length(inner)
     pairs = ((iA, iB), (iD, iC)) if rear else ((iB, iA), (iC, iD))
-    u = cam.at(inner[:, [pairs[0][0], pairs[1][0]]])
+    u = cam.at(inner[[pairs[0][0], pairs[1][0]]])
     target = 0.5 * (u[0] + u[1])
     out = inner.copy()
     tan = np.tan(np.radians(lean))
@@ -5096,14 +4996,14 @@ def _gap_lean(inner, W, corners, cam, lean, rear=False):
         slide = a[int(np.argmin(np.abs(cam.at(pts) - target)))] - s[i]
         s_corner[i] = s[i] + slide
         idx, s_new = _slid_arcs(s, i, i_rear, slide)
-        out[:, idx] = _interp_rows(s_new, s, inner)
+        out[idx] = _interp_rows(s_new, s, inner)
     if not rear:
         iB, iC = pairs[0][0], pairs[1][0]
         idx = np.arange(iB + 1, iC)
         x = (s[idx] - s[iB]) / (s[iC] - s[iB])
         s_new = s_corner[iB] + x * (s_corner[iC] - s_corner[iB])
-        out[:, idx] = _interp_rows(s_new, s, inner)
-    out[:, N] = out[:, 0]
+        out[idx] = _interp_rows(s_new, s, inner)
+    out[N] = out[0]
     return out
 
 
@@ -5121,22 +5021,22 @@ def _within_reach(inner, s, W, i, tan):
     """Return arc lengths round face `inner`, `s` along it, within reach of
     node `i`, as far as leans the line from it to outline `W` by an angle of
     tangent `tan`, and the points there."""
-    reach = tan * np.linalg.norm(W[:, i] - inner[:, i])
+    reach = tan * np.linalg.norm(W[i] - inner[i])
     a = s[i] + np.linspace(-reach, reach, 201)
     return a, _interp_rows(a, s, inner)
 
 
 def _gap_slide(inner, s, i, i_far, slide):
-    """Return inner face `inner` (2, N + 1), arc lengths `s` along it, with
+    """Return inner face `inner` (N + 1, 2), arc lengths `s` along it, with
     node `i` slid `slide` along it (:func:`_slid_arcs`)."""
     idx, s_new = _slid_arcs(s, i, i_far, slide)
     out = inner.copy()
-    out[:, idx] = _interp_rows(s_new, s, inner)
+    out[idx] = _interp_rows(s_new, s, inner)
     return out
 
 
 def _gap_rear_bisect(inner, W, corners, mesher, lean, passes=4):
-    """Return inner face `inner` (2, N + 1) with the H block's rear corners
+    """Return inner face `inner` (N + 1, 2) with the H block's rear corners
     A and D each slid along it to where the O block's line from it to
     outline `W` best bisects the turn between its side and the rear line
     through both, on the face squared off (:func:`_gap_square`), each no
@@ -5145,10 +5045,8 @@ def _gap_rear_bisect(inner, W, corners, mesher, lean, passes=4):
     and less, to none half way there. The rear line moving with the
     corners, found again over `passes`."""
     iA, iB, iC, iD = corners
-    N = inner.shape[1] - 1
-    s = util.cum_arc_length(
-        np.moveaxis(inner, 0, -1)
-    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    N = len(inner) - 1
+    s = util.cum_arc_length(inner)
     tan = np.tan(np.radians(lean))
     slides = {iA: 0.0, iD: 0.0}
     ends = {iA: (iB, iA + 1, iA - 1), iD: (iC, iD - 1, iD + 1)}
@@ -5158,25 +5056,25 @@ def _gap_rear_bisect(inner, W, corners, mesher, lean, passes=4):
         for i, (i_far, _, _) in ends.items():
             out = _gap_slide(out, s, i, i_far, slides[i])
         out = out.copy()
-        out[:, N] = out[:, 0]
+        out[N] = out[0]
         return out
 
     for _ in range(passes):
         now = slid()
-        sq, _ = _gap_square(now, corners, (now[:, iA], now[:, iD]), mesher)
+        sq, _ = _gap_square(now, corners, (now[iA], now[iD]), mesher)
         for i, (i_far, i_side, i_tail) in ends.items():
-            t1, t2 = (sq[:, k] - sq[:, i] for k in (i_side, i_tail))
+            t1, t2 = (sq[k] - sq[i] for k in (i_side, i_tail))
             b = -(t1 / np.linalg.norm(t1) + t2 / np.linalg.norm(t2))
             a, pts = _within_reach(inner, s, W, i, tan)
-            o = W[:, i, None] - pts
-            cos = (b @ o) / np.linalg.norm(b) / np.linalg.norm(o, axis=0)
+            o = W[i] - pts
+            cos = (o @ b) / np.linalg.norm(b) / np.linalg.norm(o, axis=-1)
             slides[i] = a[int(np.argmax(cos))] - s[i]
     return slid()
 
 
 def _gap_corners(inner, i_LE, cam, mesher, match=1):
     """Return the corners (iA, iB, iC, iD) of a tip gap's H block, nodes of
-    inner face `inner` (2, N + 1).
+    inner face `inner` (N + 1, 2).
 
     The rear corners A and D by :func:`_gap_rear_search`, the pair whose
     line through their own nodes is nearest normal to the camber, a multiple
@@ -5200,7 +5098,7 @@ def _gap_corners(inner, i_LE, cam, mesher, match=1):
         mesher.tune.tip_rear_max,
         symmetric=match == 3,
     )
-    N = inner.shape[1] - 1
+    N = len(inner) - 1
     if match == 3:
         # The halves of the inner face alike, node h - k across from h + k:
         # the rear corners as far round from the cut either way, and the front
@@ -5227,8 +5125,8 @@ def _gap_corners(inner, i_LE, cam, mesher, match=1):
 
 
 def _gap_square(inner, corners, rear, mesher, match=1):
-    """Return inner face `inner` (2, N + 1) squared off across the nose and
-    the tail between the H block's `corners`, and its front face (2, nk), as
+    """Return inner face `inner` (N + 1, 2) squared off across the nose and
+    the tail between the H block's `corners`, and its front face (nk, 2), as
     many nodes across as the inner face has from A back through the cut to
     D.
 
@@ -5245,35 +5143,31 @@ def _gap_square(inner, corners, rear, mesher, match=1):
     `tip_bow_front` of the way to the inner face round the nose.
     """
     iA, iB, iC, iD = corners
-    N = inner.shape[1] - 1
+    N = len(inner) - 1
     pA, pD = rear
-    pB, pC = inner[:, iB], inner[:, iC]
+    pB, pC = inner[iB], inner[iC]
 
     # Quadratics through control points: the rear's middle moved aft
     # towards the cut, the front's forward normal to B-C
     M_rear = 0.5 * (pA + pD)
-    tail = 2.0 * (M_rear + mesher.tune.tip_bow * (inner[:, 0] - M_rear)) - M_rear
+    tail = 2.0 * (M_rear + mesher.tune.tip_bow * (inner[0] - M_rear)) - M_rear
     M = 0.5 * (pB + pC)
     n = np.array([pB[1] - pC[1], pC[0] - pB[0]]) / np.linalg.norm(pC - pB)
     n *= np.sign(n @ (M - M_rear))
-    hit = _intersect(inner[:, iB : iC + 1], M, n)
+    hit = _intersect(inner[iB : iC + 1], M, n)
     nose = 2.0 * (M + mesher.tune.tip_bow_front * (hit - M)) - M
 
     def bezier(P, C, Q, t):
         """The quadratic through control point `C`, as a cubic whose end
         tangents are turned `tip_front_square` of the way to square to the
         side at each end, if a front."""
-        t = t[None]
+        t = t[:, None]
         sq = mesher.tune.tip_front_square if match != 3 else 0.0
         if C is not nose or not sq:
-            return (
-                (1 - t) ** 2 * P[:, None]
-                + 2 * t * (1 - t) * C[:, None]
-                + t**2 * Q[:, None]
-            )
+            return (1 - t) ** 2 * P + 2 * t * (1 - t) * C + t**2 * Q
         ends = []
         for E, F, i in ((P, Q, iB), (Q, P, iC)):
-            side = inner[:, i + 1] - inner[:, i - 1]
+            side = inner[i + 1] - inner[i - 1]
             sq_dir = np.array([-side[1], side[0]])
             sq_dir *= np.sign(sq_dir @ (F - E))
             d = C - E
@@ -5282,10 +5176,10 @@ def _gap_square(inner, corners, rear, mesher, match=1):
             ends.append(E + 2.0 / 3.0 * L * d / np.linalg.norm(d))
         C1, C2 = ends
         return (
-            (1 - t) ** 3 * P[:, None]
-            + 3 * t * (1 - t) ** 2 * C1[:, None]
-            + 3 * t**2 * (1 - t) * C2[:, None]
-            + t**3 * Q[:, None]
+            (1 - t) ** 3 * P
+            + 3 * t * (1 - t) ** 2 * C1
+            + 3 * t**2 * (1 - t) * C2
+            + t**3 * Q
         )
 
     out = inner.copy()
@@ -5302,9 +5196,7 @@ def _gap_square(inner, corners, rear, mesher, match=1):
         (np.r_[np.arange(iA, -1, -1), np.arange(N - 1, iD - 1, -1)], pA, pD, tail),
     ):
         curve = bezier(P, C, Q, np.linspace(0.0, 1.0, 401))
-        g = util.cum_arc_length(
-            np.moveaxis(curve, 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+        g = util.cum_arc_length(curve)
         f = np.linspace(0.0, 1.0, len(idx))
         w = (
             mesher.tune.tip_nose_outline
@@ -5313,25 +5205,23 @@ def _gap_square(inner, corners, rear, mesher, match=1):
         )
         if w:
             # Part way to as the nodes before squaring lie along it
-            a = util.cum_arc_length(
-                np.moveaxis(inner[:, idx], 0, -1)
-            )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+            a = util.cum_arc_length(inner[idx])
             f = (1.0 - w) * f + w * a / a[-1]
-        out[:, idx] = _interp_rows(f, g / g[-1], curve)
+        out[idx] = _interp_rows(f, g / g[-1], curve)
         if front is None:
             u = np.linspace(0.0, 1.0, iA + N - iD + 1)
             fH = np.interp(u, np.linspace(0.0, 1.0, len(idx)), f)
             front = _interp_rows(fH, g / g[-1], curve)
-    out[:, N] = out[:, 0]
+    out[N] = out[0]
     if iC - iB == iA + N - iD:
         # As many round the nose as the tail: the front meets them node for node
-        front = out[:, iB : iC + 1]
+        front = out[iB : iC + 1]
     return out, front
 
 
 def _gap_H(inner, i_LE, corners, front, cam, match, blend=0.0, *, tune):
-    """Return the H block (2, ni, nk) inside squared inner face `inner`
-    (2, N + 1), and the `k` at which its rear face crosses the cut.
+    """Return the H block (ni, nk, 2) inside squared inner face `inner`
+    (N + 1, 2), and the `k` at which its rear face crosses the cut.
 
     `i` runs from the front to the rear, `k` from the lower side, `inner`'s
     nodes from the cut to the leading edge at `i_LE`, to the upper. Its lines
@@ -5339,7 +5229,7 @@ def _gap_H(inner, i_LE, corners, front, cam, match, blend=0.0, *, tune):
     `match`, which it meets node for node, to the same fraction of the way
     along the other side between its corners, which it meets by a
     non-matching interface. Its front face is
-    `front` (2, nk), across the nose; its rear face runs from A to D with a
+    `front` (nk, 2), across the nose; its rear face runs from A to D with a
     node on the cut, at `k_cut`, or with its cells either side in
     proportion to the lengths.
     Across, each line's nodes are at fractions blended from the
@@ -5351,52 +5241,44 @@ def _gap_H(inner, i_LE, corners, front, cam, match, blend=0.0, *, tune):
     meets that side node for node too.
     """
     iA, iB, iC, iD = corners
-    N = inner.shape[1] - 1
+    N = len(inner) - 1
     # The matched side's nodes, and the far side, which the block meets by a
     # non-matching interface, so the lines may end anywhere along it: at the
     # same fraction of its length between the corners as they start along
     # the matched side, spread as it is, so they neither fold nor bunch
-    lo_nodes, up_nodes = inner[:, iB : iA - 1 : -1], inner[:, iC : iD + 1]
+    lo_nodes, up_nodes = inner[iB : iA - 1 : -1], inner[iC : iD + 1]
     own, far = (lo_nodes, up_nodes) if match == 1 else (up_nodes, lo_nodes)
-    f_own = util.cum_arc_length(
-        np.moveaxis(own, 0, -1)
-    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
-    s_far = util.cum_arc_length(
-        np.moveaxis(far, 0, -1)
-    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    f_own = util.cum_arc_length(own)
+    s_far = util.cum_arc_length(far)
     s_end = f_own / f_own[-1] * s_far[-1]
     if tune.tip_normal_ends > 0.0 and match != 3:
         s_end = _normal_ends(own, far, s_far, s_end, cam, tune.tip_normal_ends)
     ends = _interp_rows(s_end, s_far, far)
     if match == 3:
-        if far.shape[1] != own.shape[1]:
+        if len(far) != len(own):
             raise ValueError(
-                f"The tip gap's H block has {own.shape[1]} nodes along one side "
-                f"and {far.shape[1]} along the other."
+                f"The tip gap's H block has {len(own)} nodes along one side "
+                f"and {len(far)} along the other."
             )
         ends = far
     lower, upper = (own, ends) if match == 1 else (ends, own)
-    nk = front.shape[1]
+    nk = len(front)
 
     # The rear face the inner face's nodes from A back through the cut to D,
     # node for node, the cut at the node `iA` along it
-    rear = np.concatenate((inner[:, iA::-1], inner[:, N - 1 : iD - 1 : -1]), axis=1)
-    if rear.shape[1] != nk:
+    rear = np.concatenate((inner[iA::-1], inner[N - 1 : iD - 1 : -1]))
+    if len(rear) != nk:
         raise ValueError(
             f"The tip gap's H block has {nk} nodes across its front and "
-            f"{rear.shape[1]} round the tail."
+            f"{len(rear)} round the tail."
         )
     k_cut = iA
 
     def fractions(Q):
-        f = util.cum_arc_length(
-            np.moveaxis(Q, 0, -1)
-        )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+        f = util.cum_arc_length(Q)
         return f / f[-1]
 
-    s_own = util.cum_arc_length(
-        np.moveaxis(own, 0, -1)
-    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    s_own = util.cum_arc_length(own)
     f_front, f_rear = fractions(front), fractions(rear)
     if blend > 0.0:
         # Each end's weight easing smoothly from one at its face to nothing a
@@ -5413,31 +5295,31 @@ def _gap_H(inner, i_LE, corners, front, cam, match, blend=0.0, *, tune):
     else:
         t = fractions(own)[:, None]
         v = (1.0 - t) * f_front + t * f_rear
-    H = (1.0 - v) * lower[:, :, None] + v * upper[:, :, None]
+    H = (1.0 - v)[..., None] * lower[:, None] + v[..., None] * upper[:, None]
 
     # Each end face's bow off the straight line between its corners, eased
     # out along the block, so the lines bow gradually
     for face, dist in ((front, s_own - s_own[0]), (rear, s_own[-1] - s_own)):
-        P0, P1 = face[:, 0], face[:, -1]
-        bow = face - (P0[:, None] + fractions(face) * (P1 - P0)[:, None])
+        P0, P1 = face[0], face[-1]
+        bow = face - (P0 + fractions(face)[:, None] * (P1 - P0))
         x = dist / (tune.gap_bow_decay * np.linalg.norm(P1 - P0))
-        H += (1.0 - _smoothstep(x))[None, :, None] * bow[:, None, :]
-    H[:, 0], H[:, -1] = front, rear
+        H += (1.0 - _smoothstep(x))[:, None, None] * bow[None]
+    H[0], H[-1] = front, rear
     return H, k_cut
 
 
 def _normal_ends(own, far, s_far, s_frac, cam, ease):
-    """Return the arc lengths along `far` (2, m), sampled at `s_far`, at
+    """Return the arc lengths along `far` (m, 2), sampled at `s_far`, at
     which the lines across a tip gap's H block from the nodes of `own`
-    (2, n) end: where the camber line's normal through each node meets
+    (n, 2) end: where the camber line's normal through each node meets
     `far`, eased to `s_frac`, those at the same fraction of the length, over
     `ease` of the camber line from each end, and held in order."""
-    tree = KDTree(np.asarray(far.T, dtype=DTYPE))
+    tree = KDTree(np.asarray(far, dtype=DTYPE))
     s_own = cam.at(own)
     s_norm = s_frac.copy()
-    for i in range(own.shape[1]):
+    for i in range(len(own)):
         _, n = cam.normal(s_own[i])
-        X = _intersect(far, own[:, i], n)
+        X = _intersect(far, own[i], n)
         if X is not None:
             s_norm[i] = _project(far, s_far, tree, X[None])[0]
     L = ease * cam.s[-1]
@@ -5451,18 +5333,18 @@ def _normal_ends(own, far, s_far, s_frac, cam, ease):
 
 
 def _gap_O_lines(inner, W, square, n=129, *, tune):
-    """Return the lines (2, ni, n) of a tip gap's O block from its inner face
-    `inner` to the blade's outline `W` (2, ni), sampled finely: cubics
+    """Return the lines (ni, n, 2) of a tip gap's O block from its inner face
+    `inner` to the blade's outline `W` (ni, 2), sampled finely: cubics
     leaving the inner face straight towards the outline and arriving at it
     `square` of the way from straight to along its outward normal, but no
     further than `tip_o_turn` over the line's length times the outline's
     curvature there."""
     chord = W - inner
-    L = np.linalg.norm(chord, axis=0)
+    L = np.linalg.norm(chord, axis=-1)
     nrm = _outward_normals(W, tune=tune)
     # How fast the outline's normal turns along it, per unit length
-    turn = np.arccos(np.clip(np.sum(nrm[:, 1:] * nrm[:, :-1], axis=0), -1.0, 1.0))
-    ds = np.linalg.norm(np.diff(W, axis=1), axis=0)
+    turn = np.arccos(np.clip(np.sum(nrm[1:] * nrm[:-1], axis=-1), -1.0, 1.0))
+    ds = np.linalg.norm(np.diff(W, axis=0), axis=-1)
     kappa = turn / np.maximum(ds, 1e-300)
     kappa = np.maximum(np.append(kappa, kappa[0]), np.insert(kappa, 0, kappa[-1]))
     w = np.minimum(square, tune.tip_o_turn / np.maximum(L * kappa, 1e-300))
@@ -5474,22 +5356,22 @@ def _gap_O_lines(inner, W, square, n=129, *, tune):
     )
     ring = np.concatenate((w[-len(g) - 1 : -1], w[:-1], w[: len(g)]))
     w = np.convolve(ring, g / g.sum(), "same")[len(g) : -len(g)]
-    w = np.append(w, w[0])[None]
-    end = (1.0 - w) * chord / L + w * nrm
-    end *= L / np.linalg.norm(end, axis=0)
-    t = np.linspace(0.0, 1.0, n)[None, None]
+    w = np.append(w, w[0])[:, None]
+    end = (1.0 - w) * chord / L[:, None] + w * nrm
+    end *= (L / np.linalg.norm(end, axis=-1))[:, None]
+    t = np.linspace(0.0, 1.0, n)[None, :, None]
     h00, h10 = 2 * t**3 - 3 * t**2 + 1, t**3 - 2 * t**2 + t
     h01, h11 = -2 * t**3 + 3 * t**2, t**3 - t**2
     return (
-        h00 * inner[..., None]
-        + h10 * chord[..., None]
-        + h01 * W[..., None]
-        + h11 * end[..., None]
+        h00 * inner[:, None]
+        + h10 * chord[:, None]
+        + h01 * W[:, None]
+        + h11 * end[:, None]
     )
 
 
 def _gap_O_count(O, d_wall, tune):
-    """Return the nodes across the O block of a tip gap, lines `O` (2, ni, m).
+    """Return the nodes across the O block of a tip gap, lines `O` (ni, m, 2).
 
     As many cells as grow from the wall spacing `d_wall` (ni,) at the outline
     at `ER_O` to fill a line, in the median over the lines, as the O block
@@ -5500,7 +5382,7 @@ def _gap_O_count(O, d_wall, tune):
     spacing: a few times it thick takes the least count, and a finer
     spacing more.
     """
-    L = np.linalg.norm(np.diff(O, axis=2), axis=0).sum(axis=1)
+    L = np.linalg.norm(np.diff(O, axis=1), axis=-1).sum(axis=1)
     ER = tune.ER_O
     n = float(np.median(np.log1p((ER - 1.0) * L / d_wall))) / np.log(ER)
     nk = max(_up8(int(np.ceil(n))) + 1, tune.nk_tip_O_min)
@@ -5509,26 +5391,26 @@ def _gap_O_count(O, d_wall, tune):
 
 
 def _respace_gap_O(O, d_wall, nk=None):
-    """Return the O block of a tip gap, its lines `O` (2, ni, m) respaced to
+    """Return the O block of a tip gap, its lines `O` (ni, m, 2) respaced to
     `nk` nodes each, `m` if not given.
 
     Along itself from the H block, where its cells are as long as even
     spacing would make them, to the outline, where they are `d_wall` (ni,),
     or as long as even spacing would make them if that is less.
     """
-    nk = nk or O.shape[2]
-    seg = np.linalg.norm(np.diff(O, axis=2), axis=0)
+    nk = nk or O.shape[1]
+    seg = np.linalg.norm(np.diff(O, axis=1), axis=-1)
     s = np.concatenate((np.zeros((len(seg), 1)), np.cumsum(seg, axis=1)), axis=1)
     L = s[:, -1]
     even = 1.0 / (nk - 1)
     T = L[:, None] * clusterfunc.double.fixed_many(
         np.full(len(L), even), np.minimum(d_wall / L, even), nk
     )
-    out = np.empty((2, O.shape[1], nk), dtype=O.dtype)
+    out = np.empty((len(O), nk, 2), dtype=O.dtype)
     for c in range(2):
-        out[c] = [np.interp(Ti, si, Oi) for Ti, si, Oi in zip(T, s, O[c])]
-    out[:, :, 0] = O[:, :, 0]
-    out[:, :, -1] = O[:, :, -1]
+        out[..., c] = [np.interp(Ti, si, Oi) for Ti, si, Oi in zip(T, s, O[..., c])]
+    out[:, 0] = O[:, 0]
+    out[:, -1] = O[:, -1]
     return out
 
 
@@ -5660,22 +5542,18 @@ def _symmetric_wall(blade_wall, density, counts, *, tune):
 
 
 def _coarse_density(wall, h_free, turn, ER, *, tune):
-    """Return nodes per unit length along a closed line (2, n), evenly spaced,
+    """Return nodes per unit length along a closed line (n, 2), evenly spaced,
     for cells of `h_free` or less, across which it turns by no more than
     `turn` radians, growing from one to the next by `ER` at most."""
     import scipy.ndimage
 
-    d = np.gradient(wall, axis=1)
-    phi = np.unwrap(np.arctan2(d[1], d[0]))
-    ds = util.arc_length(np.moveaxis(wall, 0, -1)) / (
-        wall.shape[1] - 1
-    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    d = np.gradient(wall, axis=0)
+    phi = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
+    ds = util.arc_length(wall) / (len(wall) - 1)
     kappa = np.abs(np.gradient(phi)) / ds
     kappa = scipy.ndimage.uniform_filter1d(kappa, tune.n_smooth_turn, mode="wrap")
     h = 1.0 / np.maximum(kappa / turn, 1.0 / h_free)
-    return 1.0 / _grow_limited(
-        h, util.cum_arc_length(np.moveaxis(wall, 0, -1)), ER - 1.0
-    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    return 1.0 / _grow_limited(h, util.cum_arc_length(wall), ER - 1.0)
 
 
 def _grow_limited(h, s, g):
@@ -5743,14 +5621,14 @@ def _spline_O(nc, *, tune):
 
 
 def _along_arc(B, f):
-    """Return a block `B` (2, n, nk) with the nodes of each line along `i`
+    """Return a block `B` (n, nk, 2) with the nodes of each line along `i`
     moved to fractions `f` of its arc length, (m,) for every line or (nk,
-    m) for each, linearly between its nodes, so (2, m, nk); the end nodes
+    m) for each, linearly between its nodes, so (m, nk, 2); the end nodes
     exactly as they were."""
-    X = np.moveaxis(np.asarray(B, dtype=float), 2, 1)
-    d = np.diff(X, axis=2)
-    s = np.zeros(X.shape[1:])
-    np.cumsum(np.hypot(d[0], d[1]), axis=1, out=s[:, 1:])
+    X = np.asarray(B, dtype=float).swapaxes(0, 1)
+    d = np.diff(X, axis=1)
+    s = np.zeros(X.shape[:2])
+    np.cumsum(np.hypot(d[..., 0], d[..., 1]), axis=1, out=s[:, 1:])
     T = s[:, -1:] * np.atleast_2d(np.asarray(f, dtype=float))
     # Every line at once, each lifted clear of the one before
     inner = s[:, 1:-1]
@@ -5761,11 +5639,27 @@ def _along_arc(B, f):
     s_lo = np.take_along_axis(s, q, axis=1)
     s_hi = np.take_along_axis(s, q + 1, axis=1)
     w = (T - s_lo) / np.maximum(s_hi - s_lo, 1e-300)
-    lo = np.take_along_axis(X, q[None], axis=2)
-    hi = np.take_along_axis(X, q[None] + 1, axis=2)
-    out = lo + w[None] * (hi - lo)
-    out[:, :, 0], out[:, :, -1] = X[:, :, 0], X[:, :, -1]
-    return np.moveaxis(out, 1, 2)
+    lo = np.take_along_axis(X, q[..., None], axis=1)
+    hi = np.take_along_axis(X, q[..., None] + 1, axis=1)
+    out = lo + w[..., None] * (hi - lo)
+    out[:, 0], out[:, -1] = X[:, 0], X[:, -1]
+    return out.swapaxes(0, 1)
+
+
+def _refine_i(R, B):
+    """Return block `B` (n, nk, 2) with matrix `R` (m, n) applied along `i`
+    to each coordinate, so (m, nk, 2)."""
+    # Each coordinate a matrix of its own, contiguous, for the product
+    C = np.ascontiguousarray(np.moveaxis(B, -1, 0))
+    return np.ascontiguousarray(np.moveaxis(R @ C, 0, -1))
+
+
+def _refine_k(B, R):
+    """Return points `B` (..., n, 2) with matrix `R` (m, n) applied along
+    their last axis but one, `k` of a block, to each coordinate, so (..., m,
+    2)."""
+    C = np.ascontiguousarray(np.moveaxis(B, -1, 0))
+    return np.ascontiguousarray(np.moveaxis(C @ R.T, 0, -1))
 
 
 def _refine_matrix(n, pieces, dtype):
@@ -5799,9 +5693,9 @@ def _refine_matrix(n, pieces, dtype):
 
 
 def _strip_angles(b):
-    """Return a function of a line `a` (2, nk) giving the worst corner of
-    each cell of the strip from `a` to line `b` (2, nk), as
-    :func:`_cell_angles` of the block (2, 2, nk) stacking them, to the last
+    """Return a function of a line `a` (nk, 2) giving the worst corner of
+    each cell of the strip from `a` to line `b` (nk, 2), as
+    :func:`_cell_angles` of the block (2, nk, 2) stacking them, to the last
     bit, but with what depends on `b` alone found once."""
 
     def corner(u0, u1, nu, v0, v1, nv):
@@ -5814,15 +5708,14 @@ def _strip_angles(b):
 
     # The cell's corners a_k, b_k, b_k+1, a_k+1 in turn, each between the
     # edges to the corner after it and before it
-    # Either line may carry axes between its first and last, for several
-    # lines at once
-    bx, by = b[0], b[1]
+    # Either line may carry axes ahead of these, for several lines at once
+    bx, by = b[..., 0], b[..., 1]
     b0x, b0y, bkx, bky = bx[..., :-1], by[..., :-1], bx[..., 1:], by[..., 1:]
     b1x, b1y = bkx - b0x, bky - b0y
     b2x, b2y = b0x - bkx, b0y - bky
 
     def angles(a):
-        ax, ay = a[0], a[1]
+        ax, ay = a[..., 0], a[..., 1]
         a0x, a0y, a1x, a1y = ax[..., :-1], ay[..., :-1], ax[..., 1:], ay[..., 1:]
         # The four corners' edges stacked, so each step is done once for all
         ux = np.stack(np.broadcast_arrays(b0x - a0x, b1x, a1x - bkx, a0x - a1x))
@@ -5915,11 +5808,10 @@ def _geometric_free(f0, n):
 
 
 def _cell_angles(B):
-    """Return the worst corner of each cell of a block (2, ni, nk), folded
+    """Return the worst corner of each cell of a block (ni, nk, n), folded
     onto 0 to 90 degrees, 90 square and 0 degenerate."""
-    p = B.transpose(1, 2, 0)
-    c = [p[:-1, :-1], p[1:, :-1], p[1:, 1:], p[:-1, 1:]]
-    out = np.full(p[:-1, :-1, 0].shape, 90.0)
+    c = [B[:-1, :-1], B[1:, :-1], B[1:, 1:], B[:-1, 1:]]
+    out = np.full(B[:-1, :-1, 0].shape, 90.0)
     for a in range(4):
         u = c[(a + 1) % 4] - c[a]
         v = c[(a - 1) % 4] - c[a]
@@ -5940,11 +5832,10 @@ _J = np.array([0.0, 1.0])
 
 
 def _section(blade, spf):
-    """Return the two surfaces (4, `N_CHORD`) at `spf`, higher-theta first:
+    """Return the two surfaces (`N_CHORD`, 4) at `spf`, higher-theta first:
     `x`, `r`, `theta`, and the annulus meridional coordinate."""
-    # LAYOUT-SHIM: ohpmesh still (4, n)
-    upper, lower = (np.moveaxis(s, -1, 0) for s in blade.evaluate_section(spf))
-    if upper[2].mean() < lower[2].mean():
+    upper, lower = blade.evaluate_section(spf)
+    if upper[:, 2].mean() < lower[:, 2].mean():
         upper, lower = lower, upper
     return upper, lower
 
@@ -5952,40 +5843,40 @@ def _section(blade, spf):
 def _surfaces(blade, cmap, spf):
     """Return the two surfaces in conformal coordinates, higher-theta first.
 
-    Each (2, n), from the leading edge to its trailing edge corner. Mapped
+    Each (n, 2), from the leading edge to its trailing edge corner. Mapped
     from where the blade put each point along the annulus, not searched for.
     """
     upper, lower = _section(blade, spf)
-    return tuple(np.stack((cmap.mp_from_m(s[3]), s[2])) for s in (upper, lower))
+    return tuple(
+        np.stack((cmap.mp_from_m(s[:, 3]), s[:, 2]), axis=-1) for s in (upper, lower)
+    )
 
 
 def _blade_pieces(blade, cmap, spf):
     """Return the two surfaces and the trailing edge in conformal coordinates.
 
-    Each surface (2, n) from the leading edge to its trailing edge corner,
-    higher-theta first, and the trailing edge (2, n) from the upper corner to
+    Each surface (n, 2) from the leading edge to its trailing edge corner,
+    higher-theta first, and the trailing edge (n, 2) from the upper corner to
     the lower. On a round trailing edge, the corners are where each surface's
     arc begins, and the trailing edge is the arc.
     """
     upper, lower = _surfaces(blade, cmap, spf)
     caps = blade.evaluate_TE_cap(spf)
     if caps is None:
-        t = np.linspace(0.0, 1.0, 101)[None]
-        return upper, lower, upper[:, -1:] + t * (lower[:, -1:] - upper[:, -1:])
+        t = np.linspace(0.0, 1.0, 101)[:, None]
+        return upper, lower, upper[-1:] + t * (lower[-1:] - upper[-1:])
     # Split each surface at its sample nearest where the arc begins; the
     # samples are those `_surfaces` evaluates at.
     m = CHORD_FRACTION
     m_upper, m_lower = caps if blade.suction_is_upper else caps[::-1]
     i_u, i_l = (int(np.argmin(np.abs(m - m_cap))) for m_cap in (m_upper, m_lower))
-    te = np.concatenate((upper[:, i_u:], lower[:, i_l:][:, ::-1][:, 1:]), axis=1)
-    return upper[:, : i_u + 1], lower[:, : i_l + 1], te
+    te = np.concatenate((upper[i_u:], lower[i_l:][::-1][1:]))
+    return upper[: i_u + 1], lower[: i_l + 1], te
 
 
 def _at_arc(curve, s):
-    """Return points on a polyline (2, n) at arc lengths `s` from its start."""
-    return _interp_rows(
-        s, util.cum_arc_length(np.moveaxis(curve, 0, -1)), curve
-    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    """Return points on a polyline (n, 2) at arc lengths `s` from its start."""
+    return _interp_rows(s, util.cum_arc_length(curve), curve)
 
 
 def _round_twice(sigma, dens):
@@ -5996,8 +5887,9 @@ def _round_twice(sigma, dens):
 
 
 def _interp_rows(x, xp, P):
-    """Return each row of `P` (m, n), given at `xp` (n,), at `x`."""
-    return np.stack([np.interp(x, xp, c) for c in P])
+    """Return points `P` (n, m), given at `xp` (n,), at `x`, each coordinate
+    alone."""
+    return np.stack([np.interp(x, xp, P[:, c]) for c in range(P.shape[1])], axis=-1)
 
 
 def _smoothstep(x):
@@ -6029,54 +5921,43 @@ def _m_at_distance(annulus, m0, m1, dist):
 
 def _O_frame(plane, O, *, tune):
     """Return the blade node, and the blade's unit tangent and outward normal
-    there, (2, ni) each, at the blade end of each line of O block `O`."""
+    there, (ni, 2) each, at the blade end of each line of O block `O`."""
     wall = plane["wall"]
-    n = _wall_normals(wall, _wall_arc(plane, O[:, :, 0]), tune=tune)
-    return O[:, :, 0], np.stack((n[1], -n[0])), n
+    n = _wall_normals(wall, _wall_arc(plane, O[:, 0]), tune=tune)
+    return O[:, 0], np.stack((n[:, 1], -n[:, 0]), axis=-1), n
 
 
 def _wall_frac(topo, X, plane):
     """Return where the O block's blade nodes of plane `X` lie, as fractions
     of the way round its blade from the middle of the trailing edge."""
-    wall = plane["wall"]
-    return _wall_arc(
-        plane,
-        [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)][0][:, :, 0].astype(
-            float
-        ),  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
-    ) / util.arc_length(np.moveaxis(wall, 0, -1))  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    nodes = topo.scatter(X)[0][:, 0].astype(float)
+    return _wall_arc(plane, nodes) / util.arc_length(plane["wall"])
 
 
 def _wall_at_frac(topo, X, plane, f):
     """Return plane `X` with the O block's blade nodes put at fractions `f`
     of the way round its blade."""
     wall = plane["wall"]
-    S = util.arc_length(np.moveaxis(wall, 0, -1))  # LAYOUT-SHIM: ohpmesh still (2, ...)
-    xy = [
-        np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)
-    ]  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
-    xy[0][:, :, 0] = _at_arc(wall, np.mod(f * S, S)).astype(xy[0].dtype)
-    return topo.gather(
-        [np.moveaxis(B_, 0, -1) for B_ in xy]
-    )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+    S = util.arc_length(wall)
+    xy = topo.scatter(X)
+    xy[0][:, 0] = _at_arc(wall, np.mod(f * S, S)).astype(xy[0].dtype)
+    return topo.gather(xy)
 
 
 def _O_offsets(topo, X, plane, *, tune):
-    """Return the offsets (2, ni, nk) of the O block's nodes in plane `X`
+    """Return the offsets (ni, nk, 2) of the O block's nodes in plane `X`
     along and normal to the blade from their lines' blade nodes."""
-    O = np.asarray(
-        [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)][0], dtype=float
-    )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+    O = np.asarray(topo.scatter(X)[0], dtype=float)
     b, t, n = _O_frame(plane, O, tune=tune)
-    d = O - b[:, :, None]
+    d = O - b[:, None]
     return np.stack(
-        (np.sum(d * t[:, :, None], axis=0), np.sum(d * n[:, :, None], axis=0))
+        (np.sum(d * t[:, None], axis=-1), np.sum(d * n[:, None], axis=-1)), axis=-1
     )
 
 
 def _O_from_offsets(topo, X, plane, offsets, *, tune):
     """Return plane `X` with the O block's nodes between its blade and outer
-    faces put at `offsets` (2, ni, nk) along and normal to its own blade from
+    faces put at `offsets` (ni, nk, 2) along and normal to its own blade from
     their lines' blade nodes.
 
     Each line then moved by where its outer end misses the outer face, in
@@ -6094,30 +5975,23 @@ def _O_from_offsets(topo, X, plane, offsets, *, tune):
     the carried correction, does not fold there, and the offsets keep the
     rest of the layer as they made it.
     """
-    O = np.asarray(
-        [np.moveaxis(B_, -1, 0) for B_ in topo.scatter(X)][0], dtype=float
-    )  # LAYOUT-SHIM: ohpmesh still (2, ni, nk)
+    O = np.asarray(topo.scatter(X)[0], dtype=float)
     b, t, n = _O_frame(plane, O, tune=tune)
-    new = (
-        b[:, :, None]
-        + offsets[0][None] * t[:, :, None]
-        + offsets[1][None] * n[:, :, None]
-    )
-    miss = O[:, :, -1] - new[:, :, -1]
-    d = np.linalg.norm(np.diff(new, axis=2), axis=0)
+    new = b[:, None] + offsets[..., :1] * t[:, None] + offsets[..., 1:] * n[:, None]
+    miss = O[:, -1] - new[:, -1]
+    d = np.linalg.norm(np.diff(new, axis=1), axis=-1)
     s = np.concatenate((np.zeros((d.shape[0], 1)), np.cumsum(d, axis=1)), axis=1)
-    new += (s / np.maximum(s[:, -1:], 1e-300))[None] * miss[:, :, None]
+    new += (s / np.maximum(s[:, -1:], 1e-300))[..., None] * miss[:, None]
 
     # Round the blade, where the rebuilt lines shear, each layer moved from
     # `X` as far as its sound nodes either side are
-    p = np.moveaxis(new, 0, -1)
-    e, f = p[1:, 1:] - p[:-1, :-1], p[:-1, 1:] - p[1:, :-1]
-    area = e[..., 0] * f[..., 1] - e[..., 1] * f[..., 0]
+    e, f = new[1:, 1:] - new[:-1, :-1], new[:-1, 1:] - new[1:, :-1]
+    area = _cross(e, f)
     unsound = (_cell_angles(new) < tune.o_carry_sound) | (
         area * np.sign(np.median(area)) <= 0.0
     )
     if unsound.any():
-        ni, nk = new.shape[1:]
+        ni, nk = new.shape[:2]
         bad = np.zeros((ni, nk), dtype=bool)
         for di, dk in ((0, 0), (1, 0), (0, 1), (1, 1)):
             bad[di : ni - 1 + di, dk : nk - 1 + dk] |= unsound
@@ -6128,23 +6002,22 @@ def _O_from_offsets(topo, X, plane, offsets, *, tune):
             here = np.convolve(bad[:, k], wide, "same") > 0
             if here.any() and (~here).sum() >= 2:
                 for c in range(2):
-                    move[c, here, k] = np.interp(
-                        idx[here], idx[~here], move[c, ~here, k]
+                    move[here, k, c] = np.interp(
+                        idx[here], idx[~here], move[~here, k, c]
                     )
         new = O + move
     g = topo.gid[0][:, 1:-1]
-    pts = new[:, :, 1:-1]
+    pts = new[:, 1:-1]
     if topo.pitch:
-        pts = pts - np.stack(
-            (np.zeros_like(pts[0]), topo.shift[0][:, 1:-1] * topo.pitch)
-        )
+        dy = topo.shift[0][:, 1:-1] * topo.pitch
+        pts = pts - np.stack((np.zeros_like(dy), dy), axis=-1)
     X = np.array(X)
-    X[g.ravel()] = np.moveaxis(pts, 0, -1).reshape(-1, 2).astype(X.dtype)
+    X[g.ravel()] = pts.reshape(-1, 2).astype(X.dtype)
     return X
 
 
 def _closed_wall(blade, cmap):
-    """Return the blade as one closed line (2, n), from the middle of the
+    """Return the blade as one closed line (n, 2), from the middle of the
     trailing edge round the lower side, its surfaces as the section evaluates
     them, and so clustered at its leading edge.
 
@@ -6154,47 +6027,37 @@ def _closed_wall(blade, cmap):
     round the nose on one side.
     """
     upper, lower, te = _blade_pieces(blade, cmap, cmap.spf)
-    s_te = util.cum_arc_length(
-        np.moveaxis(te, 0, -1)
-    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    s_te = util.cum_arc_length(te)
     half = 0.5 * s_te[-1]
     wall = np.concatenate(
         (
             _at_arc(te, np.linspace(half, s_te[-1], 201)),
-            lower[:, ::-1][:, 1:],
-            upper[:, 1:],
-            _at_arc(te, np.linspace(0.0, half, 201))[:, 1:],
-        ),
-        axis=1,
+            lower[::-1][1:],
+            upper[1:],
+            _at_arc(te, np.linspace(0.0, half, 201))[1:],
+        )
     )
-    return (
-        wall,
-        half,
-        (s_te[-1] - half) + util.arc_length(np.moveaxis(lower, 0, -1)),
-    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    return wall, half, (s_te[-1] - half) + util.arc_length(lower)
 
 
 def _wall_normals(wall, s, *, tune):
-    """Return the outward unit normals (2, n) of the blade, closed line
+    """Return the outward unit normals (n, 2) of the blade, closed line
     `wall`, at arc lengths `s` along it, as :func:`_outward_normals` makes
     them."""
-    S = util.arc_length(np.moveaxis(wall, 0, -1))  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    S = util.arc_length(wall)
     eps = S / tune.n_wall
     t = _at_arc(wall, np.mod(s + eps, S)) - _at_arc(wall, np.mod(s - eps, S))
-    t /= np.linalg.norm(t, axis=0)
-    return np.stack((-t[1], t[0]))
+    t /= np.linalg.norm(t, axis=-1, keepdims=True)
+    return np.stack((-t[..., 1], t[..., 0]), axis=-1)
 
 
 def _chord(blade, spf):
     """Return the meridional chord of the section at `spf`, in conformal
     units, over the mean radius of the section."""
     # One section for both, as `Blade.evaluate_chord` measures it
-    # LAYOUT-SHIM: ohpmesh still (3, n)
-    upper, lower = (np.moveaxis(s, -1, 0) for s in _by_theta(blade, spf))
-    r_ref = float(np.mean(upper[1]))
-    chord = util.arc_length(
-        np.moveaxis(np.stack((upper, lower)).mean(axis=0)[:2], 0, -1)
-    )  # LAYOUT-SHIM: ohpmesh still (2, ...)
+    upper, lower = _by_theta(blade, spf)
+    r_ref = float(np.mean(upper[:, 1]))
+    chord = util.arc_length(np.stack((upper, lower)).mean(axis=0)[:, :2])
     return chord / r_ref
 
 
@@ -6202,32 +6065,32 @@ def _true_chord(blade, spf):
     """Return the true chord of the section at `spf`, leading edge to
     trailing edge in the conformal plane, in the units of :func:`_chord`:
     its meridional chord and the turn round the axis between its ends."""
-    # LAYOUT-SHIM: ohpmesh still (3, n)
-    upper, lower = (np.moveaxis(s, -1, 0) for s in _by_theta(blade, spf))
+    upper, lower = _by_theta(blade, spf)
     camber = np.stack((upper, lower)).mean(axis=0)
-    return float(np.hypot(_chord(blade, spf), camber[2, -1] - camber[2, 0]))
+    return float(np.hypot(_chord(blade, spf), camber[-1, 2] - camber[0, 2]))
 
 
 def _norm_arc(curve):
-    """Return normalised arc length along a polyline (2, n)."""
-    d = np.diff(curve, axis=1)
-    s = np.empty(curve.shape[1])
+    """Return normalised arc length along a polyline (n, 2)."""
+    d = np.diff(curve, axis=0)
+    dx, dy = d[:, 0], d[:, 1]
+    s = np.empty(len(curve))
     s[0] = 0.0
-    np.cumsum(np.sqrt(d[0] * d[0] + d[1] * d[1]), out=s[1:])
+    np.cumsum(np.sqrt(dx * dx + dy * dy), out=s[1:])
     s /= s[-1]
     return s
 
 
 def _outward_normals(loop, *, tune):
-    """Return smoothed unit normals out of a closed clockwise loop (2, n)."""
-    pts = loop[:, :-1]
-    t = np.roll(pts, -1, axis=1) - np.roll(pts, 1, axis=1)
-    t /= np.linalg.norm(t, axis=0)
-    n = np.stack((-t[1], t[0]))
+    """Return smoothed unit normals out of a closed clockwise loop (n, 2)."""
+    pts = loop[:-1]
+    t = np.roll(pts, -1, axis=0) - np.roll(pts, 1, axis=0)
+    t /= np.linalg.norm(t, axis=-1, keepdims=True)
+    n = np.stack((-t[:, 1], t[:, 0]), axis=-1)
     for _ in range(tune.n_smooth_normal):
-        n = 0.25 * np.roll(n, 1, axis=1) + 0.5 * n + 0.25 * np.roll(n, -1, axis=1)
-        n /= np.linalg.norm(n, axis=0)
-    return np.concatenate((n, n[:, :1]), axis=1)
+        n = 0.25 * np.roll(n, 1, axis=0) + 0.5 * n + 0.25 * np.roll(n, -1, axis=0)
+        n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    return np.concatenate((n, n[:1]))
 
 
 def _periodic_line(blade, cmap, pitch, *, tune):
@@ -6245,20 +6108,19 @@ def _periodic_line(blade, cmap, pitch, *, tune):
         np.linspace(1.0 - tune.end_fit, 1.0, tune.n_end_fit),
     )
     m_all, inverse = np.unique(np.concatenate((m_line, *m_ends)), return_inverse=True)
-    # LAYOUT-SHIM: ohpmesh still (3, n)
-    cam = np.moveaxis(blade.evaluate_camber(cmap.spf, m=m_all), -1, 0)
-    mp_all = cmap.mp_from_xr(cam[:2])
+    cam = blade.evaluate_camber(cmap.spf, m=m_all)
+    mp_all = cmap.mp_from_xr(cam[:, :2])
     i_line, i_LE, i_TE = np.split(inverse, np.cumsum([len(m_line), tune.n_end_fit]))
-    mp, theta = mp_all[i_line], cam[2][i_line] + 0.5 * pitch
+    mp, theta = mp_all[i_line], cam[i_line, 2] + 0.5 * pitch
     i_TE = i_TE[::-1]
     slope = (
         np.clip(
-            _end_slope(mp_all[i_LE], cam[2][i_LE]),
+            _end_slope(mp_all[i_LE], cam[i_LE, 2]),
             -tune.slope_max_le,
             tune.slope_max_le,
         ),
         np.clip(
-            _end_slope(mp_all[i_TE], cam[2][i_TE]), -tune.slope_max, tune.slope_max
+            _end_slope(mp_all[i_TE], cam[i_TE, 2]), -tune.slope_max, tune.slope_max
         ),
     )
 
@@ -6287,25 +6149,25 @@ def _end_slope(mp, theta):
 
 
 def _line(a, b, f):
-    """Return points (2, n) on the straight line from `a` to `b` at fractions `f`."""
-    pts = a[:, None] + f[None, :] * (b - a)[:, None]
-    pts[:, 0], pts[:, -1] = a, b
+    """Return points (n, 2) on the straight line from `a` to `b` at fractions `f`."""
+    pts = a + f[:, None] * (b - a)
+    pts[0], pts[-1] = a, b
     return pts
 
 
 def _tfi(bottom, top, left, right):
-    """Return a block (2, ni, nk) by transfinite interpolation of its edges.
+    """Return a block (ni, nk, 2) by transfinite interpolation of its edges.
 
     `bottom` and `top` run along `i`, `left` and `right` along `k`, and the
     corners must agree. Blended on normalised arc length rather than index, so
     a clustered edge pulls the interior with it.
     """
-    c00, c10, c01, c11 = bottom[:, 0], bottom[:, -1], top[:, 0], top[:, -1]
+    c00, c10, c01, c11 = bottom[0], bottom[-1], top[0], top[-1]
     for a, b in (
-        (c00, left[:, 0]),
-        (c10, right[:, 0]),
-        (c01, left[:, -1]),
-        (c11, right[:, -1]),
+        (c00, left[0]),
+        (c10, right[0]),
+        (c01, left[-1]),
+        (c11, right[-1]),
     ):
         assert np.abs(a - b).max() <= 1e-12, f"TFI corners disagree {a} {b}"
 
@@ -6320,17 +6182,18 @@ def _tfi(bottom, top, left, right):
 
     # The blend of the four edges less the bilinear one of the corners,
     # gathered by what each multiplies: `v` varies along `k`, `u` along `i`.
-    Q = (top - bottom - (c01 - c00)[:, None])[:, :, None]
-    R = (right - left - (c10 - c00)[:, None])[:, None, :]
-    K = (c11 - c10 - c01 + c00)[:, None, None]
+    Q = (top - bottom - (c01 - c00))[:, None]
+    R = (right - left - (c10 - c00))[None]
+    K = c11 - c10 - c01 + c00
+    u, v = u[..., None], v[..., None]
     xy = v * Q
-    xy += (bottom - c00[:, None])[:, :, None]
-    xy += left[:, None, :]
+    xy += (bottom - c00)[:, None]
+    xy += left[None]
     xy += u * (R - v * K)
 
     # Edges exactly as given, so shared edges are bit-identical between blocks.
-    xy[:, :, 0], xy[:, :, -1] = bottom, top
-    xy[:, 0, :], xy[:, -1, :] = left, right
+    xy[:, 0], xy[:, -1] = bottom, top
+    xy[0], xy[-1] = left, right
     return xy
 
 
@@ -6350,7 +6213,7 @@ def _radius_metric(cmap, mp_a, mp_b, r_free, n=401):
     `mp_a` or downstream.
     """
     mp = np.linspace(mp_a, mp_b, n)
-    w = cmap.xr_from_mp(mp)[1] / r_free
+    w = cmap.xr_from_mp(mp)[:, 1] / r_free
     d = np.abs(np.diff(mp))
     q = np.concatenate(([0.0], np.cumsum(0.5 * (w[1:] + w[:-1]) * d)))
     p = np.concatenate(([0.0], np.cumsum(d)))

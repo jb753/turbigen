@@ -118,10 +118,7 @@ def _worst_corner(block):
     and reads a sound mesh as degenerate.
     """
     xyz = _cartesian(block.xrt)
-    return min(
-        float(_cell_angles(np.moveaxis(xyz[:, j, :], -1, 0)).min())
-        for j in range(block.shape[1])
-    )
+    return min(float(_cell_angles(xyz[:, j, :]).min()) for j in range(block.shape[1]))
 
 
 def _block_steps(block):

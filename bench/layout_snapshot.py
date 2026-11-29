@@ -15,6 +15,13 @@ Usage::
     uv run python bench/layout_snapshot.py --record   # write the snapshot
     uv run python bench/layout_snapshot.py            # compare with it
     uv run python bench/layout_snapshot.py hmesh      # only the groups named
+    uv run python bench/layout_snapshot.py ohpmesh --cases cascade_ohp
+    uv run python bench/layout_snapshot.py --jobs 5   # meshes in parallel
+    uv run python bench/layout_snapshot.py --tune     # the mesher's options
+
+With `--tune`, the passage mesher is run cheaply with the options the other
+cases leave off, recorded in a second file; only that these repeat matters,
+not that the meshes are good.
 """
 
 # The imports follow the thread counts, which they read
@@ -28,6 +35,7 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ[_var] = "1"
 
 import argparse
+import concurrent.futures
 import copy
 import sys
 import warnings
@@ -63,6 +71,7 @@ from turbigen.mesh import _i_at_m
 from turbigen.result import Result
 
 SNAPSHOT = HERE / "layout_snapshot.npz"
+TUNE_SNAPSHOT = HERE / "layout_snapshot_tune.npz"
 
 N_ULP = 8
 """Difference passed as rounding, in ulp of the largest value of an array."""
@@ -114,6 +123,36 @@ MESH_CASES = {
         lambda: _sections(_example("radial_compressor")),
     ),
     "sweep3_ohp": ("ohpmesh", ohp_mesh.CASES["sweep3_0001"]),
+}
+
+
+def _cheap(case, **tune):
+    """Return the passage mesh case `case` meshed coarsely and swept briefly,
+    with the options `tune`."""
+    doc = ohp_mesh.CASES[case]()
+    cheap = {"n_span_smooth": 3, "n_sweep": 600, "slide_warm": 200}
+    doc["mesh"] = {**doc["mesh"], "dspf_mid": 0.1, "tune": {**cheap, **tune}}
+    return doc
+
+
+TUNE_CASES = {
+    name: ("ohpmesh", lambda case=case, tune=tune: _cheap(case, **tune))
+    for name, case, tune in (
+        ("theta_lean", "cascade", {"theta_even": True, "side_corner_cells": 0.33}),
+        ("theta_axial", "axial", {"theta_even": True, "theta_lean": 0.0}),
+        ("relax_cascade", "cascade", {"relax_pitch": True, "geometric_ends": False}),
+        (
+            "relax_axial",
+            "axial",
+            {"relax_pitch": True, "side_corner_cells": 0.33, "corner_ref": "spf"},
+        ),
+        ("gap_match1", "axial_gap", {"tip_match": 1}),
+        (
+            "gap_match2",
+            "axial_gap",
+            {"tip_match": 2, "geometric_ends": False, "o_cap": 3.0},
+        ),
+    )
 }
 
 DESIGN_CASES = {
@@ -441,10 +480,35 @@ def record_morph(snap, result):
 #
 
 
-def record(groups):
+def record_mesh_case(case, groups, tune):
+    """Return the arrays of the groups wanted of one case meshed."""
+    # Set here too, for a worker that did not run `main`
+    warnings.simplefilter("ignore", RuntimeWarning)
+    mesher, make = (TUNE_CASES if tune else MESH_CASES)[case]
     snap = Snapshot()
+    print(f"Meshing {case}...", flush=True)
+    config = Config.from_dict(make())
+    _, machine, grid = pipeline.prepare(config)
+    if mesher in groups:
+        snap.prefix = f"{case}/{mesher}"
+        record_grid(snap, grid)
+        record_mesh_helpers(snap, machine, grid)
+    if "guess" in groups:
+        snap.prefix = f"{case}/guess"
+        record_guess(snap, grid)
+        guess.apply(grid, machine)
+        snap.prefix = f"{case}/guess/again"
+        record_guess(snap, grid)
+    return dict(snap)
 
-    if {"annulus", "blade"} & groups:
+
+def record(groups, cases=None, jobs=1, tune=False):
+    snap = Snapshot()
+    table = TUNE_CASES if tune else MESH_CASES
+    # The designs and solved cases only in a run of every case
+    whole = cases is None and not tune
+
+    if whole and {"annulus", "blade"} & groups:
         for case, make in DESIGN_CASES.items():
             print(f"Designing {case}...", flush=True)
             machine = Config.from_dict(make()).design()
@@ -455,25 +519,23 @@ def record(groups):
                 snap.prefix = f"{case}/blade"
                 record_blade(snap, machine)
 
-    for case, (mesher, make) in MESH_CASES.items():
-        wanted = {mesher, "guess"} & groups
-        if not wanted:
-            continue
-        print(f"Meshing {case}...", flush=True)
-        config = Config.from_dict(make())
-        _, machine, grid = pipeline.prepare(config)
-        if mesher in groups:
-            snap.prefix = f"{case}/{mesher}"
-            record_grid(snap, grid)
-            record_mesh_helpers(snap, machine, grid)
-        if "guess" in groups:
-            snap.prefix = f"{case}/guess"
-            record_guess(snap, grid)
-            guess.apply(grid, machine)
-            snap.prefix = f"{case}/guess/again"
-            record_guess(snap, grid)
+    names = [
+        case
+        for case, (mesher, _) in table.items()
+        if {mesher, "guess"} & groups and (cases is None or case in cases)
+    ]
+    if jobs > 1 and len(names) > 1:
+        with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
+            done = pool.map(
+                record_mesh_case, names, [groups] * len(names), [tune] * len(names)
+            )
+            for part in done:
+                snap.update(part)
+    else:
+        for case in names:
+            snap.update(record_mesh_case(case, groups, tune))
 
-    if {"post", "measure"} & groups:
+    if whole and {"post", "measure"} & groups:
         for case, doc in _solved_cases().items():
             print(f"Marching {case}...", flush=True)
             config, result = _solve(doc)
@@ -516,12 +578,16 @@ def _difference(now, then):
     return message, bool(n_ulp <= N_ULP)
 
 
-def compare(snap, groups):
+def compare(snap, groups, path, cases=None):
     """Print every key that differs from the snapshot; return how many differ
     by more than rounding."""
     bad, rounded = [], []
-    with np.load(SNAPSHOT) as stored:
-        expected = {k for k in stored.files if k.split("/")[1] in groups}
+    with np.load(path) as stored:
+        expected = {
+            k
+            for k in stored.files
+            if k.split("/")[1] in groups and (cases is None or k.split("/")[0] in cases)
+        }
         for key in sorted(expected | set(snap)):
             if key not in snap:
                 message, rounding = "missing", False
@@ -547,22 +613,34 @@ def main():
         "groups", nargs="*", help=f"any of {', '.join(GROUPS)}; all if none"
     )
     parser.add_argument("--record", action="store_true", help="write the snapshot")
+    parser.add_argument("--cases", help="only these meshed cases, separated by commas")
+    parser.add_argument("--jobs", type=int, default=1, help="meshes at once")
+    parser.add_argument(
+        "--tune", action="store_true", help="the mesher's options, in their own file"
+    )
     args = parser.parse_args()
     unknown = set(args.groups) - set(GROUPS)
     if unknown:
         parser.error(f"no such group: {', '.join(sorted(unknown))}")
-    if args.record and args.groups:
+    if args.record and (args.groups or args.cases):
         parser.error("the snapshot is recorded whole")
-    groups = set(args.groups or GROUPS)
+    groups = set(args.groups or (("ohpmesh",) if args.tune else GROUPS))
+    cases = None
+    if args.cases:
+        cases = set(args.cases.split(","))
+        missing = cases - set(TUNE_CASES if args.tune else MESH_CASES)
+        if missing:
+            parser.error(f"no such case: {', '.join(sorted(missing))}")
+    path = TUNE_SNAPSHOT if args.tune else SNAPSHOT
     # The mesher's polish overflows on the cells it is unfolding, harmlessly
     warnings.simplefilter("ignore", RuntimeWarning)
 
-    snap = record(groups)
+    snap = record(groups, cases, args.jobs, args.tune)
     if args.record:
-        np.savez_compressed(SNAPSHOT, **snap)
-        print(f"Recorded {len(snap)} arrays in {SNAPSHOT.name}.")
+        np.savez_compressed(path, **snap)
+        print(f"Recorded {len(snap)} arrays in {path.name}.")
         return 0
-    return 1 if compare(snap, groups) else 0
+    return 1 if compare(snap, groups, path, cases) else 0
 
 
 if __name__ == "__main__":

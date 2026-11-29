@@ -137,9 +137,9 @@ def _load(name, doc, main, remesh):
 
 
 def _folded(B):
-    """Cells of block `B` (2, ni, nk) whose signed area is against the
+    """Cells of block `B` (ni, nk, 2) whose signed area is against the
     majority of the block's, or zero."""
-    p = B.transpose(1, 2, 0).astype(float)
+    p = B.astype(float)
     d1 = p[1:, 1:] - p[:-1, :-1]
     d2 = p[:-1, 1:] - p[1:, :-1]
     area = d1[..., 0] * d2[..., 1] - d1[..., 1] * d2[..., 0]
@@ -148,10 +148,10 @@ def _folded(B):
 
 
 def _steps(B, axis, periodic=False):
-    """Ratio of each edge of block `B` (2, ni, nk) along `axis` (0 for `i`,
+    """Ratio of each edge of block `B` (ni, nk, 2) along `axis` (0 for `i`,
     1 for `k`) to the next, either way up, (ni - 1, nk) or (ni, nk - 1)
     edges less one along `axis`; round the cut too if `periodic` in `i`."""
-    d = np.linalg.norm(np.diff(B, axis=axis + 1), axis=0)
+    d = np.linalg.norm(np.diff(B, axis=axis), axis=-1)
     if periodic and axis == 0:
         d = np.concatenate((d[-1:], d), axis=0)
     r = np.diff(np.log(np.maximum(d, 1e-300)), axis=axis)
@@ -178,7 +178,7 @@ def _report(gap):
                     loc = np.unravel_index(np.argmax(st), st.shape)
                     steps[axis] = (float(st.max()), (j, *loc))
         j, i, k = worst[1]
-        shape = np.asarray(gap[0][ib]).shape[1:]
+        shape = np.asarray(gap[0][ib]).shape[:2]
         where = [
             f"{v:5.2f}" + (f" (plane {w[0]} i={w[1]} k={w[2]})" if w else "")
             for v, w in steps
@@ -203,13 +203,11 @@ def _plot(gap, corners, planes, worst, out):
     from matplotlib.collections import LineCollection, PolyCollection
 
     def lines(B, colour, ax):
-        p = B.transpose(1, 2, 0)
-        segs = list(p) + list(p.transpose(1, 0, 2))
+        segs = list(B) + list(B.swapaxes(0, 1))
         ax.add_collection(LineCollection(segs, colors=colour, linewidths=0.3))
 
     def shade(B, mask, colour, ax):
-        p = B.transpose(1, 2, 0)
-        c = np.stack([p[:-1, :-1], p[1:, :-1], p[1:, 1:], p[:-1, 1:]], axis=2)
+        c = np.stack([B[:-1, :-1], B[1:, :-1], B[1:, 1:], B[:-1, 1:]], axis=2)
         if mask.any():
             ax.add_collection(PolyCollection(c[mask], facecolors=colour, lw=0))
 
@@ -222,26 +220,24 @@ def _plot(gap, corners, planes, worst, out):
             O, H = (np.asarray(B, dtype=float) for B in gap[j])
             spf = planes[j]["cmap"].spf
             B_w = O if label == "tipO" else H
-            centre = B_w[:, i_w : i_w + 2, k_w : k_w + 2].reshape(2, -1).mean(1)
+            corner_cell = B_w[i_w : i_w + 2, k_w : k_w + 2].reshape(-1, 2)
+            centre = corner_cell.mean(axis=0)
             for zoom in (False, True):
                 fig, ax = plt.subplots(figsize=(11, 8))
                 for B, colour in ((O, "C0"), (H, "C1")):
                     shade(B, ohp._cell_angles(B) < MIN_ANGLE, "orange", ax)
                     shade(B, _folded(B), "black", ax)
                     lines(B, colour, ax)
-                inner = O[:, :, 0]
-                ax.plot(*inner, "k-", lw=0.6)
-                ax.plot(*inner[:, list(corners)], "rs", ms=4)
+                inner = O[:, 0]
+                ax.plot(inner[:, 0], inner[:, 1], "k-", lw=0.6)
+                at = inner[list(corners)]
+                ax.plot(at[:, 0], at[:, 1], "rs", ms=4)
                 for c, n in zip(corners, "ABCD"):
-                    ax.annotate(n, inner[:, c], color="r", fontsize=9)
-                ax.plot(*H[:, :, 0], "g.", ms=1.5)
-                ax.plot(*H[:, :, -1], "m.", ms=1.5)
+                    ax.annotate(n, inner[c], color="r", fontsize=9)
+                ax.plot(H[:, 0, 0], H[:, 0, 1], "g.", ms=1.5)
+                ax.plot(H[:, -1, 0], H[:, -1, 1], "m.", ms=1.5)
                 if zoom:
-                    h = 8 * np.linalg.norm(
-                        np.ptp(
-                            B_w[:, i_w : i_w + 2, k_w : k_w + 2].reshape(2, -1), axis=1
-                        )
-                    )
+                    h = 8 * np.linalg.norm(np.ptp(corner_cell, axis=0))
                     h = max(h, 1e-6)
                     ax.set_xlim(centre[0] - h, centre[0] + h)
                     ax.set_ylim(centre[1] - h, centre[1] + h)
