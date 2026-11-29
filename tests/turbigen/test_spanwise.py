@@ -10,6 +10,7 @@ checked against.
 Test cases:
 - test_omitted_spanwise_is_a_free_vortex: the default is written out
 - test_vortex_expon_is_the_power_law: the formula, per row
+- test_absolute_and_relative_angles_differ_by_the_blade_speed
 - test_vortex_expon_needs_one_exponent_per_row: or one for all
 - test_a_blade_vortex_exponent_is_an_unknown_key: the old spelling is refused
 - test_the_spanwise_design_is_stamped: a new flow is a new field
@@ -178,6 +179,35 @@ def test_vortex_expon_is_the_power_law():
 
         actual = machine.spanwise.Alpha_rel(ml, i_row, SPF, spf)
         np.testing.assert_allclose(actual, expected, rtol=0.0, atol=1e-12)
+
+
+def test_absolute_and_relative_angles_differ_by_the_blade_speed():
+    """Equal on the stationary first row; on the rotating second, the
+    relative swirl is the absolute less the blade speed."""
+    machine = build(spanwise={"type": "vortex_expon", "n": [-0.6, 0.3]}).design()
+    spf = np.linspace(0.0, 1.0, 7)
+
+    for i_row in range(2):
+        ml = machine.mean_line[:, i_row]
+        Alpha = machine.spanwise.Alpha(ml, i_row, SPF, spf)
+        Alpha_rel = machine.spanwise.Alpha_rel(ml, i_row, SPF, spf)
+        assert Alpha.shape == Alpha_rel.shape == (spf.size, 2)
+
+        Omega = np.asarray(ml.Omega, dtype=float)
+        if not Omega.any():
+            np.testing.assert_array_equal(Alpha, Alpha_rel)
+            continue
+
+        r = np.stack([spanwise.station_radius(ml[j], spf) for j in range(2)], 1)
+        Vm = np.stack(
+            [machine.spanwise.Vm(ml[j], 2 * i_row + j, SPF, spf) for j in range(2)], 1
+        )
+        np.testing.assert_allclose(
+            np.tan(np.radians(Alpha_rel)),
+            np.tan(np.radians(Alpha)) - Omega * r / Vm,
+            rtol=0.0,
+            atol=1e-12,
+        )
 
 
 def test_vortex_expon_needs_one_exponent_per_row():

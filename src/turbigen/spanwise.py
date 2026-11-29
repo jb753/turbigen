@@ -195,16 +195,44 @@ class SpanwiseDesign(Node):
             Where to evaluate.
 
         """
+        Vt, Vm, r = self._row_velocity(mean_line_row, i_row, knots, spf)
+        Omega = np.array([float(mean_line_row[j].Omega) for j in range(2)])
+        return np.degrees(np.arctan((Vt - Omega * r) / Vm))
+
+    def Alpha(self, mean_line_row, i_row, knots, spf):
+        """Return absolute flow angle at inlet and outlet of row `i_row`, shape
+        (n, 2) [deg].
+
+        The same as :meth:`Alpha_rel` without the blade speed, so the two are
+        equal on a stationary row.
+
+        Parameters
+        ----------
+        mean_line_row : MeanLine
+            Inlet and outlet stations of the row, shape (2,).
+        i_row : int
+            Index of the row.
+        knots : array_like
+            Span fraction of each of its sections.
+        spf : array_like
+            Where to evaluate.
+
+        """
+        Vt, Vm, _ = self._row_velocity(mean_line_row, i_row, knots, spf)
+        return np.degrees(np.arctan(Vt / Vm))
+
+    def _row_velocity(self, mean_line_row, i_row, knots, spf):
+        """Tangential and meridional velocity [m/s] and radius [m] at inlet
+        and outlet of row `i_row`, each shape (n, 2)."""
         spf = np.asarray(spf, dtype=float).reshape(-1)
-        Alpha_rel = np.empty((spf.size, 2))
+        Vt, Vm, r = (np.empty((spf.size, 2)) for _ in range(3))
         for j in range(2):
             station = mean_line_row[j]
             k = 2 * i_row + j
-            r = station_radius(station, spf)
-            Vt_rel = self.rVt(station, k, knots, spf) / r - station.Omega * r
-            Vm = self.Vm(station, k, knots, spf)
-            Alpha_rel[:, j] = np.degrees(np.arctan(Vt_rel / Vm))
-        return Alpha_rel
+            r[:, j] = station_radius(station, spf)
+            Vt[:, j] = self.rVt(station, k, knots, spf) / r[:, j]
+            Vm[:, j] = self.Vm(station, k, knots, spf)
+        return Vt, Vm, r
 
 
 class VortexExpon(SpanwiseDesign):
