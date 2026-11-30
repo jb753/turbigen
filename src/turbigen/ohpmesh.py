@@ -66,7 +66,7 @@ import ember.patch
 import numpy as np
 from pykdtree.kdtree import KDTree
 
-from turbigen import clusterfunc, elliptic, util
+from turbigen import clusterfunc, elliptic, ohpfort, util
 from turbigen.blade import CHORD_FRACTION
 from turbigen.hmesh import _by_theta
 from turbigen.mesh import Mesher
@@ -972,6 +972,10 @@ class _Tune(Node):
     n_gap_scan: int = 2001
     """Points along the camber line at which the width of a tip gap's inner face
     is measured, to place the ends of its H block."""
+
+    fortran: bool = False
+    """Run the sweeps, polish and refinement in ember's compiled kernels, as
+    an experiment: see :mod:`turbigen.ohpfort`."""
 
     def __post_init__(self):
         def positive(v):
@@ -2310,6 +2314,16 @@ class OHPassage(Mesher):
         xy[0][:, 0] = _at_arc(wall, np.mod(s_c, S)).astype(xy[0].dtype)
         return frac, topo.gather(xy)
 
+    def _kernels(self):
+        """Whether to run the compiled kernels of :mod:`turbigen.ohpfort`:
+        with `fortran`, for the settings they cover."""
+        if not self.tune.fortran:
+            return False
+        ok, why = ohpfort.supported(self.tune)
+        if not ok:
+            logger.info(f"Compiled mesher kernels do not cover {', '.join(why)}")
+        return ok
+
     def mesh_row(self, machine, i_row, spacing, spf, jtip=None):
         """Return the ember blocks of one row, with a tip gap from `jtip`."""
         lay = self.layout(machine, i_row, spacing, spf)
@@ -2490,17 +2504,23 @@ class OHPassage(Mesher):
                 for j, X in enumerate(X_smooth)
             ]
 
-        # Out from mid-span either way, each plane's held sweeps started from
-        # the one before, the nearest swept
-        k_mid = int(np.searchsorted(j_ctrl, j_mid))
-        warm_mid = {}
-        control(j_mid, warm_mid)
-        for run in (j_ctrl[k_mid + 1 :], j_ctrl[:k_mid][::-1]):
-            warm = dict(warm_mid)
-            for j in run:
-                control(j, warm)
-        finish()
-        X_smooth = carry()
+        kernels = self._kernels()
+        if kernels:
+            X_smooth = ohpfort.coarse(
+                self, topo, X_alg, planes, spf, j_ctrl, j_mid, lay, topo.freeze
+            )
+        else:
+            # Out from mid-span either way, each plane's held sweeps started
+            # from the one before, the nearest swept
+            k_mid = int(np.searchsorted(j_ctrl, j_mid))
+            warm_mid = {}
+            control(j_mid, warm_mid)
+            for run in (j_ctrl[k_mid + 1 :], j_ctrl[:k_mid][::-1]):
+                warm = dict(warm_mid)
+                for j in run:
+                    control(j, warm)
+            finish()
+            X_smooth = carry()
         # The refined cells along each piece of the blade counted again
         # between the corners as the sweeps left them, and the refinement
         # along the blade taken from where the coarse nodes lie at mid-span.
@@ -2510,19 +2530,30 @@ class OHPassage(Mesher):
         )
         lay = self._wall_u(lay, planes[j_mid], xy_mid)
         refine = self._refine_matrices(lay, planes[j_mid]["xy"])
-        mid = self._refined(xy_mid, planes[j_mid], lay, refine, match=False)
+        pdata = ohpfort.plane_data(planes) if kernels else None
+
+        def refined_mid(lay, refine, match=False):
+            """Mid-span refined, by K2 alone with the kernels."""
+            if not kernels:
+                return self._refined(xy_mid, planes[j_mid], lay, refine, match=match)
+            row = ohpfort.FineRow(
+                self, topo, planes, spf, lay, refine, lay.symmetric, j_ctrl, pdata
+            )
+            return row.refine_one(X_smooth[j_mid], j_mid, match)
+
+        mid = refined_mid(lay, refine)
         if self.tune.side_corner_cells > 0.0:
             lay = self._face_u(lay, mid)
             refine = self._refine_matrices(lay, planes[j_mid]["xy"])
-            mid = self._refined(xy_mid, planes[j_mid], lay, refine, match=False)
+            mid = refined_mid(lay, refine)
         if self.tune.passage_end_cells > 0.0:
             lay = self._passage_u(lay, mid)
             refine = self._refine_matrices(lay, planes[j_mid]["xy"])
-            mid = self._refined(xy_mid, planes[j_mid], lay, refine, match=False)
+            mid = refined_mid(lay, refine)
         if self.tune.end_corner_cells > 0.0:
             lay = self._ends_u(lay, mid)
             refine = self._refine_matrices(lay, planes[j_mid]["xy"])
-            mid = self._refined(xy_mid, planes[j_mid], lay, refine, match=False)
+            mid = refined_mid(lay, refine)
         lay = self._O_count(lay, planes[j_mid], mid[0], _beyond_O(mid, lay))
         if not lay.extrude_out:
             lay = self._dn_u(lay, mid)
@@ -2530,6 +2561,69 @@ class OHPassage(Mesher):
         if not lay.extrude_in:
             lay = self._up_u(lay, mid)
             refine = self._refine_matrices(lay, planes[j_mid]["xy"])
+        worst_k2 = None
+        if kernels:
+            row = ohpfort.FineRow(
+                self, topo, planes, spf, lay, refine, lay.symmetric, j_ctrl, pdata
+            )
+            # The fine topology from mid-span refined, which K2's polish needs
+            fine = _plane_topology(
+                row.refine_one(X_smooth[j_mid], j_mid, True), lay.pitch, stencils=False
+            )
+            per_plane, worst_k2 = row.fine(X_smooth, fine)
+        else:
+            per_plane = self._refined_planes(
+                X_smooth, topo, planes, lay, refine, spf, j_ctrl, j_mid, between
+            )
+        # The inlet and outlet blocks extruded from the cut, with the same
+        # stations at every span, set at mid-span.
+        for inlet, use in ((True, lay.extrude_in), (False, lay.extrude_out)):
+            if use:
+                f = self._extrude_fractions(per_plane[j_mid], planes[j_mid], lay, inlet)
+                for xy, plane in zip(per_plane, planes):
+                    self._extrude(xy, plane, lay, inlet, f)
+
+        # The lines across the pitch round each edge and beyond relaxed, on
+        # every refined plane alone
+        if self.tune.relax_pitch:
+            for j, xy in enumerate(per_plane):
+                new = xy
+                # The ramp's length in the plane's own units, from the
+                # blade's meridional chord on it
+                length = self.tune.relax_pitch_length * np.ptp(planes[j]["wall"][:, 0])
+                for side in ("in", "out"):
+                    new = _relax_pitch(new, lay.pitch, self.tune.ER_pitch, length, side)
+                per_plane[j] = [np.asarray(B).astype(A.dtype) for A, B in zip(xy, new)]
+
+        # The worst cell corner of each block over every plane, and where,
+        # whatever it is
+        worst = {}
+        for j, xy in enumerate(per_plane):
+            for b, (name, B) in enumerate(zip(LABELS, xy)):
+                if min(B.shape[:2]) < 2:
+                    continue
+                # From K2, but for the blocks extruded since
+                extruded = (b == 6 and lay.extrude_in) or (b == 7 and lay.extrude_out)
+                if worst_k2 is not None and not extruded:
+                    a = float(worst_k2[b, j])
+                else:
+                    a = float(_cell_angles(np.asarray(B, dtype=float)).min())
+                if name not in worst or a < worst[name][0]:
+                    worst[name] = (a, float(spf[j]))
+        name, (a, s_at) = min(worst.items(), key=lambda kv: kv[1][0])
+        logger.info(
+            f"Row {i_row} worst cell corner {a:.1f} deg, in {name} at "
+            f"spf={s_at:.3f}; by block: "
+            + ", ".join(f"{n} {v[0]:.1f}" for n, v in worst.items())
+        )
+        return self.assemble(machine, i_row, lay, planes, per_plane, jtip)
+
+    def _refined_planes(
+        self, X_smooth, topo, planes, lay, refine, spf, j_ctrl, j_mid, between
+    ):
+        """Return every plane refined from `X_smooth`, the blocks to a
+        mixing plane respaced across span, and the control planes polished
+        once refined, the polish carried to the planes between."""
         per_plane = [
             self._refined(topo.scatter(X), plane, lay, refine, respace_dn=False)
             for X, plane in zip(X_smooth, planes)
@@ -2582,43 +2676,7 @@ class OHPassage(Mesher):
             for j, d in enumerate(between(shift)):
                 per_plane[j] = fine.scatter(fine.gather(per_plane[j]) + d)
 
-        # The inlet and outlet blocks extruded from the cut, with the same
-        # stations at every span, set at mid-span.
-        for inlet, use in ((True, lay.extrude_in), (False, lay.extrude_out)):
-            if use:
-                f = self._extrude_fractions(per_plane[j_mid], planes[j_mid], lay, inlet)
-                for xy, plane in zip(per_plane, planes):
-                    self._extrude(xy, plane, lay, inlet, f)
-
-        # The lines across the pitch round each edge and beyond relaxed, on
-        # every refined plane alone
-        if self.tune.relax_pitch:
-            for j, xy in enumerate(per_plane):
-                new = xy
-                # The ramp's length in the plane's own units, from the
-                # blade's meridional chord on it
-                length = self.tune.relax_pitch_length * np.ptp(planes[j]["wall"][:, 0])
-                for side in ("in", "out"):
-                    new = _relax_pitch(new, lay.pitch, self.tune.ER_pitch, length, side)
-                per_plane[j] = [np.asarray(B).astype(A.dtype) for A, B in zip(xy, new)]
-
-        # The worst cell corner of each block over every plane, and where,
-        # whatever it is
-        worst = {}
-        for j, xy in enumerate(per_plane):
-            for name, B in zip(LABELS, xy):
-                if min(B.shape[:2]) < 2:
-                    continue
-                a = float(_cell_angles(np.asarray(B, dtype=float)).min())
-                if name not in worst or a < worst[name][0]:
-                    worst[name] = (a, float(spf[j]))
-        name, (a, s_at) = min(worst.items(), key=lambda kv: kv[1][0])
-        logger.info(
-            f"Row {i_row} worst cell corner {a:.1f} deg, in {name} at "
-            f"spf={s_at:.3f}; by block: "
-            + ", ".join(f"{n} {v[0]:.1f}" for n, v in worst.items())
-        )
-        return self.assemble(machine, i_row, lay, planes, per_plane, jtip)
+        return per_plane
 
     @staticmethod
     def _cut_face(xy, inlet):
