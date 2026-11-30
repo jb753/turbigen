@@ -43,9 +43,12 @@ MESH = {
 }
 """A deliberately coarse mesh, so that the tests run in about a second each."""
 
-ATOL_REF = 1e-6
+ATOL_REF = 2e-5
 """Agreement with the old package's mesh [m, rad]. The annulus differs from
-the old one by its outlet duct's own fit, see test_annulus.ATOL_REF."""
+the old one by its outlet duct's own fit, see test_annulus.ATOL_REF; and the
+upstream grid holds the pitchwise angle of the geometric leading edge, which
+the old package took at the nearest section point and this one finds between
+them, so the two differ by as much as the angle changes over a point there."""
 CUSP = {**MESH, "cusp": True}
 TIP = [blade(), blade(dchi_LE=2.0, tip=0.02)]
 
@@ -80,8 +83,7 @@ class AsOldBlade:
         del sampling
         # LAYOUT-REF: the old mesher takes coordinates first
         upper, lower = (
-            np.moveaxis(surf[:, :3], -1, 0)
-            for surf in self.blade.evaluate_section(spf)
+            np.moveaxis(surf[:, :3], -1, 0) for surf in self.blade.evaluate_section(spf)
         )
         if upper[2].mean() < lower[2].mean():
             upper, lower = lower, upper

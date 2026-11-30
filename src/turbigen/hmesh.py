@@ -20,9 +20,10 @@ from typing import ClassVar
 import ember.block
 import ember.grid
 import ember.patch
+import ember.util
 import numpy as np
 
-from turbigen import clusterfunc, util
+from turbigen import clusterfunc
 from turbigen.mesh import Mesher
 
 logger = logging.getLogger("turbigen")
@@ -402,7 +403,7 @@ class H(Mesher):
                     0.5 * (upper[1] + lower[1]) * (upper[2] - lower[2]),
                 ]
             )
-            t_TE = float(util.vecnorm(gap)) / row.blade.evaluate_chord(0.5)
+            t_TE = float(ember.util.vecnorm(gap)) / row.blade.evaluate_chord(0.5)
             if t_TE < TE_MIN:
                 raise ValueError(
                     f"A trailing edge cusp is built on the width of the "
@@ -1152,7 +1153,9 @@ class H(Mesher):
             # tip gap with mult=8 rounded its four cells up to eight at any
             # factor but one, halving the casing cell with it; left alone, the
             # gap and the casing wall spacing hold across a resolution study.
-            spf_main = util.resample(spf_main, self.resolution_factor, mult=8)
+            spf_main = ember.util.resample_factor(
+                spf_main, self.resolution_factor, mult=8
+            )
 
             # The two pieces share a node, and the total must be one more than a
             # multiple of eight for multigrid. The fallback above can give the
@@ -1164,7 +1167,7 @@ class H(Mesher):
                     f"Adding {deficit} spanwise points to the main passage so "
                     f"the span is a multigrid count."
                 )
-                spf_main = util.resample_to(spf_main, len(spf_main) + deficit)
+                spf_main = ember.util.resample_count(spf_main, len(spf_main) + deficit)
 
             spf = np.concatenate((spf_main[:-1], spf_tip))
 
@@ -1176,14 +1179,14 @@ class H(Mesher):
             return spf
 
         elif self.half_span:
-            return util.resample(
+            return ember.util.resample_factor(
                 clusterfunc.single.plateau_free(dspf_hub, self.dspf_mid, self.ER_span),
                 self.resolution_factor,
                 mult=8,
             )
 
         else:
-            return util.resample(
+            return ember.util.resample_factor(
                 clusterfunc.double.plateau_free(
                     dspf_hub, dspf_casing, self.dspf_mid, self.ER_span
                 ),
@@ -1212,7 +1215,7 @@ class H(Mesher):
 
         if resample:
             x_free = x
-            x = util.resample(x_free, self.resolution_factor, mult=8)
+            x = ember.util.resample_factor(x_free, self.resolution_factor, mult=8)
             if len(x) < self.nk_min:
                 npts = int(8 * np.ceil((self.nk_min - 1) / 8)) + 1
                 # More points than the plateau needs at full resolution can
@@ -1225,7 +1228,7 @@ class H(Mesher):
                         drt_row, drt_mid, self.ER_pitch, npts
                     )
                 except clusterfunc.exceptions.ClusteringException:
-                    x = util.resample_to(x_free, npts)
+                    x = ember.util.resample_count(x_free, npts)
 
         return x
 
@@ -1242,7 +1245,7 @@ class H(Mesher):
         assert len(x) == npts
         assert np.isfinite(x).all()
 
-        return util.resample(x, self.resolution_factor)
+        return ember.util.resample_factor(x, self.resolution_factor)
 
     def streamwise_grid(
         self,
@@ -1379,7 +1382,7 @@ class H(Mesher):
             )
             t_cusp = np.concatenate(([0.0], np.cumsum(cells)))
             t_cusp[-1] = L_cusp
-            t_cusp = util.resample(t_cusp, self.resolution_factor, mult=8)
+            t_cusp = ember.util.resample_factor(t_cusp, self.resolution_factor, mult=8)
             ratio = cells[-1] / cells[-2]
             d_start = min(cells[-1] * max(ratio, 1.0), 0.999 * d_max_dn)
             x_start = L_cusp
@@ -1400,15 +1403,17 @@ class H(Mesher):
             # evenly spaced, no cell bigger than it.
             n = max(1, int(np.ceil((L[1] - x_start) / d_max_dn)))
             t_rest = np.linspace(x_start, L[1], n + 1)
-        t_rest = util.resample(t_rest, self.resolution_factor, mult=8)
+        t_rest = ember.util.resample_factor(t_rest, self.resolution_factor, mult=8)
         n_rest = 8 * int(np.ceil((len(t_rest) - 1) / 8)) + self.ni_down_extra
-        t_rest = util.resample_to(t_rest, n_rest + 1)
+        t_rest = ember.util.resample_count(t_rest, n_rest + 1)
         t_downstream = np.concatenate((t_cusp, t_rest[1:]))
         ni_cusp = len(t_cusp) if L_cusp else 0
 
-        t_upstream = util.resample(t_upstream, self.resolution_factor, mult=8)
-        t_te = util.resample(t_te, self.resolution_factor)
-        t_chord = util.resample(t_chord, self.resolution_factor, mult=8)
+        t_upstream = ember.util.resample_factor(
+            t_upstream, self.resolution_factor, mult=8
+        )
+        t_te = ember.util.resample_factor(t_te, self.resolution_factor)
+        t_chord = ember.util.resample_factor(t_chord, self.resolution_factor, mult=8)
 
         # The upstream gap and the rest of the downstream one are already in
         # multiples of eight cells, so the blade takes up whatever the closure
@@ -1499,6 +1504,43 @@ def _te_corner_curvature(tq, theta, m_lo, m_hi):
     return tte, a2[ipk]
 
 
+def _split_at_nose(xrt_u, xrt_l, ind_split, sign):
+    """Return the two surfaces re-split at the geometric leading edge.
+
+    The surfaces, each (n, 3) from the leading edge of the camber line, are
+    joined round the nose into one curve, and the extreme of `sign` times its
+    coordinate `ind_split` found to within a sample by a parabola through the
+    three samples round it. Both surfaces then start from that point, each
+    taking the samples on its own side of it.
+    """
+    # Lower trailing edge round the nose to upper trailing edge; the shared
+    # first point once
+    same = np.allclose(xrt_u[0], xrt_l[0], rtol=0.0, atol=0.0)
+    curve = np.concatenate((np.flip(xrt_l[1:] if same else xrt_l, axis=0), xrt_u))
+    f = sign * curve[:, ind_split]
+    i = int(np.argmin(f))
+
+    if 0 < i < len(curve) - 1:
+        fm, f0, fp = f[i - 1], f[i], f[i + 1]
+        denom = fm - 2.0 * f0 + fp
+        delta = float(np.clip(0.5 * (fm - fp) / denom, -0.5, 0.5)) if denom > 0 else 0.0
+        # The same parabola in every coordinate
+        lm, l0, lp = (
+            0.5 * delta * (delta - 1.0),
+            1.0 - delta**2,
+            0.5 * delta * (delta + 1.0),
+        )
+        nose = lm * curve[i - 1] + l0 * curve[i] + lp * curve[i + 1]
+    else:
+        delta = 0.0
+        nose = curve[i]
+
+    k = np.arange(len(curve)) - (i + delta)
+    upper = np.concatenate((nose[None], curve[k > 0]))
+    lower = np.concatenate((nose[None], np.flip(curve[k < 0], axis=0)))
+    return upper, lower
+
+
 def _theta_limits(
     tq,
     xrt_u,
@@ -1515,31 +1557,20 @@ def _theta_limits(
     # Put geometric leading edge where it should be
     # Must handle axial and radial inlets differently
 
-    # If x varies more than r near LE, is axial, split on min x
+    # If x varies more than r near LE, is axial, split on min x; otherwise is
+    # radial, split on the extreme r the blade starts from
     if np.ptp(xrt_u[:10, 0]) > np.ptp(xrt_u[:10, 1]):
-        ind_split = 0
-        iule = np.argmin(xrt_u[:, ind_split])
-        ille = np.argmin(xrt_l[:, ind_split])
-    # Otherwise, is radial, split on max r
+        ind_split, sign = 0, 1.0
     elif xrt_u[0, 1] < xrt_u[-1, 1]:
-        ind_split = 1
-        iule = np.argmin(xrt_u[:, ind_split])
-        ille = np.argmin(xrt_l[:, ind_split])
+        ind_split, sign = 1, 1.0
     else:
-        ind_split = 1
-        iule = np.argmax(xrt_u[:, ind_split])
-        ille = np.argmax(xrt_l[:, ind_split])
+        ind_split, sign = 1, -1.0
 
-    # If the geometric leading edge is on upper surface
-    # we need to move some points from upper to lower
-    if xrt_u[iule, ind_split] < xrt_l[ille, ind_split]:
-        xrt_l = np.concatenate((np.flip(xrt_u[1 : iule + 1], axis=0), xrt_l))
-        xrt_u = xrt_u[iule:]
-    # If the geometric leading edge is on lower surface
-    # we need to move some points from lower to upper
-    elif xrt_u[iule, ind_split] > xrt_l[ille, ind_split]:
-        xrt_u = np.concatenate((np.flip(xrt_l[1 : ille + 1], axis=0), xrt_u))
-        xrt_l = xrt_l[ille:]
+    # Split the two surfaces afresh at the geometric leading edge, found
+    # between the samples rather than at the nearest of them, so the upstream
+    # grid, which holds the pitchwise angle there, does not move with how
+    # finely the section is sampled
+    xrt_u, xrt_l = _split_at_nose(xrt_u, xrt_l, ind_split, sign)
 
     # Join the curves together at trailing edge
     if xrt_u[:, ind_split].max() > xrt_l[:, ind_split].max():
@@ -1548,8 +1579,8 @@ def _theta_limits(
         xrt_u = np.concatenate((xrt_u, xrt_l[-1:]))
 
     # Evaluate normalised meridional distances for each surface
-    m_u = util.cum_arc_length(xrt_u[:, :2])
-    m_l = util.cum_arc_length(xrt_l[:, :2])
+    m_u = ember.util.cum_arc_length(xrt_u[:, :2])
+    m_l = ember.util.cum_arc_length(xrt_l[:, :2])
     m_u /= m_u[-1]
     m_l /= m_l[-1]
 
@@ -1601,7 +1632,7 @@ def _theta_limits(
         tq_up = tq[ind_up]
         blend = np.ones_like(tq_up)
         dtheta_skew[ind_up] = (
-            tanTheta[0] * c[0] * util.cumtrapz0(blend / rref[ind_up], tq_up)
+            tanTheta[0] * c[0] * ember.util.cumtrapz0(blend / rref[ind_up], tq_up)
         )
         dtheta_skew[ind_up] -= dtheta_skew[ind_up][-1]
     if ind_dn.any():
@@ -1617,7 +1648,7 @@ def _theta_limits(
         else:
             blend = np.ones_like(tq_dn)
         dtheta_skew[ind_dn] = (
-            tanTheta[1] * c[1] * util.cumtrapz0(blend / rref[ind_dn], tq_dn)
+            tanTheta[1] * c[1] * ember.util.cumtrapz0(blend / rref[ind_dn], tq_dn)
         )
     theta_u += dtheta_skew
     theta_l += dtheta_skew

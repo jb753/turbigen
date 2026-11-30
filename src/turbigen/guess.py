@@ -59,10 +59,10 @@ be right.
 
 import logging
 
+import ember.util
 import numpy as np
 import scipy.interpolate
 
-import turbigen.util
 from turbigen.blade import FLAT_TURNING, N_M_TABLE, N_SPF_TABLE
 
 logger = logging.getLogger("turbigen")
@@ -628,7 +628,7 @@ def _turning(blade):
     has no shape to follow, and turns linearly.
     """
     spf = np.linspace(0.0, 1.0, N_SPF_TABLE)
-    m = turbigen.util.cluster_cosine(N_M_TABLE)
+    m = ember.util.cosine_cluster(N_M_TABLE, dtype=np.float64)
     f = np.empty((N_SPF_TABLE, N_M_TABLE))
     for i, spf_now in enumerate(spf):
         camber = blade._at_spf(spf_now)[0]

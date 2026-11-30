@@ -25,6 +25,7 @@ Test cases:
   provenance and gates nothing here, which every chained restart depends on
 """
 
+import ember.block_util
 import numpy as np
 import pytest
 from test_mixout import CASCADE
@@ -185,7 +186,9 @@ def test_the_file_holds_the_critical_indices(solved):
     _, grid, path = solved
     data = np.load(path)
 
-    for key, expected in zip(restart.CRIT_KEYS, restart.critical_indices(grid[0])):
+    for key, expected in zip(
+        restart.CRIT_KEYS, ember.block_util.critical_indices(grid[0])
+    ):
         np.testing.assert_array_equal(data[f"b0_{key}"], expected)
 
     # Interior patch boundaries, not just the ends, or the test below proves

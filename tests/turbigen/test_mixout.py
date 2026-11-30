@@ -300,9 +300,7 @@ def test_a_cut_that_misses_the_grid_is_reported(solved, monkeypatch):
     x_min = min(float(block.x.min()) for block in grid)
     planes = [np.array(xr, dtype=float) for xr in machine.cut_planes()]
     planes[0][:, 0] = x_min - 1.0
-    monkeypatch.setattr(
-        type(machine), "cut_planes", lambda self, offset=None: planes
-    )
+    monkeypatch.setattr(type(machine), "cut_planes", lambda self, offset=None: planes)
 
     with pytest.raises(ValueError, match="station 0"):
         mixout.mean_line(grid, machine)

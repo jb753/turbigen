@@ -47,7 +47,9 @@ ALLOWED_ROOT_FILES = {
     ".pre-commit-config.yaml",
 }
 
-_HINT = "move scratch files under backup/ (gitignored) or add them to an allowed location"
+_HINT = (
+    "move scratch files under backup/ (gitignored) or add them to an allowed location"
+)
 
 
 def _tracked_files():

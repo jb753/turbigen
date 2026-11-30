@@ -557,9 +557,9 @@ def test_work_pairs_stream_surfaces_by_mass_fraction(measure):
     m = work.measure(config, result)
     error = np.array(list(work.error(config, result).values()))
 
-    np.testing.assert_allclose(m["measured"] - m["measured"].mean(), phi * (
-        DELTA - DELTA.mean()
-    ), atol=2e-3)
+    np.testing.assert_allclose(
+        m["measured"] - m["measured"].mean(), phi * (DELTA - DELTA.mean()), atol=2e-3
+    )
     np.testing.assert_allclose(error - error.mean(), 0.0, atol=2e-3)
 
 

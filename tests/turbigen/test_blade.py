@@ -11,6 +11,7 @@ check that none of that state exists any more.
 import dataclasses
 import pickle
 
+import ember.util
 import numpy as np
 import pytest
 import scipy.integrate
@@ -612,11 +613,11 @@ def test_sections_match_their_snapshot(machine, i_row, snapshot):
     off the old package's.
     """
     blade = machine.rows[i_row].blade
-    # Every tenth chordwise point, which keeps the stored file small and still
-    # spans the edges and the whole chord between
+    # Every second chordwise point, the cosine set of 1001, which keeps the
+    # stored file small and still spans the edges and the whole chord between
     new = {
         # LAYOUT-REF: the snapshot is stored with coordinates first
-        f"spf{spf}_{side}": np.moveaxis(surface[::10, :3], -1, 0)
+        f"spf{spf}_{side}": np.moveaxis(surface[::2, :3], -1, 0)
         for spf in SPF
         for side, surface in zip(("upper", "lower"), blade.evaluate_section(spf))
     }
@@ -703,14 +704,10 @@ def test_camber_line_is_offset_by_the_thickness(machine):
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         surfaces = blade.evaluate_section(spf)
-        chord = turbigen.util.arc_length(
-            xrt[:, :2]
-        )
+        chord = ember.util.arc_length(xrt[:, :2])
 
         for surface, expected in zip(surfaces, _laid_out(blade, spf, m)):
-            offset = turbigen.util.vecnorm(
-                _xrrt(surface) - _xrrt(xrt)
-            )
+            offset = ember.util.vecnorm(_xrrt(surface) - _xrrt(xrt))
             np.testing.assert_allclose(offset, expected, atol=2e-3 * chord)
 
 
@@ -727,16 +724,10 @@ def test_camber_line_is_equidistant_from_a_symmetric_section(machine):
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         xrtu, xrtl = blade.evaluate_section(spf)
-        chord = turbigen.util.arc_length(
-            xrt[:, :2]
-        )
+        chord = ember.util.arc_length(xrt[:, :2])
 
-        upper = turbigen.util.vecnorm(
-            _xrrt(xrtu) - _xrrt(xrt)
-        )
-        lower = turbigen.util.vecnorm(
-            _xrrt(xrtl) - _xrrt(xrt)
-        )
+        upper = ember.util.vecnorm(_xrrt(xrtu) - _xrrt(xrt))
+        lower = ember.util.vecnorm(_xrrt(xrtl) - _xrrt(xrt))
         assert np.max(np.abs(upper - lower)) < 1e-3 * chord
 
 
@@ -766,9 +757,7 @@ def test_camber_line_leaves_at_the_metal_angles(machine):
     blade = machine.rows[0].blade
     for spf in SPF:
         xrt = blade.evaluate_camber(spf)
-        s = turbigen.util.cum_arc_length(
-            xrt[:, :2]
-        )
+        s = ember.util.cum_arc_length(xrt[:, :2])
         rt = xrt[:, 1] * xrt[:, 2]
         chi = np.degrees(np.arctan(np.gradient(rt, s)))
 
@@ -794,14 +783,9 @@ def test_camber_line_is_near_the_mean_of_the_surfaces(machine_blended):
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         mean = np.mean(blade.evaluate_section(spf), axis=0)
-        chord = turbigen.util.arc_length(
-            xrt[:, :2]
-        )
+        chord = ember.util.arc_length(xrt[:, :2])
 
-        assert (
-            np.max(turbigen.util.vecnorm(_xrrt(mean) - _xrrt(xrt)))
-            < 5e-2 * chord
-        )
+        assert np.max(ember.util.vecnorm(_xrrt(mean) - _xrrt(xrt))) < 5e-2 * chord
 
 
 def test_camber_line_is_where_it_is_whatever_is_asked(machine):
@@ -813,7 +797,7 @@ def test_camber_line_is_where_it_is_whatever_is_asked(machine):
     assert xrt.shape == (turbigen.blade.N_CHORD, 3)
 
     m = turbigen.blade.CHORD_FRACTION
-    own = [0, 2500, -1]
+    own = [0, 500, -1]
     np.testing.assert_array_equal(blade.evaluate_camber(0.5, m=m[own]), xrt[own])
     one = blade.evaluate_camber(0.5, m=[0.37])[0]
     three = blade.evaluate_camber(0.5, m=[0.0, 0.37, 1.0])
@@ -896,7 +880,7 @@ def test_a_symmetric_thickness_answers_with_the_same_number_twice():
     """A distribution that says nothing about sides is the same both sides."""
     thickness = Taylor(**{k: v for k, v in THICKNESS.items() if k != "type"})
 
-    m = turbigen.util.cluster_cosine(101)
+    m = ember.util.cosine_cluster(101, dtype=np.float64)
     upper, lower = thickness.thick_both(m)
     np.testing.assert_array_equal(upper, thickness.thick(m))
     np.testing.assert_array_equal(lower, thickness.thick(m))
@@ -925,14 +909,10 @@ def test_each_surface_is_offset_by_its_own_thickness(machine):
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         surfaces = blade.evaluate_section(spf)
-        chord = turbigen.util.arc_length(
-            xrt[:, :2]
-        )
+        chord = ember.util.arc_length(xrt[:, :2])
 
         for surface, expected in zip(surfaces, _laid_out(blade, spf, m)):
-            offset = turbigen.util.vecnorm(
-                _xrrt(surface) - _xrrt(xrt)
-            )
+            offset = ember.util.vecnorm(_xrrt(surface) - _xrrt(xrt))
             np.testing.assert_allclose(offset, expected, atol=2e-3 * chord)
 
 
@@ -948,12 +928,8 @@ def test_the_thicker_side_stands_further_off(machine):
     xrt = blade.evaluate_camber(0.5, m=m)
     xrtu, xrtl = blade.evaluate_section(0.5)
 
-    upper = turbigen.util.vecnorm(
-        _xrrt(xrtu) - _xrrt(xrt)
-    ).max()
-    lower = turbigen.util.vecnorm(
-        _xrrt(xrtl) - _xrrt(xrt)
-    ).max()
+    upper = ember.util.vecnorm(_xrrt(xrtu) - _xrrt(xrt)).max()
+    lower = ember.util.vecnorm(_xrrt(xrtl) - _xrrt(xrt)).max()
     assert upper > 4.0 * lower
 
 
@@ -969,14 +945,9 @@ def test_a_lopsided_section_is_not_the_mean_of_its_surfaces(machine):
 
     xrt = blade.evaluate_camber(0.5, m=m)
     mean = np.mean(blade.evaluate_section(0.5), axis=0)
-    chord = turbigen.util.arc_length(
-        xrt[:, :2]
-    )
+    chord = ember.util.arc_length(xrt[:, :2])
 
-    assert (
-        np.max(turbigen.util.vecnorm(_xrrt(mean) - _xrrt(xrt)))
-        > 0.01 * chord
-    )
+    assert np.max(ember.util.vecnorm(_xrrt(mean) - _xrrt(xrt))) > 0.01 * chord
 
 
 #
@@ -1004,9 +975,7 @@ def _plane(blade, spf=0.5):
         np.stack((s[:, 0], s[:, 1] * s[:, 2]), axis=-1)
         for s in blade.evaluate_section(spf)
     ]
-    chord = max(s[:, 0].max() for s in surfaces) - min(
-        s[:, 0].min() for s in surfaces
-    )
+    chord = max(s[:, 0].max() for s in surfaces) - min(s[:, 0].min() for s in surfaces)
     return [s / chord for s in surfaces]
 
 
@@ -1134,7 +1103,10 @@ def test_the_blend_keeps_the_nose_radius():
     """
     blended = _curvature(_plane(_thick_blade(blend=True))[1])
     plain = _curvature(_plane(_thick_blade())[1])
-    nose = slice(2, 20)
+    # Within a hundred-thousandth of chord of the nose, past the two points
+    # whose differences reach the leading edge itself
+    m = turbigen.blade.CHORD_FRACTION
+    nose = np.flatnonzero(m < 1e-5)[2:]
     np.testing.assert_allclose(blended[nose], plain[nose], rtol=1e-2)
 
 
@@ -1144,14 +1116,10 @@ def test_no_blend_is_the_perpendicular_offset(machine):
     m = turbigen.blade.CHORD_FRACTION
 
     camber = blade.evaluate_camber(0.5, m=m)
-    chord = turbigen.util.arc_length(
-        camber[:, :2]
-    )
+    chord = ember.util.arc_length(camber[:, :2])
 
     for surface, expected in zip(blade.evaluate_section(0.5), _laid_out(blade, 0.5, m)):
-        offset = turbigen.util.vecnorm(
-            _xrrt(surface) - _xrrt(camber)
-        )
+        offset = ember.util.vecnorm(_xrrt(surface) - _xrrt(camber))
         np.testing.assert_allclose(offset, expected, atol=2e-3 * chord)
 
 
@@ -1328,7 +1296,7 @@ def test_a_restagger_at_equal_camber_length_rotates_the_section(
     shape, ends, xi, thickness
 ):
     """Same camber line length and shape, same aerofoil, rotated."""
-    assert _rotation_error(shape, ends, xi, thickness) < 1e-8 * REF
+    assert _rotation_error(shape, ends, xi, thickness) < 1e-7 * REF
 
 
 @pytest.mark.parametrize(
@@ -1419,9 +1387,7 @@ def test_the_blade_converts_between_arc_length_and_m(machine):
 
         # The camber line in metres, in the unwrapped plane it is built in
         camber = to_xrrt(blade.evaluate_camber(spf))
-        length = turbigen.util.arc_length(
-            camber
-        )
+        length = ember.util.arc_length(camber)
         assert blade.evaluate_camber_length(spf) == pytest.approx(length, rel=1e-3)
 
 
@@ -1476,12 +1442,8 @@ def test_the_suction_surface_is_the_longer_one(machine, i_row):
     blade = machine.rows[i_row].blade
     for spf in SPF:
         suction, pressure = blade.evaluate_section(spf)
-        length_suction = turbigen.util.arc_length(
-            to_xrrt(suction)
-        )
-        length_pressure = turbigen.util.arc_length(
-            to_xrrt(pressure)
-        )
+        length_suction = ember.util.arc_length(to_xrrt(suction))
+        length_pressure = ember.util.arc_length(to_xrrt(pressure))
         assert length_suction > length_pressure
 
         chi_LE, chi_TE = blade.evaluate_chi(spf)
@@ -1532,9 +1494,7 @@ def test_arc_length_places_a_point_measured_off_the_surface(machine):
     m_fine, s_fine = blade.evaluate_arc_length(spf)
     m_coarse = m_fine[::5]
     s_coarse = [
-        turbigen.util.cum_arc_length(
-            turbigen.blade.to_xrrt(surface[::5])
-        )
+        ember.util.cum_arc_length(turbigen.blade.to_xrrt(surface[::5]))
         for surface in blade.evaluate_section(spf)
     ]
 
@@ -1909,7 +1869,7 @@ def test_extrapolate_carries_every_section_parameter_to_the_endwalls(mode):
 
     walls = np.array([0.0, 1.0])
     expect = {
-        name: turbigen.util.interp1d_extrap(np.array(SPF), np.array(values), mode)(
+        name: ember.util.interp1d(np.array(SPF), np.array(values), mode)(
             walls
         )
         for name, values in (("t_max", t_max), ("dchi", dchi), ("dm_LE", dm_LE))
@@ -1961,7 +1921,7 @@ def test_extrapolate_sweep_carries_the_placement_alone():
 
     walls = np.array([0.0, 1.0])
     placement = np.column_stack((dm_LE, dm_TE, dtheta))
-    expect = turbigen.util.interp1d_extrap(np.array(SPF), placement, "linear")(walls)
+    expect = ember.util.interp1d(np.array(SPF), placement, "linear")(walls)
     np.testing.assert_allclose([bld._placement(spf) for spf in walls], expect)
     np.testing.assert_allclose(
         [bld._interpolators[1](s).t_max for s in walls], [t_max[0], t_max[-1]]

@@ -97,6 +97,7 @@ import functools
 import logging
 from typing import ClassVar
 
+import ember.util
 import numpy as np
 from pykdtree.kdtree import KDTree
 from scipy.interpolate import PchipInterpolator
@@ -215,7 +216,7 @@ def _row_area_points(plain, xhub, rhub, xcas, rcas, Ds, m_knot, span, r_mid):
         xr = plain.evaluate_xr(m_fine, 0.5)
         x_fine, r_fine = xr[..., 0], xr[..., 1]
         ds = np.hypot(np.diff(x_fine), np.diff(r_fine))
-        s_fine = turbigen.util.cumsum0(ds)
+        s_fine = ember.util.cumsum0(ds)
         s_new = f * s_fine[-1]
         x_new = np.interp(s_new, s_fine, x_fine)
         r_new = np.interp(s_new, s_fine, r_fine)
@@ -267,10 +268,10 @@ def _fit_pchips(s_init, xhub, rhub, xcas, rcas, Ds_target, rtol=1e-6, max_iter=2
             x_hub, r_hub, x_cas, r_cas = curves(sq)
             xm = 0.5 * (x_hub + x_cas)
             rm = 0.5 * (r_hub + r_cas)
-            Ds_actual[k] = turbigen.util.arc_length(np.stack([xm, rm], axis=-1))
+            Ds_actual[k] = ember.util.arc_length(np.stack([xm, rm], axis=-1))
 
         Ds_norm = Ds_actual / Ds_actual.sum() * np.asarray(Ds_target).sum()
-        s_new = turbigen.util.cumsum0(Ds_norm)
+        s_new = ember.util.cumsum0(Ds_norm)
         err = np.max(np.abs(s_new - s)) / s[-1]
         s = s_new
         if err < rtol:
@@ -354,7 +355,7 @@ class RowAnnulus:
         all along it.
         """
         m_line = np.linspace(-1.0, 2.0, N_SWEPT_PTS)
-        s_line = turbigen.util.cum_arc_length(self.evaluate_xr(m_line, spf))
+        s_line = ember.util.cum_arc_length(self.evaluate_xr(m_line, spf))
         s_LE, s_TE = np.interp([0.0, 1.0], m_line, s_line)
         chord = s_TE - s_LE
 
@@ -671,9 +672,7 @@ class Annulus:
             knots = self.s[(self._m_knot >= k) & (self._m_knot <= k + 1)]
             sq = np.append((knots[:-1, None] + np.outer(np.diff(knots), u)), knots[-1])
             xh, rh, xc, rc = self._hub_casing(sq)
-            arc = turbigen.util.cum_arc_length(
-                0.5 * np.stack((xh + xc, rh + rc), axis=-1)
-            )
+            arc = ember.util.cum_arc_length(0.5 * np.stack((xh + xc, rh + rc), axis=-1))
             m_tab.append(k + arc[:-1] / arc[-1])
             s_tab.append(sq[:-1])
         m_tab.append([float(self.n_segment)])
@@ -792,7 +791,7 @@ class Annulus:
         chords = np.zeros(self.n_segment)
         for i in range(self.n_segment):
             mq = np.linspace(i, i + 1, 100)
-            chords[i] = turbigen.util.arc_length(self.evaluate_xr(mq, spf))
+            chords[i] = ember.util.arc_length(self.evaluate_xr(mq, spf))
         return chords
 
     def extract_row(self, i_row):
@@ -943,7 +942,7 @@ class PchipAnnulus(AnnulusDesign):
 
         # Integrate for the mid-span axial coordinates, origin at the first
         # row leading edge
-        x_mid = turbigen.util.cumsum0(Dx)
+        x_mid = ember.util.cumsum0(Dx)
         x_mid -= x_mid[1]
 
         # Control points at the stations, with straight ducts at constant pitch
@@ -976,7 +975,7 @@ class PchipAnnulus(AnnulusDesign):
         xcas = x_mid - 0.5 * span_ext * sin_B
         rcas = r_mid_ext + 0.5 * span_ext * cos_B
 
-        s_init = turbigen.util.cumsum0(Ds)
+        s_init = ember.util.cumsum0(Ds)
         s, curves = _fit_pchips(s_init, xhub, rhub, xcas, rcas, Ds)
 
         # A design that sets the lines inside its rows adds points there,
@@ -987,7 +986,7 @@ class PchipAnnulus(AnnulusDesign):
         )
         if added is not None:
             xhub, rhub, xcas, rcas, Ds, m_knot = added
-            s_init = turbigen.util.cumsum0(Ds)
+            s_init = ember.util.cumsum0(Ds)
             s, curves = _fit_pchips(s_init, xhub, rhub, xcas, rcas, Ds)
 
         # A second fit through the endpoints only, for the merged blend. When

@@ -121,8 +121,8 @@ has two values. `Merged` and `MergedFixedAxialChord` in the old package are the
 one number per segment is arrived at, either
 
 ```python
-Ds = span_avg / AR          # aspect ratio
-Ds = cx / cos_Beta_avg      # axial chord
+Ds = span_avg / AR  # aspect ratio
+Ds = cx / cos_Beta_avg  # axial chord
 ```
 
 after which the control points, the arc-length iteration, the duct extensions,
@@ -335,9 +335,9 @@ So designing a row gives a `Row` holding a `Blade`:
 
 ```python
 class Row:
-    blade: Blade      # the shape of one blade
+    blade: Blade  # the shape of one blade
     n_blade: int
-    tip_gap: float    # how it sits in the annulus, not what it looks like
+    tip_gap: float  # how it sits in the annulus, not what it looks like
 ```
 
 Paired rather than parallel is what keeps the old package's insight without its
@@ -907,8 +907,8 @@ Running a machine produces a `Result`:
 ```python
 @dataclass(frozen=True)
 class Result:
-    machine: Machine                 # geometry, and the flow it was designed for
-    actual: MeanLine | None = None   # mixed out from the CFD solution
+    machine: Machine  # geometry, and the flow it was designed for
+    actual: MeanLine | None = None  # mixed out from the CFD solution
     grid: Grid | None = None
     converged: bool = False
 

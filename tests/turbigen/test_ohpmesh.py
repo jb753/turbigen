@@ -12,7 +12,6 @@ main blocks, and a guessed flow turned the wrong way in the blocks whose `i`
 does not run downstream.
 """
 
-
 import ember.patch
 import numpy as np
 import pytest

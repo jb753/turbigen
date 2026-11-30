@@ -975,9 +975,7 @@ def test_a_damped_temperature_moves_the_fixed_point_not_the_path(monkeypatch):
     # And the undamped loop is not settled there: it wants the whole profile.
     undamped = dataclasses.replace(
         settled,
-        iterate=iterate.Iteration(
-            correct=(iterate.Repeat(order=2, transfer_To=1.0),)
-        ),
+        iterate=iterate.Iteration(correct=(iterate.Repeat(order=2, transfer_To=1.0),)),
     )
     assert undamped.iterate.correct[0].error(undamped, result)[
         "inlet_profile.DTo[0]"
@@ -1328,9 +1326,7 @@ def test_clark_off_the_level_still_takes_it_off_the_shape(spans, monkeypatch):
     d = 0.1
     fac = hub._target(z, machine, d)
     measured = measured_as(z, fac, ratio, hub._loop(machine, ratio, d))
-    monkeypatch.setattr(
-        turbigen.loading, "measure_clark_profile", lambda *a: measured
-    )
+    monkeypatch.setattr(turbigen.loading, "measure_clark_profile", lambda *a: measured)
     errors = hub.error(spans, Result(machine=machine, grid=object()))
 
     assert "Co[0]" not in errors
@@ -1359,9 +1355,7 @@ def test_clark_splits_the_level_from_the_shape(clark, monkeypatch):
     monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
     z = np.array([[0.2, 0.5, 0.7, 0.9], [0.2, 0.5, 0.7, 0.9]])
     measured = measured_as(z, np.zeros((2, 4)), ratio, Co=0.5)
-    monkeypatch.setattr(
-        turbigen.loading, "measure_clark_profile", lambda *a: measured
-    )
+    monkeypatch.setattr(turbigen.loading, "measure_clark_profile", lambda *a: measured)
 
     iterator = clark.iterate.correct[0]
     machine = clark.design()
@@ -1518,7 +1512,9 @@ def test_clark_takes_the_whole_level_off_the_shape(clark, monkeypatch):
     )
     errors = iterator.error(clark, Result(machine=machine, grid=object()))
 
-    assert errors["Co[0]"] == pytest.approx(loop - target_loop(iterator, machine, ratio))
+    assert errors["Co[0]"] == pytest.approx(
+        loop - target_loop(iterator, machine, ratio)
+    )
     assert errors["Co[0]"] != pytest.approx(0.0)
     for name, value in errors.items():
         if name != "Co[0]":
@@ -1649,9 +1645,7 @@ def _nose_error_at(clark, R_LE, offset, monkeypatch):
         "measure_clark_profile",
         lambda *a: measured_as(z, fac, Co=loop),
     )
-    return iterator.error(config, Result(machine=machine, grid=object()))[
-        "tau_LE[0]"
-    ]
+    return iterator.error(config, Result(machine=machine, grid=object()))["tau_LE[0]"]
 
 
 @pytest.mark.parametrize(

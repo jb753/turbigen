@@ -1,5 +1,6 @@
 """Distribute points with single-sided clustering."""
 
+import ember.util
 import numpy as np
 
 import turbigen.clusterfunc.check
@@ -394,7 +395,7 @@ def _unit_fixed(dmin, dmax, ERmax, N, check=True):
         dx2 = np.linspace(dx1[-1], dmax_high, Ncap)
         dx = np.concatenate((dx1, dx2))
 
-    x = turbigen.clusterfunc.util.cumsum0(dx)
+    x = ember.util.cumsum0(dx)
 
     x /= x[-1]
 
