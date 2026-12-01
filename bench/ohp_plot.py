@@ -32,10 +32,9 @@ COLOURS = plt.get_cmap("tab10").colors
 
 
 def _plane(block, j, cmap, shift=0.0):
-    """Block `block` at its span index `j` as (2, ni, nk) in (m', theta)."""
-    xr = np.stack((np.asarray(block.x)[:, j, :], np.asarray(block.r)[:, j, :]))
-    t = np.asarray(block.t)[:, j, :] + shift
-    return np.stack((cmap.mp_from_xr(xr), t))
+    """Block `block` at its span index `j` as (ni, nk, 2) in (m', theta)."""
+    xrt = np.asarray(block.xrt)[:, j, :]
+    return np.stack((cmap.mp_from_xr(xrt[..., :2]), xrt[..., 2] + shift), axis=-1)
 
 
 def _offset(block, nj):
@@ -46,8 +45,7 @@ def _offset(block, nj):
 
 def _quads(P, mask):
     """Corners of the cells of plane `P` picked by `mask`, for PolyCollection."""
-    p = P.transpose(1, 2, 0)
-    c = np.stack([p[:-1, :-1], p[1:, :-1], p[1:, 1:], p[:-1, 1:]], axis=2)
+    c = np.stack([P[:-1, :-1], P[1:, :-1], P[1:, 1:], P[:-1, 1:]], axis=2)
     return c[mask]
 
 
@@ -59,8 +57,7 @@ def _folded(block, j):
 
 def _lines(P):
     """Grid lines of plane `P` both ways, for LineCollection."""
-    p = P.transpose(1, 2, 0)
-    return [p[i, :] for i in range(p.shape[0])] + [p[:, k] for k in range(p.shape[1])]
+    return [P[i, :] for i in range(P.shape[0])] + [P[:, k] for k in range(P.shape[1])]
 
 
 def _pick_planes(grid, cmaps, tip_j):
@@ -128,7 +125,7 @@ def _draw(ax, grid, j, cmap, min_angle):
             i, k = np.unravel_index(np.argmin(ang), ang.shape)
             if ang[i, k] < worst:
                 worst, label = float(ang[i, k]), block.label
-                centre = P[:, i : i + 2, k : k + 2].reshape(2, -1).mean(axis=1)
+                centre = P[i : i + 2, k : k + 2].reshape(-1, 2).mean(axis=0)
     if centre is not None and worst < min_angle:
         ax.annotate(label, centre, fontsize=5)
     ax.set_aspect("equal")

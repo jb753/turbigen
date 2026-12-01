@@ -197,7 +197,6 @@ from typing import ClassVar
 
 import ember.fluid
 import numpy as np
-import scipy.optimize
 
 from turbigen.meanline import MeanLine
 from turbigen.node import Node
@@ -455,6 +454,9 @@ class MeanLineDesign(Node):
             return out
 
         def attempt(x_start):
+            # Imported here so the CLI does not pay for scipy.optimize at start-up.
+            import scipy.optimize
+
             return scipy.optimize.least_squares(
                 residual,
                 x_start,

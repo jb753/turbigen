@@ -14,8 +14,7 @@ import logging
 import ember.average
 import ember.cut
 import numpy as np
-
-import turbigen.util
+from ember import set_iterative
 
 logger = logging.getLogger("turbigen")
 
@@ -65,12 +64,13 @@ def mean_line(grid, machine, offset=None):
     Ds_mix_flat = np.empty(2 * machine.annulus.n_row)
 
     for i_station, xr in enumerate(machine.cut_planes(offset)):
-        cut = ember.cut.unstructured(grid, xr)
-        if cut is None:
+        try:
+            cut = ember.cut.structured_traverse(grid, xr)
+        except ValueError as err:
             raise ValueError(
-                f"The cut plane for station {i_station} at {xr.tolist()} does "
-                f"not intersect the grid."
-            )
+                f"Could not cut the plane for station {i_station} at "
+                f"{xr.tolist()}: {err}"
+            ) from err
 
         # Contract the mixed-out state from the area the cut actually spans to
         # the design annulus area, so every station is reported at the area the
@@ -92,11 +92,9 @@ def mean_line(grid, machine, offset=None):
             raise ValueError(f"Could not mix out station {i_station}: {err}") from err
 
         # Mixing loss: entropy of the uniform state less the mass-averaged
-        # entropy of the cut (the AR contraction is isentropic). `mass_average`
-        # needs a structured block, so regrid the cut as the metrics do, for a
-        # band of this plane to average the same as the whole of it.
-        structured = turbigen.util.regrid_cut(cut)
-        s_cut = float(ember.average.mass_average(structured.s, structured))
+        # entropy of the cut (the AR contraction is isentropic), both on the
+        # same cut the metrics take their bands from.
+        s_cut = float(ember.average.mass_average(cut.s, cut))
         Ds_mix_flat[i_station] = float(mixed.s) - s_cut
 
         # Dimensional state, not `mixed.conserved`. The cut carries the grid's
@@ -109,6 +107,30 @@ def mean_line(grid, machine, offset=None):
         station.set_Vx(float(mixed.Vx))
         station.set_Vr(float(mixed.Vr))
         station.set_Vt(float(mixed.Vt))
+
+        # The mean line's continuity is rho Vm Am, with its pitch the station
+        # line's normal, so Vm is the component through the station. The
+        # mixed-out flow keeps its own pitch, which over-reads the flux normal
+        # to the cut by 1 / cos of its angle to that normal. Re-expressed
+        # isentropically along the nominal station's pitch at the mass flow
+        # through the cut, holding stagnation enthalpy, entropy and swirl, so
+        # the losses are unchanged.
+        mdot_cut = float(ember.average.flow_mass(cut)) * cut.Nb
+        try:
+            set_iterative.set_ho_s_rhoVm_Vt_Beta(
+                station,
+                float(station.ho),
+                float(station.s),
+                mdot_cut / Am_nominal,
+                float(station.Vt),
+                Beta=float(nominal[i_station].Beta),
+                supersonic=bool(mixed.Vm > mixed.a),
+            )
+        except RuntimeError as err:
+            raise ValueError(
+                f"Could not pass the mass flow of station {i_station} through "
+                f"its design area: {err}"
+            ) from err
 
     Ds_mix = Ds_mix_flat.reshape((machine.annulus.n_row, 2)).T
 

@@ -228,8 +228,8 @@ def _swept_area(annulus, m0, m1):
     total = 0.0
     for spf in (0.0, 1.0):
         xr = annulus.evaluate_xr(m, spf)
-        ds = np.hypot(np.diff(xr[0]), np.diff(xr[1]))
-        r_mid = 0.5 * (xr[1][:-1] + xr[1][1:])
+        ds = np.hypot(np.diff(xr[:, 0]), np.diff(xr[:, 1]))
+        r_mid = 0.5 * (xr[:-1, 1] + xr[1:, 1])
         total += float(np.sum(2.0 * np.pi * r_mid * ds))
     return total
 
@@ -237,7 +237,7 @@ def _swept_area(annulus, m0, m1):
 def _m_of(annulus, plane):
     """Return the meridional coordinate a cut plane sits at."""
     m = np.linspace(0.0, annulus.m_max, 20001)
-    x_mid = annulus.evaluate_xr(m, 0.5)[0]
+    x_mid = annulus.evaluate_xr(m, 0.5)[..., 0]
     return float(np.interp(float(plane.mean(axis=0)[0]), x_mid, m))
 
 

@@ -37,7 +37,11 @@ blades:
           type: taylor  # After Taylor and Miller (2017)
           R_LE: 0.02  # Leading edge radius/chord
           t_max: 0.06  # Maximum thickness/chord
-          m_tmax: 0.35  # Chord fraction at maximum thickness
+          s_tmax: 0.35  # Camber line fraction at maximum thickness
           kappa_max: 0.0  # Curvature at maximum thickness
           t_TE: 0.01  # Trailing edge thickness/chord
           tanwedge: 0.05  # Trailing edge wedge angle tangent
+
+# Velocity triangles are not drawn by default, so ask for them
+post_process:
+  - type: triangle

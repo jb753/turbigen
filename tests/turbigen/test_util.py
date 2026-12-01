@@ -7,12 +7,12 @@ be indifferent to.
 """
 
 import ember.block
-import ember.cut
 import ember.fluid
 import ember.patch
 import ember.util
 import numpy as np
 import pytest
+import scipy.interpolate
 from test_blade import build
 from test_mesh import MESH, TIP
 
@@ -40,81 +40,26 @@ def grid(machine):
     return grid
 
 
-def test_a_spanwise_cut_is_the_one_ember_would_have_made(grid, machine):
-    """Cropping to the band is exact, not an approximation.
-
-    The cut surface lies inside the band by construction, so the nodes left
-    out could only ever have been one sign of distance from it --- which is
-    what the uncropped call is asked to confirm, node for node, rather than to
-    within a tolerance.
-    """
-    import ember.cut
-
-    annulus = machine.annulus
-    m = np.linspace(0.0, annulus.m_max, annulus.n_segment * 25 + 1)
-
-    for spf in (0.1, 0.5, 0.9):
-        xr_cut = annulus.evaluate_xr(m, spf).T
-
-        cropped = util.cut_spanwise(grid, xr_cut)
-        whole = ember.cut.structured_meridional(grid, xr_cut)
-
-        assert len(cropped) == len(whole) > 0
-        for a, b in zip(cropped, whole):
-            assert np.array_equal(np.asarray(a.x), np.asarray(b.x))
-            assert np.array_equal(np.asarray(a.r), np.asarray(b.r))
-            np.testing.assert_allclose(np.asarray(a.P), np.asarray(b.P))
-
-
-def test_a_spanwise_cut_that_misses_everything_is_empty(grid):
-    """A curve nowhere near the machine cuts nothing, rather than raising.
-
-    The scan finds nothing to bracket and hands the block on whole, which is
-    what leaves the decision about what intersects where it always was.
-    """
-    far = np.stack((np.linspace(0.0, 1.0, 51), np.full(51, 99.0)), axis=1)
-
-    assert len(util.cut_spanwise(grid, far)) == 0
-
-
-def test_a_cut_landing_on_a_gridline_is_still_bracketed(grid, machine):
+def test_a_cut_landing_on_a_gridline_is_found_on_every_line(grid):
     """The case a strict sign change misses, and it is the common one.
 
-    A cut that passes exactly through a node leaves a distance of exactly
-    zero there, whose sign multiplies to zero against either neighbour and
-    never to less than it. A mesh with an odd number of spanwise nodes puts a
-    gridline on mid-span, so this is what asking for `spf=0.5` usually does.
+    A mesh with an odd number of spanwise nodes puts a gridline on mid-span,
+    so a curve through nodes is what asking for `spf=0.5` usually does. Each
+    crossing then lies on a node shared by two segments of the line, and must
+    be found once, at that node, rather than on neither segment or on both.
     """
-    block = grid[0]
-    nj = block.shape[1]
+    face = grid[0][:, :, 0]
+    nj = face.shape[1]
+    j_node = nj // 2
 
-    # The span curve through a node of this block, rather than a span
+    # The curve through a row of nodes of the face, rather than a span
     # fraction that might happen to fall between two.
-    xr_node = np.asarray(block.xrt[:, nj // 2, 0, :2])
+    xr_node = np.asarray(face.xrt[:, j_node, :2])
+    j_field = np.broadcast_to(np.arange(nj, dtype=float), face.shape)
 
-    band = util.cut_band(block, xr_node)
+    (j_cut,) = util._span_cut(face, xr_node, j_field)
 
-    assert band.start < nj // 2 < band.stop
-    assert band.stop - band.start < nj
-
-
-def test_a_cut_band_is_padded_around_what_the_scan_found(grid, machine):
-    """A coarse scan can only miss by the gridlines it stepped over.
-
-    So the band is widened, and the test that it was is that the cut still
-    lands strictly inside it --- with room to spare at both ends rather than
-    on the boundary, where a stride that missed the crossing would put it.
-    """
-    annulus = machine.annulus
-    xr_cut = annulus.evaluate_xr(
-        np.linspace(0.0, annulus.m_max, annulus.n_segment * 25 + 1), 0.5
-    ).T
-
-    band = util.cut_band(grid[0], xr_cut)
-
-    assert band.stop - band.start > 2 * util.BAND_PAD
-    assert band.start >= 0 and band.stop <= grid[0].shape[1]
-    assert band.stop - band.start < grid[0].shape[1]
+    np.testing.assert_allclose(j_cut, j_node, atol=1e-9)
 
 
 def test_endwalls_are_two_per_block(grid):
@@ -193,15 +138,13 @@ def test_the_trim_keeps_exactly_the_wall(grid):
 
 def test_no_blade_surface_above_a_clearance_gap(grid, machine):
     """A section over the tip finds nothing, rather than the flow passing over."""
-    surface = util.cut_blade_surfs(grid)[1][0][:, :, None]
-    m = np.linspace(3.0, 4.0, 41)
+    surface = util.cut_blade_surfs(grid)[1][0]
 
-    def n_cut(spf):
-        xr = machine.annulus.evaluate_xr(m, spf)
-        return len(ember.cut.structured_meridional(surface, xr.T))
+    def cut(spf):
+        return util.cut_section(surface, machine.annulus, 1, spf)[0]
 
-    assert n_cut(0.5) == 1
-    assert n_cut(1.0) == 0
+    assert cut(0.5) is not None
+    assert cut(1.0) is None
 
 
 #
@@ -616,6 +559,33 @@ def test_interp1d_hold_holds_the_end_values_beyond_the_data():
     np.testing.assert_allclose(held(inside), free(inside))
     np.testing.assert_allclose(held(np.array([0.0, -1.0])), [y[0], y[0]])
     np.testing.assert_allclose(held(np.array([1.0, 2.0])), [y[-1], y[-1]])
+
+
+def test_interp1d_extrap_differs_only_beyond_the_data():
+    """One natural cubic inside; held, sloped or cubic outside."""
+    x = np.array([0.2, 0.5, 0.8])
+    y = np.array([[1.0, 0.0], [3.0, 1.0], [2.0, 4.0]])
+    inside = np.linspace(0.2, 0.8, 7)
+    outside = np.array([0.0, 1.0])
+
+    curves = {mode: util.interp1d_extrap(x, y, mode) for mode in util.EXTRAPOLATE}
+    for curve in curves.values():
+        np.testing.assert_allclose(curve(inside), curves["const"](inside))
+
+    np.testing.assert_allclose(
+        curves["const"](outside), util.interp1d_hold(x, y)(outside)
+    )
+    np.testing.assert_allclose(
+        curves["linear"](outside), util.interp1d_linear_extrap(x, y)(outside)
+    )
+    cubic = scipy.interpolate.CubicSpline(x, y, bc_type="natural")
+    np.testing.assert_allclose(curves["cubic"](outside), cubic(outside))
+    assert not np.allclose(curves["linear"](outside), curves["cubic"](outside))
+
+    # Refused however few points, not quietly read as a line through two
+    for n in (1, 2, 3):
+        with pytest.raises(ValueError, match="one of"):
+            util.interp1d_extrap(x[:n], y[:n], "quadratic")
 
 
 def test_shape_factor_line_starts_where_the_flow_falls_subsonic():

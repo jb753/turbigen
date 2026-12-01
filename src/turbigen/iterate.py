@@ -966,7 +966,7 @@ def _incidence(result, surface, i_row, spf, tolerance=0.0):
     # The thickness vanishes at m = 0, so the first point of either surface is
     # the nose. It anchors the stagnation search window, which is what makes
     # the search robust on a strongly asymmetric leading edge.
-    xrt_nose = blade.evaluate_section(spf)[0][:3, 0]
+    xrt_nose = blade.evaluate_section(spf)[0][0, :3]
 
     i_stag, found = turbigen.util.get_i_stag(cut, xrt_LE=xrt_nose)
     if not found[0]:
@@ -980,7 +980,7 @@ def _incidence(result, surface, i_row, spf, tolerance=0.0):
     # Downstream meridional direction at the leading edge, off the same
     # annulus curve the cut was taken along. Arc length around a nose is
     # positive on both sides of it and cannot say which way is downstream.
-    e_m = xr[:, 1] - xr[:, 0]
+    e_m = xr[1] - xr[0]
     e_m = e_m / np.linalg.norm(e_m)
 
     chi = float(blade.evaluate_chi(spf)[0])
@@ -1518,8 +1518,13 @@ class ClarkProfile(RowIterator):
         if self.level:
             _circulation_count(config, self.i_row)
 
+        # The control points are fractions of the camber line's arc length,
+        # and the surfaces are measured against meridional distance
+        m_ctl = result.machine.rows[self.i_row].blade.evaluate_m_of_s(
+            self.spf, self._section(config).thickness.s_ctl
+        )
         measured = turbigen.loading.measure_clark_profile(
-            result, self.i_row, self.spf, self._section(config).thickness.m_ctl
+            result, self.i_row, self.spf, m_ctl
         )
         if measured is None:
             raise MeasurementError(
@@ -1952,14 +1957,14 @@ class ClarkProfile(RowIterator):
         caused it, so it is caught while the step that caused it is still in
         hand.
         """
-        m = np.linspace(0.0, 1.0, 201)[1:-1]
+        s = np.linspace(0.0, 1.0, 201)[1:-1]
         for i_section, section in sections.items():
-            for i_surf, t in enumerate(section.thickness.thick_both(m)):
+            for i_surf, t in enumerate(section.thickness.thick_both(s)):
                 if np.any(t <= 0.0):
                     surface = ("suction", "pressure")[i_surf]
                     return (
                         f"section {i_section}'s {surface} surface with no "
-                        f"thickness at m={m[int(np.argmin(t))]:.2f}"
+                        f"thickness at s={s[int(np.argmin(t))]:.2f}"
                     )
         return None
 
@@ -2293,11 +2298,10 @@ class SurfaceReynolds(Iterator):
 def span_fractions(cut):
     """Return the span fraction of each *face* of a structured span cut.
 
-    By arc length along the cut, not by index: `ember.cut
-    .interpolate_to_structured` clusters its nodes cosine-wise, which on a
-    seventeen-point cut differs from uniform by a tenth of the span --- and
-    differs most at the endwalls, which is exactly where a profile is doing
-    something.
+    By arc length along the cut, not by index: the cut's spanwise nodes are
+    the mesh's, clustered towards the endwalls, so an index fraction differs
+    from the span fraction most at the walls, which is exactly where a profile
+    is doing something.
 
     Faces rather than nodes because :func:`ember.average.mass_average` reduces
     over faces, so a nodal span fraction would be one longer than what it
@@ -2362,7 +2366,7 @@ def exit_profile(result, modes, order, offset=None):
 
 
 def _station_cut(result, k, offset=None):
-    """Return the cut at station `k` of `result`, raw and structured.
+    """Return the structured traverse cut at station `k` of `result`.
 
     Parameters
     ----------
@@ -2377,24 +2381,20 @@ def _station_cut(result, k, offset=None):
     Returns
     -------
     cut : ember.block.Block
-        The unstructured cut, for mixing out.
-    structured : ember.block.Block
-        The same cut regridded with span along axis 0 and pitch along axis 1,
-        so that the pitch is an axis to average over.
+        The cut, with span along axis 0 and pitch along axis 1, so that the
+        pitch is an axis to average over.
     spf : (nspan,) array
-        Span fraction of each spanwise face of `structured`.
+        Span fraction of each spanwise face of `cut`.
 
     """
     xr = result.machine.cut_planes(offset)[k]
 
-    cut = ember.cut.unstructured(result.grid, xr)
-    if cut is None:
-        raise ValueError(f"The cut plane at {xr.tolist()} misses the grid.")
+    try:
+        cut = ember.cut.structured_traverse(result.grid, xr)
+    except ValueError as err:
+        raise ValueError(f"Could not cut the plane at {xr.tolist()}: {err}") from err
 
-    nj, nk = 137, 113  # Brute force to avoid any loss of resolution
-    structured = ember.cut.interpolate_to_structured(cut, (nj, nk))
-
-    return cut, structured, span_fractions(structured)
+    return cut, span_fractions(cut)
 
 
 def exit_deficit(result, offset=None):
@@ -2426,16 +2426,15 @@ def exit_deficit(result, offset=None):
     grid, machine = result.grid, result.machine
     xr = machine.cut_planes(offset)[-1]
 
-    cut = ember.cut.unstructured(grid, xr)
-    if cut is None:
-        raise ValueError(f"The exit cut plane at {xr.tolist()} misses the grid.")
-
-    # Structured so that the pitch is an axis to average over.
-    nj, nk = 137, 113  # Brute force to avoid any loss of resolution
-    structured = ember.cut.interpolate_to_structured(cut, (nj, nk))
+    try:
+        cut = ember.cut.structured_traverse(grid, xr)
+    except ValueError as err:
+        raise ValueError(
+            f"Could not cut the exit plane at {xr.tolist()}: {err}"
+        ) from err
 
     mean = ember.average.mix_out(cut)
-    spf = span_fractions(structured)
+    spf = span_fractions(cut)
 
     def pitchwise(name):
         """Mass-average one quantity over the pitch, leaving the span.
@@ -2443,9 +2442,7 @@ def exit_deficit(result, offset=None):
         Mass-weighted rather than area-weighted, so a low-momentum wake cannot
         pull the profile around --- the same choice `_incidence` makes.
         """
-        return ember.average.mass_average(
-            getattr(structured, name), structured, axes=(1,)
-        )
+        return ember.average.mass_average(getattr(cut, name), cut, axes=(1,))
 
     # The scales are the exit station's own, and both vanish with the flow.
     q = float(mean.Po) - float(mean.P)
@@ -2727,7 +2724,7 @@ def station_profile(result, k):
 
     """
     _require_grid(result, f"the spanwise profile at station {k}")
-    _, structured, spf = _station_cut(result, k)
+    structured, spf = _station_cut(result, k)
 
     def pitchwise(values):
         return ember.average.mass_average(values, structured, axes=(1,))

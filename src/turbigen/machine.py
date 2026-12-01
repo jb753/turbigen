@@ -95,11 +95,11 @@ class Machine:
         list of ndarray
             One ``(2, 2)`` array per station, in streamwise order, each holding
             two ``(x, r)`` points, hub then casing. This is the shape
-            :func:`ember.cut.unstructured` takes.
+            :func:`ember.cut.structured_traverse` takes.
 
         """
         annulus = self.annulus
-        return [annulus.evaluate_xr(m, [0.0, 1.0]).T for m in self._m_cut(offset)]
+        return [annulus.evaluate_xr(m, [0.0, 1.0]) for m in self._m_cut(offset)]
 
     def _m_cut(self, offset=None):
         """Annulus meridional coordinate of each cut plane; see

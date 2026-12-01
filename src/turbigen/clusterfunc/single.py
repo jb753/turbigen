@@ -1,7 +1,6 @@
 """Distribute points with single-sided clustering."""
 
 import numpy as np
-from scipy.optimize import root_scalar
 
 import turbigen.clusterfunc.check
 import turbigen.clusterfunc.double
@@ -331,6 +330,9 @@ def _unit_fixed(dmin, dmax, ERmax, N, check=True):
         ERnocap = 1.0
     # Otherwise, find ER root
     else:
+        # Imported here so the CLI does not pay for scipy.optimize at start-up.
+        from scipy.optimize import root_scalar
+
         soln = root_scalar(_iter_ER, x0=ERmax, fprime=True, maxiter=1000)
         assert soln.converged
         ERnocap = soln.root
@@ -378,6 +380,9 @@ def _unit_fixed(dmin, dmax, ERmax, N, check=True):
                 dmax_low = dmax_new
 
         # Fine-tune the expansion ratio for exactly unit length
+        # Imported here so the CLI does not pay for scipy.optimize at start-up.
+        from scipy.optimize import root_scalar
+
         soln = root_scalar(_iter_dmax, bracket=(1.0 + 1e-9, ERmax), args=(dmax_high,))
         assert soln.converged
         ER = soln.root

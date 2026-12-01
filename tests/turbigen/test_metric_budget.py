@@ -20,14 +20,16 @@ Test cases:
 - test_no_key_is_shared_with_the_breakdown: both are configured together
 """
 
+import copy
 import dataclasses
 
 import ember.average
+import ember.cut
 import numpy as np
 import pytest
 from test_metric_loss import gapped, solved  # noqa: F401
 
-from turbigen import case, metric, util
+from turbigen import case, metric, mixout
 from turbigen.metric import LossBudget, LossSpan
 
 BANDS = ("Deta_hub", "Deta_main", "Deta_tip")
@@ -41,10 +43,21 @@ def _per_Ds(actual):
 
 def _plane_entropy(grid, xr, lo=0.0, hi=1.0):
     """Mass-averaged entropy of the band `lo..hi` of a plane, done by hand."""
-    cut = util.cut_structured(grid, xr)
+    cut = ember.cut.structured_traverse(grid, xr)
     if (lo, hi) != (0.0, 1.0):
-        cut = ember.average.mass_band(cut, lo, hi, axis=0)
+        cut = ember.average.streamtube(cut, lo, hi, along=0)
     return float(ember.average.mass_average(cut.s, cut))
+
+
+def _s_tol(*s):
+    """Absolute tolerance on an entropy difference between plane averages.
+
+    Cuts are single precision, so the resolution of an average is float32
+    epsilon on the size of the entropy itself, datum and all, not on the
+    difference being taken. A few of those covers the rounding of two averages
+    over different nodes of the same plane.
+    """
+    return 8.0 * float(np.finfo(np.float32).eps) * max(abs(float(si)) for si in s)
 
 
 def _total(values):
@@ -131,18 +144,53 @@ def test_the_budget_adds_up_to_eta_tt(gapped, fraction):  # noqa: F811
     assert _total(values) == pytest.approx(1.0 - float(result.actual.eta_tt), rel=1e-4)
 
 
+DS_RISE = 20.0
+"""Entropy rise the synthetic field puts through the machine [J/kg/K]."""
+
+DS_WALL = 2.0
+"""Extra entropy at the endwalls of the synthetic field [J/kg/K]."""
+
+
+@pytest.fixture(scope="module")
+def lossy(gapped):  # noqa: F811
+    """The two-row stage with a made-up loss in place of a march.
+
+    The guess has next to no entropy rise, so a band sum is compared against
+    round-off. Here the entropy instead climbs smoothly by :data:`DS_RISE`
+    through the machine and by :data:`DS_WALL` more towards each endwall,
+    pressure and velocity left as the guess has them, and the mean line is
+    reduced again from the new field. Smooth, so the error interpolating it
+    across a band's end strips is the small one the metric is allowed.
+    """
+    config, result = gapped
+    grid = copy.deepcopy(result.grid)
+    planes = result.machine.cut_planes()
+    x_in, x_out = float(planes[0][:, 0].mean()), float(planes[-1][:, 0].mean())
+
+    for block in grid:
+        x, r = np.asarray(block.x), np.asarray(block.r)
+        stream = np.clip((x - x_in) / (x_out - x_in), 0.0, 1.0)
+        spf = (r - r[:, :1]) / (r[:, -1:] - r[:, :1])
+        wall = np.exp(-spf / 0.2) + np.exp(-(1.0 - spf) / 0.2)
+        P, s_guess = np.asarray(block.P), np.asarray(block.s)
+        block.set_P_s(P, s_guess + DS_RISE * stream + DS_WALL * wall * stream)
+
+    actual, Ds_mix = mixout.mean_line(grid, result.machine)
+    return config, dataclasses.replace(result, grid=grid, actual=actual, Ds_mix=Ds_mix)
+
+
 @pytest.mark.parametrize("fraction", [0.1, 0.2, 0.3])
-def test_the_bands_add_up_to_the_plane(gapped, fraction):  # noqa: F811
+def test_the_bands_add_up_to_the_plane(lossy, fraction):
     """Mass averages are additive, so the three bands are the row's whole loss.
 
     Mixed-out bands would not be: putting them back together would generate
-    entropy of its own. Not to round-off, though: `mass_band` carries its mass
+    entropy of its own. Not to round-off, though: `streamtube` carries its mass
     exactly, but interpolates the entropy linearly across the partial strips at
     its ends, which the whole plane's average does not. Its size depends on
     how the entropy varies across those strips, so on the field: a few parts in
-    ten thousand.
+    ten thousand of a real rise, which is why the field here has one.
     """
-    config, result = gapped
+    config, result = lossy
     per_Ds = _per_Ds(result.actual)
     planes = result.machine.cut_planes()
 
@@ -153,7 +201,9 @@ def test_the_bands_add_up_to_the_plane(gapped, fraction):  # noqa: F811
             _plane_entropy(result.grid, xr) for xr in planes[2 * i_row : 2 * i_row + 2]
         )
         total = sum(values[name][i_row] for name in BANDS)
-        assert total == pytest.approx(per_Ds * (s_out - s_in), rel=5e-4)
+        assert total == pytest.approx(
+            per_Ds * (s_out - s_in), rel=5e-4, abs=abs(per_Ds) * _s_tol(s_in, s_out)
+        )
 
 
 def test_a_band_is_its_mass_averaged_entropy(gapped):  # noqa: F811
@@ -175,7 +225,9 @@ def test_a_band_is_its_mass_averaged_entropy(gapped):  # noqa: F811
 
 
 def test_a_gap_is_its_mass_averaged_entropy(gapped):  # noqa: F811
-    """From the stator's exit plane to the rotor's inlet plane, by hand."""
+    """From the stator's exit plane to the rotor's inlet plane, by hand, to the
+    single precision of the cut: the metric bands the plane and this does not,
+    so the two average over different nodes."""
     config, result = gapped
     planes = result.machine.cut_planes()
 
@@ -184,7 +236,9 @@ def test_a_gap_is_its_mass_averaged_entropy(gapped):  # noqa: F811
     values = LossBudget().evaluate(config, result)
 
     expected = _per_Ds(result.actual) * (s[1] - s[0])
-    assert values["Deta_gap"][0] == pytest.approx(expected, rel=1e-6)
+    assert values["Deta_gap"][0] == pytest.approx(
+        expected, rel=1e-6, abs=abs(_per_Ds(result.actual)) * _s_tol(*s)
+    )
 
 
 def test_mixing_is_the_ends_of_Ds_mix(gapped):  # noqa: F811

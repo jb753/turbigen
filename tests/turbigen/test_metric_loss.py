@@ -16,12 +16,12 @@ Test cases:
 - test_rows_and_gaps_add_up_to_the_machine: lost efficiency is additive
 - test_a_cascade_has_no_efficiency_to_lose: NaN without work, Y still finite
 - test_values_survive_the_case_file: floats and NaN both
-- test_cut_structured_resolution: the brute-force regrid, and None off the grid
 """
 
 import dataclasses
 
 import ember.average
+import ember.cut
 import numpy as np
 import pytest
 import yaml
@@ -29,7 +29,7 @@ from test_blade import build
 from test_cli import RUN_CASE
 from test_mesh import MESH, TIP
 
-from turbigen import Config, Result, case, metric, mixout, pipeline, util
+from turbigen import Config, Result, case, metric, mixout, pipeline
 from turbigen.metric import LossBreakdown
 
 KEYS = {"Ys_mid", "Ys_sec", "Deta_mid", "Deta_sec"}
@@ -136,8 +136,8 @@ def test_the_profile_loss_is_the_mixed_out_band(solved):
 
     s = []
     for xr in planes[2 * i_row : 2 * i_row + 2]:
-        cut = util.cut_structured(result.grid, xr)
-        band = ember.average.mass_band(cut, 0.45, 0.55)
+        cut = ember.cut.structured_traverse(result.grid, xr)
+        band = ember.average.streamtube(cut, 0.45, 0.55)
         s.append(float(ember.average.mix_out(band).s))
 
     values = LossBreakdown(band=0.1).evaluate(config, result)
@@ -228,20 +228,3 @@ def test_values_survive_the_case_file(solved, tmp_path):
     for name, value in result.metrics.items():
         np.testing.assert_allclose(read_back.metrics[name], value)
     assert set(read_back.metrics) == KEYS
-
-
-#
-# THE CUT IT READS
-#
-
-
-def test_cut_structured_resolution(solved):
-    """Regridded at the brute-force resolution, and None where nothing is cut."""
-    _, result = solved
-    planes = result.machine.cut_planes()
-
-    cut = util.cut_structured(result.grid, planes[0])
-    assert cut.shape == (util.N_CUT_SPAN, util.N_CUT_PITCH)
-
-    far = np.asarray(planes[0]) + np.array([100.0, 0.0])
-    assert util.cut_structured(result.grid, far) is None

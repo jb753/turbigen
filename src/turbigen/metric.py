@@ -202,14 +202,29 @@ def isentropic_velocity(cut, s_ref):
         Nodal edge velocity [m/s].
 
     """
-    # Set in place on a copy, not chained off one: ember's setters return
-    # nothing, as `post._isentropic_mach` also has to work around.
-    isen = cut.copy(keep_patches=False)
-    isen.set_P_s(cut.P, s_ref)
+    # The local rothalpy, so the stagnation enthalpy is the local `ho_rel`, in
+    # the frame the cut carries, which is the wall's own
+    return cut.get_Vs_rel(cut.I, s_ref)
 
-    # `ho_rel` is in the frame the cut carries, which is the wall's own; the
-    # isentropic static enthalpy has no velocity in it and so no frame.
-    return np.sqrt(2.0 * np.maximum(cut.ho_rel - isen.h, 0.0))
+
+def _to_faces(nodal):
+    """Average a 2D nodal field to face centres, the mean of each face's four nodes."""
+    nodal = np.asarray(nodal)
+    return 0.25 * (nodal[:-1, :-1] + nodal[1:, :-1] + nodal[1:, 1:] + nodal[:-1, 1:])
+
+
+def _line_distance(xr_line, xr):
+    """Return the signed distance of points `xr` from the line through `xr_line`.
+
+    `xr_line` is two ``(x, r)`` points, as `Machine.cut_planes` gives a
+    station, and the line runs on past both. Positive to the left of the
+    direction from the first point to the second, so for a plane listed hub
+    then casing, negative downstream.
+    """
+    (x0, r0), (x1, r1) = np.asarray(xr_line, dtype=float)
+    length = np.hypot(x1 - x0, r1 - r0)
+    xr = np.asarray(xr, dtype=float)
+    return ((x1 - x0) * (xr[..., 1] - r0) - (r1 - r0) * (xr[..., 0] - x0)) / length
 
 
 def _dissipation(cut, s_ref, Cd, planes):
@@ -221,9 +236,8 @@ def _dissipation(cut, s_ref, Cd, planes):
     """
     Vs = isentropic_velocity(cut, s_ref)
 
-    face = ember.average._node_to_face_2d
     dA = np.linalg.norm(cut.dA_quad, axis=-1, ord=2)
-    rho, T, Vs = face(cut.rho), face(cut.T), face(Vs)
+    rho, T, Vs = _to_faces(cut.rho), _to_faces(cut.T), _to_faces(Vs)
 
     keep = _within_the_machine(cut, planes)
 
@@ -246,23 +260,22 @@ def _within_the_machine(cut, planes):
     line is reduced between makes what this measures comparable with what
     `result.actual` reports across them.
     """
-    face = ember.average._node_to_face_2d
-    xr = np.stack([face(cut.x), face(cut.r)], axis=-1)
+    xr = np.stack([_to_faces(cut.x), _to_faces(cut.r)], axis=-1)
 
     # Signed distance runs negative downstream of a plane. Checked rather than
-    # trusted, because the sign follows from ember's normal convention and from
-    # the order `cut_planes` lists its two points in, and it would invert
+    # trusted, because the sign follows from `_line_distance`'s convention and
+    # from the order `cut_planes` lists its two points in, and it would invert
     # silently if either changed. The exit station is downstream of the inlet
     # one on any machine, which is what makes this a statement about the
     # convention rather than about an axial layout.
     exit_midpoint = planes[-1].mean(axis=0)[None]
-    assert ember.cut.signed_distance(planes[0], exit_midpoint) < 0.0, (
+    assert _line_distance(planes[0], exit_midpoint) < 0.0, (
         "signed distance is not negative downstream; the clip would keep the "
         "ducts and drop the machine"
     )
 
-    after_inlet = ember.cut.signed_distance(planes[0], xr) <= 0.0
-    before_exit = ember.cut.signed_distance(planes[-1], xr) >= 0.0
+    after_inlet = _line_distance(planes[0], xr) <= 0.0
+    before_exit = _line_distance(planes[-1], xr) >= 0.0
 
     return after_inlet & before_exit
 
@@ -444,10 +457,13 @@ class LossBreakdown(Metric):
 
 def _band_entropy(grid, xr, lo, hi):
     """Return the mixed-out entropy of the band `lo..hi` of mass on a plane."""
-    cut = turbigen.util.cut_structured(grid, xr)
-    if cut is None:
-        raise ValueError(f"The plane at {np.asarray(xr).tolist()} misses the grid.")
-    band = ember.average.mass_band(cut, lo, hi, axis=0)
+    try:
+        cut = ember.cut.structured_traverse(grid, xr)
+    except ValueError as err:
+        raise ValueError(
+            f"Could not cut the plane at {np.asarray(xr).tolist()}: {err}"
+        ) from err
+    band = ember.average.streamtube(cut, lo, hi, along=0)
     return float(ember.average.mix_out(band).s)
 
 
@@ -478,7 +494,7 @@ class LossBudget(Metric):
     **One currency.** Every term is multiplied by the run's
     :math:`(1 - \eta_\mathrm{tt}) / \Delta s`, so the terms are lost
     efficiencies adding up to :math:`1 - \eta_\mathrm{tt}`, to a few parts in
-    ten thousand from `mass_band`'s interpolation. The middle band is
+    ten thousand from `streamtube`'s interpolation. The middle band is
     ``main``, as :class:`LossBreakdown` already writes ``mid``.
 
     **The bands are matched by mass fraction, not traced**, so a band's loss
@@ -580,11 +596,14 @@ class LossSpan(LossBudget):
 
 def _band_entropies(grid, xr, bands):
     """Return the mass-averaged entropy of each band ``(lo, hi)`` of a plane."""
-    cut = turbigen.util.cut_structured(grid, xr)
-    if cut is None:
-        raise ValueError(f"The plane at {np.asarray(xr).tolist()} misses the grid.")
+    try:
+        cut = ember.cut.structured_traverse(grid, xr)
+    except ValueError as err:
+        raise ValueError(
+            f"Could not cut the plane at {np.asarray(xr).tolist()}: {err}"
+        ) from err
     s = []
     for lo, hi in bands:
-        band = ember.average.mass_band(cut, lo, hi, axis=0)
+        band = ember.average.streamtube(cut, lo, hi, along=0)
         s.append(float(ember.average.mass_average(band.s, band)))
     return s

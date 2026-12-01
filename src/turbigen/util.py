@@ -14,6 +14,7 @@ cuts below, is not, for the same reason the mesher dropped its seven.
 
 import logging
 
+import ember.block
 import ember.block_util
 import ember.cut
 import ember.patch
@@ -88,40 +89,39 @@ def cumtrapz0(x, *args, axis=-1):
 #
 
 
-def arc_length(xr, axis=1):
+def arc_length(xr):
     """Return the total arc length of a curve.
 
     Parameters
     ----------
-    xr : array, shape (2, npts)
-        Coordinates, stacked on the first axis.
-    axis : int
-        Axis running along the curve.
+    xr : array, shape (npts, ..., n)
+        Points along the curve, the first axis running along it and the last
+        holding their components.
 
     """
-    dxr = np.diff(xr, n=1, axis=axis) ** 2.0
-    return np.sum(np.sqrt(np.sum(dxr, axis=0, keepdims=True)), axis=axis).squeeze()
+    dxr = np.diff(xr, n=1, axis=0) ** 2.0
+    return np.sum(np.sqrt(np.sum(dxr, axis=-1)), axis=0)
 
 
-def cum_arc_length(xr, axis=1):
+def cum_arc_length(xr):
     """Return the arc length to each point of a curve, starting from zero.
 
     Parameters
     ----------
-    xr : array, shape (2, npts)
-        Coordinates, stacked on the first axis.
-    axis : int
-        Axis running along the curve.
+    xr : array, shape (npts, ..., n)
+        Points along the curve, the first axis running along it and the last
+        holding their components.
 
     """
-    dxr = np.diff(xr, n=1, axis=axis) ** 2.0
-    ds = np.sqrt(np.sum(dxr, axis=0, keepdims=True))
-    return cumsum0(ds, axis=axis)[0]
+    dxr = np.diff(xr, n=1, axis=0) ** 2.0
+    return cumsum0(np.sqrt(np.sum(dxr, axis=-1)), axis=0)
 
 
 def vecnorm(x):
-    """Return the length of each vector in `x`, stacked on the first axis."""
-    return np.sqrt(np.einsum("i...,i...", x, x))
+    """Return the length of each vector in `x`, components on the last axis."""
+    # Not `einsum`, which over a contiguous last axis adds the terms in another
+    # order, and moves the last bit
+    return np.sqrt(np.sum(x * x, axis=-1))
 
 
 def resample(x, f, mult=None):
@@ -145,7 +145,9 @@ def resample(x, f, mult=None):
     if np.isclose(f, 1.0):
         return x
 
-    npts_new = np.round((len(x) - 1) * f).astype(int) + 1
+    # At least the two ends, however coarse: a single interval scaled below a
+    # half would otherwise round to no interval at all
+    npts_new = max(np.round((len(x) - 1) * f).astype(int) + 1, 2)
     if mult:
         npts_new = int(mult * np.ceil((npts_new - 1) / mult)) + 1
 
@@ -207,9 +209,8 @@ def interp1d_linear_extrap(x, y, axis=0):
         return spline
 
     if n == 2:
-        return scipy.interpolate.interp1d(
-            x, y, fill_value="extrapolate", axis=axis, kind="linear"
-        )
+        # Two sections are the straight line through them, inside and out.
+        return _line_through(x, y, axis)
 
     spline = scipy.interpolate.CubicSpline(x, y, axis=axis, bc_type="natural")
 
@@ -230,6 +231,47 @@ def interp1d_linear_extrap(x, y, axis=0):
         spline.extend(coefficients, xnext)
 
     return spline
+
+
+def _line_through(x, y, axis):
+    """Return the straight line through two points `x, y` along `axis`.
+
+    Shaped as a spline along `axis` is: the query's shape takes the place of
+    that axis in `y`'s.
+    """
+    (x0, x1), y = np.asarray(x, dtype=float), np.asarray(y)
+    axis = axis % y.ndim
+    y0, y1 = np.take(y, 0, axis=axis), np.take(y, 1, axis=axis)
+
+    def line(xq):
+        t = (np.asarray(xq, dtype=float) - x0) / (x1 - x0)
+        out = y0 + t.reshape(t.shape + (1,) * y0.ndim) * (y1 - y0)
+        return np.moveaxis(out, range(t.ndim), range(axis, axis + t.ndim))
+
+    return line
+
+
+EXTRAPOLATE = ("const", "linear", "cubic")
+"""How :func:`interp1d_extrap` carries a curve beyond its data."""
+
+
+def interp1d_extrap(x, y, mode, axis=0):
+    """Return a spline through `x, y`, carried beyond them as `mode` says.
+
+    The same natural cubic inside the data whatever the mode; beyond it,
+    ``"const"`` holds the end values (:func:`interp1d_hold`), ``"linear"``
+    continues the end slopes (:func:`interp1d_linear_extrap`), and ``"cubic"``
+    continues the end cubics themselves. One or two points are a constant or a
+    line inside and out, as :func:`interp1d_linear_extrap` makes them, but for
+    ``"const"``, which still holds beyond them.
+    """
+    if mode not in EXTRAPOLATE:
+        raise ValueError(f"Extrapolation must be one of {EXTRAPOLATE}, got {mode!r}.")
+    if mode == "const":
+        return interp1d_hold(x, y, axis=axis)
+    if mode == "linear" or len(x) < 3:
+        return interp1d_linear_extrap(x, y, axis=axis)
+    return scipy.interpolate.CubicSpline(x, y, axis=axis, bc_type="natural")
 
 
 def interp1d_hold(x, y, axis=0):
@@ -328,11 +370,11 @@ def get_zeta(block):
     y = block.r * np.sin(block.t)
     z = block.r * np.cos(block.t)
 
-    xyz = np.stack((x, y, z))
-    dxyz = np.diff(xyz, n=1, axis=1) ** 2.0
-    ds = np.sqrt(np.sum(dxyz, axis=0, keepdims=True))
+    xyz = np.stack((x, y, z), axis=-1)
+    dxyz = np.diff(xyz, n=1, axis=0) ** 2.0
+    ds = np.sqrt(np.sum(dxyz, axis=-1))
 
-    return np.insert(np.cumsum(ds, axis=1), 0, 0.0, axis=1)[0]
+    return np.insert(np.cumsum(ds, axis=0), 0, 0.0, axis=0)
 
 
 def get_i_stag(block, xrt_LE=None):
@@ -854,9 +896,7 @@ def cut_blade_surfs(grid, offset=0):
     list
         One list of 2D ``(ni, nj)`` cuts per row, streamwise by spanwise, or
         None for a row that has none, each carrying the speed its wall turns
-        at. `ember.cut.structured_meridional` wants a third axis to interpolate
-        along; the caller that needs one adds it, because it is the caller that
-        takes it off the result again.
+        at.
 
     """
     surfs = []
@@ -1120,142 +1160,98 @@ def _same_line(a, ia, b, ib):
 N_SPAN_CUT = 101
 """Meridional points defining the span curve a blade surface is cut along.
 
-Only the placement of the cut surface depends on this: `structured_meridional`
-walks the grid's own gridlines, so the resolution of what comes back is the
+Only the placement of the cut surface depends on this: :func:`cut_section`
+walks the surface's own gridlines, so the resolution of what comes back is the
 mesh's, not the curve's.
 """
 
 
-SCAN_STRIDE = 8
-"""Stride the band scan subsamples a block by, in `i` and `k`.
+def _span_cut(surface, xr_cut, *fields):
+    """Interpolate `fields` to where each spanwise line of `surface` meets a curve.
 
-Only to find which `j` the cut passes through, so it can be coarse: the band
-is padded by :data:`BAND_PAD` afterwards, and a cut surface that moved by more
-than that between neighbouring gridlines would be a mesh nobody could contour
-anyway. Eight cuts the scan to a sixty-fourth of a full pass.
-"""
+    Every ``i`` line of the surface is a polyline in `j` through the
+    meridional plane, and the cut is where it first meets the curve `xr_cut`,
+    carried on straight past both ends along its end segments so a curve
+    ending at the leading or trailing edge still catches the lines just
+    beyond it. Found by intersecting the segments directly, so there is no
+    distance field to sign: a crossing exactly on a node is found once, on
+    the segment that starts there.
 
-BAND_PAD = 2
-"""Extra `j` nodes kept either side of the band the scan found.
-
-The scan reads every eighth gridline, so the sign change it misses is on one
-of the seven between --- which can only be a node or two further out, the
-surface being continuous. Two is that, doubled.
-"""
-
-
-def cut_band(block, xr_cut, stride=SCAN_STRIDE, pad=BAND_PAD):
-    """Return the `j` slice of `block` a meridional cut can pass through.
-
-    The whole of `j` where the scan cannot bracket it, so this only ever
-    narrows the work when it is sure --- an empty cut where a block should
-    have been drawn is a wrong picture, and being slow is not.
-
-    A constant-span cut crosses a narrow band of `j` and nothing else, so
-    everything outside that band can only ever be one sign of distance from
-    it. Found by subsampling, which is what makes this worth doing: the scan
-    costs a sixty-fourth of what it saves.
-    """
-    whole = slice(0, block.shape[1])
-
-    d = ember.cut.signed_distance(
-        xr_cut, np.asarray(block.xrt[::stride, :, ::stride, :2])
-    )
-
-    # Between neighbouring `j` rather than within one, the surface passing
-    # between two gridlines. Non-positive, not negative: a cut that lands
-    # exactly on a gridline leaves a distance of exactly zero there, whose
-    # sign multiplies to zero and never to less than it -- and a mesh with an
-    # odd number of spanwise nodes puts a gridline on mid-span every time.
-    signs = np.sign(d)
-    crossed = np.where((signs[:, :-1, :] * signs[:, 1:, :] <= 0.0).any(axis=(0, 2)))[0]
-    if not len(crossed):
-        return whole
-
-    return slice(
-        max(int(crossed.min()) - pad, 0),
-        min(int(crossed.max()) + 1 + pad, block.shape[1]),
-    )
-
-
-N_CUT_SPAN = 113
-"""Spanwise nodes a meridional cut is regridded onto by :func:`regrid_cut`.
-
-Brute force: well beyond any practical mesh, so the regrid resolves whatever
-the solution holds rather than setting a resolution of its own.
-"""
-
-N_CUT_PITCH = 137
-"""Pitchwise nodes a meridional cut is regridded onto by :func:`regrid_cut`."""
-
-
-def regrid_cut(cut):
-    """Return the unstructured meridional `cut` regridded structured.
-
-    :func:`ember.cut.interpolate_to_structured` onto ``(N_CUT_SPAN,
-    N_CUT_PITCH)`` nodes: index 0 runs along the cut line, hub to casing, and
-    index 1 in theta over one pitch. Every average over a regridded cut goes
-    through here, so two of them taken on the same plane agree.
-
-    Raises
-    ------
-    ValueError
-        If the cut cannot be regridded, as for a line between two rows of
-        different blade count, which has no single pitch to wrap theta by.
-    """
-    return ember.cut.interpolate_to_structured(cut, (N_CUT_SPAN, N_CUT_PITCH))
-
-
-def cut_structured(grid, xr_cut):
-    """Return the meridional cut of `grid` along `xr_cut`, regridded structured.
-
-    :func:`ember.cut.unstructured` then :func:`regrid_cut`.
+    Parameters
+    ----------
+    surface : ember.block.Block
+        A 2D ``(ni, nj)`` surface.
+    xr_cut : array_like, shape (n, 2)
+        The curve, of at least two points.
+    *fields : array_like, shape (ni, nj, ...)
+        Nodal values on `surface`, interpolated linearly along `j`.
 
     Returns
     -------
-    ember.block.Block or None
-        The structured cut, or None if no block reaches the line.
+    list of ndarray, shape (ni, ...)
+        Each field on the cut, NaN on a line that does not cross.
 
-    Raises
-    ------
-    ValueError
-        If the cut cannot be regridded, as for a line between two rows of
-        different blade count, which has no single pitch to wrap theta by.
     """
-    cut = ember.cut.unstructured(grid, xr_cut)
-    if cut is None:
-        return None
-    return regrid_cut(cut)
+    P = np.asarray(surface.xrt[..., :2], dtype=float)
+    Q = np.asarray(xr_cut, dtype=float)
+    ni, nj = P.shape[:2]
 
+    P0 = P[:, :-1, None, :]
+    dP = P[:, 1:, None, :] - P0
+    Q0 = Q[:-1]
+    dQ = Q[1:] - Q0
 
-def cut_spanwise(grid, xr_cut):
-    """Return the constant-span cut of `grid` along the curve `xr_cut`.
+    def cross(a, b):
+        return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
 
-    :func:`ember.cut.structured_meridional`, with each block cropped to the
-    band the cut actually crosses first. The distance it evaluates costs one
-    multiply per grid node per curve segment, and a whole machine against a
-    curve spanning it is hundreds of millions of them --- almost all on nodes
-    nowhere near the cut.
+    # P0 + t dP = Q0 + u dQ, for every surface segment against every curve
+    # segment at once.
+    denom = cross(dP, dQ)
+    w = Q0 - P0
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t = cross(w, dQ) / denom
+        u = cross(w, dP) / denom
 
-    Exact, not an approximation: the cut surface lies inside the band by
-    construction, so the nodes dropped could only have contributed distances
-    of one sign. Measured on a two-row machine of 1.1M nodes it returns the
-    same cut, node for node, in a thirteenth of the time.
+    # The end segments of the curve run on as rays past its ends.
+    u_lo = np.zeros(len(Q0))
+    u_hi = np.ones(len(Q0))
+    u_lo[0] = -np.inf
+    u_hi[-1] = np.inf
 
-    Blocks the cut misses are left whole and handed on, for
-    `structured_meridional` to leave out as it always has: deciding that here
-    would be a second opinion on what intersects, and the two could disagree.
-    """
-    slabs = [block[:, cut_band(block, xr_cut), :] for block in grid]
+    # Half-open in t, so a crossing on a node belongs to the segment it
+    # starts, except at the last node, which starts none.
+    t_hi = np.ones(nj - 1)
+    t_hi[-1] = np.nextafter(1.0, 2.0)
+    hit = (
+        (denom != 0.0)
+        & (t >= 0.0)
+        & (t < t_hi[None, :, None])
+        & (u >= u_lo)
+        & (u <= u_hi)
+    )
 
-    return ember.cut.structured_meridional(slabs, xr_cut)
+    # First along j: the least j + t over every curve segment hit.
+    pos = np.where(hit, np.arange(nj - 1)[None, :, None] + t, np.inf).min(axis=(1, 2))
+    found = np.isfinite(pos)
+    i = np.arange(ni)
+    j = np.where(found, np.minimum(np.floor(pos), nj - 2), 0).astype(int)
+    frac = np.where(found, pos - j, np.nan)
+
+    out = []
+    for field in fields:
+        field = np.asarray(field)
+        f = frac.reshape((ni,) + (1,) * (field.ndim - 2))
+        lo = field[i, j]
+        out.append(lo + f * (field[i, j + 1] - lo))
+    return out
 
 
 def cut_section(surface, annulus, i_row, spf, n=N_SPAN_CUT):
     """Return a constant-span cut of one blade surface.
 
-    The three lines of index arithmetic that place a row on the annulus, and
-    the padding `ember.cut.structured_meridional` insists on, written once.
+    The index arithmetic that places a row on the annulus, then the first
+    crossing of each spanwise line of the surface with the span curve, the
+    data interpolated linearly to it.
 
     Parameters
     ----------
@@ -1274,11 +1270,12 @@ def cut_section(surface, annulus, i_row, spf, n=N_SPAN_CUT):
     Returns
     -------
     cut : ember.block.Block or None
-        A 2D cut of `surface` at `spf`, or None where the blade has no surface
-        there --- above a clearance gap, the span being trimmed off as flow
-        rather than wall.
+        A 2D cut of `surface` at `spf`, or None where any spanwise line of
+        the surface misses the curve: above a clearance gap, the span being
+        trimmed off as flow rather than wall, or within about 1e-4 of span
+        from an endwall, where the chords of the curve sag outside the mesh.
     xr : ndarray
-        The ``(2, n)`` meridional curve the cut was taken along, which is the
+        The ``(n, 2)`` meridional curve the cut was taken along, which is the
         only thing that knows which way is downstream: arc length around a
         nose is positive on both sides of it and cannot say.
 
@@ -1288,12 +1285,23 @@ def cut_section(surface, annulus, i_row, spf, n=N_SPAN_CUT):
     m = np.linspace(2 * i_row + 1, 2 * i_row + 2, n)
     xr = annulus.evaluate_xr(m, spf)
 
-    # `structured_meridional` walks the second axis of a three-axis block, so
-    # the surface is padded to put its spanwise axis there and the cut comes
-    # back one wide.
-    cut = ember.cut.structured_meridional(surface[:, :, None], xr.T)
+    xrt, conserved = _span_cut(surface, xr, surface.xrt, surface.conserved)
+    if np.isnan(xrt[:, 0]).any():
+        return None, xr
 
-    return (cut[0] if len(cut) else None), xr
+    # Shaped ``(ni, 1)``, one wide in the axis the surface was cut across, so
+    # the cut indexes as a 2D block does.
+    ni = surface.shape[0]
+    cut = ember.block.Block(shape=(ni, 1))
+    cut.set_fluid(surface.fluid)
+    cut.set_L_ref(surface.L_ref)
+    cut.set_Omega(surface.Omega)
+    cut.set_Nb(surface.Nb)
+    cut.set_label(surface.label)
+    cut.set_xrt(xrt[:, None])
+    cut.set_conserved(conserved[:, None])
+
+    return cut, xr
 
 
 def isentropic_mach(cut, s_ref):
@@ -1301,26 +1309,22 @@ def isentropic_mach(cut, s_ref):
 
     Expanded isentropically from the row inlet entropy to the local static
     pressure, so the result reads as the Mach number the blade would see with
-    no loss upstream of the point in question.
+    no loss upstream of the point in question. Over the sound speed of that
+    same isentropic state, as the textbook definition from a stagnation to a
+    static pressure has it, not the local one, which at the wall has recovered
+    to nearly its stagnation value.
+
+    The stagnation state is the isentropic one at the highest pressure on the
+    surface, so that the stagnation point sits exactly at rest. Its enthalpy is
+    held over the whole surface in the cut's frame, so a rotor's surfaces are
+    read without the change in blade speed along them.
     """
-    # Set in place on a copy, not chained off one: ember's setters return
-    # nothing, whatever the idiom in the package this is ported from suggests.
-    isen = cut.copy()
-    isen.set_P_s(cut.P, s_ref)
+    i = np.unravel_index(np.argmax(cut.P), cut.shape)
+    stag = cut[i].copy(keep_patches=False)
+    stag.set_P_s(cut.P[i], s_ref)
 
-    # Stagnation enthalpy and sound speed are taken as surface means so that
-    # only local static pressure drives the distribution. Left local, radial
-    # redistribution of ho_rel and variation in a split the two surfaces apart
-    # at the trailing edge, where they must meet.
-    ho = np.mean(cut.ho_rel)
-    a_ref = np.mean(isen.a)
-
-    # Shift so the lowest point sits exactly at rest rather than slightly
-    # below it, which the discrete field can otherwise produce.
-    hs = isen.h
-    hs = hs + np.min(ho - hs)
-
-    return np.sqrt(2.0 * np.maximum(ho - hs, 0.0)) / a_ref
+    # Rothalpy that leaves the stagnation enthalpy uniform in the cut's frame
+    return cut.get_Mas_rel(float(stag.h) - 0.5 * cut.U**2, s_ref)
 
 
 def normalise_surface_distance(cut, mas, xrt_nose):
@@ -1635,36 +1639,34 @@ def _layer_integrals(B, wrap):
     and NaN together.
     """
     x, r, t = (np.asarray(v, dtype=float) for v in (B.x, B.r, B.t))
-    X = np.stack((x, r * np.cos(t), r * np.sin(t)))
+    X = np.stack((x, r * np.cos(t), r * np.sin(t)), axis=-1)
 
     # The wall's normal from its tangents, round the O block's seam (its first
     # and last `i` the same node) if it wraps, turned into the flow
-    wall = X[..., 0]
+    wall = X[:, :, 0]
     if wrap:
-        ring = wall[:, :-1]
-        t_i = np.roll(ring, -1, axis=1) - np.roll(ring, 1, axis=1)
-        t_i = np.concatenate((t_i, t_i[:, :1]), axis=1)
+        ring = wall[:-1]
+        t_i = np.roll(ring, -1, axis=0) - np.roll(ring, 1, axis=0)
+        t_i = np.concatenate((t_i, t_i[:1]), axis=0)
     else:
-        t_i = np.gradient(wall, axis=1)
-    t_j = np.gradient(wall, axis=2)
-    n = np.cross(t_i, t_j, axis=0)
-    n /= np.linalg.norm(n, axis=0)
-    n *= np.sign(np.sum(n * (X[..., 1] - wall), axis=0))
-    dist = np.sum((X - wall[..., None]) * n[..., None], axis=0)
+        t_i = np.gradient(wall, axis=0)
+    t_j = np.gradient(wall, axis=1)
+    n = np.cross(t_i, t_j)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    n *= np.sign(np.sum(n * (X[:, :, 1] - wall), axis=-1, keepdims=True))
+    dist = np.sum((X - wall[:, :, None]) * n[:, :, None], axis=-1)
 
     # The velocity against the isentropic velocity at each point, from the free
     # stream at the edge: the outer face, then twice where the profile reaches it
     s, I = np.asarray(B.s), np.asarray(B.I)
-    U2, V = 0.5 * np.asarray(B.U) ** 2, np.asarray(B.V_rel)
-    isen = B.copy(keep_patches=False)
+    V = np.asarray(B.V_rel)
     nk = B.shape[2]
     edge = np.full(B.shape[:2], nk - 1)
     for _ in range(3):
         at = edge[..., None]
         s_e = np.take_along_axis(s, at, axis=-1)
         I_e = np.take_along_axis(I, at, axis=-1)
-        isen.set_P_s(B.P, np.broadcast_to(s_e, B.shape).copy())
-        V_I = np.sqrt(np.maximum(2.0 * (I_e + U2 - isen.h), 0.0))
+        V_I = B.get_Vs_rel(I_e, s_e)
         with np.errstate(divide="ignore", invalid="ignore"):
             ratio = V / V_I
         reached = ratio >= EDGE_RATIO
@@ -1684,9 +1686,9 @@ def _layer_integrals(B, wrap):
 def cut_field(surface, field, xr):
     """Return a nodal field on `surface` along the cut `cut_section` made.
 
-    `structured_meridional` interpolates only what a block holds, so a field
+    :func:`cut_section` interpolates only what a block holds, so a field
     computed beside one, y+ say, is cut here by the same rule: linearly, at the
-    first crossing of each streamwise line with the curve `xr`.
+    first crossing of each spanwise line with the curve `xr`.
 
     Parameters
     ----------
@@ -1695,7 +1697,7 @@ def cut_field(surface, field, xr):
     field : ndarray
         ``(ni, nj)`` values at the nodes of `surface`.
     xr : ndarray
-        The ``(2, n)`` curve `cut_section` returned.
+        The ``(n, 2)`` curve `cut_section` returned.
 
     Returns
     -------
@@ -1703,11 +1705,7 @@ def cut_field(surface, field, xr):
         ``(ni,)`` values on the cut, NaN where a line does not cross it.
 
     """
-    xr_nodes = surface.xrt_nd[..., :2] * surface.L_ref
-    dist = ember.cut.signed_distance(xr.T, xr_nodes)
-    return ember.cut._first_j_crossing(field[:, :, None, None], dist[:, :, None])[
-        :, 0, 0
-    ]
+    return _span_cut(surface, xr, field)[0]
 
 
 def suction_surface(grid, machine, i_row, spf, H=None, surfaces=None):
@@ -1740,7 +1738,7 @@ def suction_surface(grid, machine, i_row, spf, H=None, surfaces=None):
         return None, None, None
 
     mas = isentropic_mach(cut, machine.mean_line[:, i_row].s[0])[:, 0]
-    xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][:3, 0]
+    xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
     zeta = normalise_surface_distance(cut, mas, xrt_nose)
 
     h = cut_field(surface, H[i_row][0], xr)

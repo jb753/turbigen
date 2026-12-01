@@ -19,15 +19,21 @@ import pytest
 from test_blade import ROUND, blade, build
 
 from turbigen import OHPassage, guess, util
-from turbigen.ohpmesh import ConformalMap, _cell_angles
+from turbigen.ohpmesh import (
+    ConformalMap,
+    _cell_angles,
+    _log_quadratic_many,
+    _ratio_limited,
+)
 
 MESH = {
     "type": "ohp",
     "dspf_mid": 0.1,
-    "resolution_factor": 0.5,
+    "resolution_factor": 1.0,
     "tune": {"n_span_smooth": 4},
 }
-"""A deliberately coarse mesh, swept on few planes."""
+"""A coarse mesh, swept on few planes, made as the mesher makes it: at a
+resolution factor of one, which every other factor is resampled from."""
 
 TIP = 0.02
 """Clearance of the second row, as a fraction of span."""
@@ -203,7 +209,7 @@ def test_the_cells_in_the_gap_are_not_badly_skewed(grid):
         block = row[name]
         rt = block.r * block.t
         worst = min(
-            _cell_angles(np.stack((block.x[:, j, :], rt[:, j, :]))).min()
+            _cell_angles(np.stack((block.x[:, j, :], rt[:, j, :]), axis=-1)).min()
             for j in range(block.shape[1])
         )
         assert worst > 10.0, name
@@ -284,7 +290,7 @@ def test_the_cells_in_the_main_blocks_are_not_badly_skewed(grid):
             continue
         rt = block.r * block.t
         worst = min(
-            _cell_angles(np.stack((block.x[:, j, :], rt[:, j, :]))).min()
+            _cell_angles(np.stack((block.x[:, j, :], rt[:, j, :]), axis=-1)).min()
             for j in range(block.shape[1])
         )
         assert worst > 25.0, block.label
@@ -303,7 +309,7 @@ def test_the_guess_follows_the_mean_line_in_every_block(machine, grid):
     lo, hi = Vt.min(), Vt.max()
     slack = 0.15 * (hi - lo)
     for block in grid:
-        m, spf = field.mspf(block.x.reshape(-1), block.r.reshape(-1))
+        m, spf = field.mspf(block.xrt[..., :2].reshape(-1, 2))
         _, _, Vxrt = field.evaluate(m, spf, block.r.reshape(-1).astype(float))
         assert lo - slack < Vxrt[:, 2].min(), block.label
         assert Vxrt[:, 2].max() < hi + slack, block.label
@@ -321,7 +327,7 @@ def test_outlet_relaxation_moves_every_block_past_it_alike(machine, grid):
     relaxed = OHPassage.from_dict(mesh).mesh(machine)
 
     for before, after in zip(grid, relaxed):
-        m, _ = annulus.evaluate_mspf(before.x, before.r)
+        m, _ = annulus.evaluate_mspf(before.xrt[..., :2])
         up = m < m_relax
         np.testing.assert_array_equal(after.x[up], before.x[up])
         np.testing.assert_array_equal(after.r[up], before.r[up])
@@ -330,7 +336,7 @@ def test_outlet_relaxation_moves_every_block_past_it_alike(machine, grid):
     assert len(pairs) == sum(len(block.patches.periodic) for block in relaxed)
 
     dn = blocks_of_row(relaxed, len(machine.rows) - 1)["dn"]
-    _, spf = annulus.evaluate_mspf(dn.x[-1], dn.r[-1])
+    _, spf = annulus.evaluate_mspf(dn.xrt[-1, ..., :2])
     np.testing.assert_allclose(np.diff(spf, axis=0), 1.0 / (dn.shape[1] - 1), atol=1e-5)
 
 
@@ -371,8 +377,8 @@ def test_inviscid_ducts_end_at_their_grid_lines_and_the_casing_turns_short_of_th
         (dn, outlet["inviscid_casing_out"], m_stretch[3], -1),
     ):
         i = patch.ien if patch.ist == 0 else patch.ist
-        m_line, _ = machine.annulus.evaluate_mspf(block.x[i, j], block.r[i, j])
-        spacing = np.ptp(machine.annulus.evaluate_mspf(block.x[:, j], block.r[:, j])[0])
+        m_line, _ = machine.annulus.evaluate_mspf(block.xrt[i, j, :, :2])
+        spacing = np.ptp(machine.annulus.evaluate_mspf(block.xrt[:, j, :, :2])[0])
         assert abs(np.median(m_line) - m) < spacing / (block.shape[0] - 1)
     (casing,) = patches(dn, "RotatingPatch").values()
     assert casing.ien == outlet["inviscid_casing_out"].ist
@@ -443,3 +449,57 @@ def test_an_impeller_diffuser_hub_stands_still_by_default():
     labels = {p.label for p in grid["row0_dn"].patches}
     assert "stationary_hub_out" not in labels
     assert "inviscid_hub_out" in labels
+
+
+@pytest.mark.parametrize("factor, mult", [(1.5, 8), (0.5, 4)])
+def test_a_resolution_factor_resamples_the_mesh_at_one(machine, grid, factor, mult):
+    """Meshes at different resolution factors are one family: the mesh at
+    one, resampled. Every segment between block junctions keeps a multiple of
+    eight cells at a factor of one or more, and of four once halved, each
+    exactly halved, and the seams, periodic and across the mixing plane,
+    still match."""
+    mesh = OHPassage.from_dict({**MESH, "resolution_factor": factor}).mesh(machine)
+
+    expected = grid.resample(factor, mult=mult)
+    assert [b.label for b in mesh] == [b.label for b in expected]
+    assert [b.shape for b in mesh] == [b.shape for b in expected]
+    for block in mesh:
+        assert (block.vol > 0.0).all(), block.label
+        for d in range(3):
+            crit = {0, block.shape[d] - 1} | {
+                int(i) for patch in block.patches for i in patch.ijk_lim_abs[d]
+            }
+            assert not any(np.diff(sorted(crit)) % mult), (block.label, "ijk"[d])
+    mesh.connectivity.periodic.pair()
+    assert len(mesh.connectivity.mixing.pair()) == 2
+
+
+def test_ratio_limited_cells_keep_their_sum_and_stay_within_the_ratio():
+    """Each cell within `er` of the next, round the ends too, the total kept,
+    and cells already within it left alone."""
+    d = np.array([1.0, 1.0, 4.0, 1.0, 1.0, 0.2, 1.0])
+    out = _ratio_limited(d, 1.2)
+    assert np.isclose(out.sum(), d.sum())
+    ratios = out / np.roll(out, 1)
+    assert np.all(ratios <= 1.2 + 1e-9) and np.all(ratios >= 1.0 / 1.2 - 1e-9)
+    even = np.full(6, 0.5)
+    np.testing.assert_allclose(_ratio_limited(even, 1.2), even)
+
+
+def test_log_quadratic_lines_fill_the_line_from_first_cell_to_last():
+    """Points from 0 to 1, the first and last cells as asked, and geometric
+    growth reproduced when the ends ask for it."""
+    n = 17
+    f0 = np.array([0.02, 0.03])
+    f1 = np.array([0.12, 0.09])
+    x = _log_quadratic_many(f0, f1, n)
+    assert x.shape == (2, n)
+    np.testing.assert_allclose(x[:, 0], 0.0)
+    np.testing.assert_allclose(x[:, -1], 1.0)
+    np.testing.assert_allclose(np.diff(x, axis=1)[:, 0], f0, rtol=1e-6)
+    np.testing.assert_allclose(np.diff(x, axis=1)[:, -1], f1, rtol=1e-6)
+    # Geometric ends: cells growing by one ratio, so the log is linear
+    q, m = 1.1, n - 1
+    g0 = (q - 1.0) / (q**m - 1.0)
+    cells = np.diff(_log_quadratic_many([g0], [g0 * q ** (m - 1)], n)[0])
+    np.testing.assert_allclose(cells[1:] / cells[:-1], q, rtol=1e-6)

@@ -4,7 +4,97 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* Breaking: thickness is laid out along the camber line. A distribution is
+  evaluated against normalised arc length along the camber line rather than
+  meridional distance, and its lengths are fractions of the camber line's
+  length, so ``R_LE`` is the true nose radius and ``tanwedge`` the true wedge,
+  and a restaggered section changes only through its camber line's length.
+  Every blade's geometry changes: noses grow by ``1 / cos chi_LE`` and wedges
+  by ``1 / cos chi_TE``, and chordwise features move. The aerofoil is now
+  fitted onto its row exactly, its tangential offsets shrunk with the rest
+  where before they were not, so thicknesses are the metres written. At high
+  stagger a long camber line can make a ``taylor`` nose rise past ``t_max``,
+  which is refused as an invalid section
+* Breaking: thickness positions are renamed for arc length: ``taylor``'s
+  ``m_tmax`` is ``s_tmax`` and ``impeller``'s ``m_taper`` is ``s_taper``;
+  ``ClarkThickness.m_ctl`` is ``s_ctl`` and ``Impeller.m_nose`` is
+  ``s_nose``. Old configs with ``m_tmax`` or ``m_taper`` are refused, so
+  rename the key in any to be rerun
+* ``Blade.evaluate_camber_length``, ``Blade.evaluate_s`` and
+  ``Blade.evaluate_m_of_s``
+* ``util.resample`` keeps at least the two ends of what it resamples, where a
+  single interval scaled below a half used to fail an assertion, as the H
+  mesher's trailing edge cells of a knife-edged blade could
+* Breaking: the pressure-side circumferential thickness blend is opt-in,
+  ``blend_circum: true`` on a thickness distribution, and off by default, so
+  both surfaces are perpendicular offsets of the camber line and turn with
+  it when a section is restaggered. Pressure surfaces of existing blades
+  thicken over mid-chord. A perpendicular offset that folds, where the
+  thickness times the camber curvature reaches one, is refused with a
+  ``ValueError``; thick, highly turned sections that relied on the blend
+  set ``blend_circum: true``
+* Add an ``intrinsic`` camber line: the camber angle linear in arc length
+  between the end angles plus a Bernstein perturbation in degrees, so the
+  same coefficients give the same curve, rotated, when both end angles move
+  together. All-zero coefficients are a circular arc
+* Breaking: the ``Bernstein`` camber class is renamed ``BernsteinCamber``;
+  its config ``type`` is still ``bernstein``
+* Breaking: the ``upsample`` option of the ``bernstein`` camber line is
+  removed. Raise a lower-order curve with
+  ``shapespace.elevate_bernstein`` instead. Configs written before this
+  carry ``upsample: false``, which is now refused as an unknown key, so
+  delete it from any old config to be rerun
 * Add an elliptic smoothed OH mesh option
+* OH mesh ``ds``, ``ds_LE`` and ``ds_TE`` are fractions of true chord, not
+  meridional, so a staggered blade is resolved along it as an unstaggered
+  one is; ``ds_free`` stays a fraction of meridional chord. Staggered
+  blades get fewer cells at the same settings: 12-28% on the bench cases
+* OH mesh with a tip gap matched node for node all round: the smoothed
+  planes twice as close in span from ``tip_match_from`` to the casing
+  (``tip_span_factor``), the top of the blade among them
+* OH mesh tip gap not matched along its upper side: each line across the
+  H block ends where the camber line's normal through its node meets the
+  upper side, eased to the same fraction along it over
+  ``tip_normal_ends`` (0.1) of the camber from each end face, rather than
+  at the same fraction all along, so the lines cross the blade square
+  rather than leaning where the sides differ; a turbine rotor's tip gap
+  worst corner from 14 to 27 degrees
+* OH mesh tip gap not matched along its upper side: the H block's front
+  face turned ``tip_front_square`` (0.1) of the way towards leaving each
+  front corner square to its side, so the corner cell at B is not left a
+  sliver; tip gap worst corner 24.2 to 29.3 and 28.4 to 33.3 degrees on
+  the two sweep bench cases
+* OH mesh coarse cells along the blade turn it by at most ``turn_max`` 10
+  degrees, was 15, so a tight shoulder away from the edges is resolved on
+  the plane the sweeps smooth; a turbine rotor's worst corner near its hub
+  leading edge from 26 to 30 degrees, cascade 32.6 to 35.2
+* OH mesh O block: as many cells across as its lines need to grow
+  geometrically from the wall spacing to the cells beyond, and each line
+  grown from the wall spacing, its outer cell pulled towards the one beyond
+  by 20% at most, so no line shrinks off the wall; fewer cells, better
+  cells and a smoother outer face on every bench case
+* OH mesh blocks ahead of and behind the blade: refined nodes placed by
+  arc length along each line, so they grow from the blade to the free
+  stream as laid out rather than following the coarse nodes; half as many
+  cells along them by default (``ends_factor`` 1, was 2); and a separate
+  ``end_match`` (3) for how far the block ends are matched to their
+  neighbours, leaving ``geometric_O_match`` to the O block's outer cell;
+  19-28% fewer cells on the bench cases
+* OH mesh blocks ahead of and behind the blade: each line grown
+  geometrically, at one ratio all along it, from the cell it continues at
+  the blade, within ``ends_slack`` (20%) of a spacing the lines share and
+  smoothed across the blocks beside the passage by ``ends_smooth``; the
+  factors matching an extruded inlet or outlet to the cells inside the cut
+  smoothed along it by ``extrude_smooth``;
+  and each corner line's first cell, which continues both the O block's
+  outer cell and the passage block's along the blade, a quarter of the
+  way from the first to the second (``ends_corner``)
+* OH mesh tuning: ``o_cap``, a ceiling on the O block's cells through the
+  sweeps beside ``o_hold``'s floor; ``corner_gap``, the clearance of the O
+  block's corners from the edges; ``relax_pitch``, relaxing the lines
+  across the pitch round each edge towards their smoothest spacing within
+  ``ER_pitch``; and the shorter rear piece of the blade rounded to the
+  nearest multiple of eight cells, not up
 * Replace ``annulus.m_inviscid`` with ``mesh.endwalls``, inviscid or
   stationary stretches of the inlet and outlet duct walls
 * Add a radial compressor mean-line design and example, with an impeller
@@ -16,8 +106,10 @@ v4.0.0
   straight, stationary diffuser hub
 * Unify blade tip clearance and thickness scaling
 * Simplify the cusp to work at any pitch angle, switched by a single ``cusp``
-  flag with ``frac_TE`` spacing, replacing the ``dm_TE``, ``ni_TE`` and
-  ``ni_cusp`` options
+  flag, replacing the ``dm_TE`` and ``ni_TE`` options: ``ni_cusp`` cells
+  along it, eight by default and more for a long one, set the trailing edge
+  spacing, and ``frac_TE`` sets it without a cusp; every stretch of an H
+  row between its patches is a multiple of eight cells
 * H mesh tip gap uniform in metres along the chord, and blade wall cell sized
   normal to the surface rather than circumferentially
 * Faster and more robust initial guess near walls and leading edges
@@ -25,6 +117,18 @@ v4.0.0
   keep reproducible
 * Add TS3 solver back again
 * Run characteristics into stall using a choked exit nozzle
+* Sweep one speedline per ``chic`` run at ``chic.speed``, solving only points
+  on the characteristic
+* ``chic.solve_datum: false`` takes the design point from a converged
+  ``restart:`` field instead of solving it again
+* Throttled runs start from the exit pressure the last iteration settled at,
+  or that the run beside ``restart:`` reached
+* Chain queued jobs with ``--after``, and print each submitted job's id and
+  run directory with ``--parsable``
+* Free-text ``notes:`` on a case, carried into every config written from it
+* Each result records the versions, host and timings of the solve
+* Optionally keep the whole grid of every solve with ``--grid``, not only one
+  that diverged
 * Plotters for yplus, shape factor, mesh, blade thickness, pitch-averaged
   profiles, traverse contours
 * Add rounded trailing edge option, only compatible with OH meshes
@@ -32,6 +136,9 @@ v4.0.0
   exponent but also allowing iteration of spanwise work and swirl
 * Add per-section ``dm_LE``, ``dm_TE`` and ``dtheta`` to sweep and lean blades,
   dropping ``theta_offset``
+* Blades extrapolate beyond their outermost sections held, linear or cubic,
+  by ``extrapolate_section``, and their sweep and lean separately by
+  ``extrapolate_sweep``
 * Cut planes belong to the machine and clear swept LE or TE
 * Initial guess turns the flow between a blade's swept edges at each span
 * Evaluate every blade section at one fixed set of chordwise points, so caller

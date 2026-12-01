@@ -39,7 +39,7 @@ def _point_at(blade, spf, i_surf, m_point):
     m, s = blade.evaluate_arc_length(spf)
 
     j = int(np.argmin(np.abs(m - m_point)))
-    return to_xrrt(surfaces[i_surf])[:, j], float(s[i_surf][j])
+    return to_xrrt(surfaces[i_surf])[j], float(s[i_surf][j])
 
 
 @pytest.mark.parametrize("i_row", [0, 1])
@@ -146,10 +146,16 @@ def _thickness(config):
     return config.blades[0].sections[0].thickness
 
 
+def _m_ctl(config, result):
+    """The control points, which are arc length fractions, as meridional ones."""
+    blade = result.machine.rows[0].blade
+    return blade.evaluate_m_of_s(0.5, _thickness(config).s_ctl)
+
+
 def test_both_surfaces_are_measured(solved):
     """One row of samples per surface, suction first."""
     config, result = solved
-    m_ctl = _thickness(config).m_ctl
+    m_ctl = _m_ctl(config, result)
 
     measured = measure_clark_profile(result, 0, 0.5, m_ctl)
     z, fac = measured.z, measured.fac
@@ -168,7 +174,7 @@ def test_each_surface_is_its_own_fraction(solved):
     measured rather than shared.
     """
     config, result = solved
-    z = measure_clark_profile(result, 0, 0.5, _thickness(config).m_ctl).z
+    z = measure_clark_profile(result, 0, 0.5, _m_ctl(config, result)).z
 
     assert np.all(z > 0.0) and np.all(z < 1.0)
     assert np.all(np.diff(z, axis=1) > 0.0)

@@ -578,6 +578,10 @@ def redirect(args, paths):
             "off and let each write beside itself."
         )
 
+    # Kept for `report`, the one verb whose inputs stay where they were: it
+    # draws the field beside the original and writes only its pictures here.
+    args.copied_from = Path(paths[0]).resolve()
+
     return [_copy_into_workdir(args, paths[0], Path(workdir))]
 
 
@@ -688,15 +692,19 @@ def each(args, one):
         # behind and consume a number to say nothing. `_copy_into_workdir`
         # validates again on the document it actually writes; this is the same
         # check moved early, not a second opinion.
-        # A `restart:` naming a field that is not there is caught here too,
-        # for the same reason.
         for path in paths:
-            resolve_restart(Config.from_dict(load_document(path, args)))
+            config = Config.from_dict(load_document(path, args))
+            # A `restart:` naming a field that is not there too, unless the
+            # job is queued to wait on another, which may be what leaves it:
+            # the run checks again when it starts.
+            if not _waits(args):
+                resolve_restart(config)
 
         args.workdir = str(resolve_workdir(args.workdir))
 
     # Checked against where the work will land, and before `redirect` creates
     # anything there.
+    _check_queue_options(args)
     check_clobber(args, clobbered_dirs(args, paths))
 
     paths = redirect(args, paths)
@@ -718,7 +726,31 @@ def each(args, one):
 #
 
 
-def submit(config, paths, verb, options=()):
+def _after(args):
+    """Return the job ids --after names, however many times and however
+    comma-separated it was given."""
+    given = getattr(args, "after", None) or ()
+    return tuple(job_id for value in given for job_id in value.split(",") if job_id)
+
+
+def _waits(args):
+    """Return whether this invocation is being queued to start after another
+    job."""
+    return bool(getattr(args, "queue", False) and _after(args))
+
+
+def _check_queue_options(args):
+    """Refuse --parsable and --after without --queue, there being no job to
+    report or to hold back."""
+    if getattr(args, "queue", False):
+        return
+    if getattr(args, "parsable", False):
+        raise ValueError("--parsable reports what --queue submitted, so it needs -Q.")
+    if _after(args):
+        raise ValueError("--after holds back what --queue submits, so it needs -Q.")
+
+
+def submit(config, paths, verb, options=(), parsable=False, after=()):
     """Send every path to the queue `config` names, and run none of them.
 
     The `job:` section says *how* to submit and `--queue` says *whether*, so
@@ -736,7 +768,15 @@ def submit(config, paths, verb, options=()):
         job.Task(config=path, name=Path(path).resolve().parent.name) for path in paths
     ]
 
-    config.job.submit(tasks, verb, options)
+    submitted = config.job.submit(tasks, verb, options, after)
+
+    # With --parsable, each config's job and run directory on stdout, one to
+    # a line, everything else being on stderr, so a script can wait on it and
+    # find what it will leave: read -r JOB DIR < <(turbigen run -Q ...)
+    if parsable:
+        for done in submitted:
+            for job_id, path in done.jobs:
+                print(f"{job_id} {Path(path).resolve().parent}", flush=True)
 
     return 0
 
@@ -746,7 +786,14 @@ def submit_targets(args, paths):
     # The queue is read from the first target only. Which one to use is a
     # property of where you are, so a batch whose members disagreed about it
     # would be describing something that cannot happen.
-    return submit(load_config(paths[0], args), paths, args.command, task_options(args))
+    return submit(
+        load_config(paths[0], args),
+        paths,
+        args.command,
+        task_options(args),
+        getattr(args, "parsable", False),
+        _after(args),
+    )
 
 
 def batch_verb(config):
@@ -804,6 +851,9 @@ def task_options(args):
 
     if getattr(args, "svg", False):
         options.append("--svg")
+
+    if getattr(args, "grid", False):
+        options.append("--grid")
 
     # In place of `-o`, so a queued iterate or chic still promotes its settled
     # design's config over the copy, as it would have run here.
@@ -973,29 +1023,37 @@ def _report_one(args, config_path):
     The resolved config is written too, which is the one thing a report leaves
     that is not a picture. It is also the only way to get one without paying
     for a solve, `design` having promised to write nothing at all.
+
+    With `-o`, `config_path` is the copy in the workdir, but the field and the
+    history are still read from beside the config named on the command line:
+    `-o` moves where a report writes, not what it draws. The workdir is not
+    made self-contained, so a later report of the copy draws geometry and mesh
+    only, which is the same rule applied again.
     """
+    source = Path(getattr(args, "copied_from", None) or config_path)
+
     with logging_into(args, config_path) as out_dir:
         config = load_config(config_path, args)
 
-        field = pipeline.stored_field(config_path)
+        field = pipeline.stored_field(source)
         config, machine, grid = pipeline.prepare(config, field)
 
         # Looked for whether or not there is a field to go with it: a history
         # beside the config means a run happened here, and its convergence page
         # is worth drawing either way.
-        history = pipeline.read_history(config_path.parent / HISTORY_NAME)
+        history = pipeline.read_history(source.parent / HISTORY_NAME)
 
         answer = pipeline.reconstruct(config, machine, grid, history, field)
 
         result = answer or Result(machine=machine, grid=grid, history=history)
 
         post.write_report([(config, result)], out_dir, svg=args.svg)
-        _write_report_output(config, answer, out_dir)
+        _write_report_output(config, answer, out_dir, ran=source.parent / OUTPUT_NAME)
 
     return 0
 
 
-def _write_report_output(config, answer, out_dir):
+def _write_report_output(config, answer, out_dir, ran=None):
     """Write the resolved config, and the answer if this report reached one.
 
     **A report never removes a `result:` that is already there.** With an
@@ -1006,10 +1064,14 @@ def _write_report_output(config, answer, out_dir):
     That last case is the whole reason this is not simply `_write_output`. A
     config edited since it was run still draws perfectly well, and re-plotting
     it must not be the thing that discards the answer being re-plotted.
+
+    `ran` is the `output.yaml` holding the record of the solve that made the
+    field, beside the field rather than in `out_dir` when `-o` moved the report.
     """
     path = out_dir / OUTPUT_NAME
 
     if answer is not None:
+        answer = _with_run_record(ran or path, answer)
         case.write(path, config, answer)
         run_log.info(f"Wrote resolved configuration and its answer to {path}")
         return path
@@ -1024,6 +1086,28 @@ def _write_report_output(config, answer, out_dir):
     case.write(path, config)
     run_log.info(f"Wrote resolved configuration to {path}")
     return path
+
+
+def _with_run_record(path, answer):
+    """Return `answer` with the record of what ran the solve kept from the
+    result already at `path`.
+
+    A report measures the field again but runs nothing, so it has no run of
+    its own to record, and writing over the one that made the field would
+    lose who ran it and how long it took.
+    """
+    if answer.run or not path.is_file():
+        return answer
+
+    try:
+        _, stored = case.read(path, design=False)
+    except Exception as err:
+        logger.warning(f"Could not read the run record in {path}: {err}")
+        return answer
+
+    if stored is None or not stored.run:
+        return answer
+    return dataclasses.replace(answer, run=stored.run)
 
 
 def _records_an_answer(path):
@@ -1056,6 +1140,7 @@ def _run_one(args, config_path):
             svg=args.svg,
             soft=True,
             retry=True,
+            keep_grid=args.grid,
         )
 
     # Non-zero on a failed solve, so a script driving a sweep can tell without
@@ -1074,7 +1159,11 @@ def _iterate_one(args, config_path):
         # Only a config -o copied, here or before it was queued, is turbigen's
         # to replace with the settled design's.
         _, result, converged, _ = loop.converge_design(
-            config, out_dir, resolve_restart(config), promote_input=is_copy(args)
+            config,
+            out_dir,
+            resolve_restart(config),
+            promote_input=is_copy(args),
+            keep_grid=args.grid,
         )
 
         # The answer, on a console that has been shown only the iteration
@@ -1096,8 +1185,10 @@ def _chic_one(args, config_path):
         previous = resolve_restart(config)
 
         config, design = loop.settled_design(config_path, config) or (config, None)
+        if design is None and not config.chic.solve_datum:
+            config, design = loop.restarted_design(config, previous)
         points, _ = loop.characteristic(
-            config, out_dir, previous, design, is_copy(args)
+            config, out_dir, previous, design, is_copy(args), keep_grid=args.grid
         )
 
     # The sweep did its job whenever it bracketed something, which is what the
@@ -1115,6 +1206,7 @@ def cmd_batch(args):
             "config file as its datum."
         )
 
+    _check_queue_options(args)
     config = load_config(paths[0], args)
 
     if config.batch is None:
@@ -1155,12 +1247,21 @@ def cmd_batch(args):
     batch.logger.info(f"Wrote {len(members)} design(s) to {out_dir}")
 
     if args.queue:
-        submit(config, members, batch_verb(config))
+        submit(
+            config,
+            members,
+            batch_verb(config),
+            parsable=args.parsable,
+            after=_after(args),
+        )
 
     # The one thing this verb puts on stdout, everything else being on stderr.
     # A numbered batch cannot be named in advance, so without it a script has
     # no way to find what it just made: BATCH=$(turbigen batch case.yaml).
-    print(out_dir, flush=True)
+    # With --parsable the member lines name it already, and a bare directory
+    # among them would be a line of another shape.
+    if not args.parsable:
+        print(out_dir, flush=True)
 
     return 0
 
@@ -1502,6 +1603,23 @@ def _add_svg_argument(parser):
     )
 
 
+def _add_grid_argument(parser):
+    """Add --grid, for the verbs that solve.
+
+    A flag rather than a config key for the same reason as --svg: keeping the
+    mesh is about what reads the run afterwards, not the machine being
+    designed. Without it the grid is written only for a march that fell over.
+    """
+    parser.add_argument(
+        "--grid",
+        action="store_true",
+        help=(
+            f"also write the whole grid to {pipeline.GRID_NAME}, gzipped, "
+            "whether or not the solve converged"
+        ),
+    )
+
+
 def _add_out_dir_argument(parser):
     """Add -o, which runs a config in a directory of its own.
 
@@ -1551,6 +1669,23 @@ def _add_queue_argument(parser):
             "here; every config becomes one submission"
         ),
     )
+    parser.add_argument(
+        "--parsable",
+        action="store_true",
+        help=(
+            "with --queue, print each submitted config's job id and run "
+            "directory on stdout, one 'JOBID DIR' to a line"
+        ),
+    )
+    parser.add_argument(
+        "--after",
+        action="append",
+        metavar="JOBID",
+        help=(
+            "with --queue, start only once each of these jobs has finished "
+            "successfully; repeat it or separate ids with commas"
+        ),
+    )
 
 
 VERBS = (
@@ -1578,10 +1713,12 @@ VERBS = (
             "is therefore the same command, with no flag between them. The "
             f"{OUTPUT_NAME} carries an answer only when the stored field is "
             "stamped as this design's solution, and a report never removes one "
-            "it cannot reproduce. The grid itself is never written, because how "
+            "it cannot reproduce. With -o the outputs go to DIR instead, while "
+            f"the {RESTART_NAME} and history are still read from beside the "
+            "config given. The grid itself is never written, because how "
             "a mesh is serialised is a property of the solver that will read it."
         ),
-        flags=(_add_svg_argument,),
+        flags=(_add_out_dir_argument, _add_svg_argument),
     ),
     Verb(
         "run",
@@ -1599,6 +1736,7 @@ VERBS = (
             _add_out_dir_argument,
             _add_queue_argument,
             _add_svg_argument,
+            _add_grid_argument,
         ),
         needs=("solver",),
     ),
@@ -1618,6 +1756,7 @@ VERBS = (
             _add_force_argument,
             _add_out_dir_argument,
             _add_queue_argument,
+            _add_grid_argument,
         ),
         needs=("solver", "iterate"),
         quiet=True,
@@ -1631,8 +1770,8 @@ VERBS = (
             "back pressure by chic.step_coarse until a point will not "
             "converge, then march on from the last good field by "
             "chic.step_fine until one fails again; chic.nozzle, chic.choke "
-            "and chic.speeds throttle with a choked exit nozzle, add a leg "
-            "towards choke and sweep other speedlines. Each point is an "
+            "and chic.speed throttle with a choked exit nozzle, add a leg "
+            "towards choke and sweep another speedline. Each point is an "
             "ordinary run in a "
             "directory of its own. A case whose stored result says the design "
             "has already settled skips straight to the sweep. Needs a chic: "
@@ -1643,6 +1782,7 @@ VERBS = (
             _add_force_argument,
             _add_out_dir_argument,
             _add_queue_argument,
+            _add_grid_argument,
         ),
         needs=("solver", "chic"),
         quiet=True,

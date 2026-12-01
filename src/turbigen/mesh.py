@@ -25,7 +25,7 @@ from typing import ClassVar
 
 import ember.patch
 import numpy as np
-from scipy.spatial import cKDTree
+from pykdtree.kdtree import KDTree
 
 from turbigen.node import Node
 
@@ -235,6 +235,14 @@ class Mesher(Node):
         # rounding -- a difference too small to matter physically and quite
         # large enough for something downstream to compare and disbelieve.
         grid.set_fluid(machine.mean_line.fluid)
+
+        # Periodic pairs match within a tolerance, but a structured traverse
+        # cut matches nodes by position and wants them to coincide. Snapped
+        # before the volume check and wall distance, which then see the
+        # coordinates the solver will.
+        moved = grid.snap_periodic()
+        logger.debug(f"Snapped periodic nodes, moving them by at most {moved:.3g} m.")
+
         self.check_volumes(grid)
         grid.calculate_wdist(limit_pitch=WDIST_LIMIT_PITCH)
 
@@ -378,7 +386,7 @@ class Mesher(Node):
         spf = np.asarray(spf, dtype=float)
         even = np.linspace(spf[0], spf[-1], len(spf))
         for block in blocks:
-            m, s = annulus.evaluate_mspf(block.x, block.r)
+            m, s = annulus.evaluate_mspf(block.xrt[..., :2])
             u = (m - self.m_relax_out) / (annulus.m_max - self.m_relax_out)
             # NaN only beyond the ends, which no node is; left alone if so
             move = u > 0.0
@@ -388,7 +396,8 @@ class Mesher(Node):
             w = self.frac_relax_out * u * u * (3.0 - 2.0 * u)
             s_new = s[move] + w * (np.interp(s[move], spf, even) - s[move])
             x, r = np.array(block.x), np.array(block.r)
-            x[move], r[move] = annulus.evaluate_xr(m[move], s_new)
+            xr_new = annulus.evaluate_xr(m[move], s_new)
+            x[move], r[move] = xr_new[..., 0], xr_new[..., 1]
             block.set_x(x)
             block.set_r(r)
 
@@ -448,9 +457,10 @@ def _i_at_m(block, annulus, j, m):
     nodes' `m` averaged across the pitch."""
     spf = 0.0 if j == 0 else 1.0
     m_wall = np.linspace(0.0, annulus.m_max, 20001)
-    xr_wall = np.asarray(annulus.evaluate_xr(m_wall, spf)).reshape(2, -1)
+    xr_wall = annulus.evaluate_xr(m_wall, spf)
     x = np.asarray(block.x[:, j, :], dtype=float)
     r = np.asarray(block.r[:, j, :], dtype=float)
-    _, idx = cKDTree(xr_wall.T).query(np.stack((x.ravel(), r.ravel()), axis=1))
+    tree = KDTree(np.asarray(xr_wall, dtype=np.float32))
+    _, idx = tree.query(np.stack((x.ravel(), r.ravel()), axis=1).astype(np.float32))
     m_line = m_wall[idx].reshape(x.shape).mean(axis=1)
     return int(np.argmin(np.abs(m_line - m)))

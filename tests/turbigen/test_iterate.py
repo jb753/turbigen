@@ -1551,8 +1551,8 @@ def test_clark_measures_a_level_the_curve_order_cannot_move(monkeypatch):
 
         # The same flow either way, stated as one circulation and a
         # distribution sitting exactly on target wherever it is sampled.
-        m_ctl = config.blades[0].sections[0].thickness.m_ctl
-        z = np.stack((m_ctl, m_ctl))
+        s_ctl = config.blades[0].sections[0].thickness.s_ctl
+        z = np.stack((s_ctl, s_ctl))
         monkeypatch.setattr(
             turbigen.loading,
             "measure_clark_profile",

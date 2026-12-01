@@ -5,9 +5,14 @@ Thickness distributions
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 A :class:`ThicknessDesign` evaluates thickness as a function of normalised
-meridional distance. Thickness is always normalised by the meridional chord, so
-there is no reference length to choose: a design is evaluable as soon as it
-exists, rather than only once a chord is known.
+arc length `s` along the camber line, and its lengths are fractions of the
+camber line's length, so a design is evaluable as soon as it exists. On a
+blade they are written as fractions of a reference length instead, and the
+blade re-expresses them against each section's camber line length with
+:meth:`~ThicknessDesign.scaled`; see :class:`~turbigen.blade.ReferenceLength`.
+Laid out along the camber line rather than against meridional distance, the
+leading edge radius is the true radius of the nose and the wedge the true
+angle between the surfaces, whatever the stagger.
 
 :class:`Taylor` (``taylor``) is the built-in distribution: two cubic splines in
 shape space meeting at the point of maximum thickness, after
@@ -43,7 +48,7 @@ _ROOT_TOL = 1e-9
 
 
 class ThicknessDesign(Node):
-    """Base for thickness distributions, normalised by meridional chord.
+    """Base for thickness distributions, normalised by camber line length.
 
     The :doc:`/blade` page covers how a distribution is placed on a blade.
     """
@@ -60,6 +65,21 @@ class ThicknessDesign(Node):
     `t_TE` must be positive.
     """
 
+    blend_circum: bool = False
+    """Blend the pressure side's thickness toward circumferential over
+    mid-chord, after :cite:`Clark2019`, rather than offset it perpendicular.
+
+    Off, both surfaces are perpendicular offsets of the camber line, which
+    turn with it when a section is restaggered. A perpendicular offset
+    amplifies the camber curvature on the concave side by
+    ``1 / (1 - t kappa)`` and folds it once ``t kappa`` reaches one, which a
+    blade refuses with a :class:`ValueError`. On, the pressure side shares
+    its thickness between the camber normal and the circumferential direction
+    as :func:`turbigen.blade.normal_fraction` says, which cannot fold; but the
+    circumferential direction is fixed to the machine, so the pressure side
+    then thins against the suction side as a section is restaggered.
+    """
+
     def _check_round_TE(self, t_TE):
         """Raise if a round trailing edge is asked of a closed one."""
         if self.round_TE and t_TE <= 0.0:
@@ -68,16 +88,16 @@ class ThicknessDesign(Node):
                 f"got t_TE={t_TE}."
             )
 
-    def thick(self, m):
-        """Return half-thickness at normalised meridional distance `m`.
+    def thick(self, s):
+        """Return half-thickness at normalised arc length `s` along the camber line.
 
         For a distribution that is the same both sides of the camber line. A
         distribution that is not implements :meth:`thick_both` instead, and
         has no one number to answer with here.
         """
-        raise NotImplementedError(f"{type(self).__name__} must implement thick(m)")
+        raise NotImplementedError(f"{type(self).__name__} must implement thick(s)")
 
-    def thick_both(self, m):
+    def thick_both(self, s):
         """Return the half-thickness of each surface, suction first.
 
         The order :meth:`~turbigen.blade.Blade.evaluate_section` returns the
@@ -96,15 +116,16 @@ class ThicknessDesign(Node):
         The same number twice unless a distribution says otherwise, so a
         symmetric one need only write :meth:`thick`.
         """
-        t = self.thick(m)
+        t = self.thick(s)
         return t, t
 
-    def ramp_TE(self, m):
+    def ramp_TE(self, s):
         """Return the trailing edge ramp within each surface's half-thickness.
 
         The part of :meth:`thick_both` that a blade always hangs perpendicular
         to the camber line, the rest being blended toward circumferential on
-        the pressure surface --- see :mod:`turbigen.blade`. The same on both
+        the pressure surface when :attr:`blend_circum` is set --- see
+        :mod:`turbigen.blade`. The same on both
         surfaces, since a trailing edge thickness is split evenly between
         them.
 
@@ -112,16 +133,18 @@ class ThicknessDesign(Node):
         has all of its thickness blended, which is still perpendicular at both
         ends.
         """
-        return np.zeros_like(np.asarray(m, dtype=float))
+        return np.zeros_like(np.asarray(s, dtype=float))
 
     def scaled(self, factor):
         """Return this distribution with each of its lengths times `factor`.
 
         Its lengths are fractions of some length, and this re-expresses them as
         fractions of another: a blade writes them against a reference length
-        and evaluates them against the meridional length of the section they
-        are put on. Ratios, positions along the chord and angles are left
-        alone, so the shape comes out as written at any section length.
+        and evaluates them against the length of the camber line of the
+        section they are put on. Ratios, positions along the camber line and
+        angles are left alone, so those come out as written at any section
+        length; the shape between them changes with the camber line's length,
+        since the lengths do not.
         """
         raise NotImplementedError(f"{type(self).__name__} must implement scaled()")
 
@@ -136,13 +159,13 @@ class Taylor(ThicknessDesign):
     type: ClassVar[str] = "taylor"
 
     R_LE: float
-    """Leading edge radius, normalised by meridional chord [--]."""
+    """Leading edge radius, normalised by camber line length [--]."""
 
     t_max: float
-    """Maximum thickness, normalised by meridional chord [--]."""
+    """Maximum thickness, normalised by camber line length [--]."""
 
-    m_tmax: float
-    """Normalised meridional position of maximum thickness [--]."""
+    s_tmax: float
+    """Position of maximum thickness, as a fraction of camber line length [--]."""
 
     kappa_max: float = 0.0
     """Curvature in shape space at maximum thickness [--]."""
@@ -156,25 +179,25 @@ class Taylor(ThicknessDesign):
     @property
     def _coeff(self):
         """Coefficients of the front and rear cubics in shape space."""
-        m_tmax = self.m_tmax
+        s_tmax = self.s_tmax
         t_TE = self.t_TE
 
         # Control points in shape space
         s_LE = shapespace.tau_LE(self.R_LE)
-        s_max = (self.t_max - m_tmax * t_TE / 2.0) / np.sqrt(m_tmax) / (1.0 - m_tmax)
+        s_max = (self.t_max - s_tmax * t_TE / 2.0) / np.sqrt(s_tmax) / (1.0 - s_tmax)
         ds_max = (
             (
-                s_max * (np.sqrt(m_tmax) - (1.0 - m_tmax) / 2.0 / np.sqrt(m_tmax))
+                s_max * (np.sqrt(s_tmax) - (1.0 - s_tmax) / 2.0 / np.sqrt(s_tmax))
                 - t_TE / 2.0
             )
-            / np.sqrt(m_tmax)
-            / (1.0 - m_tmax)
+            / np.sqrt(s_tmax)
+            / (1.0 - s_tmax)
         )
         s_TE = shapespace.tau_TE(t_TE, self.tanwedge)
 
-        x1 = m_tmax
-        x2 = m_tmax**2.0
-        x3 = m_tmax**3.0
+        x1 = s_tmax
+        x2 = s_tmax**2.0
+        x3 = s_tmax**3.0
 
         # The front cubic is set by the leading edge radius, and by the value,
         # slope and curvature at maximum thickness
@@ -205,15 +228,15 @@ class Taylor(ThicknessDesign):
                 f"This thickness distribution peaks at {peak:.4g}, above the "
                 f"t_max={self.t_max} it declares. Its cubic bulges between the "
                 f"leading edge and the point of maximum thickness; try a "
-                f"smaller R_LE, a larger m_tmax, or a different kappa_max."
+                f"smaller R_LE, a larger s_tmax, or a different kappa_max."
             )
 
     def peak(self):
-        """Return the largest half-thickness anywhere in ``0 <= m <= 1`` [--].
+        """Return the largest half-thickness anywhere in ``0 <= s <= 1`` [--].
 
         Exact rather than sampled. The square root in :meth:`thick` is what
-        makes it awkward, and substituting ``m = u**2`` removes it: for a cubic
-        ``tau = a m^3 + b m^2 + c m + d`` the half-thickness becomes a
+        makes it awkward, and substituting ``s = u**2`` removes it: for a cubic
+        ``tau = a s^3 + b s^2 + c s + d`` the half-thickness becomes a
         polynomial in ``u``,
 
             t(u) = -a u^9 + (a-b) u^7 + (b-c) u^5 + (c-d) u^3
@@ -226,23 +249,23 @@ class Taylor(ThicknessDesign):
         obviously enough.
 
         The ends are always included, so the peak location can never be missed
-        outright; and because ``m_tmax`` is an end of both pieces, ``t_max``
+        outright; and because ``s_tmax`` is an end of both pieces, ``t_max``
         itself is always a candidate. The comparison is therefore always
         "does it exceed its declared peak", never "did we happen to find it".
         """
         coeff_front, coeff_rear = self._coeff
 
         best = -np.inf
-        for coeff, m_lim in (
-            (coeff_front, (0.0, self.m_tmax)),
-            (coeff_rear, (self.m_tmax, 1.0)),
+        for coeff, s_lim in (
+            (coeff_front, (0.0, self.s_tmax)),
+            (coeff_rear, (self.s_tmax, 1.0)),
         ):
             a, b, c, d = coeff
             poly = np.array(
                 [-a, 0.0, a - b, 0.0, b - c, 0.0, c - d, self.t_TE / 2.0, d, 0.0]
             )
 
-            u_lo, u_hi = np.sqrt(m_lim[0]), np.sqrt(m_lim[1])
+            u_lo, u_hi = np.sqrt(s_lim[0]), np.sqrt(s_lim[1])
             roots = np.roots(np.polyder(poly))
             real = roots[np.abs(roots.imag) < _ROOT_TOL].real
             candidates = np.concatenate(
@@ -252,39 +275,39 @@ class Taylor(ThicknessDesign):
 
         return float(best)
 
-    def tau(self, m):
-        """Return thickness in shape space at normalised meridional distance `m`."""
-        m = np.asarray(m, dtype=float)
+    def tau(self, s):
+        """Return thickness in shape space at normalised arc length `s` along the camber line."""
+        s = np.asarray(s, dtype=float)
         coeff_front, coeff_rear = self._coeff
-        front = m <= self.m_tmax
-        tau = np.zeros_like(m)
-        tau[front] = np.polyval(coeff_front, m[front])
-        tau[~front] = np.polyval(coeff_rear, m[~front])
+        front = s <= self.s_tmax
+        tau = np.zeros_like(s)
+        tau[front] = np.polyval(coeff_front, s[front])
+        tau[~front] = np.polyval(coeff_rear, s[~front])
         return tau
 
-    def thick(self, m):
-        """Return half-thickness at normalised meridional distance `m`.
+    def thick(self, s):
+        """Return half-thickness at normalised arc length `s` along the camber line.
 
         The trailing edge thickness is specified as the total due to both
         sides, so half of it is returned at the trailing edge.
         """
-        shapespace.validate_domain(m)
+        shapespace.validate_domain(s)
 
-        m_array = np.asarray(m, dtype=float)
-        t = shapespace.thickness_from_tau(m_array, self.tau(m_array), self.t_TE)
+        s_array = np.asarray(s, dtype=float)
+        t = shapespace.thickness_from_tau(s_array, self.tau(s_array), self.t_TE)
 
         # No bound check here. Whether the distribution stays under its own
         # t_max is a property of the parameters, not of the points asked for,
         # so `__post_init__` settles it once -- and settles it for the whole
         # domain, where checking here could only ever cover the samples given.
-        return float(t.item()) if np.isscalar(m) else t
+        return float(t.item()) if np.isscalar(s) else t
 
-    def ramp_TE(self, m):
-        return shapespace.ramp_TE(m, self.t_TE)
+    def ramp_TE(self, s):
+        return shapespace.ramp_TE(s, self.t_TE)
 
     def scaled(self, factor):
         # Shape space is a half-thickness over a dimensionless class function,
-        # so it is a length, and so is its curvature in `m`
+        # so it is a length, and so is its curvature in `s`
         return dataclasses.replace(
             self,
             R_LE=self.R_LE * factor,
@@ -324,7 +347,7 @@ class ClarkThickness(ThicknessDesign):
     type: ClassVar[str] = "clark"
 
     R_LE: float
-    """Leading edge radius, normalised by meridional chord [--]. Shared by
+    """Leading edge radius, normalised by camber line length [--]. Shared by
     both surfaces, so that the nose is a single curvature."""
 
     coeff: tuple[tuple[float, ...], ...] = ((), ())
@@ -366,7 +389,7 @@ class ClarkThickness(ThicknessDesign):
     """Trailing edge thickness, the total due to both sides [--]."""
 
     R_LE_lim: tuple[float, float] = (0.01, 0.15)
-    """Bounds on the leading edge radius, normalised by meridional chord [--].
+    """Bounds on the leading edge radius, normalised by camber line length [--].
 
     Carried by the thickness rather than by whatever moves it, so that every
     route to a nose answers to the same numbers: a section written in a config
@@ -445,7 +468,7 @@ class ClarkThickness(ThicknessDesign):
         return len(self.coeff[0]) + 1
 
     @property
-    def m_ctl(self):
+    def s_ctl(self):
         """Return where each control point moves this section most, shape (order+1,).
 
         One array, not one per surface: it is a property of the basis, and both
@@ -487,7 +510,7 @@ class ClarkThickness(ThicknessDesign):
         **The two rows share both end entries.** The first is the one leading
         edge radius and the last the one wedge angle, each returned duplicated
         rather than split out so that a row lines up index for index with
-        :attr:`m_ctl`; :meth:`with_tau_coeff` checks that a caller writing them
+        :attr:`s_ctl`; :meth:`with_tau_coeff` checks that a caller writing them
         back has kept both pairs equal.
         """
         n = self.order
@@ -552,12 +575,12 @@ class ClarkThickness(ThicknessDesign):
             coeff=tuple(tuple(float(v) for v in row[1:-1]) for row in (c - line)),
         )
 
-    def tau(self, m):
-        """Return shape space of each surface at meridional distance `m`.
+    def tau(self, s):
+        """Return shape space of each surface at normalised arc length `s`.
 
         Suction first, as :meth:`thick_both` returns them.
         """
-        m = np.asarray(m, dtype=float)
+        s = np.asarray(s, dtype=float)
 
         # The straight line between the two endpoints the physics fixes. It is
         # added to the evaluated perturbation rather than to its coefficients,
@@ -567,33 +590,35 @@ class ClarkThickness(ThicknessDesign):
 
         # One line for both surfaces: they leave the same nose and arrive at
         # the same wedge, so all that separates them is the perturbation.
-        line = tau_LE + (shapespace.tau_TE(self.t_TE, self.tanwedge) - tau_LE) * m
+        line = tau_LE + (shapespace.tau_TE(self.t_TE, self.tanwedge) - tau_LE) * s
 
-        return tuple(
-            line + shapespace.evaluate_bernstein((0.0, *row, 0.0), m)
-            for row in self.coeff
-        )
+        # Both surfaces on one basis, which is most of the cost
+        rows = np.array([(0.0, *row, 0.0) for row in self.coeff])
+        basis = shapespace.bernstein_basis(self.order, np.atleast_1d(s))
+        perturbation = (rows @ basis).reshape(2, *np.shape(s))
+        return tuple(line + perturbation)
 
-    def thick_both(self, m):
+    def thick_both(self, s):
         """Return the half-thickness of each surface, suction first.
 
         The trailing edge thickness is the total due to both sides, so half of
         it is left on each surface at the trailing edge.
         """
-        shapespace.validate_domain(m)
+        shapespace.validate_domain(s)
 
-        m_array = np.asarray(m, dtype=float)
+        s_array = np.asarray(s, dtype=float)
         t = tuple(
-            shapespace.thickness_from_tau(m_array, tau, self.t_TE)
-            for tau in self.tau(m_array)
+            shapespace.thickness_from_tau(
+                s_array, np.stack(self.tau(s_array)), self.t_TE
+            )
         )
 
-        if np.isscalar(m):
+        if np.isscalar(s):
             return tuple(float(side.item()) for side in t)
         return t
 
-    def ramp_TE(self, m):
-        return shapespace.ramp_TE(m, self.t_TE)
+    def ramp_TE(self, s):
+        return shapespace.ramp_TE(s, self.t_TE)
 
     def scaled(self, factor):
         # The coefficients are a perturbation in shape space, which is a length
@@ -612,10 +637,10 @@ class Impeller(ThicknessDesign):
     The shape of a radial compressor impeller blade, after
     :cite:`Brind2024`: a nose approximating an ellipse of the stated axis
     ratio, then the maximum thickness held constant, then a parabola down to
-    a blunt trailing edge from :attr:`m_taper` of chord.
+    a blunt trailing edge from :attr:`s_taper` of chord.
 
-    The nose is ``sqrt(1 - (1 - s)^3 (1 + s))`` over its length ``s`` from 0
-    to 1. Against a true ellipse, ``sqrt(1 - (1 - s)^2)``, it has the same
+    The nose is ``sqrt(1 - (1 - x)^3 (1 + x))`` over its length ``x`` from 0
+    to 1. Against a true ellipse, ``sqrt(1 - (1 - x)^2)``, it has the same
     length and the same leading edge radius, but its slope and curvature both
     fall to zero where it meets the constant thickness, rather than leaving a
     step in curvature there. It thickens monotonically all the way.
@@ -627,14 +652,15 @@ class Impeller(ThicknessDesign):
     type: ClassVar[str] = "impeller"
 
     t_max: float
-    """Maximum thickness, normalised by meridional chord [--]."""
+    """Maximum thickness, normalised by camber line length [--]."""
 
     ellipse_ratio: float = 4.0
     """Length of the nose over its half thickness, being the axis ratio of
     the ellipse it approximates [--]."""
 
-    m_taper: float = 0.6
-    """Normalised meridional position the thickness starts to fall [--]."""
+    s_taper: float = 0.6
+    """Position the thickness starts to fall, as a fraction of camber line
+    length [--]."""
 
     TE_ratio: float = 0.35
     """Trailing edge thickness as a fraction of :attr:`t_max` [--]."""
@@ -645,13 +671,13 @@ class Impeller(ThicknessDesign):
         return self.TE_ratio * self.t_max
 
     @property
-    def m_nose(self):
-        """Normalised meridional length of the nose [--]."""
+    def s_nose(self):
+        """Length of the nose, as a fraction of camber line length [--]."""
         return 0.5 * self.ellipse_ratio * self.t_max
 
     @property
     def R_LE(self):
-        """Leading edge radius, normalised by meridional chord [--].
+        """Leading edge radius, normalised by camber line length [--].
 
         The same as the ellipse's, the square of its half thickness over its
         length.
@@ -666,33 +692,34 @@ class Impeller(ThicknessDesign):
             )
         if not 0.0 < self.TE_ratio <= 1.0:
             raise ValueError(f"TE_ratio={self.TE_ratio} must lie in (0, 1].")
-        if not self.m_nose <= self.m_taper < 1.0:
+        if not self.s_nose <= self.s_taper < 1.0:
             raise ValueError(
-                f"The nose ends at m={self.m_nose:.4g}, so m_taper="
-                f"{self.m_taper} must lie between there and 1; try a thinner "
-                f"blade, a smaller ellipse_ratio or a later m_taper."
+                f"The nose ends at s={self.s_nose:.4g}, so s_taper="
+                f"{self.s_taper} must lie between there and 1; try a thinner "
+                f"blade, a smaller ellipse_ratio or a later s_taper."
             )
         self._check_round_TE(self.t_TE)
 
-    def thick(self, m):
-        """Return half-thickness at normalised meridional distance `m`.
+    def thick(self, s):
+        """Return half-thickness at normalised arc length `s` along the camber line.
 
         The trailing edge thickness is the total due to both sides, so half of
         it is returned at the trailing edge.
         """
-        shapespace.validate_domain(m)
+        shapespace.validate_domain(s)
 
-        m_array = np.asarray(m, dtype=float)
-        s = np.clip(m_array / self.m_nose, 0.0, 1.0)
-        u = np.clip((m_array - self.m_taper) / (1.0 - self.m_taper), 0.0, 1.0)
-        nose = np.sqrt(1.0 - (1.0 - s) ** 3 * (1.0 + s))
-        taper = 1.0 - (1.0 - self.TE_ratio) * u**2
+        s_array = np.asarray(s, dtype=float)
+        x = np.clip(s_array / self.s_nose, 0.0, 1.0)
+        u = np.clip((s_array - self.s_taper) / (1.0 - self.s_taper), 0.0, 1.0)
+        # Cubes multiplied out, which numpy does an order faster than `**`
+        nose = np.sqrt(1.0 - (1.0 - x) * (1.0 - x) * (1.0 - x) * (1.0 + x))
+        taper = 1.0 - (1.0 - self.TE_ratio) * u * u
         t = 0.5 * self.t_max * nose * taper
 
-        return float(t.item()) if np.isscalar(m) else t
+        return float(t.item()) if np.isscalar(s) else t
 
-    def ramp_TE(self, m):
-        return shapespace.ramp_TE(m, self.t_TE)
+    def ramp_TE(self, s):
+        return shapespace.ramp_TE(s, self.t_TE)
 
     def scaled(self, factor):
         return dataclasses.replace(self, t_max=self.t_max * factor)

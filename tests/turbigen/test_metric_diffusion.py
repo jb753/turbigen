@@ -130,12 +130,8 @@ def test_it_measures_what_the_surface_plot_draws(solved):
 
 def _distribution(result, i_row, spf):
     """Return the isentropic Mach number round a section, cut here."""
-    import ember.cut
-
-    surface = util.cut_blade_surfs(result.grid, 0)[i_row][0][:, :, None]
-    m = np.linspace(2 * i_row + 1, 2 * i_row + 2, util.N_SPAN_CUT)
-    xr = result.machine.annulus.evaluate_xr(m, spf)
-    cut = ember.cut.structured_meridional(surface, xr.T)[0]
+    surface = util.cut_blade_surfs(result.grid, 0)[i_row][0]
+    cut, _ = util.cut_section(surface, result.machine.annulus, i_row, spf)
 
     return util.isentropic_mach(cut, result.machine.mean_line[:, i_row].s[0])[:, 0]
 

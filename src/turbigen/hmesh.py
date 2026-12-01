@@ -48,8 +48,8 @@ def _by_theta(blade, spf):
     ordering is asked for, and it is read off `theta` rather than promised by
     the blade.
     """
-    upper, lower = (surf[:3] for surf in blade.evaluate_section(spf))
-    if upper[2].mean() < lower[2].mean():
+    upper, lower = (surf[:, :3] for surf in blade.evaluate_section(spf))
+    if upper[:, 2].mean() < lower[:, 2].mean():
         upper, lower = lower, upper
     return upper, lower
 
@@ -98,6 +98,8 @@ class _RowGrids:
 @dataclasses.dataclass(frozen=True, slots=True)
 class _RowCoords:
     xr: np.ndarray
+    """Meridional grid, shared by both surfaces, (ni, nj, 2)."""
+
     theta_lim: np.ndarray
     pitch_frac_relax: np.ndarray
     njtip: int
@@ -175,7 +177,8 @@ class H(Mesher):
     """
 
     frac_TE: float = 0.1
-    """Streamwise cell at the trailing edge, as a fraction of the mid-chord cap.
+    """Streamwise cell at a trailing edge without a cusp, as a fraction of the
+    mid-chord cap; with one, :attr:`ni_cusp` sets it instead.
 
     The cap is the largest streamwise cell allowed on the blade,
     ``dspf_mid * AR_row / AR_merid``: the midspan spanwise cell in chord
@@ -183,7 +186,24 @@ class H(Mesher):
     cells the blade grid takes to grow from the trailing edge to its cap is
     the same whatever the spanwise resolution or row aspect ratio. The
     trailing edge closure is filled with cells of this size, at least one,
-    and the downstream gap and any cusp grow from it at :attr:`ER_stream`.
+    and the downstream gap grows from it at :attr:`ER_stream`.
+    """
+
+    ni_cusp: int = 8
+    """Streamwise cells along a trailing edge cusp, a multiple of eight.
+
+    The least: a cusp longer than this many of the downstream gap's largest
+    cells gets as many more, by eights, as it takes to reach its tip. The
+    trailing edge cell is the first of the count growing at
+    :attr:`ER_stream`, capped at that largest cell, that reach the cusp's
+    tip, so a thick trailing edge,
+    whose cusp is long, gets cells as coarse as a thin one's are fine, the
+    same count across each; it is no bigger than the mid-chord cap. The
+    closure is filled with cells of that size, and the downstream gap grows on
+    from the tip. A multiple of eight, as the gaps either side are, so that
+    every stretch between the row's patches is one and a resampled mesh keeps
+    its multigrid levels. Ignored without a cusp, where :attr:`frac_TE` sets
+    the trailing edge cell.
     """
 
     dspf_mid: float = 0.03
@@ -230,10 +250,10 @@ class H(Mesher):
     """Extend a blunt trailing edge into a cusp, False to mesh it square.
 
     The tip is where the two surfaces, run straight on along their own
-    trailing edge slopes, would meet, so its length is the section's. Its
-    points are the downstream gap's own, which grows from the trailing edge
-    cell at :attr:`ER_stream`, scaled together to put one on the tip at every
-    span, so they grow as fast as the grid does. Each side is a cubic matching the blade's slope and curvature where it
+    trailing edge slopes, would meet, so its length is the section's. It has
+    :attr:`ni_cusp` cells, growing from the trailing edge cell at about
+    :attr:`ER_stream`, scaled together to put one on the tip at every
+    span. Each side is a cubic matching the blade's slope and curvature where it
     leaves it, and the tip is fixed as above; see :class:`_CuspSection`. It needs a blunt trailing edge whose surfaces
     converge: a blade closing to a point is refused by
     :meth:`_check_trailing_edges`, and surfaces that never meet, or whose
@@ -295,6 +315,11 @@ class H(Mesher):
             raise ValueError(
                 f"frac_TE={self.frac_TE} is a fraction of the mid-chord cell, "
                 f"so must be over zero and at most one."
+            )
+        if self.ni_cusp < 8 or self.ni_cusp % 8:
+            raise ValueError(
+                f"ni_cusp={self.ni_cusp} must be a positive multiple of eight "
+                f"to keep the multigrid alignment."
             )
         if self.ni_down_extra % 8:
             raise ValueError(
@@ -366,7 +391,7 @@ class H(Mesher):
         :class:`~turbigen.thickness.ClarkThickness` defaults its to zero.
         """
         for i_row, row in enumerate(machine.rows):
-            upper, lower = (surf[:, -1] for surf in row.blade.evaluate_section(0.5))
+            upper, lower = (surf[-1] for surf in row.blade.evaluate_section(0.5))
             # The angular coordinate turned into a length at the mean radius of
             # the two points, which is how `evaluate_section` offsets a surface
             # from the camber line in the first place.
@@ -437,13 +462,13 @@ class H(Mesher):
         chord_mid = annulus.evaluate_chords(0.5)[ist : ist + 3]
         chord_cas = annulus.evaluate_chords(1.0)[ist : ist + 3]
 
-        pitch_rtheta_hub = pitch_theta * xr_hub[1]
-        pitch_rtheta_cas = pitch_theta * xr_cas[1]
+        pitch_rtheta_hub = pitch_theta * xr_hub[:, 1]
+        pitch_rtheta_cas = pitch_theta * xr_cas[:, 1]
 
         pitch_chord_hub = pitch_rtheta_hub / chord_hub[1]
         pitch_chord_cas = pitch_rtheta_cas / chord_cas[1]
 
-        pitch_chord_ref = pitch_theta * xr_mid[1].mean() / chord_mid
+        pitch_chord_ref = pitch_theta * xr_mid[:, 1].mean() / chord_mid
         pitch_chord_max = np.maximum(pitch_chord_hub.max(), pitch_chord_cas.max())
         pitch_rtheta_max = np.maximum(pitch_rtheta_hub.max(), pitch_rtheta_cas.max())
 
@@ -692,10 +717,10 @@ class H(Mesher):
         theta_lim = np.zeros((2, ni, nj))
         for j in range(nj):
             xrt_u, xrt_l = _by_theta(blade, span_frac[j])
-            assert np.all(xrt_u[2] >= xrt_l[2])
+            assert np.all(xrt_u[:, 2] >= xrt_l[:, 2])
 
             stream_frac_now = stream_frac_span[:, j]
-            xr[..., j] = annulus.evaluate_xr(
+            xr[:, j] = annulus.evaluate_xr(
                 stream_frac_now + geom.ist + 1.0, span_frac[j]
             )
             theta_lim[..., j] = _theta_limits(
@@ -796,7 +821,8 @@ class H(Mesher):
         # Each station's span is the length of its own grid line, hub node to
         # casing node, which the trailing edge corner warp and the cusp have
         # moved off the nominal streamwise position
-        span = np.hypot(*(xr[:, :, -1] - xr[:, :, 0]))
+        d_span = xr[:, -1] - xr[:, 0]
+        span = np.hypot(d_span[:, 0], d_span[:, 1])
         r_blade = tip_gap / span / tip_ref
 
         # Weight of the local ratio: one over the blade and any cusp, easing
@@ -824,10 +850,11 @@ class H(Mesher):
         for i in range(len(stream_frac)):
             spf_i = 1.0 - _casing_warp(d, r[i], band)
             for c in range(2):
-                xr_new[c, i] = np.interp(spf_i, span_frac, xr[c, i])
-                theta_new[c, i] = np.interp(spf_i, span_frac, theta_lim[c, i])
+                xr_new[i, :, c] = np.interp(spf_i, span_frac, xr[i, :, c])
+            for side in range(2):
+                theta_new[side, i] = np.interp(spf_i, span_frac, theta_lim[side, i])
         # The endwalls are where they were, to the last bit
-        xr_new[:, :, (0, -1)] = xr[:, :, (0, -1)]
+        xr_new[:, (0, -1)] = xr[:, (0, -1)]
         logger.debug(
             f"Tip gap {tip_gap:.4g} m: casing band stretched by "
             f"{r.min():.3g} to {r.max():.3g}"
@@ -842,24 +869,24 @@ class H(Mesher):
         njtip = coords.njtip
 
         # 3-D coordinate array, a single allocation filled in-place
-        xrt_now = np.empty((3, ni, nj, nk))
+        xrt_now = np.empty((ni, nj, nk, 3))
 
-        # x and r: broadcast (2, ni, nj) -> (2, ni, nj, nk)
-        xrt_now[:2] = coords.xr[..., np.newaxis]
+        # x and r: broadcast (ni, nj, 2) -> (ni, nj, nk, 2)
+        xrt_now[..., :2] = coords.xr[:, :, np.newaxis]
 
         # theta: interpolate between upper/lower angular limits then flip
-        # pitchwise. Compute unflipped into xrt_now[2], then copy reversed.
+        # pitchwise. Compute unflipped into the angle, then copy reversed.
         pfr3 = np.expand_dims(coords.pitch_frac_relax, 0)
         theta_lim3 = np.expand_dims(coords.theta_lim, 3)
         assert (np.diff(theta_lim3, axis=0) <= 0.0).all()
         np.add(
             pfr3 * theta_lim3[(0,),],
             (1.0 - pfr3) * (theta_lim3[(1,),] + geom.pitch_theta),
-            out=xrt_now[2:3],
+            out=xrt_now[np.newaxis, ..., 2],
         )
-        xrt_now[2] = xrt_now[2, :, :, ::-1]
+        xrt_now[..., 2] = xrt_now[:, :, ::-1, 2]
         assert np.isfinite(geom.pitch_theta)
-        assert np.isfinite(xrt_now[2]).all()
+        assert np.isfinite(xrt_now[..., 2]).all()
 
         # Periodic patches and cusp indices
         icusp = ite + grids.ni_cusp - 1 if grids.ni_cusp else ite
@@ -916,9 +943,9 @@ class H(Mesher):
         block = ember.block.Block(shape=(ni, nj, nk))
         block.set_label(f"row{i_row}")
         block.set_Nb(machine.rows[i_row].n_blade)
-        block.set_x(xrt_now[0])
-        block.set_r(xrt_now[1])
-        block.set_t(xrt_now[2])
+        block.set_x(xrt_now[..., 0])
+        block.set_r(xrt_now[..., 1])
+        block.set_t(xrt_now[..., 2])
         block.patches.extend(patches)
 
         # Slip or still stretches of the endwalls in the ducts ahead of the
@@ -967,14 +994,14 @@ class H(Mesher):
         # that is where they are joined. So the block is degenerate at i=0 and
         # i=-1 by construction rather than by a tolerance.
         theta_lim = coords.theta_lim[:, ile : icusp + 1, jtip:]
-        xr = coords.xr[:, ile : icusp + 1, jtip:]
+        xr = coords.xr[ile : icusp + 1, jtip:]
 
         # Across the thickness: one distribution per streamwise station, sized
         # so the cell against the surface has the wall spacing all along the
         # chord and matches the passage block across the shared face. Where the
         # section is too thin to hold that spacing, near the ends, the cells are
         # even instead; Vinokur stretching makes the changeover smooth.
-        thick = (theta_lim[0] - theta_lim[1]) * xr[1]
+        thick = (theta_lim[0] - theta_lim[1]) * xr[..., 1]
         d_surf = geom.drt_norm * geom.pitch_rtheta_max
         uniform = np.linspace(0.0, 1.0, nk)
 
@@ -1001,8 +1028,8 @@ class H(Mesher):
         )
         frac = frac.reshape(ni, 1, nk)
 
-        xrt_now = np.empty((3, ni, nj, nk))
-        xrt_now[:2] = xr[..., np.newaxis]
+        xrt_now = np.empty((ni, nj, nk, 3))
+        xrt_now[..., :2] = xr[:, :, np.newaxis]
 
         # k=-1 is the upper surface, k=0 the lower, which is the sense the main
         # block ends up in after its own pitchwise flip: its k=0 face is the
@@ -1011,7 +1038,7 @@ class H(Mesher):
         np.add(
             frac * theta_lim[0][..., np.newaxis],
             (1.0 - frac) * theta_lim[1][..., np.newaxis],
-            out=xrt_now[2],
+            out=xrt_now[..., 2],
         )
         assert np.isfinite(xrt_now).all()
 
@@ -1036,9 +1063,9 @@ class H(Mesher):
         block = ember.block.Block(shape=(ni, nj, nk))
         block.set_label(f"row{i_row}_tip")
         block.set_Nb(machine.rows[i_row].n_blade)
-        block.set_x(xrt_now[0])
-        block.set_r(xrt_now[1])
-        block.set_t(xrt_now[2])
+        block.set_x(xrt_now[..., 0])
+        block.set_r(xrt_now[..., 1])
+        block.set_t(xrt_now[..., 2])
         block.patches.extend(patches)
 
         return block
@@ -1231,13 +1258,15 @@ class H(Mesher):
         """Evaluate streamwise grid vector for a blade row.
 
         `tte` is where the trailing edge closure starts, as a fraction of
-        chord. The closure is filled with cells of :attr:`frac_TE` times the
-        mid-chord cap, at least one, and the blade and downstream grids meet it
-        at that size. `L_cusp` is the length of a cusp past the trailing edge,
-        normalised by the downstream gap chord, or zero for none: the tip is
-        put on the downstream node nearest it in ratio, and the rest of the gap is
-        given a multiple of eight cells so the periodic patches from the tip
-        line up with a multigrid level.
+        chord. `L_cusp` is the length of a cusp past the trailing edge,
+        normalised by the downstream gap chord, or zero for none. The closure
+        is filled with cells of the trailing edge size, at least one: the first
+        of :attr:`ni_cusp` cells growing at :attr:`ER_stream` to the cusp's
+        tip, or :attr:`frac_TE` times the mid-chord cap without a cusp. The
+        blade and downstream grids meet it at that size, the cusp has
+        :attr:`ni_cusp` cells, and the rest of the gap a multiple of eight, so
+        that every stretch between the row's patches lines up with a multigrid
+        level.
 
         `dm_LE` is the LE spacing normalised by meridional chord, defaulting
         to :attr:`dm_LE`.
@@ -1266,9 +1295,39 @@ class H(Mesher):
 
         dm_mid = self.dspf_mid * AR_row / self.AR_merid
 
-        # The closure gets whole cells of no more than the target size, and
-        # that is the size the blade grid ends on and the downstream one starts.
-        n_te = max(1, int(np.ceil((1.0 - tte) / (self.frac_TE * dm_mid))))
+        # The trailing edge cell: with a cusp, the first of ni_cusp cells
+        # growing at ER_stream, no bigger than the downstream gap's largest,
+        # that reach its tip, converted from the gap's units to the chord's
+        # and no bigger than the mid-chord cell; without one, frac_TE of the
+        # mid-chord cell.
+        d_max_dn = dm_boundary[-1] * L[1]
+        if L_cusp:
+            if L_cusp >= L[1]:
+                raise ValueError(
+                    f"The trailing edge cusp reaches {L_cusp:.3g} of the "
+                    f"downstream gap, which is only {L[1]:g} long."
+                )
+            # A cusp longer than ni_cusp of the downstream gap's largest cells
+            # gets as many more, by eights, as it takes to reach its tip.
+            n_cusp = max(self.ni_cusp, 8 * int(np.ceil(L_cusp / d_max_dn / 8)))
+            if n_cusp > self.ni_cusp:
+                logger.debug(
+                    f"Cusp {L_cusp / d_max_dn:.3g} of the downstream gap's largest "
+                    f"cells long: {n_cusp} cells, not ni_cusp={self.ni_cusp}"
+                )
+            d_cusp = _capped_start(n_cusp, L_cusp, self.ER_stream, d_max_dn)
+            dm_TE_target = min(d_cusp * pitch_chord[1] / pitch_chord[-1], dm_mid)
+        else:
+            dm_TE_target = self.frac_TE * dm_mid
+
+        # The closure gets whole cells of about the target size, and that is
+        # the size the blade grid ends on and the downstream one starts. Without
+        # a cusp, none bigger than the target; with one, none smaller, so that
+        # the cusp need grow no faster than ER_stream to reach its tip.
+        n_fit = (1.0 - tte) / dm_TE_target
+        n_te = max(1, int(np.floor(n_fit) if L_cusp else np.ceil(n_fit)))
+        if L_cusp and (1.0 - tte) / n_te > dm_mid:
+            n_te = int(np.ceil(n_fit))
         dm_TE = (1.0 - tte) / n_te
 
         # Convert the LE/TE grid spacings from chord-normalised to gap-normalised
@@ -1309,37 +1368,38 @@ class H(Mesher):
 
         t_te = np.linspace(tte, 1.0, n_te + 1)
 
-        try:
-            t_downstream = clusterfunc.single.free(
-                dm_downstream_TE, dm_boundary[-1] * L[1], self.ER_stream, 0.0, L[1]
-            )
-        except clusterfunc.exceptions.ClusteringException:
-            t_downstream = clusterfunc.single.free(
-                dm_downstream_TE,
-                dm_boundary[-1] * L[1],
-                self.ER_stream,
-                0.0,
-                L[1],
-                mult=1,
-            )
-
-        # The cusp is the start of the downstream gap, up to the node at its
-        # tip; the rest of the gap is what lies beyond.
+        # The cusp is the start of the downstream gap: ni_cusp cells from the
+        # trailing edge cell, growing at the ratio that puts the last node on
+        # its tip -- ER_stream, or a little over where the closure rounded the
+        # cell down -- and the rest of the gap grows on from there.
+        d_start, x_start = dm_downstream_TE, 0.0
         if L_cusp:
-            if L_cusp >= L[1]:
-                raise ValueError(
-                    f"The trailing edge cusp reaches {L_cusp:.3g} of the "
-                    f"downstream gap, which is only {L[1]:g} long."
-                )
-            # The node that scales the grid least to put it on the tip; the
-            # scaling leaves how fast the cusp grows alone, and is the step
-            # on to it from the blade.
-            ic = 1 + int(np.argmin(np.abs(np.log(t_downstream[1:-1] / L_cusp))))
-            t_cusp = util.resample(t_downstream[: ic + 1], self.resolution_factor)
-            t_rest = t_downstream[ic:]
+            cells = _capped_cells(
+                dm_downstream_TE, n_cusp, L_cusp, self.ER_stream, d_max_dn
+            )
+            t_cusp = np.concatenate(([0.0], np.cumsum(cells)))
+            t_cusp[-1] = L_cusp
+            t_cusp = util.resample(t_cusp, self.resolution_factor, mult=8)
+            ratio = cells[-1] / cells[-2]
+            d_start = min(cells[-1] * max(ratio, 1.0), 0.999 * d_max_dn)
+            x_start = L_cusp
         else:
-            t_cusp = t_downstream[:1]
-            t_rest = t_downstream
+            t_cusp = np.zeros(1)
+
+        t_rest = None
+        for mult in (8, 1):
+            try:
+                t_rest = clusterfunc.single.free(
+                    d_start, d_max_dn, self.ER_stream, x_start, L[1], mult=mult
+                )
+                break
+            except clusterfunc.exceptions.ClusteringException:
+                pass
+        if t_rest is None:
+            # Starting at about the largest cell already, as a long cusp ends:
+            # evenly spaced, no cell bigger than it.
+            n = max(1, int(np.ceil((L[1] - x_start) / d_max_dn)))
+            t_rest = np.linspace(x_start, L[1], n + 1)
         t_rest = util.resample(t_rest, self.resolution_factor, mult=8)
         n_rest = 8 * int(np.ceil((len(t_rest) - 1) / 8)) + self.ni_down_extra
         t_rest = util.resample_to(t_rest, n_rest + 1)
@@ -1449,50 +1509,47 @@ def _theta_limits(
     Theta_max=30.0,
     deswirl_dn=False,
 ):
-    """Evaluate pitchwise limits given upper/lower surface section coordinates."""
+    """Evaluate pitchwise limits given upper/lower surface section coordinates,
+    each (n, 3) points ``(x, r, theta)``."""
 
     # Put geometric leading edge where it should be
     # Must handle axial and radial inlets differently
 
     # If x varies more than r near LE, is axial, split on min x
-    if np.ptp(xrt_u[0][:10]) > np.ptp(xrt_u[1][:10]):
+    if np.ptp(xrt_u[:10, 0]) > np.ptp(xrt_u[:10, 1]):
         ind_split = 0
-        iule = np.argmin(xrt_u[ind_split])
-        ille = np.argmin(xrt_l[ind_split])
+        iule = np.argmin(xrt_u[:, ind_split])
+        ille = np.argmin(xrt_l[:, ind_split])
     # Otherwise, is radial, split on max r
-    elif xrt_u[1][0] < xrt_u[1][-1]:
+    elif xrt_u[0, 1] < xrt_u[-1, 1]:
         ind_split = 1
-        iule = np.argmin(xrt_u[ind_split])
-        ille = np.argmin(xrt_l[ind_split])
+        iule = np.argmin(xrt_u[:, ind_split])
+        ille = np.argmin(xrt_l[:, ind_split])
     else:
         ind_split = 1
-        iule = np.argmax(xrt_u[ind_split])
-        ille = np.argmax(xrt_l[ind_split])
+        iule = np.argmax(xrt_u[:, ind_split])
+        ille = np.argmax(xrt_l[:, ind_split])
 
     # If the geometric leading edge is on upper surface
     # we need to move some points from upper to lower
-    if xrt_u[ind_split][iule] < xrt_l[ind_split][ille]:
-        xrt_l = np.concatenate(
-            (np.flip(xrt_u[:, 1 : iule + 1], axis=-1), xrt_l), axis=-1
-        )
-        xrt_u = xrt_u[:, iule:]
+    if xrt_u[iule, ind_split] < xrt_l[ille, ind_split]:
+        xrt_l = np.concatenate((np.flip(xrt_u[1 : iule + 1], axis=0), xrt_l))
+        xrt_u = xrt_u[iule:]
     # If the geometric leading edge is on lower surface
     # we need to move some points from lower to upper
-    elif xrt_u[ind_split][iule] > xrt_l[ind_split][ille]:
-        xrt_u = np.concatenate(
-            (np.flip(xrt_l[:, 1 : ille + 1], axis=-1), xrt_u), axis=-1
-        )
-        xrt_l = xrt_l[:, ille:]
+    elif xrt_u[iule, ind_split] > xrt_l[ille, ind_split]:
+        xrt_u = np.concatenate((np.flip(xrt_l[1 : ille + 1], axis=0), xrt_u))
+        xrt_l = xrt_l[ille:]
 
     # Join the curves together at trailing edge
-    if xrt_u[ind_split].max() > xrt_l[ind_split].max():
-        xrt_l = np.concatenate((xrt_l, xrt_u[:, (-1,)]), axis=-1)
+    if xrt_u[:, ind_split].max() > xrt_l[:, ind_split].max():
+        xrt_l = np.concatenate((xrt_l, xrt_u[-1:]))
     else:
-        xrt_u = np.concatenate((xrt_u, xrt_l[:, (-1,)]), axis=-1)
+        xrt_u = np.concatenate((xrt_u, xrt_l[-1:]))
 
     # Evaluate normalised meridional distances for each surface
-    m_u = util.cum_arc_length(xrt_u[:2])
-    m_l = util.cum_arc_length(xrt_l[:2])
+    m_u = util.cum_arc_length(xrt_u[:, :2])
+    m_l = util.cum_arc_length(xrt_l[:, :2])
     m_u /= m_u[-1]
     m_l /= m_l[-1]
 
@@ -1501,8 +1558,8 @@ def _theta_limits(
 
     # Interpolate the pitchwise limits
     # Values outside unit interval constant at boundary values
-    theta_u = np.interp(tq, m_u, xrt_u[2])
-    theta_l = np.interp(tq, m_l, xrt_l[2])
+    theta_u = np.interp(tq, m_u, xrt_u[:, 2])
+    theta_l = np.interp(tq, m_l, xrt_l[:, 2])
 
     # TE corner = sharpest turning point (peak curvature) of theta(m) in the
     # last ~20% chord, found on each surface and refined to sub-sample. Pick the
@@ -1522,8 +1579,8 @@ def _theta_limits(
     if np.any(theta_u < theta_l):
         raise ValueError("Blade is thicker than the calculated pitch.")
 
-    r_u = np.interp(tq, m_u, xrt_u[1])
-    r_l = np.interp(tq, m_l, xrt_l[1])
+    r_u = np.interp(tq, m_u, xrt_u[:, 1])
+    r_l = np.interp(tq, m_l, xrt_l[:, 1])
     rref = 0.5 * (r_u + r_l)
 
     # Skew the mesh upstream of LE and downstream of TE
@@ -1584,7 +1641,8 @@ def _pitch_normal_max(blade, pitch_theta, spf=(0.0, 0.5, 1.0)):
     """
     out = 0.0
     for s in spf:
-        for x, r, t in _by_theta(blade, s):
+        for xrt in _by_theta(blade, s):
+            x, r, t = xrt[:, 0], xrt[:, 1], xrt[:, 2]
             dm = np.hypot(np.diff(x), np.diff(r))
             drt = 0.5 * (r[1:] + r[:-1]) * np.diff(t)
             cos_chi = dm / np.hypot(dm, drt)
@@ -1683,7 +1741,8 @@ def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, k=None):
     """
     h = _DM_TE_SLOPE * np.arange(3.0, 0.0, -1.0)
     u = np.linspace(m_corner - 4.0 * _DM_TE_SLOPE, 1.0 + L_dn, 4001)
-    x, r = annulus.evaluate_xr(u + ist + 1.0, spf)
+    xr = annulus.evaluate_xr(u + ist + 1.0, spf)
+    x, r = xr[:, 0], xr[:, 1]
     dmp = np.hypot(np.diff(x), np.diff(r)) / (0.5 * (r[1:] + r[:-1]))
     mp = np.concatenate(((0.0,), np.cumsum(dmp)))
     mp -= np.interp(m_edge[1], u, mp)
@@ -1751,20 +1810,54 @@ def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, k=None):
 def _meridional(xr):
     """Return arc length `m` and conformal coordinate `m'` along grid lines.
 
-    `xr` is shaped (2, ni, nj). Both results are (ni, nj), zero at i = 0, and
+    `xr` is shaped (ni, nj, 2). Both results are (ni, nj), zero at i = 0, and
     summed over the chords of the grid, with `dm' = dm / r` at each chord's
     mid-radius.
     """
-    dm = np.hypot(*np.diff(xr, axis=1))
-    dmp = dm / (0.5 * (xr[1, 1:] + xr[1, :-1]))
-    zero = np.zeros((1, xr.shape[2]))
+    x, r = xr[..., 0], xr[..., 1]
+    dm = np.hypot(np.diff(x, axis=0), np.diff(r, axis=0))
+    dmp = dm / (0.5 * (r[1:] + r[:-1]))
+    zero = np.zeros((1, xr.shape[1]))
     return tuple(np.concatenate((zero, np.cumsum(d, axis=0))) for d in (dm, dmp))
+
+
+def _capped(d0, q, n, d_max):
+    """Return `n` cells from `d0` growing by `q`, none bigger than `d_max`."""
+    return np.minimum(d0 * q ** np.arange(n), d_max)
+
+
+def _capped_start(n, L, q, d_max):
+    """Return the first of `n` cells growing by `q`, capped at `d_max`, that
+    span `L`; `n * d_max` must be at least `L`."""
+    lo, hi = 0.0, L / n
+    for _ in range(100):
+        d0 = 0.5 * (lo + hi)
+        if _capped(d0, q, n, d_max).sum() < L:
+            lo = d0
+        else:
+            hi = d0
+    return 0.5 * (lo + hi)
+
+
+def _capped_cells(d0, n, L, q_max, d_max):
+    """Return `n` cells from `d0`, capped at `d_max`, spanning `L`, growing by
+    the ratio that makes them, no more than `q_max`; or less than one, if
+    `d0` is already too big for them to grow at all."""
+    lo, hi = 1e-3, q_max
+    for _ in range(100):
+        q = 0.5 * (lo + hi)
+        if _capped(d0, q, n, d_max).sum() < L:
+            lo = q
+        else:
+            hi = q
+    cells = _capped(d0, 0.5 * (lo + hi), n, d_max)
+    return cells * (L / cells.sum())
 
 
 def add_cusp(xr, theta, u, xr_of_u, i_corner, iTE, ni_cusp, cusps):
     """Extend a square trailing edge into a cusp, at any exit pitch angle.
 
-    `xr` (2, ni, nj) is the meridional grid, shared by both surfaces, and
+    `xr` (ni, nj, 2) is the meridional grid, shared by both surfaces, and
     `theta` (2, ni, nj) the angle of each surface, or of the periodic line off
     the blade. The TE corner must be exactly at `i_corner` and the trailing
     edge at `iTE`. The new `xr` and `theta` are returned with the same number

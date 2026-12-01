@@ -411,6 +411,30 @@ def test_convergence_plot_draws_residuals_and_errors(bladed, solved):
     assert len(errors.axes) == 3
 
 
+def test_convergence_errors_are_on_a_log_scale_by_default(bladed, solved):
+    """Their size over four decades, the final work and loss being exactly
+    zero and so left out, not drawn on the axis."""
+    _, errors = ConvergencePlot().report(bladed, solved)
+
+    for ax in errors.axes:
+        assert ax.get_yscale() == "log"
+        assert ax.get_ylim() == pytest.approx((1e-2, 1e2))
+        y = ax.lines[0].get_ydata()
+        assert np.all(y[np.isfinite(y)] > 0.0)
+    for ax in errors.axes[1:]:
+        assert np.isnan(ax.lines[0].get_ydata()[-1])
+
+
+def test_convergence_errors_can_be_signed_and_linear(bladed, solved):
+    """With `semilogy` off, the signed error, symmetric about zero."""
+    _, errors = ConvergencePlot(semilogy=False).report(bladed, solved)
+
+    for ax in errors.axes:
+        assert ax.get_yscale() == "linear"
+        lo, hi = ax.get_ylim()
+        assert lo == pytest.approx(-hi)
+
+
 def test_convergence_plot_without_a_march_is_empty(bladed, meshed):
     """Every verb but `run` reaches here with no history at all."""
     assert ConvergencePlot().report(bladed, meshed) == []
@@ -506,14 +530,67 @@ def test_contour_plot_draws_a_blade_to_blade_view(bladed, solved):
     assert ax.get_aspect() == 1.0
 
 
+def test_contour_plot_draws_the_endwalls(bladed, solved):
+    """A span fraction on the hub or casing is cut just off it, not refused."""
+    figures = ContourPlot(spf=(0.0, 1.0)).report(bladed, solved)
+
+    assert len(figures) == 2
+
+
+def _span_plots():
+    """Every post-processor with a span fraction field."""
+    import dataclasses
+
+    import turbigen.post
+
+    found, todo = [], list(turbigen.post.Post.__subclasses__())
+    while todo:
+        cls = todo.pop()
+        todo += cls.__subclasses__()
+        if "spf" in {f.name for f in dataclasses.fields(cls)}:
+            found.append(cls)
+    return sorted(found, key=lambda cls: cls.__name__)
+
+
+def test_the_span_plots_are_all_found():
+    """The search below is not quietly finding nothing."""
+    names = {cls.__name__ for cls in _span_plots()}
+    assert {"ContourPlot", "SurfacePlot", "MeshPlot", "SectionsPlot"} <= names
+
+
+@pytest.mark.parametrize("spf", [-0.01, 1.01])
+@pytest.mark.parametrize("cls", _span_plots(), ids=lambda cls: cls.__name__)
+def test_a_span_fraction_off_the_annulus_is_refused(cls, spf):
+    """Checked when the plot is configured, not when the cut comes back empty."""
+    with pytest.raises(ValueError, match="0 <= spf <= 1"):
+        cls(spf=(0.5, spf))
+
+
+@pytest.mark.parametrize("cls", _span_plots(), ids=lambda cls: cls.__name__)
+def test_span_fractions_on_the_endwalls_are_accepted(cls):
+    """Both ends of the span are inside it."""
+    assert cls(spf=(0.0, 1.0)).spf == (0.0, 1.0)
+
+
+def test_contour_plot_with_no_span_fractions_draws_the_designed_sections(
+    bladed, solved
+):
+    """One rule for an empty `spf`: the designed sections, here every row's."""
+    designed = {float(s) for row in solved.machine.rows for s in row.blade.spf}
+
+    figures = ContourPlot(spf=()).report(bladed, solved)
+
+    assert len(figures) == len(designed)
+
+
 def test_contour_plot_frames_the_whole_machine(bladed, solved):
     """Nothing is clipped meridionally: the ducts and every row are in frame."""
     figures = ContourPlot().report(bladed, solved)
     lo, hi = figures[0].axes[0].get_xlim()
 
     annulus = solved.machine.annulus
-    curve = annulus.evaluate_xr(np.linspace(0.0, annulus.m_max, 101), 0.5).T
-    edges = annulus.evaluate_xr([1, 2 * annulus.n_row], 0.5).T
+    curve = annulus.evaluate_xr(np.linspace(0.0, annulus.m_max, 101), 0.5)
+    edges = annulus.evaluate_xr([1, 2 * annulus.n_row], 0.5)
     m_LE, m_TE = ember.util.unwrap_meridional(curve, edges)
 
     # Every row, from the first leading edge to the last trailing edge, with
@@ -798,9 +875,11 @@ def test_a_report_is_written_without_any_post_processors(tmp_path):
 
 def test_a_mean_line_only_report_still_draws_its_triangles(tmp_path):
     """The velocity triangles need no annulus or grid, so even the barest
-    design has one page worth writing."""
+    design has one page worth writing, once it asks for them."""
     case = tmp_path / "case.yaml"
-    case.write_text(f"fluid: {FLUID}\nmean_line: {MEAN_LINE}\n")
+    case.write_text(
+        f"fluid: {FLUID}\nmean_line: {MEAN_LINE}\npost_process: [{{type: triangle}}]\n"
+    )
 
     assert cli.main(["report", str(case)]) == 0
 
@@ -1003,9 +1082,11 @@ def test_yplus_plot_without_a_grid_is_empty(config, result):
     assert YplusPlot().report(config, result) == []
 
 
-def test_yplus_plot_with_no_span_fractions_is_empty(bladed, solved):
-    """How a config turns the standard y+ plot off."""
-    assert YplusPlot(spf=()).report(bladed, solved) == []
+def test_yplus_plot_with_no_span_fractions_draws_the_designed_sections(bladed, solved):
+    """One rule for an empty `spf`: the row's designed sections."""
+    (figure,) = YplusPlot(spf=()).report(bladed, solved)
+
+    assert len(figure.axes[0].lines) == len(solved.machine.rows[0].blade.spf)
 
 
 def test_station_contour_plot_draws_one_figure_per_station(bladed, solved):

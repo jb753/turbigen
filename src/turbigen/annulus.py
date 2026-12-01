@@ -213,13 +213,14 @@ def _row_area_points(plain, xhub, rhub, xcas, rcas, Ds, m_knot, span, r_mid):
         # and the normal at each new point
         m_fine = m_le + np.linspace(0.0, 1.0, 201)
         xr = plain.evaluate_xr(m_fine, 0.5)
-        ds = np.hypot(*np.diff(xr, axis=1))
+        x_fine, r_fine = xr[..., 0], xr[..., 1]
+        ds = np.hypot(np.diff(x_fine), np.diff(r_fine))
         s_fine = turbigen.util.cumsum0(ds)
         s_new = f * s_fine[-1]
-        x_new = np.interp(s_new, s_fine, xr[0])
-        r_new = np.interp(s_new, s_fine, xr[1])
-        dx = np.interp(s_new, s_fine, np.gradient(xr[0], s_fine))
-        dr = np.interp(s_new, s_fine, np.gradient(xr[1], s_fine))
+        x_new = np.interp(s_new, s_fine, x_fine)
+        r_new = np.interp(s_new, s_fine, r_fine)
+        dx = np.interp(s_new, s_fine, np.gradient(x_fine, s_fine))
+        dr = np.interp(s_new, s_fine, np.gradient(r_fine, s_fine))
         Beta = np.arctan2(dr, dx)
 
         A_le = 2.0 * np.pi * r_mid[k] * span[k]
@@ -266,7 +267,7 @@ def _fit_pchips(s_init, xhub, rhub, xcas, rcas, Ds_target, rtol=1e-6, max_iter=2
             x_hub, r_hub, x_cas, r_cas = curves(sq)
             xm = 0.5 * (x_hub + x_cas)
             rm = 0.5 * (r_hub + r_cas)
-            Ds_actual[k] = turbigen.util.arc_length(np.stack([xm, rm]))
+            Ds_actual[k] = turbigen.util.arc_length(np.stack([xm, rm], axis=-1))
 
         Ds_norm = Ds_actual / Ds_actual.sum() * np.asarray(Ds_target).sum()
         s_new = turbigen.util.cumsum0(Ds_norm)
@@ -330,8 +331,8 @@ class RowAnnulus:
 
         Returns
         -------
-        xr : ndarray, shape (2, ...)
-            Axial and radial coordinates, stacked on the first axis.
+        xr : ndarray, shape (..., 2)
+            Axial and radial coordinates of each point, on the last axis.
 
         """
         return self.evaluate_xr_annulus(self.m_LE + np.asarray(m, dtype=float), spf)
@@ -438,7 +439,7 @@ class RowAnnulus:
         m_out = np.where(s < s_sec[0], (s - s_sec[0]) / length, m_out)
         return np.where(s > s_sec[-1], 1.0 + (s - s_sec[-1]) / length, m_out)
 
-    def evaluate_mspf(self, x, r, tol=1e-6):
+    def evaluate_mspf(self, xr, tol=1e-6):
         """Return row annulus coordinates of meridional points.
 
         The row-local counterpart of :meth:`Annulus.evaluate_mspf`, and the
@@ -448,8 +449,8 @@ class RowAnnulus:
 
         Parameters
         ----------
-        x, r : array_like
-            Axial and radial coordinates, broadcast against each other.
+        xr : array_like, shape (..., 2)
+            Axial and radial coordinates of each point, on the last axis.
         tol : float
             Newton step, as a fraction of the whole arc-length range, below
             which a point is placed. The steps converge quadratically, so the
@@ -457,13 +458,12 @@ class RowAnnulus:
 
         Returns
         -------
-        mspf : ndarray, shape (2, ...)
-            Row meridional coordinate and span fraction, stacked on the first
-            axis.
+        m, spf : ndarray, shape (...)
+            Row meridional coordinate and span fraction.
 
         """
-        m, spf = self.evaluate_mspf_annulus(x, r, tol)
-        return np.stack([m - self.m_LE, spf])
+        m, spf = self.evaluate_mspf_annulus(xr, tol)
+        return np.asarray(m - self.m_LE), spf
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -543,8 +543,8 @@ class Annulus:
 
         Returns
         -------
-        xr : ndarray, shape (2, ...)
-            Axial and radial coordinates, stacked on the first axis.
+        xr : ndarray, shape (..., 2)
+            Axial and radial coordinates of each point, on the last axis.
 
         """
         m = np.asarray(m, dtype=float)
@@ -554,17 +554,18 @@ class Annulus:
         # this thousands of times, and on short arrays that halves the cost.
         sq = np.interp(m, *self._m_s)
         xhub, rhub, xcas, rcas = self._hub_casing(sq)
-        xr = np.empty((2, *np.broadcast_shapes(m.shape, spf.shape)))
+        xr = np.empty((*np.broadcast_shapes(m.shape, spf.shape), 2))
         w = 1.0 - spf
-        np.add(w * xhub, spf * xcas, out=xr[0, ...])
-        np.add(w * rhub, spf * rcas, out=xr[1, ...])
+        np.add(w * xhub, spf * xcas, out=xr[..., 0])
+        np.add(w * rhub, spf * rcas, out=xr[..., 1])
         return xr
 
-    def evaluate_mspf(self, x, r, tol=1e-6):
+    def evaluate_mspf(self, xr, tol=1e-6):
         """Return annulus coordinates of meridional points.
 
         The inverse of :meth:`evaluate_xr`, so that
-        ``evaluate_mspf(*evaluate_xr(m, spf))`` gives back ``(m, spf)``.
+        ``evaluate_mspf(evaluate_xr(m, spf))`` gives back ``(m, spf)``, and
+        ``evaluate_xr(*evaluate_mspf(xr))`` gives back ``xr``.
 
         At fixed `m` a point is a linear blend of the hub and casing, so `m` is
         where the point lies on the straight line between them, found by
@@ -576,8 +577,8 @@ class Annulus:
 
         Parameters
         ----------
-        x, r : array_like
-            Axial and radial coordinates, broadcast against each other.
+        xr : array_like, shape (..., 2)
+            Axial and radial coordinates of each point, on the last axis.
         tol : float
             Newton step, as a fraction of the whole arc-length range, below
             which a point is placed. The steps converge quadratically, so the
@@ -585,20 +586,20 @@ class Annulus:
 
         Returns
         -------
-        mspf : ndarray, shape (2, ...)
-            Normalised meridional coordinate and span fraction, stacked on the
-            first axis, in single precision if `x` and `r` both are, else in
-            double; NaN for a point upstream of the inlet or downstream of the
-            outlet, which :meth:`evaluate_xr` cannot reach.
+        m, spf : ndarray, shape (...)
+            Normalised meridional coordinate and span fraction, in single
+            precision if `xr` is, else in double; NaN for a point upstream of
+            the inlet or downstream of the outlet, which :meth:`evaluate_xr`
+            cannot reach.
 
         """
-        x, r = np.asarray(x), np.asarray(r)
-        dtype = np.result_type(x, r, np.float32)
-        xb, rb = np.broadcast_arrays(x.astype(float), r.astype(float))
-        P = np.stack([xb.ravel(), rb.ravel()])
+        xr = np.asarray(xr)
+        dtype = np.result_type(xr, np.float32)
+        shape = xr.shape[:-1]
+        P = xr.astype(float).reshape(-1, 2)
 
         tree, m_seed = self._seed_tree
-        _, i_seed = tree.query(np.ascontiguousarray(P.T, dtype=np.float32))
+        _, i_seed = tree.query(np.ascontiguousarray(P, dtype=np.float32))
         sq = np.interp(m_seed[i_seed], *self._m_s)
 
         # Newton on the cross product of the point, from the hub, with the
@@ -613,7 +614,7 @@ class Annulus:
             s_a = sq[active]
             xh, rh, xc, rc = self._hub_casing(s_a)
             dxh, drh, dxc, drc = self._hub_casing(s_a, nu=1)
-            px, pr = P[0, active] - xh, P[1, active] - rh
+            px, pr = P[active, 0] - xh, P[active, 1] - rh
             ax, ar = xc - xh, rc - rh
             f = px * ar - pr * ax
             df = -dxh * ar + drh * ax + px * (drc - drh) - pr * (dxc - dxh)
@@ -625,7 +626,7 @@ class Annulus:
 
         xh, rh, xc, rc = self._hub_casing(sq)
         ax, ar = xc - xh, rc - rh
-        spf = ((P[0] - xh) * ax + (P[1] - rh) * ar) / (ax**2 + ar**2)
+        spf = ((P[:, 0] - xh) * ax + (P[:, 1] - rh) * ar) / (ax**2 + ar**2)
         m = np.interp(sq, *self._m_s[::-1])
 
         # Outside the annulus at either end, by more than the coordinates'
@@ -637,7 +638,7 @@ class Annulus:
         lost[active] = True
         m[lost] = spf[lost] = np.nan
 
-        return np.stack([m.reshape(xb.shape), spf.reshape(xb.shape)]).astype(dtype)
+        return m.reshape(shape).astype(dtype), spf.reshape(shape).astype(dtype)
 
     def _hub_casing(self, sq, nu=0):
         """Return ``(x_hub, r_hub, x_cas, r_cas)`` at arc-length parameter
@@ -670,7 +671,9 @@ class Annulus:
             knots = self.s[(self._m_knot >= k) & (self._m_knot <= k + 1)]
             sq = np.append((knots[:-1, None] + np.outer(np.diff(knots), u)), knots[-1])
             xh, rh, xc, rc = self._hub_casing(sq)
-            arc = turbigen.util.cum_arc_length(0.5 * np.stack((xh + xc, rh + rc)))
+            arc = turbigen.util.cum_arc_length(
+                0.5 * np.stack((xh + xc, rh + rc), axis=-1)
+            )
             m_tab.append(k + arc[:-1] / arc[-1])
             s_tab.append(sq[:-1])
         m_tab.append([float(self.n_segment)])
@@ -688,8 +691,8 @@ class Annulus:
         m = np.linspace(0.0, self.m_max, N_SEED_M * self.n_segment + 1)
         spf = np.linspace(0.0, 1.0, N_SEED_SPF)
         xr = self.evaluate_xr(m[:, None], spf[None, :])
-        m_grid = np.broadcast_to(m[:, None], xr.shape[1:])
-        pts = np.ascontiguousarray(xr.reshape(2, -1).T, dtype=np.float32)
+        m_grid = np.broadcast_to(m[:, None], xr.shape[:-1])
+        pts = np.ascontiguousarray(xr.reshape(-1, 2), dtype=np.float32)
         return KDTree(pts), m_grid.ravel()
 
     @functools.cached_property
@@ -712,12 +715,12 @@ class Annulus:
     @property
     def r_hub(self):
         """Hub radii at all row inlet and outlet stations [m]."""
-        return self._xr_stations[0][1]
+        return self._xr_stations[0][..., 1]
 
     @property
     def r_tip(self):
         """Casing radii at all row inlet and outlet stations [m]."""
-        return self._xr_stations[1][1]
+        return self._xr_stations[1][..., 1]
 
     @property
     def r_mid(self):
@@ -750,7 +753,7 @@ class Annulus:
         """
         xr_hub = self.evaluate_xr(m, 0.0)
         xr_cas = self.evaluate_xr(m, 1.0)
-        return np.sqrt(np.sum((xr_cas - xr_hub) ** 2.0, axis=0))
+        return np.sqrt(np.sum((xr_cas - xr_hub) ** 2.0, axis=-1))
 
     def evaluate_Am(self, m):
         """Return the annulus area normal to the meridional flow at `m` [m^2].
@@ -776,8 +779,8 @@ class Annulus:
         """
         xr_hub = self.evaluate_xr(m, 0.0)
         xr_cas = self.evaluate_xr(m, 1.0)
-        r_mid = 0.5 * (xr_hub[1] + xr_cas[1])
-        span = np.sqrt(np.sum((xr_cas - xr_hub) ** 2.0, axis=0))
+        r_mid = 0.5 * (xr_hub[..., 1] + xr_cas[..., 1])
+        span = np.sqrt(np.sum((xr_cas - xr_hub) ** 2.0, axis=-1))
         return 2.0 * np.pi * r_mid * span
 
     def evaluate_chords(self, spf):

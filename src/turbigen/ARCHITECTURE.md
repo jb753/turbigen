@@ -1087,7 +1087,7 @@ cannot quietly do half of something.
 
 ### Measuring the exit profile
 
-Cut the last station, interpolate to a structured cut, mass-average over the
+Cut the last station as a structured traverse, mass-average over the
 pitch, subtract the mixed-out mean, normalise by that station's *own* dynamic
 head — normalising each end by its own is what makes "repeating" mean the shape
 repeats rather than the dimensional deviation.
@@ -1095,9 +1095,9 @@ repeats rather than the dimensional deviation.
 Two things there are easy to get wrong and were:
 
 * **Span fractions come from arc length, not from index.**
-  `interpolate_to_structured` clusters its nodes cosine-wise, which on a
-  seventeen-point cut differs from uniform by a tenth of the span — and differs
-  most at the endwalls, exactly where the profile is doing something.
+  The cut's spanwise nodes are the mesh's, clustered towards the endwalls, so
+  an index fraction differs from the span fraction most at the walls, exactly
+  where the profile is doing something.
 * **`mass_average` reduces over faces**, so it returns one fewer value than
   there are nodes, and the span fractions must be face centres to match.
 

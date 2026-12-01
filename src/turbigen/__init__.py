@@ -43,11 +43,12 @@ from turbigen.blade import (
     SectionDesign,
 )
 from turbigen.camber import (
-    Bernstein,
+    BernsteinCamber,
     CamberDesign,
     CamberLine,
     CircularArc,
     ClarkCamber,
+    IntrinsicCamber,
     Quadratic,
 )
 from turbigen.chic import Chic
@@ -109,7 +110,7 @@ __all__ = [
     "AnnulusPlot",
     "AspectRatio",
     "Batch",
-    "Bernstein",
+    "BernsteinCamber",
     "Blade",
     "BladeCount",
     "BladeDesign",
@@ -135,6 +136,7 @@ __all__ = [
     "H",
     "Impeller",
     "InletProfile",
+    "IntrinsicCamber",
     "Iterator",
     "Job",
     "Legendre",
