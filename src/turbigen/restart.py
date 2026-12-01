@@ -150,23 +150,6 @@ def read_stamp(path):
     return str(data[STAMP_KEY])
 
 
-def critical_indices(block):
-    """Return, per dimension, the indices of `block` a restart holds fixed.
-
-    The two ends and every patch boundary, sorted and unique. The same rule as
-    ``ember.block_util._patch_crit``, taken one block at a time so that half of
-    it can be written to a file; the two must stay in step, or a restart from a
-    file and one from a grid in memory would map the same pair differently.
-    """
-    return [
-        np.unique(
-            [0, block.shape[d] - 1]
-            + [int(index) for patch in block.patches for index in patch.ijk_lim_abs[d]]
-        ).astype(np.int32)
-        for d in range(3)
-    ]
-
-
 def save(path, grid, config=None):
     """Write the flow field in `grid` to `path`.
 
@@ -180,7 +163,7 @@ def save(path, grid, config=None):
             arrays[f"b{i_block}_{name}"] = np.asarray(
                 getattr(block, name), dtype=np.float32
             )
-        for key, indices in zip(CRIT_KEYS, critical_indices(block)):
+        for key, indices in zip(CRIT_KEYS, ember.block_util.critical_indices(block)):
             arrays[f"b{i_block}_{key}"] = indices
 
     if config is not None:
@@ -255,7 +238,7 @@ def _crit_pair(data, i_block, block, src_shape):
     if not all(key in data.files for key in keys):
         return None, "the file records no critical indices"
 
-    target = critical_indices(block)
+    target = ember.block_util.critical_indices(block)
     pairs = []
     for d, key in enumerate(keys):
         stored = np.asarray(data[key], dtype=np.int32)

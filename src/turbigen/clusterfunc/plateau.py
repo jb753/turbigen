@@ -37,9 +37,9 @@ there, or, given more cells than that needs, ramps more gently and ends short
 of the plateau. Nothing is asked of the last cell beyond the other limits.
 """
 
+import ember.util
 import numpy as np
 
-import turbigen.clusterfunc.util
 from turbigen.clusterfunc.exceptions import ClusteringException
 
 WIDTH = 0.1
@@ -171,7 +171,7 @@ def _solve(dx0, dx1, dmax, log_ER_max, M, width):
         return None
 
     dx = np.exp(_log_spacings(dx0, dx1, dmax, log_ER, M, width))
-    x = turbigen.clusterfunc.util.cumsum0(dx)
+    x = ember.util.cumsum0(dx)
     x /= x[-1]
     return x
 

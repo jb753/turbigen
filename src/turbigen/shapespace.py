@@ -111,7 +111,7 @@ def bernstein_basis(order, m):
     # from zero to `n` is wanted, so each one is the last times another factor
     # and `np.power` is being asked to rediscover that on every row --- three
     # to six times the cost, for a result that differs only in the last bit.
-    # A mesh evaluates this a thousand times over ten thousand chordwise
+    # A mesh evaluates this a thousand times over two thousand chordwise
     # points, which is where the difference shows up.
     powers_m = np.empty((n + 1, m.size))
     powers_1m = np.empty((n + 1, m.size))

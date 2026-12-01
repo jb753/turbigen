@@ -83,9 +83,7 @@ def test_measure_merges_and_yamlifies(solved):
 
     assert isinstance(values["n_block"], float)
     assert values["n_block"] >= 1.0
-    assert all(
-        isinstance(axis, float) for shape in values["shapes"] for axis in shape
-    )
+    assert all(isinstance(axis, float) for shape in values["shapes"] for axis in shape)
 
 
 def test_a_raising_metric_is_logged_not_raised(solved, caplog):

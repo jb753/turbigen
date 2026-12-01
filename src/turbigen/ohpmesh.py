@@ -63,10 +63,11 @@ import ember.block
 import ember.elliptic
 import ember.grid
 import ember.patch
+import ember.util
 import numpy as np
 from pykdtree.kdtree import KDTree
 
-from turbigen import clusterfunc, elliptic, ohpfort, util
+from turbigen import clusterfunc, elliptic, ohpfort
 from turbigen.blade import CHORD_FRACTION
 from turbigen.hmesh import _by_theta
 from turbigen.mesh import Mesher
@@ -1258,7 +1259,7 @@ class OHPassage(Mesher):
             )
         # Each piece is a block's span in the clearance, so each a count a
         # multigrid level can halve, and the gap no fewer than asked.
-        spf_tip = util.resample_to(
+        spf_tip = ember.util.resample_count(
             spf_tip, max(_up8(len(spf_tip) - 1) + 1, self.njtip_min)
         )
 
@@ -1271,7 +1272,7 @@ class OHPassage(Mesher):
             spf_main = clusterfunc.double.free(
                 dspf_hub, d_main, self.dspf_mid, self.tune.ER_span, 0.0, L_main
             )
-            spf_main = util.resample_to(spf_main, _up8(len(spf_main) - 1) + 1)
+            spf_main = ember.util.resample_count(spf_main, _up8(len(spf_main) - 1) + 1)
             d_main *= d_end / (spf_main[-1] - spf_main[-2])
         spf_main[-1] = spf_tip[0] = L_main
         return np.concatenate((spf_main[:-1], spf_tip))
@@ -1322,7 +1323,7 @@ class OHPassage(Mesher):
         the normal out of C4 on the blade above lands on the upper side's.
         """
         wall, half, s_LE = _closed_wall(blade, cmap)
-        S = util.arc_length(wall)
+        S = ember.util.arc_length(wall)
         s_lo, s_hi = half, S - half
         s = np.linspace(0.0, S, self.tune.n_wall)
         wall = _at_arc(wall, s)
@@ -1612,8 +1613,8 @@ class OHPassage(Mesher):
         f_out = _mult(
             to_mp_out(_single(h * w_out / L_out, H / L_out, self.tune.ER_stream)), 8
         )
-        f_in = 1.0 - np.flip(util.resample_to(f_in, k * (len(f_in) - 1) + 1))
-        f_out = util.resample_to(f_out, k * (len(f_out) - 1) + 1)
+        f_in = 1.0 - np.flip(ember.util.resample_count(f_in, k * (len(f_in) - 1) + 1))
+        f_out = ember.util.resample_count(f_out, k * (len(f_out) - 1) + 1)
 
         k_dn = _radius_metric(cmap, mp_Zout, mp_out, r_free)[0]
         k_up = _radius_metric(cmap, mp_Zin, mp_in, r_free)[0]
@@ -1702,7 +1703,7 @@ class OHPassage(Mesher):
         :meth:`_plane_density` asks for, which each coarse cell is then split
         in two to make (:meth:`_doubled_wall`)."""
         wall, _, _, s_LE = blade_wall
-        S = util.arc_length(wall)
+        S = ember.util.arc_length(wall)
         plane = {
             "wall": wall,
             "sigma_LE": s_LE / S,
@@ -1922,7 +1923,7 @@ class OHPassage(Mesher):
             "wall_section": _closed_wall(blade, cmap)[0],
             "s_loop": g["s_loop"],
             "sigma_LE": g["sigma_LE"],
-            "chord_frac": _chord(blade, spf) / util.arc_length(g["wall"]),
+            "chord_frac": _chord(blade, spf) / ember.util.arc_length(g["wall"]),
         }
 
     #
@@ -2054,7 +2055,7 @@ class OHPassage(Mesher):
         """Return how far each blade node of plane `X` is held where it
         starts for being near the leading edge: one within `freeze_le` of the
         perimeter of it, easing to none over `freeze_le_ramp` beyond."""
-        S = util.arc_length(plane["wall"])
+        S = ember.util.arc_length(plane["wall"])
         sigma = _wall_arc(plane, topo.scatter(X)[0][:, 0].astype(float)) / S
         d = np.abs(sigma - plane["sigma_LE"])
         return 1.0 - _smoothstep(
@@ -2122,7 +2123,7 @@ class OHPassage(Mesher):
         along the blade, by arc length round it, from where `X` has it to
         where `X0` has it."""
         wall = plane["wall"]
-        S = util.arc_length(wall)
+        S = ember.util.arc_length(wall)
         xy = topo.scatter(X)
         s0 = _wall_arc(plane, topo.scatter(X0)[0][:, 0].astype(float))
         s1 = _wall_arc(plane, xy[0][:, 0].astype(float))
@@ -2158,7 +2159,7 @@ class OHPassage(Mesher):
         # The blade as a closed line, and where on it each blade node and the
         # node outside it start.
         line = plane["wall"]
-        s_line = util.cum_arc_length(line)
+        s_line = ember.util.cum_arc_length(line)
         tree = KDTree(np.asarray(line[:-1], dtype=DTYPE))
         w0 = topo._values(X, gid[:, 0], topo.shift[0][:, 0])
         w1 = topo._values(X, gid[:, 1], topo.shift[0][:, 1])
@@ -2301,7 +2302,7 @@ class OHPassage(Mesher):
         pieces if given."""
         xy = topo.scatter(np.asarray(X))
         wall = plane["wall"]
-        S = util.arc_length(wall)
+        S = ember.util.arc_length(wall)
         s_c = _wall_arc(plane, xy[0][:, 0].astype(float))
         ends = (0, *lay.i_corners_coarse(), len(s_c) - 1)
         own = []
@@ -2858,7 +2859,7 @@ class OHPassage(Mesher):
             return self._doubled_wall(lay)
         need = np.zeros(len(lay.n_wall))
         for plane, xy in zip(planes, xys):
-            S = util.arc_length(plane["wall"])
+            S = ember.util.arc_length(plane["wall"])
             s_c = _wall_arc(plane, xy[0][:, 0])
             c = s_c[np.cumsum((0, *lay.n_wall))] / S
             sigma, dens = _round_twice(*self._plane_density(lay, plane))
@@ -2943,7 +2944,7 @@ class OHPassage(Mesher):
         """
         if lay.symmetric:
             return lay
-        S = util.arc_length(plane["wall"])
+        S = ember.util.arc_length(plane["wall"])
         s_c = _wall_arc(plane, xy[0][:, 0])
         e = np.cumsum((0, *lay.n_wall))
         m = dict(zip(("rl", "side_lo", "front", "side_up", "ru"), lay.nf_wall))
@@ -3352,7 +3353,7 @@ class OHPassage(Mesher):
         # The O block's blade nodes refined through where they lie along the
         # blade, monotonically, so they stay on it and in order round it.
         wall = plane["wall"]
-        S = util.arc_length(wall)
+        S = ember.util.arc_length(wall)
         s_c = _wall_arc(plane, xy[0][:, 0])
         s_f = np.concatenate(
             [
@@ -3433,7 +3434,7 @@ class OHPassage(Mesher):
         # jumping at each of its points. At the same fraction of the way round.
         i0, i1 = self._front_nodes(lay)
         section = plane["wall_section"]
-        s_sec = np.mod(s_f[i0 : i1 + 1], S) * (util.arc_length(section) / S)
+        s_sec = np.mod(s_f[i0 : i1 + 1], S) * (ember.util.arc_length(section) / S)
         O[i0 : i1 + 1, 0] = _at_arc(section, s_sec)
         normal[i0 : i1 + 1] = _wall_normals(section, s_sec, tune=self.tune)
         dtype = O.dtype
@@ -4491,7 +4492,7 @@ def _wall_arc(plane, nodes):
     wall = plane["wall"]
     # Kept with the plane, which asks for them several times
     if "wall_tree" not in plane:
-        plane["wall_s"] = util.cum_arc_length(wall)
+        plane["wall_s"] = ember.util.cum_arc_length(wall)
         plane["wall_tree"] = KDTree(np.asarray(wall, dtype=DTYPE))
     s_wall = plane["wall_s"]
     S = s_wall[-1]
@@ -4804,7 +4805,7 @@ def _inscribed_radius(P, n_in, wall):
     it varies smoothly from node to node however unevenly the nodes are
     spread between the two sides.
     """
-    h2 = (util.arc_length(wall) / (len(wall) - 1)) ** 2
+    h2 = (ember.util.arc_length(wall) / (len(wall) - 1)) ** 2
     r = np.empty(len(P))
     # The circle tangent at a through b has radius |b - a|^2 / (2 (b - a) . n_a);
     # the largest inside is the least of these over the points on its inward
@@ -4844,7 +4845,7 @@ class _Camber:
 
     def __init__(self, upper, lower):
         self.xy = 0.5 * (upper + lower)
-        self.s = util.cum_arc_length(self.xy)
+        self.s = ember.util.cum_arc_length(self.xy)
         t = np.gradient(self.xy, self.s, axis=0)
         self.t = t / np.linalg.norm(t, axis=-1, keepdims=True)
         self.tree = KDTree(np.asarray(self.xy, dtype=DTYPE))
@@ -4881,7 +4882,7 @@ def _pairing_drift(blade, cmap):
     t = np.linspace(0.0, 1.0, 401)
 
     def at_fractions(P):
-        s = util.cum_arc_length(P)
+        s = ember.util.cum_arc_length(P)
         return _interp_rows(t * s[-1], s, P)
 
     u = cam.at(at_fractions(upper)) - cam.at(at_fractions(lower))
@@ -5011,7 +5012,7 @@ def _gap_spread(inner, corners, rear, i_LE, match, fade=None):
         i0, i1, u0 = iA, iB, _on_polyline(inner[: i_LE + 1], rear[0])
     else:
         i0, i1, u0 = iD, iC, i_LE + _on_polyline(inner[i_LE:], rear[1])
-    s = util.cum_arc_length(inner)
+    s = ember.util.cum_arc_length(inner)
     s0 = np.interp(u0, np.arange(len(s)), s)
     step = 1 if i1 > i0 else -1
     idx = np.arange(i0, i1 + step, step)
@@ -5039,7 +5040,7 @@ def _gap_lean(inner, W, corners, cam, lean, rear=False):
     them. Round the tail they are spread again when it is squared off."""
     iA, iB, iC, iD = corners
     N = len(inner) - 1
-    s = util.cum_arc_length(inner)
+    s = ember.util.cum_arc_length(inner)
     pairs = ((iA, iB), (iD, iC)) if rear else ((iB, iA), (iC, iD))
     u = cam.at(inner[[pairs[0][0], pairs[1][0]]])
     target = 0.5 * (u[0] + u[1])
@@ -5104,7 +5105,7 @@ def _gap_rear_bisect(inner, W, corners, mesher, lean, passes=4):
     corners, found again over `passes`."""
     iA, iB, iC, iD = corners
     N = len(inner) - 1
-    s = util.cum_arc_length(inner)
+    s = ember.util.cum_arc_length(inner)
     tan = np.tan(np.radians(lean))
     slides = {iA: 0.0, iD: 0.0}
     ends = {iA: (iB, iA + 1, iA - 1), iD: (iC, iD - 1, iD + 1)}
@@ -5254,7 +5255,7 @@ def _gap_square(inner, corners, rear, mesher, match=1):
         (np.r_[np.arange(iA, -1, -1), np.arange(N - 1, iD - 1, -1)], pA, pD, tail),
     ):
         curve = bezier(P, C, Q, np.linspace(0.0, 1.0, 401))
-        g = util.cum_arc_length(curve)
+        g = ember.util.cum_arc_length(curve)
         f = np.linspace(0.0, 1.0, len(idx))
         w = (
             mesher.tune.tip_nose_outline
@@ -5263,7 +5264,7 @@ def _gap_square(inner, corners, rear, mesher, match=1):
         )
         if w:
             # Part way to as the nodes before squaring lie along it
-            a = util.cum_arc_length(inner[idx])
+            a = ember.util.cum_arc_length(inner[idx])
             f = (1.0 - w) * f + w * a / a[-1]
         out[idx] = _interp_rows(f, g / g[-1], curve)
         if front is None:
@@ -5306,8 +5307,8 @@ def _gap_H(inner, i_LE, corners, front, cam, match, blend=0.0, *, tune):
     # the matched side, spread as it is, so they neither fold nor bunch
     lo_nodes, up_nodes = inner[iB : iA - 1 : -1], inner[iC : iD + 1]
     own, far = (lo_nodes, up_nodes) if match == 1 else (up_nodes, lo_nodes)
-    f_own = util.cum_arc_length(own)
-    s_far = util.cum_arc_length(far)
+    f_own = ember.util.cum_arc_length(own)
+    s_far = ember.util.cum_arc_length(far)
     s_end = f_own / f_own[-1] * s_far[-1]
     if tune.tip_normal_ends > 0.0 and match != 3:
         s_end = _normal_ends(own, far, s_far, s_end, cam, tune.tip_normal_ends)
@@ -5333,10 +5334,10 @@ def _gap_H(inner, i_LE, corners, front, cam, match, blend=0.0, *, tune):
     k_cut = iA
 
     def fractions(Q):
-        f = util.cum_arc_length(Q)
+        f = ember.util.cum_arc_length(Q)
         return f / f[-1]
 
-    s_own = util.cum_arc_length(own)
+    s_own = ember.util.cum_arc_length(own)
     f_front, f_rear = fractions(front), fractions(rear)
     if blend > 0.0:
         # Each end's weight easing smoothly from one at its face to nothing a
@@ -5607,11 +5608,11 @@ def _coarse_density(wall, h_free, turn, ER, *, tune):
 
     d = np.gradient(wall, axis=0)
     phi = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
-    ds = util.arc_length(wall) / (len(wall) - 1)
+    ds = ember.util.arc_length(wall) / (len(wall) - 1)
     kappa = np.abs(np.gradient(phi)) / ds
     kappa = scipy.ndimage.uniform_filter1d(kappa, tune.n_smooth_turn, mode="wrap")
     h = 1.0 / np.maximum(kappa / turn, 1.0 / h_free)
-    return 1.0 / _grow_limited(h, util.cum_arc_length(wall), ER - 1.0)
+    return 1.0 / _grow_limited(h, ember.util.cum_arc_length(wall), ER - 1.0)
 
 
 def _grow_limited(h, s, g):
@@ -5934,7 +5935,7 @@ def _blade_pieces(blade, cmap, spf):
 
 def _at_arc(curve, s):
     """Return points on a polyline (n, 2) at arc lengths `s` from its start."""
-    return _interp_rows(s, util.cum_arc_length(curve), curve)
+    return _interp_rows(s, ember.util.cum_arc_length(curve), curve)
 
 
 def _round_twice(sigma, dens):
@@ -5960,14 +5961,14 @@ def _distance(annulus, m0, m1):
     """Return the distance along mid-span from annulus meridional coordinate
     `m0` to `m1`."""
     m = np.linspace(m0, m1, 2001)
-    return float(util.cum_arc_length(annulus.evaluate_xr(m, 0.5))[-1])
+    return float(ember.util.cum_arc_length(annulus.evaluate_xr(m, 0.5))[-1])
 
 
 def _m_at_distance(annulus, m0, m1, dist):
     """Return the annulus meridional coordinate `dist` along mid-span from
     `m0` towards `m1`."""
     m = np.linspace(m0, m1, 2001)
-    s = util.cum_arc_length(annulus.evaluate_xr(m, 0.5))
+    s = ember.util.cum_arc_length(annulus.evaluate_xr(m, 0.5))
     if dist >= s[-1]:
         raise ValueError(
             f"The end of the blocks round the blade, {dist:.3g} m from it, lies "
@@ -5989,14 +5990,14 @@ def _wall_frac(topo, X, plane):
     """Return where the O block's blade nodes of plane `X` lie, as fractions
     of the way round its blade from the middle of the trailing edge."""
     nodes = topo.scatter(X)[0][:, 0].astype(float)
-    return _wall_arc(plane, nodes) / util.arc_length(plane["wall"])
+    return _wall_arc(plane, nodes) / ember.util.arc_length(plane["wall"])
 
 
 def _wall_at_frac(topo, X, plane, f):
     """Return plane `X` with the O block's blade nodes put at fractions `f`
     of the way round its blade."""
     wall = plane["wall"]
-    S = util.arc_length(wall)
+    S = ember.util.arc_length(wall)
     xy = topo.scatter(X)
     xy[0][:, 0] = _at_arc(wall, np.mod(f * S, S)).astype(xy[0].dtype)
     return topo.gather(xy)
@@ -6085,7 +6086,7 @@ def _closed_wall(blade, cmap):
     round the nose on one side.
     """
     upper, lower, te = _blade_pieces(blade, cmap, cmap.spf)
-    s_te = util.cum_arc_length(te)
+    s_te = ember.util.cum_arc_length(te)
     half = 0.5 * s_te[-1]
     wall = np.concatenate(
         (
@@ -6095,14 +6096,14 @@ def _closed_wall(blade, cmap):
             _at_arc(te, np.linspace(0.0, half, 201))[1:],
         )
     )
-    return wall, half, (s_te[-1] - half) + util.arc_length(lower)
+    return wall, half, (s_te[-1] - half) + ember.util.arc_length(lower)
 
 
 def _wall_normals(wall, s, *, tune):
     """Return the outward unit normals (n, 2) of the blade, closed line
     `wall`, at arc lengths `s` along it, as :func:`_outward_normals` makes
     them."""
-    S = util.arc_length(wall)
+    S = ember.util.arc_length(wall)
     eps = S / tune.n_wall
     t = _at_arc(wall, np.mod(s + eps, S)) - _at_arc(wall, np.mod(s - eps, S))
     t /= np.linalg.norm(t, axis=-1, keepdims=True)
@@ -6115,7 +6116,7 @@ def _chord(blade, spf):
     # One section for both, as `Blade.evaluate_chord` measures it
     upper, lower = _by_theta(blade, spf)
     r_ref = float(np.mean(upper[:, 1]))
-    chord = util.arc_length(np.stack((upper, lower)).mean(axis=0)[:, :2])
+    chord = ember.util.arc_length(np.stack((upper, lower)).mean(axis=0)[:, :2])
     return chord / r_ref
 
 
@@ -6160,7 +6161,7 @@ def _periodic_line(blade, cmap, pitch, *, tune):
     """
     # The camber line along the chord and over each end evaluated together:
     # evaluated alone, an end would be stretched over the whole chord.
-    m_line = util.cluster_cosine(400)
+    m_line = ember.util.cosine_cluster(400, dtype=np.float64)
     m_ends = (
         np.linspace(0.0, tune.end_fit, tune.n_end_fit),
         np.linspace(1.0 - tune.end_fit, 1.0, tune.n_end_fit),
@@ -6258,7 +6259,7 @@ def _tfi(bottom, top, left, right):
 def _mult(x, mult):
     """Return `x` resampled up to a number of intervals divisible by `mult`."""
     n_cell = len(x) - 1
-    return util.resample_to(x, n_cell + (-n_cell) % mult + 1)
+    return ember.util.resample_count(x, n_cell + (-n_cell) % mult + 1)
 
 
 def _radius_metric(cmap, mp_a, mp_b, r_free, n=401):

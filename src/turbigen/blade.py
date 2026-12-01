@@ -179,10 +179,10 @@ import functools
 import logging
 from typing import ClassVar
 
+import ember.util
 import numpy as np
 import scipy.interpolate
 
-import turbigen.util
 from turbigen.annulus import RowAnnulus
 from turbigen.camber import CamberDesign, CamberLine
 from turbigen.meanline import MeanLine
@@ -292,18 +292,19 @@ across the passage."""
 
 N_M_TABLE = 201
 """Meridional positions the surface angles are tabulated at, likewise: every
-fiftieth of the points a section is evaluated at."""
+tenth of the points a section is evaluated at."""
 
-N_CHORD = 10001
+N_CHORD = 2001
 """Chordwise points every section is evaluated at, clustered at both edges.
 
 One number for every caller, so that a point's position never depends on what
 else was asked for alongside it: the aerofoil is rescaled to span its row by
 its own extent, which is found from the points evaluated. Odd, so that every
-twentieth point is :func:`~turbigen.util.cluster_cosine` of 501 points, for a
-caller that wants fewer."""
+fourth point is :func:`ember.util.cosine_cluster` of 501 points, for a
+caller that wants fewer. Two thousand cells put the surfaces within two
+millionths of chord of a section evaluated five times as finely."""
 
-CHORD_FRACTION = turbigen.util.cluster_cosine(N_CHORD)
+CHORD_FRACTION = ember.util.cosine_cluster(N_CHORD, dtype=np.float64)
 """Chordwise position along the camber line of each point a section is
 evaluated at, 0 at its start and 1 at its end [--]."""
 CHORD_FRACTION.setflags(write=False)
@@ -462,7 +463,7 @@ def _cumulative_quadratic(y, x):
     point along, the last one the point before, which is Simpson's rule
     generalised to unequal intervals and costs a few array operations, where
     :func:`scipy.integrate.cumulative_simpson` takes ten times as long on the
-    ten thousand points of a section.
+    two thousand points of a section.
     """
     h = np.diff(x)
     a, b = h[:-1], h[1:]
@@ -749,7 +750,7 @@ def _interpolator(nodes, spf_sections, extrapolate):
     Every section must use the same design, because there is no meaning to
     blending a quadratic camber line into a quartic one. The parameters of one
     design are interpolated between the sections, and carried beyond them as
-    `extrapolate` says (:func:`turbigen.util.interp1d_extrap`).
+    `extrapolate` says (:func:`ember.util.interp1d`).
 
     A design with a ``bounded_fields`` classmethod is handed the interpolated
     fields before it is built, to pull back inside its bounds whatever the
@@ -805,7 +806,7 @@ def _interpolator(nodes, spf_sections, extrapolate):
     # type the field was declared with -- a Bernstein order is an integer, and
     # a float in its place is not a valid one.
     values = np.array([np.concatenate([part.ravel() for part in row]) for row in rows])
-    spline = turbigen.util.interp1d_extrap(spf_sections, values, extrapolate)
+    spline = ember.util.interp1d(spf_sections, values, extrapolate)
     starts = np.cumsum([0, *widths])
     # `array_equal` rather than `==`, which on an array field would give an
     # array of answers and no way to reduce it.
@@ -1001,11 +1002,13 @@ class BladeDesign(Node):
             mode = getattr(self, name)
             if name == "extrapolate_sweep" and mode is None:
                 continue
-            if mode not in turbigen.util.EXTRAPOLATE:
-                raise ValueError(
-                    f"blade {name} must be one of {turbigen.util.EXTRAPOLATE}, "
-                    f"got {mode!r}."
-                )
+            # Checked by the interpolator itself, so the modes are listed once,
+            # but here rather than when the blade is first evaluated, so the
+            # message names the key to change
+            try:
+                ember.util.interp1d([0.0], [0.0], mode)
+            except ValueError as err:
+                raise ValueError(f"blade {name}: {err}") from None
 
         spf = np.array([section.spf for section in self.sections])
         if np.any(np.diff(spf) <= 0.0):
@@ -1145,9 +1148,9 @@ class Circulation(BladeCount):
         # Ratios across the row
         VmR = ml.Vm[1] / ml.Vm[0]
         RR = ml.r[1] / ml.r[0]
-        tanAlpha = turbigen.util.tand(ml.Alpha)
-        tanAlpha_rel = turbigen.util.tand(ml.Alpha_rel)
-        cosAlpha_rel = turbigen.util.cosd(ml.Alpha_rel)
+        tanAlpha = np.tan(np.radians(ml.Alpha))
+        tanAlpha_rel = np.tan(np.radians(ml.Alpha_rel))
+        cosAlpha_rel = np.cos(np.radians(ml.Alpha_rel))
 
         # Circulation from the change in angular momentum, split into the part
         # due to a change in radius and the part due to a change in swirl. For
@@ -1202,7 +1205,7 @@ class DiffusionFactor(BladeCount):
 
         # Stagger, assuming a quadratic camber line, resolves the true chord
         # onto the meridional chord the blade reports
-        tanAlpha_rel = turbigen.util.tand(ml.Alpha_rel)
+        tanAlpha_rel = np.tan(np.radians(ml.Alpha_rel))
         stagger = np.arctan(0.5 * (tanAlpha_rel[0] + tanAlpha_rel[1]))
         pitch = s_c / np.cos(stagger) * blade.evaluate_chord(self.spf)
 
@@ -1375,9 +1378,7 @@ class Blade:
     @functools.cached_property
     def _dchi_at(self):
         """The sections' recambers as a function of span fraction, fitted once."""
-        return turbigen.util.interp1d_extrap(
-            self.spf, self.dchi, self.extrapolate_section
-        )
+        return ember.util.interp1d(self.spf, self.dchi, self.extrapolate_section)
 
     @functools.cached_property
     def _placement_at(self):
@@ -1386,7 +1387,7 @@ class Blade:
         :attr:`extrapolate_sweep` says, or failing that :attr:`extrapolate_section`."""
         if self.n_section == 1:
             return lambda spf: self.placement[0]
-        return turbigen.util.interp1d_extrap(
+        return ember.util.interp1d(
             self.spf, self.placement, self.extrapolate_sweep or self.extrapolate_section
         )
 
@@ -1537,7 +1538,7 @@ class Blade:
                 self._by_spf.clear()
             camber = self._interpolators[0](spf)
             thickness = self._interpolators[1](spf)
-            camber = CamberLine(camber, *turbigen.util.tand(self.evaluate_chi(spf)))
+            camber = CamberLine(camber, *np.tan(np.radians(self.evaluate_chi(spf))))
             dm_LE, dm_TE, _ = self._placement(spf)
             m_line, s_line, _, s_sec = self.row_annulus.section_line(spf, dm_LE, dm_TE)
             s_LE, length = s_sec[0], s_sec[-1] - s_sec[0]
@@ -1734,7 +1735,7 @@ class Blade:
 
         # Project the camber angle onto the annulus, along the true arc length,
         # so the built angle is the camber line's at every point
-        theta = turbigen.util.cumtrapz0(dydm / xr[..., 1], mcam * length)
+        theta = ember.util.cumtrapz0(dydm / xr[..., 1], mcam * length)
 
         # Stack the sections, then turn each about the axis
         theta -= np.interp(self.m_stack, mcam, theta)
@@ -1842,7 +1843,7 @@ class Blade:
     def evaluate_chord(self, spf):
         """Return the meridional length of the camber line at `spf` [m]."""
         xr = np.stack(self.evaluate_section(spf)).mean(axis=0)[:, :2]
-        return turbigen.util.arc_length(xr)
+        return ember.util.arc_length(xr)
 
     def evaluate_arc_length(self, spf):
         """Return arc length along each surface, as a function of `m`, at `spf`.
@@ -1874,7 +1875,7 @@ class Blade:
         """
         s = np.stack(
             [
-                turbigen.util.cum_arc_length(to_xrrt(xrt))
+                ember.util.cum_arc_length(to_xrrt(xrt))
                 for xrt in self.evaluate_section(spf)
             ]
         )

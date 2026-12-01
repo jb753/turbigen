@@ -51,18 +51,18 @@ Test cases:
 
 import pickle
 
+import ember.util
 import numpy as np
 import pytest
 from test_blade import blade, build
 from test_mesh import MESH
 from test_ohpmesh import MESH as MESH_OHP
 
-from turbigen import OHPassage, guess
-from turbigen.mesh import Mesher
-
 import turbigen.blade
 import turbigen.guess
 import turbigen.util
+from turbigen import OHPassage, guess
+from turbigen.mesh import Mesher
 
 SWEEP = {"dm_LE": 0.1, "dm_TE": -0.05}
 
@@ -75,7 +75,7 @@ def _arc(row_annulus, spf, m):
     """Arc length along the constant-`spf` line from the leading edge station
     to row meridional coordinates `m`, measured on a fine sample."""
     m_fine = np.linspace(-1.0, 2.0, 30001)
-    s = turbigen.util.cum_arc_length(row_annulus.evaluate_xr(m_fine, spf))
+    s = ember.util.cum_arc_length(row_annulus.evaluate_xr(m_fine, spf))
     return np.interp(m, m_fine, s) - np.interp(0.0, m_fine, s)
 
 
@@ -141,7 +141,7 @@ def test_a_section_crossing_a_station_has_no_kink(machine):
     # The moved section is uniformly stretched, so even in chord fraction is
     # even in arc length on the leading part, wherever the station falls
     xr = row_annulus.evaluate_xr(m_row, 0.5)
-    ds = np.diff(turbigen.util.cum_arc_length(xr))
+    ds = np.diff(ember.util.cum_arc_length(xr))
     lead = m[1:] < 0.3
     assert np.ptp(ds[lead]) < 1e-3 * ds[lead].mean()
 
@@ -455,9 +455,7 @@ def test_the_guess_bridges_the_gap_from_a_swept_trailing_edge(pinched):
     spf = np.full_like(m, 0.5)
     w = (m - a) / (b - a)
     out, into = field._edges(0, spf)["rVt"][1], field._edges(1, spf)["rVt"][0]
-    np.testing.assert_allclose(
-        field.rVt(m, spf), (1.0 - w) * out + w * into, rtol=1e-5
-    )
+    np.testing.assert_allclose(field.rVt(m, spf), (1.0 - w) * out + w * into, rtol=1e-5)
 
 
 def test_the_guess_turns_between_the_swept_edges(pinched, machine):
@@ -555,10 +553,7 @@ def _on_blade(machine, i_row, x, r, t, spf, tol=1e-3):
 
     row = machine.rows[i_row]
     surfaces = np.concatenate(
-        [
-            _xyz(s[:, 0], s[:, 1], s[:, 2])
-            for s in row.blade.evaluate_section(spf)
-        ],
+        [_xyz(s[:, 0], s[:, 1], s[:, 2]) for s in row.blade.evaluate_section(spf)],
         axis=0,
     )
     tree = cKDTree(surfaces)
@@ -566,7 +561,10 @@ def _on_blade(machine, i_row, x, r, t, spf, tol=1e-3):
     d = np.min(
         [tree.query(_xyz(x, r, t + k * row.pitch))[0] for k in (-1, 0, 1)], axis=0
     )
-    m = machine.annulus.evaluate_mspf(np.stack((x, r), axis=-1))[0] - row.blade.row_annulus.m_LE
+    m = (
+        machine.annulus.evaluate_mspf(np.stack((x, r), axis=-1))[0]
+        - row.blade.row_annulus.m_LE
+    )
     return d < tol * chord, m
 
 
@@ -622,7 +620,10 @@ def test_the_passage_mesh_refuses_an_edge_past_its_mixing_plane():
     from test_blade import ROUND
 
     config = build(
-        blades=[blade(section={"dm_TE": 0.3, "thickness": ROUND}), blade(section={"thickness": ROUND})],
+        blades=[
+            blade(section={"dm_TE": 0.3, "thickness": ROUND}),
+            blade(section={"thickness": ROUND}),
+        ],
         mesh=MESH_OHP,
     )
     with pytest.raises(ValueError, match="leaves no room for the blocks"):

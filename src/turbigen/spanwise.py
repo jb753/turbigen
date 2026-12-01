@@ -56,9 +56,9 @@ casing radii of each station.
 
 from typing import ClassVar
 
+import ember.util
 import numpy as np
 
-import turbigen.util
 from turbigen.node import Node
 
 N_QUAD = 1001
@@ -73,11 +73,7 @@ def spline(knots, values):
     :func:`fit_knots` fit a measured profile onto exactly the representation
     the design evaluates.
     """
-    knots = np.asarray(knots, dtype=float)
-    values = np.asarray(values, dtype=float)
-    if knots.size == 1:
-        return lambda spf: np.full(np.shape(spf), values[0])
-    return turbigen.util.interp1d_linear_extrap(knots, values)
+    return ember.util.interp1d(knots, values, "linear")
 
 
 def fit_knots(knots, spf_meas, y_meas, weights=None):

@@ -552,7 +552,9 @@ def test_a_sample_in_other_modes_is_skipped(tmp_path, caplog):
 
     path, _ = basis_file(tmp_path / "basis")
     in_legendre = iterate.Iteration(correct=(*ITERATORS, iterate.Repeat(order=1)))
-    in_pod = iterate.Iteration(correct=(*ITERATORS, iterate.Repeat(order=1, basis=path)))
+    in_pod = iterate.Iteration(
+        correct=(*ITERATORS, iterate.Repeat(order=1, basis=path))
+    )
     columns = {"DPo": (0.1,), "DTo": (0.0,), "DAlpha": (0.0,)}
 
     legendre_run = dataclasses.replace(

@@ -15,7 +15,14 @@ import pytest
 import yaml
 import turbigen_ref.annulus
 
-from turbigen import Annulus, AspectRatio, Config, FixedAxialChord, ImpellerAnnulus, Machine
+from turbigen import (
+    Annulus,
+    AspectRatio,
+    Config,
+    FixedAxialChord,
+    ImpellerAnnulus,
+    Machine,
+)
 
 FLUID = {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5}
 MEAN_LINE = {
@@ -321,7 +328,8 @@ def test_an_impeller_keeps_the_stations_and_the_inlet_duct():
             atol=1e-6,
         )
     np.testing.assert_allclose(
-        annulus.evaluate_Am(np.linspace(0.0, 1.0, 11)), plain.evaluate_Am(0.0),
+        annulus.evaluate_Am(np.linspace(0.0, 1.0, 11)),
+        plain.evaluate_Am(0.0),
         rtol=1e-3,
     )
 

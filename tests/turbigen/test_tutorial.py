@@ -43,7 +43,11 @@ import pytest
 
 from turbigen import Config, plugins
 
-RUN_TURBIGEN = [sys.executable, "-c", "from turbigen.cli import main; raise SystemExit(main())"]
+RUN_TURBIGEN = [
+    sys.executable,
+    "-c",
+    "from turbigen.cli import main; raise SystemExit(main())",
+]
 """Invoke the CLI in a fresh interpreter; there is no ``turbigen.__main__``."""
 
 ROOT = Path(__file__).resolve().parents[2]

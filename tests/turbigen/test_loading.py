@@ -49,9 +49,7 @@ def test_a_point_on_the_suction_surface_keeps_its_arc_length(machine, i_row, m_p
     blade = machine.rows[i_row].blade
     xrt, s_true = _point_at(blade, 0.5, 0, m_point)
 
-    assert locate_arc_length(blade, 0.5, xrt) == pytest.approx(
-        s_true, rel=1e-9
-    )
+    assert locate_arc_length(blade, 0.5, xrt) == pytest.approx(s_true, rel=1e-9)
     assert s_true > 0.0
 
 
@@ -74,9 +72,7 @@ def test_a_point_on_the_pressure_surface_comes_back_negated(machine, i_row, m_po
     blade = machine.rows[i_row].blade
     xrt, s_true = _point_at(blade, 0.5, 1, m_point)
 
-    assert locate_arc_length(blade, 0.5, xrt) == pytest.approx(
-        -s_true, rel=1e-9
-    )
+    assert locate_arc_length(blade, 0.5, xrt) == pytest.approx(-s_true, rel=1e-9)
     assert s_true > 0.0
 
 
@@ -86,9 +82,7 @@ def test_the_leading_edge_is_the_origin_either_way(machine, i_row):
     blade = machine.rows[i_row].blade
     for i_surf in (0, 1):
         xrt, _ = _point_at(blade, 0.5, i_surf, 0.0)
-        assert locate_arc_length(blade, 0.5, xrt) == pytest.approx(
-            0.0, abs=1e-12
-        )
+        assert locate_arc_length(blade, 0.5, xrt) == pytest.approx(0.0, abs=1e-12)
 
 
 @pytest.mark.parametrize("spf", SPF)
@@ -105,9 +99,7 @@ def test_a_point_off_the_surface_lands_on_the_nearest_part_of_it(machine, spf):
     length = blade.evaluate_surface_length(spf)[0]
     nudged = xrt + np.array([0.0, 0.0, 0.01 * length])
 
-    assert locate_arc_length(blade, spf, nudged) == pytest.approx(
-        s_true, rel=0.05
-    )
+    assert locate_arc_length(blade, spf, nudged) == pytest.approx(s_true, rel=0.05)
 
 
 #

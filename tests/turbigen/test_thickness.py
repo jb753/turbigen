@@ -8,6 +8,7 @@ blade built from one has to count, shape and mesh like any other.
 `Taylor` is tested through `test_blade.py`, where it was written.
 """
 
+import ember.util
 import numpy as np
 import pytest
 from test_blade import SPF, blade, build
@@ -237,7 +238,7 @@ def test_an_interpolated_nose_is_held_inside_its_bounds():
     spf = np.array([0.0, 0.3, 1.0])
 
     # The blend itself does dip, or this would test nothing.
-    raw = turbigen.util.interp1d_hold(spf, np.array([s.R_LE for s in sections]))
+    raw = ember.util.interp1d(spf, np.array([s.R_LE for s in sections]), "const")
     assert raw(np.linspace(0.0, 1.0, 101)).min() < lo
 
     R_LE = [

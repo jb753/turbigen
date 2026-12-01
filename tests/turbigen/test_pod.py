@@ -30,7 +30,9 @@ def stations():
 
 def shapes(spf):
     """Three spanwise shapes: a bow, a hub layer and a casing layer."""
-    return np.array([np.cos(np.pi * spf), np.exp(-spf / 0.05), np.exp(-(1 - spf) / 0.05)])
+    return np.array(
+        [np.cos(np.pi * spf), np.exp(-spf / 0.05), np.exp(-(1 - spf) / 0.05)]
+    )
 
 
 def profiles(seed=0):
