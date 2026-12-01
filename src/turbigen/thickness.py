@@ -154,6 +154,10 @@ class Taylor(ThicknessDesign):
 
     The splines meet at the point of maximum thickness, where the value, slope
     and curvature are all continuous.
+
+    With :attr:`fac_nose` above one, the front spline is evaluated at a
+    squashed arc length ``g(s)`` rather than at `s`, for a blunter front
+    behind the same nose radius; see :meth:`squash`.
     """
 
     type: ClassVar[str] = "taylor"
@@ -176,14 +180,46 @@ class Taylor(ThicknessDesign):
     tanwedge: float = 0.0
     """Tangent of the trailing edge wedge angle [--]."""
 
+    fac_nose: float = 1.0
+    """Squash of arc length at the leading edge, faded out by maximum thickness [--].
+
+    The front spline is evaluated at ``g(s)``, which runs `fac_nose` times as
+    fast as `s` at the leading edge, so the thickness rises more steeply
+    behind the nose: a blunter leading edge, for the same `R_LE`, which stays
+    the true radius of the nose. One leaves the distribution as it was; it
+    must be less than five for ``g`` to stay one-to-one. See :meth:`squash`.
+    """
+
+    def squash(self, s):
+        """Return the squashed arc length ``g(s)`` the splines are evaluated at.
+
+        Ahead of maximum thickness, with ``x = s / s_tmax``,
+
+            g(s) = s (1 + (fac_nose - 1) (1 - x)^3)
+
+        and ``g(s) = s`` behind it. At the leading edge ``g' = fac_nose``. At
+        maximum thickness ``g = s_tmax``, ``g' = 1`` and ``g'' = 0``, so the
+        thickness, its slope and its curvature there are those of the splines
+        themselves, and `t_max`, `s_tmax` and `kappa_max` mean what they did;
+        the third derivative of ``g`` jumps there, as the splines' already do.
+        ``g`` maps the domain onto itself, so the distribution takes the same
+        values as the unsquashed splines and :meth:`peak` holds for both. It
+        runs slowest, ``g' = 1 - (fac_nose - 1) / 4``, at ``x = 1/2``.
+        """
+        s = np.asarray(s, dtype=float)
+        x = np.minimum(s / self.s_tmax, 1.0)
+        return s * (1.0 + (self.fac_nose - 1.0) * (1.0 - x) ** 3)
+
     @property
     def _coeff(self):
         """Coefficients of the front and rear cubics in shape space."""
         s_tmax = self.s_tmax
         t_TE = self.t_TE
 
-        # Control points in shape space
-        s_LE = shapespace.tau_LE(self.R_LE)
+        # Control points in shape space; near the nose the thickness is
+        # tau_LE * sqrt(g) = tau_LE * sqrt(fac_nose * s), so the splines' own
+        # radius is R_LE / fac_nose for the squashed one to be R_LE
+        s_LE = shapespace.tau_LE(self.R_LE / self.fac_nose)
         s_max = (self.t_max - s_tmax * t_TE / 2.0) / np.sqrt(s_tmax) / (1.0 - s_tmax)
         ds_max = (
             (
@@ -222,6 +258,12 @@ class Taylor(ThicknessDesign):
 
     def __post_init__(self):
         self._check_round_TE(self.t_TE)
+        if not 1.0 <= self.fac_nose < 5.0:
+            raise ValueError(
+                f"fac_nose must be at least one, and less than five for the "
+                f"squashed arc length to stay one-to-one, got "
+                f"fac_nose={self.fac_nose}."
+            )
         peak = self.peak()
         if peak > self.t_max + _PEAK_TOL:
             raise ValueError(
@@ -252,6 +294,10 @@ class Taylor(ThicknessDesign):
         outright; and because ``s_tmax`` is an end of both pieces, ``t_max``
         itself is always a candidate. The comparison is therefore always
         "does it exceed its declared peak", never "did we happen to find it".
+
+        The squash of :attr:`fac_nose` maps the domain onto itself, so it
+        changes where values are taken but not which, and the unsquashed
+        splines' peak is the distribution's.
         """
         coeff_front, coeff_rear = self._coeff
 
@@ -276,7 +322,11 @@ class Taylor(ThicknessDesign):
         return float(best)
 
     def tau(self, s):
-        """Return thickness in shape space at normalised arc length `s` along the camber line."""
+        """Return thickness in shape space at squashed arc length `s`.
+
+        The splines themselves, before the squash of :attr:`fac_nose`: the
+        distribution at arc length `s` is this at ``squash(s)``.
+        """
         s = np.asarray(s, dtype=float)
         coeff_front, coeff_rear = self._coeff
         front = s <= self.s_tmax
@@ -293,8 +343,8 @@ class Taylor(ThicknessDesign):
         """
         shapespace.validate_domain(s)
 
-        s_array = np.asarray(s, dtype=float)
-        t = shapespace.thickness_from_tau(s_array, self.tau(s_array), self.t_TE)
+        g = self.squash(s)
+        t = shapespace.thickness_from_tau(g, self.tau(g), self.t_TE)
 
         # No bound check here. Whether the distribution stays under its own
         # t_max is a property of the parameters, not of the points asked for,
@@ -303,7 +353,7 @@ class Taylor(ThicknessDesign):
         return float(t.item()) if np.isscalar(s) else t
 
     def ramp_TE(self, s):
-        return shapespace.ramp_TE(s, self.t_TE)
+        return shapespace.ramp_TE(self.squash(s), self.t_TE)
 
     def scaled(self, factor):
         # Shape space is a half-thickness over a dimensionless class function,
