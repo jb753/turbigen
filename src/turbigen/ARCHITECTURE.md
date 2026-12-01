@@ -731,7 +731,7 @@ blade and divided by zero at its edges.
   the camber line, and between rows angular momentum is carried across at each
   span fraction.
 * Near a blade surface the relative flow angle is blended to the surface's,
-  keeping the speed. Read off the blade geometry (`Row.evaluate_pitch_fraction`
+  keeping the speed. Read off the blade geometry (`Row.pitch_fraction_between`
   and the surface table behind it) rather than off the wall distance search:
   the vector to the nearest wall node is a poor normal next to a wall that the
   grid lines meet at an angle, 20 to 50 degrees out on an H mesh.

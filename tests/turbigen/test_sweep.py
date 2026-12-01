@@ -472,19 +472,13 @@ def test_the_guess_turns_between_the_swept_edges(pinched, machine):
     )
 
 
-def test_a_point_off_a_swept_blade_is_outside_its_passage(pinched):
-    row = pinched.rows[0]
-    frac = row.evaluate_pitch_fraction([0.1, 0.9], 0.5, 0.0)
-    assert np.isnan(frac).all()
-
-
 def test_a_swept_surface_is_at_the_edge_of_its_passage(pinched):
     row = pinched.rows[0]
     m = turbigen.blade.CHORD_FRACTION
     mid = (m > 0.2) & (m < 0.8)
     for expected, surf in zip((0.0, 1.0), row.blade.evaluate_section(0.5)):
         m_row = surf[3][mid] - row.blade.row_annulus.m_LE
-        frac = row.evaluate_pitch_fraction(m_row, 0.5, surf[2][mid], snap=True)
+        frac = _pitch_fraction(row, m_row, 0.5, surf[2][mid], snap=True)
         np.testing.assert_allclose(frac, expected, atol=1e-3)
 
 
@@ -629,3 +623,18 @@ def test_the_passage_mesh_refuses_an_edge_past_its_mixing_plane():
     )
     with pytest.raises(ValueError, match="leaves no room for the blocks"):
         config.mesh.mesh(config.design())
+
+
+def _pitch_fraction(row, m, spf, t, snap=False):
+    """Pitch fraction at points given by row m, span fraction and angle,
+    with the surface angles looked up as the initial guess does."""
+    m, spf, t = np.broadcast_arrays(
+        *(np.asarray(v, dtype=float) for v in (m, spf, t))
+    )
+    m_sec = np.clip(row.blade.interpolate_unswept_m(m, spf), 0.0, 1.0)
+    theta = row.blade._surface_theta(
+        np.stack((np.clip(spf, 0.0, 1.0), m_sec), axis=-1)
+    )
+    return row.pitch_fraction_between(
+        theta.max(axis=-1), theta.min(axis=-1), t, snap
+    )

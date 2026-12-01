@@ -1446,57 +1446,13 @@ class Row:
         """Angular pitch between blades [rad]."""
         return 2.0 * np.pi / self.n_blade
 
-    def evaluate_pitch_fraction(self, m, spf, t, snap=False):
-        """Return how far across the passage points lie.
-
-        Zero on the suction surface of one blade, one on the pressure surface
-        of its neighbour, whichever pitch the point was given in. NaN inside a
-        blade, unless `snap`, or upstream or downstream of the blade's edges,
-        swept or not, where there is no passage to be across.
-
-        Parameters
-        ----------
-        m : array_like
-            Row meridional coordinate, 0 at the leading edge station and 1 at
-            the trailing edge station, as :meth:`RowAnnulus.evaluate_mspf`
-            returns.
-        spf : array_like
-            Span fraction. Held at the end value beyond hub and casing, where
-            a tip gap or a mesh slightly off the annulus puts points.
-        t : array_like
-            Angular coordinate [rad].
-        snap : bool
-            Give a point inside a blade the fraction of the nearer surface, 0
-            or 1, rather than NaN. A grid node on a surface lies a rounding
-            error to either side of it, and a caller that wants a value there
-            wants the surface's.
-
-        Returns
-        -------
-        frac : ndarray
-            Pitch fraction [--], the broadcast shape of the inputs.
-
-        """
-        m, spf, t = np.broadcast_arrays(
-            *(np.asarray(v, dtype=float) for v in (m, spf, t))
-        )
-        # Along the section, which is where the blade is
-        m = self.blade.interpolate_unswept_m(m, spf)
-        outside = (m < 0.0) | (m > 1.0) | ~np.isfinite(m)
-        theta = self.blade._surface_theta(
-            np.stack((np.clip(spf, 0.0, 1.0), np.clip(m, 0.0, 1.0)), axis=-1)
-        )
-        frac = self.pitch_fraction_between(
-            theta.max(axis=-1), theta.min(axis=-1), t, snap
-        )
-        return np.where(outside, np.nan, frac)
-
     def pitch_fraction_between(self, upper, lower, t, snap=False):
         """Return how far across the passage points lie, given its surfaces.
 
-        As :meth:`evaluate_pitch_fraction`, for a caller that has already
-        found the blade's `upper` and `lower` surface angles at the points,
-        and with no test for the points being between the blade's edges.
+        Zero on the suction surface of one blade, one on the pressure surface
+        of its neighbour, whichever pitch the point was given in. The caller
+        finds the blade's `upper` and `lower` surface angles at the points;
+        there is no test for the points being between the blade's edges.
 
         Parameters
         ----------
@@ -1506,7 +1462,10 @@ class Row:
         t : array_like
             Angular coordinate [rad].
         snap : bool
-            As for :meth:`evaluate_pitch_fraction`.
+            Give a point inside a blade the fraction of the nearer surface, 0
+            or 1, rather than NaN. A grid node on a surface lies a rounding
+            error to either side of it, and a caller that wants a value there
+            wants the surface's.
 
         Returns
         -------
