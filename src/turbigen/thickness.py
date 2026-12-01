@@ -186,8 +186,9 @@ class Taylor(ThicknessDesign):
     The front spline is evaluated at ``g(s)``, which runs `fac_nose` times as
     fast as `s` at the leading edge, so the thickness rises more steeply
     behind the nose: a blunter leading edge, for the same `R_LE`, which stays
-    the true radius of the nose. One leaves the distribution as it was; it
-    must be less than five for ``g`` to stay one-to-one. See :meth:`squash`.
+    the true radius of the nose. One leaves the distribution as it was, and
+    less than one sharpens the front instead; it must be between zero and
+    five for ``g`` to stay one-to-one. See :meth:`squash`.
     """
 
     def squash(self, s):
@@ -204,7 +205,8 @@ class Taylor(ThicknessDesign):
         the third derivative of ``g`` jumps there, as the splines' already do.
         ``g`` maps the domain onto itself, so the distribution takes the same
         values as the unsquashed splines and :meth:`peak` holds for both. It
-        runs slowest, ``g' = 1 - (fac_nose - 1) / 4``, at ``x = 1/2``.
+        runs slowest, ``g' = 1 - (fac_nose - 1) / 4``, at ``x = 1/2`` for
+        `fac_nose` above one, and at the nose, ``g' = fac_nose``, below.
         """
         s = np.asarray(s, dtype=float)
         x = np.minimum(s / self.s_tmax, 1.0)
@@ -258,11 +260,10 @@ class Taylor(ThicknessDesign):
 
     def __post_init__(self):
         self._check_round_TE(self.t_TE)
-        if not 1.0 <= self.fac_nose < 5.0:
+        if not 0.0 < self.fac_nose < 5.0:
             raise ValueError(
-                f"fac_nose must be at least one, and less than five for the "
-                f"squashed arc length to stay one-to-one, got "
-                f"fac_nose={self.fac_nose}."
+                f"fac_nose must be between zero and five for the squashed arc "
+                f"length to stay one-to-one, got fac_nose={self.fac_nose}."
             )
         peak = self.peak()
         if peak > self.t_max + _PEAK_TOL:
