@@ -21,6 +21,8 @@ from turbigen import OHPassage, guess, util
 from turbigen.ohpmesh import (
     ConformalMap,
     _cell_angles,
+    _lipschitz_nearest,
+    _lipschitz_within,
     _log_quadratic_many,
     _ratio_limited,
 )
@@ -502,3 +504,45 @@ def test_log_quadratic_lines_fill_the_line_from_first_cell_to_last():
     g0 = (q - 1.0) / (q**m - 1.0)
     cells = np.diff(_log_quadratic_many([g0], [g0 * q ** (m - 1)], n)[0])
     np.testing.assert_allclose(cells[1:] / cells[:-1], q, rtol=1e-6)
+
+
+def test_lipschitz_nearest_holds_the_bounds_round_the_loop_and_up_the_span():
+    """Neighbours within their bounds, the last line against the first, no
+    further from what was asked than the least the bounds allow, and what
+    was asked returned as it is when it already keeps them."""
+    rng = np.random.default_rng(0)
+    nj, nk = 7, 12
+    g = rng.normal(size=(nj, nk))
+    L_k = rng.uniform(0.01, 0.3, size=(nj, nk))
+    L_j = rng.uniform(0.01, 0.3, size=(nj - 1, nk))
+    h = _lipschitz_nearest(g, L_k, L_j)
+    tol = 1e-12
+    assert np.all(np.abs(np.roll(h, -1, axis=1) - h) <= L_k + tol)
+    assert np.all(np.abs(np.diff(h, axis=0)) <= L_j + tol)
+    # No further from what was asked than the best constant, which keeps
+    # any bounds
+    assert np.abs(h - g).max() <= 0.5 * np.ptp(g) + tol
+    smooth = (
+        0.01 * np.cos(2.0 * np.pi * np.arange(nk) / nk)[None]
+        + 0.001 * np.arange(nj)[:, None]
+    )
+    ones_k, ones_j = np.ones((nj, nk)), np.ones((nj - 1, nk))
+    np.testing.assert_allclose(_lipschitz_nearest(smooth, ones_k, ones_j), smooth)
+
+
+def test_lipschitz_within_scales_least_inside_the_band():
+    """Within the bounds and the band, nought wherever the band allows it,
+    and the band widened only as far as the bounds need."""
+    rng = np.random.default_rng(1)
+    nj, nk = 6, 10
+    g = rng.normal(scale=0.3, size=(nj, nk))
+    L_k = rng.uniform(0.05, 0.3, size=(nj, nk))
+    L_j = rng.uniform(0.05, 0.3, size=(nj - 1, nk))
+    tol = np.log(1.2)
+    h = _lipschitz_within(g, tol, L_k, L_j)
+    width = max(tol, np.abs(_lipschitz_nearest(g, L_k, L_j) - g).max())
+    assert np.all(np.abs(np.roll(h, -1, axis=1) - h) <= L_k + 1e-12)
+    assert np.all(np.abs(np.diff(h, axis=0)) <= L_j + 1e-12)
+    assert np.all(np.abs(h - g) <= width + 1e-12)
+    # Small enough everywhere to need no scaling at all
+    np.testing.assert_array_equal(_lipschitz_within(0.5 * tol * np.tanh(g), tol, L_k, L_j), 0.0)

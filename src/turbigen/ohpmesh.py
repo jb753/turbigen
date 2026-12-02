@@ -796,6 +796,12 @@ class _Tune(Node):
     hold_fine: int = 3
     """Layers of cells off the blade the polish of the refined plane leaves be."""
 
+    hold_fine_min: int = 1
+    """Layers of cells off the blade the polish of the refined plane leaves be
+    where a cell with a held corner is under `polish_fine_below`, over
+    those cells and `polish_fine_rings` nodes either side round the blade:
+    there the layers between are polished too. `hold_fine` for none."""
+
     dn_smooth_spf: float = 0.02
     """Width, in span fraction, of the Gaussian the spacing along each plane's
     blocks between the blade and a mixing plane is smoothed over across span, so neighbouring
@@ -843,16 +849,20 @@ class _Tune(Node):
 
     extrude_match_cells: float = 0.33
     """Fraction of the stations of an extruded inlet or outlet block over
-    which each line's first cell, matched to the last inside the cut on the
-    line it continues, fades back to the median's. Zero spaces every line
+    which each line's first cell, matched as far as `extrude_corner` and
+    `extrude_ER_max` allow to the last inside the cut on the line it
+    continues, fades back to the reference spacing. Zero spaces every line
     alike. See :meth:`OHPassage._extrude_fractions`."""
 
-    extrude_smooth: float = 4.0
-    """Lines along the cut over which the factors `extrude_match_cells`
-    scales each line's first cell by are smoothed, the deviation of a
-    Gaussian, in their logarithm, round the pitch: the cells inside the cut
-    differ line to line, and an extruded block spaced as each would shear.
-    Zero for none."""
+    extrude_corner: float = 45.0
+    """Least cell corner [deg] the matching of first cells in an extruded
+    block may make, from the offset it puts between the stations of
+    neighbouring lines, across the pitch and the span, against the gap
+    between them. The lines' own turning and the cut's shape are on top."""
+
+    extrude_ER_max: float = 1.4
+    """Most the cells along a line of an extruded block may grow from one to
+    the next, the matching of first cells included."""
 
     end_corner_cells: float = 0.33
     """Fraction of the cells along the blocks ahead of and behind the blade
@@ -955,10 +965,14 @@ class _Tune(Node):
     full count each. More to the held pass evens the O block's outer face
     better."""
 
-    min_gap: float = 0.1
+    min_gap: float = 0.4
     """Least fraction of its length as built a gap between blade nodes keeps as
-    they slide: only a guard against a run of them collapsing, the crowding the
-    sliding wants at the trailing edge being well above it."""
+    they slide. Not only a guard against a run of them collapsing: the
+    sliding crowds the nodes towards the trailing edge corner, and on a fan
+    held at 0.1 every gap there sat on the floor, the first gap beyond took
+    up the slack at twice its own, and refinement's interpolation of that
+    step folded the O block at most y+. 0.4 holds it off there; 0.5 folds
+    an impeller's diffuser."""
 
     gap_cap: float = 0.5
     """Most the O block of a tip gap reaches into the blade, as a fraction of the
@@ -2577,11 +2591,12 @@ class OHPassage(Mesher):
                 X_smooth, topo, planes, lay, refine, spf, j_ctrl, j_mid, between
             )
         # The inlet and outlet blocks extruded from the cut, with the same
-        # stations at every span, set at mid-span.
+        # number of stations at every span, spaced on each line to continue
+        # the cells inside the cut as far as the skew allows
         for inlet, use in ((True, lay.extrude_in), (False, lay.extrude_out)):
             if use:
-                f = self._extrude_fractions(per_plane[j_mid], planes[j_mid], lay, inlet)
-                for xy, plane in zip(per_plane, planes):
+                fs = self._extrude_fractions(per_plane, planes, j_mid, lay, inlet)
+                for xy, plane, f in zip(per_plane, planes, fs):
                     self._extrude(xy, plane, lay, inlet, f)
 
         # The lines across the pitch round each edge and beyond relaxed, on
@@ -2665,10 +2680,10 @@ class OHPassage(Mesher):
         ]
         if self.tune.polish_below:
             fine = _plane_topology(per_plane[j_mid], lay.pitch, stencils=False)
-            hold = fine.gid[0][:, : self.tune.hold_fine + 1].ravel()
             shift = [None] * len(spf)
             for j in j_ctrl:
                 if j in poor:
+                    hold = self._fine_hold(fine, per_plane[j][0])
                     shift[j] = self._polish_shift(
                         fine, hold, per_plane[j], self.tune.polish_fine_rings
                     )
@@ -2747,52 +2762,117 @@ class OHPassage(Mesher):
             ]
         return xy
 
-    def _extrude_fractions(self, xy, plane, lay, inlet):
-        """Return fractions of the way from the cut to the inlet or outlet
-        the extruded block's stations lie at, on refined plane `xy`.
+    def _extrude_fractions(self, xys, planes, j_mid, lay, inlet):
+        """Return, for each refined plane of `xys`, fractions (n, nk) of the
+        way from the cut to the inlet or outlet that the extruded block's
+        stations lie at along each line.
 
-        From the size of the cells inside the cut, growing at `ER_stream`
-        to the free stream size, in a count a multigrid level can halve: one
-        set (n,) for every line, or with `extrude_match_cells`, one for each
-        line across the face (n, nk), its first cell its own, the factors
-        taking it there smoothed along the face by `extrude_smooth`.
+        Every line starts from one reference spacing, its first cell the
+        geometric mean over the cut of the last cells inside it, growing at
+        `ER_stream` to the free stream size, in a count a multigrid level can
+        halve. Each line's first cell is then scaled by `exp(g)`, faded to
+        none over `extrude_match_cells` of the stations, beyond which every
+        line has the same stations. `g` is the nearest, in its largest
+        difference, to what would match each line to the cell it continues,
+        that keeps the growth along every line within `extrude_ER_max` and
+        the offset `g` puts between neighbouring lines' stations, across the
+        pitch and across the span, within the gap between them times
+        `cot(extrude_corner)`, and within those, the least scaling that
+        leaves a step at the cut no more than `ER_stream`, the growth the
+        cells have along the line anyway. Where lines inside the cut crowd together,
+        they share a spacing and the step at the cut is left, rather than a
+        sheared block.
         """
-        import scipy.ndimage
+        cut = [self._cut_face(xy, inlet) for xy in xys]
+        mp_end = np.array(
+            [p["cmap"].mp_from_m(lay.m_in if inlet else lay.m_out) for p in planes]
+        )
+        # Length of each line, and the last cell inside the cut as a
+        # fraction of it, in conformal units along `m'`
+        D = np.stack([np.abs(e - face[:, 0]) for (face, _), e in zip(cut, mp_end)])
+        q = np.stack([np.abs(face[:, 0] - inner[:, 0]) for face, inner in cut]) / D
 
-        face, inner = self._cut_face(xy, inlet)
-        mp_end = plane["cmap"].mp_from_m(lay.m_in if inlet else lay.m_out)
+        # The reference spacing, laid out at mid-span
+        face = cut[j_mid][0]
+        cmap = planes[j_mid]["cmap"]
         mp_cut = float(np.median(face[:, 0]))
         # In conformal lengths at `r_free`, as the blocks inside the cut, so
         # the free stream cell is as long in metres out to the end
-        k, to_mp, w = _radius_metric(plane["cmap"], mp_cut, float(mp_end), lay.r_free)
-        D = float(np.median(np.abs(mp_end - face[:, 0]))) * k
-        h0 = float(np.median(np.linalg.norm(face - inner, axis=-1))) * w
+        k, to_mp, w = _radius_metric(cmap, mp_cut, float(mp_end[j_mid]), lay.r_free)
+        Dk = float(np.median(D[j_mid])) * k
+        h0 = float(np.exp(np.mean(np.log(q[:, :-1])))) * float(np.median(D[j_mid])) * w
         # No cell longer than half the way, which may be short where the
         # inlet or outlet lies not far beyond the cut.
-        h1 = min(max(lay.H, h0), 0.5 * D)
+        h1 = min(max(lay.H, h0), 0.5 * Dk)
         try:
-            f = _single(h0 / D, h1 / D, self.tune.ER_stream)
+            f = _single(h0 / Dk, h1 / Dk, self.tune.ER_stream)
         except clusterfunc.exceptions.ClusteringException:
-            f = _uniform(min(h0, h1) / D)
+            f = _uniform(min(h0, h1) / Dk)
         f = _mult(to_mp(f), 8)
+        nj, nk = D.shape
         if self.tune.extrude_match_cells <= 0.0:
-            return f
-        # Each line's first cell, along `m'`, as long as the last inside the
-        # cut on the line it continues, the median's faded back in over
-        # `extrude_match_cells` of the stations; the blocks inside the cut
-        # are spaced alike along every line no more than the median is
-        c = self.tune.end_match
-        own = np.abs(face[:, 0] - inner[:, 0]) / np.abs(mp_end - face[:, 0])
-        F = np.clip(own / f[1], 1.0 / c, c)
-        if self.tune.extrude_smooth > 0.0:
-            # The face runs round the pitch, its last line its first one
-            # pitch on, so smoothed once round and the two kept the same
-            g = scipy.ndimage.gaussian_filter1d(
-                np.log(F[:-1]), self.tune.extrude_smooth, mode="wrap"
-            )
-            F = np.exp(np.append(g, g[0]))
+            return [np.repeat(f[:, None], nk, axis=1)] * nj
         n_fade = self.tune.extrude_match_cells * (len(f) - 1)
-        return np.stack([_scale_end(f, Fk, n_fade, at_end=False) for Fk in F], axis=1)
+
+        def respace(g):
+            X = np.zeros((len(g), len(f), 2))
+            X[..., 0] = f
+            return _respace_lines(X, np.asarray(g, float), None, n_fade)[..., 0]
+
+        def worst_ratio(g):
+            d = np.diff(respace([g])[0])
+            r = d[1:] / d[:-1]
+            return float(np.max(np.maximum(r, 1.0 / r)))
+
+        # The most `g` either way that keeps the growth along the line
+        ER = max(self.tune.extrude_ER_max, worst_ratio(0.0))
+        g_lim = []
+        for sign in (-1.0, 1.0):
+            lo, hi = 0.0, np.log(8.0)
+            if worst_ratio(sign * hi) <= ER:
+                lo = hi
+            for _ in range(30):
+                if lo == hi:
+                    break
+                mid = 0.5 * (lo + hi)
+                lo, hi = (mid, hi) if worst_ratio(sign * mid) <= ER else (lo, mid)
+            g_lim.append(sign * lo)
+
+        # How far a station moves, as a fraction of its line, per unit of
+        # `g`, at worst over the stations and the range of `g`
+        gs = np.linspace(g_lim[0], g_lim[1], 9)
+        F = respace(gs)
+        c = float(np.max(np.abs(np.diff(F, axis=0)) / np.diff(gs)[:, None]))
+
+        # The bounds on the difference in `g` between neighbours, the
+        # offset it makes against the gap. Across the pitch in the plane's
+        # conformal coordinates, in which angles are true; across the span
+        # in metres, `dm = r dm'`. The last line is the first one pitch on,
+        # so the lines are taken once round and the bound closes the loop.
+        t = 1.0 / np.tan(np.radians(self.tune.extrude_corner))
+        theta = np.stack([face[:, 1] for face, _ in cut])
+        gap_k = np.diff(theta, axis=1)
+        Dmax_k = np.maximum(D[:, :-1], np.roll(D[:, :-1], -1, axis=1))
+        L_k = t * gap_k / (c * Dmax_k)
+        xr = np.stack(
+            [p["cmap"].xr_from_mp(fc[:, 0]) for p, (fc, _) in zip(planes, cut)]
+        )
+        gap_j = np.linalg.norm(np.diff(xr, axis=0), axis=-1)[:, :-1]
+        Dr = (D * xr[..., 1])[:, :-1]
+        L_j = t * gap_j / (c * np.maximum(Dr[1:], Dr[:-1]))
+
+        g_want = np.clip(np.log(q[:, :-1] / f[1]), g_lim[0], g_lim[1])
+        # A step at the cut within `ER_stream`, as the cells grow along the
+        # line anyway, is left as it is: the least scaling that keeps it so
+        g = _lipschitz_within(g_want, np.log(self.tune.ER_stream), L_k, L_j)
+        logger.debug(
+            f"Extruded {'inlet' if inlet else 'outlet'}: cut matched within a "
+            f"factor {np.exp(np.abs(g - g_want).max()):.3g}, growth along "
+            f"within {ER:.3g}, first cell scaled by {np.exp(g.min()):.3g} to "
+            f"{np.exp(g.max()):.3g}."
+        )
+        g = np.concatenate((g, g[:, :1]), axis=1)
+        return [respace(gj).T for gj in g]
 
     def _extrude(self, xy, plane, lay, inlet, f):
         """Replace the inlet or outlet block of refined plane `xy` by its cut
@@ -3726,6 +3806,45 @@ class OHPassage(Mesher):
             out[idx] = B.astype(dtype)
         return out
 
+    def _fine_hold(self, topo, O):
+        """Return the nodes of O block `O` (ni, nk, 2) the polish of a refined
+        plane holds: its first `hold_fine` layers of cells off the blade, but
+        only `hold_fine_min` where a cell in them is under
+        `polish_fine_below`, round the blade over those cells and
+        `polish_fine_rings` nodes either side: the cells with a held corner
+        are the first `hold_fine` + 1 layers. Squared as the layers are,
+        round a nose where the spacing along the blade closes up fast they
+        can still leave a cell the polish has to reach."""
+        h, h_min = (
+            self.tune.hold_fine,
+            min(self.tune.hold_fine_min, self.tune.hold_fine),
+        )
+        held = np.zeros(topo.gid[0].shape, dtype=bool)
+        held[:, : h + 1] = True
+        # Every cell with a held corner, the layer just beyond them included
+        bad = (
+            _cell_angles(np.asarray(O, float)[:, : h + 2]) < self.tune.polish_fine_below
+        ).any(axis=1)
+        if bad.any() and h_min < h:
+            # Cells to nodes, widened round the blade, the O block's ends
+            # one node
+            ni = held.shape[0]
+            node = np.zeros(ni, dtype=bool)
+            node[:-1] |= bad
+            node[1:] |= bad
+            node[0] = node[-1] = node[0] | node[-1]
+            r = self.tune.polish_fine_rings
+            wide = (
+                np.convolve(
+                    np.r_[node[-1 - r : -1], node, node[1 : r + 1]],
+                    np.ones(2 * r + 1),
+                    "valid",
+                )
+                > 0
+            )
+            held[wide, h_min + 1 :] = False
+        return topo.gid[0][held]
+
     def _polish_shift(self, topo, hold, xy, rings):
         """Return how far polishing moves each node of blocks `xy`.
 
@@ -4656,6 +4775,50 @@ def _scale_end(u, F, n_fade, at_end):
     if at_end:
         du = du[::-1]
     return u[0] + np.concatenate(([0.0], np.cumsum(du)))
+
+
+def _lipschitz_below(g, L_k, L_j):
+    """Return the greatest function at or below `g` (nj, nk) whose neighbours
+    differ by no more than `L_k` (nj, nk) from `k` to `k + 1`, the last to the
+    first round the loop, and `L_j` (nj - 1, nk) from `j` to `j + 1`, found
+    by sweeping the bounds through until they hold."""
+    e = np.array(g, dtype=float)
+    nj, nk = e.shape
+    for _ in range(4 * (nj + nk)):
+        old = e.copy()
+        for k in range(1, 2 * nk):
+            k0, k1 = (k - 1) % nk, k % nk
+            e[:, k1] = np.minimum(e[:, k1], e[:, k0] + L_k[:, k0])
+        for k in range(2 * nk - 2, -1, -1):
+            k0, k1 = k % nk, (k + 1) % nk
+            e[:, k0] = np.minimum(e[:, k0], e[:, k1] + L_k[:, k0])
+        for j in range(1, nj):
+            e[j] = np.minimum(e[j], e[j - 1] + L_j[j - 1])
+        for j in range(nj - 2, -1, -1):
+            e[j] = np.minimum(e[j], e[j + 1] + L_j[j])
+        if np.array_equal(e, old):
+            break
+    return e
+
+
+def _lipschitz_nearest(g, L_k, L_j):
+    """Return the nearest to `g` (nj, nk), in the largest difference, whose
+    neighbours keep the bounds of :func:`_lipschitz_below`: the mean of the
+    greatest such function below `g` and the least above it."""
+    return 0.5 * (
+        _lipschitz_below(g, L_k, L_j) - _lipschitz_below(-np.asarray(g), L_k, L_j)
+    )
+
+
+def _lipschitz_within(g, tol, L_k, L_j):
+    """Return the function nearest nought that keeps the bounds of
+    :func:`_lipschitz_below` and lies within `tol` of `g` (nj, nk), the band
+    widened, where it must be, to the largest difference from `g` of
+    :func:`_lipschitz_nearest`, which keeps the bounds and so always fits."""
+    tol = max(tol, float(np.abs(_lipschitz_nearest(g, L_k, L_j) - g).max()))
+    hi = _lipschitz_below(g + tol, L_k, L_j)
+    lo = -_lipschitz_below(-(g - tol), L_k, L_j)
+    return np.clip(0.0, lo, hi)
 
 
 def _respace_lines(X, g0, g1, n_fade):
@@ -6044,12 +6207,20 @@ def _O_from_offsets(topo, X, plane, offsets, *, tune):
 
     # Round the blade, where the rebuilt lines shear, each layer moved from
     # `X` as far as its sound nodes either side are
-    e, f = new[1:, 1:] - new[:-1, :-1], new[:-1, 1:] - new[1:, :-1]
-    area = _cross(e, f)
-    unsound = (_cell_angles(new) < tune.o_carry_sound) | (
-        area * np.sign(np.median(area)) <= 0.0
-    )
+    def folded(P):
+        a = _cross(P[1:, 1:] - P[:-1, :-1], P[:-1, 1:] - P[1:, :-1])
+        return a * np.sign(np.median(a)) <= 0.0
+
+    def score(P):
+        """Worst corner, or less than any corner if any cell folds."""
+        return -1.0 if folded(P).any() else float(_cell_angles(P).min())
+
+    unsound = (_cell_angles(new) < tune.o_carry_sound) | folded(new)
     if unsound.any():
+        # Moved layer by layer, a repair leaves a step against the layers
+        # it does not touch, so it is kept only when the block is the
+        # better for it
+        before = new
         ni, nk = new.shape[:2]
         bad = np.zeros((ni, nk), dtype=bool)
         for di, dk in ((0, 0), (1, 0), (0, 1), (1, 1)):
@@ -6065,6 +6236,8 @@ def _O_from_offsets(topo, X, plane, offsets, *, tune):
                         idx[here], idx[~here], move[~here, k, c]
                     )
         new = O + move
+        if score(before) > score(new):
+            new = before
     g = topo.gid[0][:, 1:-1]
     pts = new[:, 1:-1]
     if topo.pitch:

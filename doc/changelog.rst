@@ -4,6 +4,37 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* OHP mesher: ``tune.min_gap`` defaults to 0.4, was 0.1. Held at 0.1, the
+  sliding piled a fan's blade nodes on the floor at the trailing edge
+  corner, the first gap beyond them took up the slack at twice its own,
+  and refinement folded the O block at most y+. At 0.4 the fan test case
+  meshes without a fold and with no corner under 30 deg from y+ 1.8 to
+  32, and the Sobol' sweep's first eight cases are unchanged; 0.3 leaves a
+  21 deg corner at y+ 28, and 0.5 folds the impeller diffuser test case
+* OHP mesher: a carried plane's O block repaired round the blade, where
+  rebuilt from offsets its cells fall under ``o_carry_sound``, keeps the
+  repair only when its worst corner is the better for it and nothing
+  folds. Moved layer by layer, the repair left a step against the layers it
+  did not touch, and on planes only just under 30 deg made them worse (a fan
+  OGV's nose, 29 to 24 deg)
+* OHP mesher: new tuning ``hold_fine_min`` (1). The polish of a refined plane
+  holds the first ``hold_fine`` layers off the blade only as far as
+  ``hold_fine_min`` where a cell with a held corner is under
+  ``polish_fine_below``, over those cells and ``polish_fine_rings`` nodes
+  either side, so it can reach a poor cell a few layers off a nose
+* OHP mesher: an extruded inlet or outlet block is spaced per span plane and
+  per line, each line's first cell matched to the cell it continues inside
+  the cut as far as two limits allow, and its stations beyond the match the
+  same on every line. The limits are new tuning: ``extrude_corner`` (45 deg),
+  the least corner the matching may make from the offset it puts between
+  neighbouring lines' stations against the gap between them, across the
+  pitch and the span; and ``extrude_ER_max`` (1.4), the most growth along a
+  line. Within those, a step at the cut up to ``ER_stream`` is left as it
+  is, the least scaling taken. ``extrude_smooth`` is gone. Before, the
+  stations were set at mid-span for every span, and each line's match
+  spread to the inlet or outlet, so lines crowded together off the blade
+  sheared the block (8 deg corners at a small hub radius) while the step at
+  the cut stayed 2.6 at the hub
 * Breaking: thickness is laid out along the camber line. A distribution is
   evaluated against normalised arc length along the camber line rather than
   meridional distance, and its lengths are fractions of the camber line's
