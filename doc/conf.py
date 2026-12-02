@@ -102,7 +102,7 @@ extensions = [
 # resolves against this inventory, so a mismatched version silently drops or
 # misdirects the link. Keep the two in sync: bump both together.
 intersphinx_mapping = {
-    "ember": ("https://ember-cfd.org/0.5.0/", None),
+    "ember": ("https://ember-cfd.org/0.6.0/", None),
     "python": ("https://docs.python.org/3", None),
     "numpy": ("https://numpy.org/doc/stable/", None),
 }

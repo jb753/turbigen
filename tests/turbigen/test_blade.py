@@ -1149,7 +1149,7 @@ def test_blend_circum_round_trips():
         data = {**THICKNESS, "blend_circum": value}
         thickness = ThicknessDesign.from_dict(data)
         assert thickness.blend_circum is value
-        assert thickness.to_dict() == {**data, "round_TE": False}
+        assert thickness.to_dict() == {**data, "round_TE": False, "fac_nose": 1.0}
     assert ThicknessDesign.from_dict(THICKNESS).blend_circum is False
 
 
