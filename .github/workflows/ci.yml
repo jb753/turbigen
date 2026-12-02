@@ -106,8 +106,8 @@ jobs:
           path: doc/_build/
 
   lint:
-    # Once, not once per matrix leg: what black and flake8 make of the source
-    # does not depend on the platform reading it.
+    # Once, not once per matrix leg: what the hooks make of the source does
+    # not depend on the platform reading it.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -127,7 +127,7 @@ jobs:
           uv pip install vulture
 
       - name: Lint
-        # black and flake8 at the versions the repo pins, rather than either
+        # Every hook, ruff at the version its rev pins, rather than anything
         # invoked loose: pre-commit is where this repo states what lint means,
         # including the exclude that keeps it off tests/ and scripts/.
         run: uvx pre-commit run --all-files --show-diff-on-failure
