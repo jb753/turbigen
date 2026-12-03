@@ -13,7 +13,10 @@ each run from end to end with no Python between its steps:
 
 Each takes its scratch from work arrays allocated here, sized from the last
 call's high-water mark. Only the settings the mesher is tuned with are
-covered: :func:`supported` says whether a mesher's are.
+covered: :func:`supported` says whether a mesher's are. Its defaults are not
+all among them: `slide_ER` and `hold_fine_min` are not, so the kernels run
+only with those turned off. K1 also repairs a carried plane's O block
+unchecked, where the mesher keeps the repair only if it is no worse.
 """
 
 import logging
@@ -73,6 +76,8 @@ def supported(tune):
         "beyond_O_match": tune.beyond_O_match > 1.0,
         "geometric_O_match": tune.geometric_O_match > 1.0,
         "side_corner_cells": tune.side_corner_cells == 0.0,
+        "slide_ER": not tune.slide_ER,
+        "hold_fine_min": tune.hold_fine_min >= tune.hold_fine,
     }
     bad = [k for k, ok in checks.items() if not ok]
     return not bad, bad

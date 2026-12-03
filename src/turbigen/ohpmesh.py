@@ -965,14 +965,22 @@ class _Tune(Node):
     full count each. More to the held pass evens the O block's outer face
     better."""
 
-    min_gap: float = 0.4
+    slide_ER: float = 1.5
+    """Most a gap between blade nodes may be of either neighbour once they
+    have slid, or the ratio the algebraic plane built there if more: before
+    the held sweeps, a pile-up the slide left is spread into the gaps either
+    side of it, and the rest of the blade stays as slid. Zero for no limit,
+    which leaves where the slide stops, after a fixed count of sweeps that
+    never comes to rest, to set the steps along the blade, as far as
+    `min_gap` lets it."""
+
+    min_gap: float = 0.1
     """Least fraction of its length as built a gap between blade nodes keeps as
-    they slide. Not only a guard against a run of them collapsing: the
-    sliding crowds the nodes towards the trailing edge corner, and on a fan
-    held at 0.1 every gap there sat on the floor, the first gap beyond took
-    up the slack at twice its own, and refinement's interpolation of that
-    step folded the O block at most y+. 0.4 holds it off there; 0.5 folds
-    an impeller's diffuser."""
+    they slide: a guard against a run of them collapsing. The sliding crowds
+    the nodes towards the trailing edge corner, and without `slide_ER` this
+    floor set their spacing there: on a fan every gap sat on it, the first
+    beyond took up the slack at twice its own, and refinement folded the O
+    block."""
 
     gap_cap: float = 0.5
     """Most the O block of a tip gap reaches into the blade, as a fraction of the
@@ -2108,6 +2116,8 @@ class OHPassage(Mesher):
             if warm is not None and slide_warm:
                 warm["slid"] = np.asarray(X, dtype=float) - np.asarray(X0, dtype=float)
             X = self._blade_toward(topo, X, X0, plane, w)
+            if self.tune.slide_ER:
+                X = self._blade_ratio(topo, X, X0, plane, w)
         if self.tune.n_sweep_held is not None:
             n_sweep = self.tune.n_sweep_held
         return self._sweeps_once(topo, X, n_sweep, plane, True, floors, warm)
@@ -2143,6 +2153,41 @@ class OHPassage(Mesher):
         s1 = _wall_arc(plane, xy[0][:, 0].astype(float))
         s = (1.0 - w) * s1 + w * s0
         xy[0][:, 0] = _at_arc(wall, np.mod(s, S)).astype(xy[0].dtype)
+        return topo.gather(xy)
+
+    def _blade_ratio(self, topo, X, X0, plane, w):
+        """Return plane `X` with its blade nodes moved along the blade so no
+        gap between them is more than `slide_ER` of either neighbour, or the
+        ratio `X0`, the algebraic plane, has there if more, nodes held by
+        `w` not moved (:func:`_ratio_spread`). A pile-up the slide left is
+        spread into the gaps either side of it, and the rest of the blade
+        stays as slid."""
+        wall = plane["wall"]
+        S = ember.util.arc_length(wall)
+        xy = topo.scatter(X)
+        s = _wall_arc(plane, xy[0][:, 0].astype(float))
+        s0 = _wall_arc(plane, topo.scatter(X0)[0][:, 0].astype(float))
+        n = len(s) - 1
+        g, g0 = np.diff(s), np.diff(s0)
+
+        def ratios(g):
+            return np.maximum(g / np.roll(g, 1), np.roll(g, 1) / g)
+
+        # Node i sits between gap i - 1 (before it) and gap i (after it)
+        limit = np.maximum(self.tune.slide_ER, ratios(g0))
+        held = np.broadcast_to(np.asarray(w, dtype=float), (n + 1,))[:n] >= 1.0 - 1e-9
+        r_in = float(np.max(ratios(g) / limit))
+        g = _ratio_spread(g, limit, held)
+        r_out = float(np.max(ratios(g) / limit))
+        logger.debug(
+            f"Blade nodes ratio-limited at spf {plane['cmap'].spf:.3f}: worst gap "
+            f"ratio over its limit {r_in:.3g} -> {r_out:.3g}"
+        )
+        # Placed from a node that stays: the first held, or node 0
+        k0 = int(np.argmax(held)) if held.any() else 0
+        s_new = np.concatenate(([0.0], np.cumsum(g)))
+        s_new += s[k0] - s_new[k0]
+        xy[0][:, 0] = _at_arc(wall, np.mod(s_new, S)).astype(xy[0].dtype)
         return topo.gather(xy)
 
     def _sweeps_once(self, topo, X, n_sweep, plane, frozen, floors=None, warm=None):
@@ -4424,6 +4469,47 @@ def _theta_even(xy, pitch, skew_min, dw_max, side, cap=None, weights=False):
         up_new[i] = up[i] + step
     out[b_beyond] = flip(up_new)
     return (out, w, band, full) if weights else out
+
+
+def _ratio_spread(g, limit, held):
+    """Return gaps `g` (n,) round a closed loop with the nodes between them
+    moved, as little as keeps each gap within `limit` (n,) of the one
+    before it, node i between gaps i - 1 and i. A node moves between its
+    neighbours, their two gaps' sum kept, alternate nodes at a time, until
+    none is over; nodes `held` (n,) do not move, nor node 0 if none is, so
+    the loop does not turn. Only gaps next to a step change: a pile-up is
+    spread into the gaps either side of it. A step across a node that does
+    not move stays; the blade's held nodes are a run the slide's ramp
+    leaves even at its ends."""
+    g = np.asarray(g, dtype=float)
+    n = len(g)
+    # Counted from a held node, where the positions start
+    k0 = int(np.argmax(held)) if np.any(held) else 0
+    g, lim = np.roll(g, -k0), np.roll(limit, -k0)
+    free = ~np.roll(np.asarray(held, dtype=bool), -k0)
+    free[0] = False
+    groups = [np.arange(0, n - 1, 2), np.arange(1, n, 2)]
+    if n % 2:
+        groups = [np.arange(0, n - 1, 2), np.arange(1, n - 1, 2), np.array([n - 1])]
+    groups = [i[free[i]] for i in groups]
+    # A pair set to its limit can read just over it in rounding
+    tol = 1.0 + 1e-9
+    for _ in range(20 * n):
+        moved = False
+        for i in groups:
+            a, b = g[i - 1], g[i]
+            T, L = a + b, lim[i]
+            over, under = b > L * a * tol, a > L * b * tol
+            if over.any() or under.any():
+                moved = True
+                a_new = np.where(
+                    over, T / (1.0 + L), np.where(under, T * L / (1.0 + L), a)
+                )
+                g[i - 1] = a_new
+                g[i] = T - a_new
+        if not moved:
+            break
+    return np.roll(g, k0)
 
 
 def _ratio_limited(d, er, cyclic=True, passes=200):

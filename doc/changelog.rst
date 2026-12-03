@@ -4,13 +4,20 @@ Changelog
 v4.0.0
 ^^^^^^
 
-* OHP mesher: ``tune.min_gap`` defaults to 0.4, was 0.1. Held at 0.1, the
-  sliding piled a fan's blade nodes on the floor at the trailing edge
-  corner, the first gap beyond them took up the slack at twice its own,
-  and refinement folded the O block at most y+. At 0.4 the fan test case
-  meshes without a fold and with no corner under 30 deg from y+ 1.8 to
-  32, and the Sobol' sweep's first eight cases are unchanged; 0.3 leaves a
-  21 deg corner at y+ 28, and 0.5 folds the impeller diffuser test case
+* OHP mesher: new tuning ``slide_ER`` (1.5). Once the blade nodes have slid,
+  before the held sweeps, no gap between them may be more than ``slide_ER``
+  of either neighbour, or the ratio the algebraic plane built there if more:
+  a pile-up the slide left is spread into the gaps either side, and the rest
+  of the blade stays as slid. Before, where a slide of a fixed count of
+  sweeps stopped set the steps along the blade, as far as ``min_gap`` let
+  it: on a fan every gap at the trailing edge corner sat on the floor, the
+  first beyond took up the slack at twice its own, and refinement folded the
+  O block at most y+. ``min_gap`` is again 0.1, a guard only; raising it
+  instead held the fan off at 0.4, but left a 21 deg corner at 0.3 and
+  folded the impeller diffuser test case at 0.5. The fan test case now
+  meshes without a fold from y+ 1.8 to 32, its worst corner 30.0 to 30.7
+  deg, and at y+ 30 for every wall cell count tried, 28.6 deg at worst; the
+  Sobol' sweep's first eight cases are within half a degree
 * OHP mesher: a carried plane's O block repaired round the blade, where
   rebuilt from offsets its cells fall under ``o_carry_sound``, keeps the
   repair only when its worst corner is the better for it and nothing

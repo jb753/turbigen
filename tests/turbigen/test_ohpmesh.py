@@ -25,6 +25,7 @@ from turbigen.ohpmesh import (
     _lipschitz_within,
     _log_quadratic_many,
     _ratio_limited,
+    _ratio_spread,
 )
 
 MESH = {
@@ -487,6 +488,34 @@ def test_ratio_limited_cells_keep_their_sum_and_stay_within_the_ratio():
     np.testing.assert_allclose(_ratio_limited(even, 1.2), even)
 
 
+def test_ratio_spread_spreads_a_pile_up_and_leaves_the_rest():
+    """Gaps within their limit of the one before, round the ends too, their
+    sum kept, a looser limit taken where it is given, the held nodes where
+    they were, and gaps away from the pile-up, or already within the limit,
+    left alone."""
+    # A pile-up of small gaps, as the slide leaves at the trailing edge, in
+    # an even loop, beside a run of held nodes, as round the leading edge
+    n = 48
+    g = np.ones(n)
+    g[20:24] = 0.02
+    limit = np.full(n, 1.5)
+    limit[19] = 2.0
+    held = np.zeros(n, dtype=bool)
+    held[26:34] = True
+    out = _ratio_spread(g, limit, held)
+    assert np.isclose(out.sum(), g.sum())
+    r = out / np.roll(out, 1)
+    assert np.all(np.maximum(r, 1.0 / r) <= limit * (1.0 + 1e-9))
+    assert np.isclose(r[19], 0.5)
+    s, s_out = np.cumsum(g), np.cumsum(out)
+    np.testing.assert_allclose(s_out[25:33] - s_out[25], s[25:33] - s[25])
+    np.testing.assert_array_equal(out[:16], g[:16])
+    np.testing.assert_array_equal(out[26:], g[26:])
+    np.testing.assert_array_equal(
+        _ratio_spread(np.ones(7), np.full(7, 1.2), held[:7]), 1.0
+    )
+
+
 def test_log_quadratic_lines_fill_the_line_from_first_cell_to_last():
     """Points from 0 to 1, the first and last cells as asked, and geometric
     growth reproduced when the ends ask for it."""
@@ -545,4 +574,6 @@ def test_lipschitz_within_scales_least_inside_the_band():
     assert np.all(np.abs(np.diff(h, axis=0)) <= L_j + 1e-12)
     assert np.all(np.abs(h - g) <= width + 1e-12)
     # Small enough everywhere to need no scaling at all
-    np.testing.assert_array_equal(_lipschitz_within(0.5 * tol * np.tanh(g), tol, L_k, L_j), 0.0)
+    np.testing.assert_array_equal(
+        _lipschitz_within(0.5 * tol * np.tanh(g), tol, L_k, L_j), 0.0
+    )
