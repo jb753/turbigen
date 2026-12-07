@@ -657,9 +657,8 @@ class MeshPlot(Post):
     The meridional view is drawn to scale. Every grid line, for one passage of
     each row. Then, for each row, the same blade-to-blade view closed in on
     its leading and trailing edges on each plane, and for each row with a
-    gridded tip gap, the same close-ups on the plane half way across the gap,
-    where the gap's own blocks are drawn too. A mesh of any other type draws
-    nothing.
+    gridded tip gap, the same close-ups on its casing, where the gap's own
+    blocks are drawn too. A mesh of any other type draws nothing.
     """
 
     type: ClassVar[str] = "mesh"
@@ -792,15 +791,23 @@ class MeshPlot(Post):
         for spf, xr_curve, slices, pieces, marks in planes:
             for i_row, row in enumerate(result.machine.rows):
                 closeups(i_row, row, spf, xr_curve, slices, "", pieces, marks)
-        # Each row with a gridded tip gap again, on the section through the
-        # middle of the gap: there every block is cut, the gap's own as well
-        # as those round it, so the close-ups show how the gap's blocks meet
-        # the O block over the blade's outline at either end.
-        for i_row, (row, gap) in enumerate(zip(result.machine.rows, cuts.gap)):
-            if gap is None:
+        # Each row with a gridded tip gap again, on its casing: the gap's own
+        # blocks run straight up to it from the blade tip, so their faces there
+        # are their grid, and with the faces of the blocks round them show
+        # how the gap's blocks meet the O block over the blade's outline.
+        xr_casing = turbigen.cuts.span_curve(annulus, 1.0)
+        for i_row, row in enumerate(result.machine.rows):
+            if not cuts.tip[i_row]:
                 continue
-            spf_g, xr_g, slices_g = self._blade_to_blade(annulus, gap)
-            closeups(i_row, row, spf_g, xr_g, slices_g, "Tip Gap ", gap.pieces)
+            pieces = cuts.casing[i_row]
+            slices = [
+                (
+                    ember.util.unwrap_meridional(xr_casing, piece.xrt[..., :2]),
+                    np.asarray(piece.t),
+                )
+                for piece in pieces
+            ]
+            closeups(i_row, row, 1.0, xr_casing, slices, "Tip Gap Casing ", pieces)
         return figures
 
     def _wall_lines(self, machine, pieces, spf, xr_curve, slices):

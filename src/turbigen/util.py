@@ -799,13 +799,55 @@ def cut_endwalls(grid, offset=0):
         faces += [(block, True) for block in others]
 
         for block, at_end in faces:
-            j = -1 - offset if at_end else offset
-            for index, Omega in _wall_pieces(block, 1, at_end):
-                wall = _face_piece(block, 1, j, index)
-                wall.set_Omega(Omega)
-                walls[-1].append(wall)
+            walls[-1] += _endwall_pieces(block, at_end, offset)
 
     return walls
+
+
+def cut_hub_casing(grid, offset=0):
+    """Return the hub and the casing of each row, apart.
+
+    The same pieces as :func:`cut_endwalls`, sorted by which wall they are on
+    rather than by block: every block that spans the row has a face on each,
+    and a block in a gridded clearance has one on the casing only.
+
+    Parameters
+    ----------
+    grid : ember.grid.Grid
+        A solved grid.
+    offset : int
+        Cells away from the surface, for reading just off the wall.
+
+    Returns
+    -------
+    hub, casing : list
+        Each one list of 2D ``(ni, nk)`` cuts per row.
+
+    """
+    hub, casing = [], []
+    for i_row in range(len(grid.rows)):
+        full, others = span_blocks(grid, i_row)
+        hub.append([w for block in full for w in _endwall_pieces(block, False, offset)])
+        casing.append(
+            [
+                w
+                for block in (*full, *others)
+                for w in _endwall_pieces(block, True, offset)
+            ]
+        )
+    return hub, casing
+
+
+def _endwall_pieces(block, at_end, offset):
+    """Return the hub, or with `at_end` the casing, face of `block` as one cut
+    per wall speed, `offset` cells in, each in the frame of its wall."""
+    j = -1 - offset if at_end else offset
+    pieces = []
+    for index, Omega in _wall_pieces(block, 1, at_end):
+        wall = _face_piece(block, 1, j, index)
+        wall.set_Omega(Omega)
+        pieces.append(wall)
+    return pieces
 
 
 def cut_blade_tips(grid, offset=0):

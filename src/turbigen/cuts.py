@@ -32,7 +32,7 @@ from turbigen.node import Node
 CUTS_NAME = "cuts.npz"
 """The file a run saves its cuts to, beside its config."""
 
-FORMAT = 1
+FORMAT = 2
 """Version of the layout of a cuts file, written into it and checked on load."""
 
 N_SEGMENT_CUT = 50
@@ -139,14 +139,6 @@ def blade_edges(grid):
     return edges
 
 
-def mid_gap_spf(annulus, block):
-    """Return the span fraction half way through the tip gap `block` spans,
-    from its blade tip at ``j = 0`` to the casing, at its middle."""
-    i, k = block.shape[0] // 2, block.shape[2] // 2
-    xr = np.asarray(block.xrt[i, [0, -1], k, :2], dtype=float)
-    return float(np.mean(annulus.evaluate_mspf(xr)[1]))
-
-
 def _bare(block):
     """Return a copy of `block` that owns its data and carries no patches."""
     out = block.copy(keep_patches=False)
@@ -188,8 +180,15 @@ class Cuts:
     gives it: a list of surfaces, or None for a row whose blade was not
     found."""
 
-    endwall: list
-    """Per row, the hub and casing pieces, :func:`turbigen.util.cut_endwalls`."""
+    hub: list
+    """Per row, the hub pieces, one per block spanning the row and wall speed,
+    :func:`turbigen.util.cut_hub_casing`."""
+
+    casing: list
+    """Per row, the casing pieces, those over a gridded clearance included,
+    :func:`turbigen.util.cut_hub_casing`. The grid of the clearance's blocks
+    runs straight from the blade tip to here, so over the gap this shows how
+    they meet the blocks round them."""
 
     tip: list
     """Per row, the tip faces, :func:`turbigen.util.cut_blade_tips`; empty for
@@ -204,10 +203,6 @@ class Cuts:
     section: list
     """A :class:`Section` at each span fraction :meth:`CutSpec.section_spf`
     gives."""
-
-    gap: list
-    """Per row, a :class:`Section` half way through its gridded clearance, or
-    None for a row with none."""
 
     edges: list
     """Per row of an H mesh, the node indices ``(ile, ite)`` along its passage
@@ -230,19 +225,12 @@ class Cuts:
         if spec is None:
             spec = CutSpec()
         annulus = machine.annulus
-
-        gap = []
-        for i_row in range(len(grid.rows)):
-            _, clearance = turbigen.util.span_blocks(grid, i_row)
-            if not clearance:
-                gap.append(None)
-                continue
-            spf = mid_gap_spf(annulus, clearance[0])
-            gap.append(Section(spf, tuple(_section(grid, annulus, spf))))
+        hub, casing = turbigen.util.cut_hub_casing(grid)
 
         return cls(
             blade=turbigen.util.cut_blade_surfs(grid),
-            endwall=turbigen.util.cut_endwalls(grid),
+            hub=hub,
+            casing=casing,
             tip=turbigen.util.cut_blade_tips(grid),
             periodic=turbigen.util.cut_periodic(grid),
             plane=cut_planes(grid, machine, spec.offset),
@@ -250,7 +238,6 @@ class Cuts:
                 Section(spf, tuple(_section(grid, annulus, spf)))
                 for spf in spec.section_spf(machine)
             ],
-            gap=gap,
             edges=blade_edges(grid),
             Omega=shaft_speeds(grid),
         )

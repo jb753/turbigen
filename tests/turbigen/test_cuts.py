@@ -4,6 +4,7 @@ Test cases:
 - test_the_designed_sections_leave_out_the_endwalls: and explicit ones are held off
 - test_a_span_fraction_off_the_span_is_refused: as the config loads
 - test_every_cut_is_taken: one per station, per row and per section
+- test_the_hub_and_casing_are_the_endwalls_apart: each piece on one of them
 - test_the_cuts_carry_no_patches: so nothing of the grid comes with them
 - test_a_round_trip_keeps_the_flow: to within single precision
 - test_a_round_trip_keeps_the_layout: the nesting, the scalars and the edges
@@ -61,14 +62,24 @@ def test_every_cut_is_taken(case, cuts):
     _, machine, grid = case
     n_row = len(grid.rows)
     assert len(cuts.plane) == 2 * n_row
-    assert len(cuts.blade) == len(cuts.endwall) == len(cuts.tip) == n_row
-    assert len(cuts.periodic) == len(cuts.gap) == len(cuts.edges) == n_row
+    assert len(cuts.blade) == len(cuts.hub) == len(cuts.casing) == n_row
+    assert len(cuts.tip) == len(cuts.periodic) == len(cuts.edges) == n_row
     assert [s.spf for s in cuts.section] == list(CutSpec().section_spf(machine))
     np.testing.assert_array_equal(
         cuts.Omega, [float(blocks[0].Omega) for blocks in grid.rows]
     )
     # An H mesh has its blade edges, which a section of it is read by
     assert all(edges is not None for edges in cuts.edges)
+
+
+def test_the_hub_and_casing_are_the_endwalls_apart(case, cuts):
+    """Every endwall piece is on exactly one of the two, and the casing over a
+    gridded clearance is on the casing."""
+    _, _, grid = case
+    for i_row, walls in enumerate(util.cut_endwalls(grid)):
+        hub, casing = cuts.hub[i_row], cuts.casing[i_row]
+        assert len(hub) + len(casing) == len(walls)
+        assert all(float(w.r.mean()) < float(c.r.min()) for w in hub for c in casing)
 
 
 def test_the_cuts_carry_no_patches(cuts):
@@ -97,7 +108,8 @@ def test_a_round_trip_keeps_the_layout(case, cuts, tmp_path):
     assert Cuts.read_stamp(path) == "abc"
     assert [s.spf for s in back.section] == [s.spf for s in cuts.section]
     assert [len(s.pieces) for s in back.section] == [len(s.pieces) for s in cuts.section]
-    assert [len(walls) for walls in back.endwall] == [len(w) for w in cuts.endwall]
+    assert [len(walls) for walls in back.hub] == [len(w) for w in cuts.hub]
+    assert [len(walls) for walls in back.casing] == [len(w) for w in cuts.casing]
     assert [tuple(e) for e in back.edges] == [tuple(e) for e in cuts.edges]
     np.testing.assert_array_equal(back.Omega, cuts.Omega)
     for a, b in zip(cuts.plane, back.plane):
@@ -109,7 +121,7 @@ def test_a_file_of_another_format_is_refused(case, cuts, tmp_path):
     path = tmp_path / CUTS_NAME
     cuts.save(path)
     data = dict(np.load(path))
-    data["manifest"] = np.array(str(data["manifest"]).replace('"format": 1', '"format": 99'))
+    data["manifest"] = np.array(str(data["manifest"]).replace('"format": 2', '"format": 99'))
     np.savez_compressed(path, **data)
 
     with pytest.raises(ValueError, match="format 99"):
