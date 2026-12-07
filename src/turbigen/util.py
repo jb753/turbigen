@@ -393,6 +393,83 @@ def _wall_Omega(block, const_dim, at_end):
     return speeds.pop()
 
 
+def _wall_pieces(block, const_dim, at_end):
+    """Return one boundary face split into pieces that each turn at one speed.
+
+    A `RotatingPatch` covers a rectangle of the face and the block's own speed
+    the rest, so a face can turn at more than one speed: the hub of a duct
+    block behind an impeller turns with the rotor for a cell and stands still
+    after it. A cut is a block with one angular velocity, so such a face is
+    returned as several cuts rather than refused, as :func:`_wall_Omega`
+    refuses it for a blade surface that must be one.
+
+    The face is cut wherever the speed changes between neighbouring cells,
+    along either of its axes, which leaves rectangles of one speed each. Pieces
+    share the nodes along the line between them, but every cell of the face is
+    in exactly one, so an integral over the pieces counts the face once.
+
+    Parameters
+    ----------
+    block : ember.block.Block
+        Block the face belongs to.
+    const_dim : int
+        Axis the face is normal to, 0 for i, 1 for j, 2 for k.
+    at_end : bool
+        Whether the face is the high-index one.
+
+    Returns
+    -------
+    list
+        ``(index, Omega)`` pairs: `index` a tuple of node slices over the two
+        axes of the face, in the order they have in the block, and `Omega` the
+        angular velocity of that piece [rad/s].
+
+    """
+    end = block.shape[const_dim] - 1 if at_end else 0
+    a, b = [d for d in range(3) if d != const_dim]
+
+    # The speed of each cell of the face: the block's, unless a patch says
+    # otherwise over its rectangle of nodes. Patches cannot overlap, ember
+    # refusing one that would as it is attached, so the order is immaterial.
+    speed = np.full((block.shape[a] - 1, block.shape[b] - 1), float(block.Omega))
+    for patch in block.patches.rotating:
+        lim = patch.ijk_lim_abs
+        if patch.const_dim != const_dim or lim[const_dim, 0] != end:
+            continue
+        cells = (slice(lim[a, 0], lim[a, 1]), slice(lim[b, 0], lim[b, 1]))
+        speed[cells] = float(patch.Omega)
+
+    # Cut between any two neighbouring cells that differ anywhere along the
+    # face; every rectangle left between the cuts then holds one speed
+    cut_a = 1 + np.flatnonzero(np.any(speed[1:, :] != speed[:-1, :], axis=1))
+    cut_b = 1 + np.flatnonzero(np.any(speed[:, 1:] != speed[:, :-1], axis=0))
+    edges_a = [0, *cut_a.tolist(), speed.shape[0]]
+    edges_b = [0, *cut_b.tolist(), speed.shape[1]]
+
+    pieces = []
+    for a0, a1 in zip(edges_a[:-1], edges_a[1:]):
+        for b0, b1 in zip(edges_b[:-1], edges_b[1:]):
+            # Cells a0 to a1 are bounded by nodes a0 to a1 inclusive
+            index = (slice(a0, a1 + 1), slice(b0, b1 + 1))
+            pieces.append((index, float(speed[a0, b0])))
+    return pieces
+
+
+def _face_piece(block, const_dim, layer, index):
+    """Return a copy of one piece of a face, `layer` nodes in from it.
+
+    Copied, not sliced: a view shares its block's angular velocity, so setting
+    the wall speed on one would re-time the grid itself.
+    """
+    full = [None, None, None]
+    full[const_dim] = layer
+    a, b = [d for d in range(3) if d != const_dim]
+    full[a], full[b] = index
+    piece = block[tuple(full)].copy(keep_patches=False)
+    piece.patches.clear()
+    return piece
+
+
 def row_blocks(grid, i_row):
     """Split one row into the block flow passes through and the rest.
 
@@ -689,9 +766,11 @@ def cut_endwalls(grid, offset=0):
 
     Each cut carries the speed its own wall turns at rather than the frame its
     block was solved in, so `ho_rel` on it is the stagnation enthalpy the
-    boundary layer on that wall sees. The two differ for exactly one surface a
-    turbigen mesh contains: the casing over a tip gap, which stands still while
-    the row turns under it.
+    boundary layer on that wall sees. The two differ where a `RotatingPatch`
+    holds a wall still while its row turns: the casing over a tip gap, and
+    the stationary stretch of a duct's hub behind a rotor. A face turning at
+    more than one speed comes back as one cut per speed, from
+    :func:`_wall_pieces`, which is a further reason a caller takes every piece.
 
     Parameters
     ----------
@@ -721,12 +800,10 @@ def cut_endwalls(grid, offset=0):
 
         for block, at_end in faces:
             j = -1 - offset if at_end else offset
-            # Copied, not sliced: a view shares its block's angular velocity,
-            # so setting the wall speed on one would re-time the grid itself.
-            wall = block[:, j, :].copy(keep_patches=False)
-            wall.patches.clear()
-            wall.set_Omega(_wall_Omega(block, 1, at_end))
-            walls[-1].append(wall)
+            for index, Omega in _wall_pieces(block, 1, at_end):
+                wall = _face_piece(block, 1, j, index)
+                wall.set_Omega(Omega)
+                walls[-1].append(wall)
 
     return walls
 
@@ -753,7 +830,8 @@ def cut_blade_tips(grid, offset=0):
     -------
     list
         One list of 2D ``(ni, nk)`` cuts per row, empty for a row whose
-        clearance is pinched or which has none.
+        clearance is pinched or which has none, and one cut per speed of a
+        face that turns at more than one.
 
     """
     tips = []
@@ -762,10 +840,10 @@ def cut_blade_tips(grid, offset=0):
         _, others = span_blocks(grid, i_row)
         tips.append([])
         for block in others:
-            tip = block[:, offset, :].copy(keep_patches=False)
-            tip.patches.clear()
-            tip.set_Omega(_wall_Omega(block, 1, False))
-            tips[-1].append(tip)
+            for index, Omega in _wall_pieces(block, 1, False):
+                tip = _face_piece(block, 1, offset, index)
+                tip.set_Omega(Omega)
+                tips[-1].append(tip)
 
     return tips
 

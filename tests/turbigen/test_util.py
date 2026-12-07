@@ -212,6 +212,71 @@ def test_a_fully_covered_face_takes_the_patch_speed(grid):
     assert util._wall_Omega(block, 1, True) == 100.0
 
 
+def _cells(index):
+    """Return how many cells a piece's node slices bound."""
+    return (index[0].stop - index[0].start - 1) * (index[1].stop - index[1].start - 1)
+
+
+def test_a_face_of_one_speed_is_one_piece(grid):
+    """No patch, or one spanning the face, leaves nothing to split."""
+    block = grid[0]
+    ni, _, nk = block.shape
+    assert util._wall_pieces(block, 1, False) == [
+        ((slice(0, ni), slice(0, nk)), float(block.Omega))
+    ]
+
+    block = _with_rotating(grid, (100.0, {"j": -1}))
+    assert util._wall_pieces(block, 1, True) == [
+        ((slice(0, ni), slice(0, nk)), 100.0)
+    ]
+
+
+def test_a_face_splits_where_its_speed_changes(grid):
+    """A patch over the first stretch of a face, as a stationary duct hub has
+    behind a rotor: two pieces meeting on the line of nodes at its edge."""
+    block = _with_rotating(grid, (100.0, {"i": (0, 20), "j": -1}))
+    ni, _, nk = block.shape
+
+    pieces = util._wall_pieces(block, 1, True)
+
+    assert pieces == [
+        ((slice(0, 21), slice(0, nk)), 100.0),
+        ((slice(20, ni), slice(0, nk)), float(block.Omega)),
+    ]
+
+
+def test_a_face_splits_both_ways(grid):
+    """A patch over a corner of a face leaves rectangles of one speed each,
+    together covering every cell exactly once."""
+    block = _with_rotating(grid, (100.0, {"i": (0, 20), "j": -1, "k": (0, 5)}))
+    ni, _, nk = block.shape
+
+    pieces = util._wall_pieces(block, 1, True)
+
+    assert len(pieces) == 4
+    assert sum(_cells(index) for index, _ in pieces) == (ni - 1) * (nk - 1)
+    speeds = {(index[0].start, index[1].start): Omega for index, Omega in pieces}
+    assert speeds[(0, 0)] == 100.0
+    assert [speeds[k] for k in ((0, 5), (20, 0), (20, 5))] == [float(block.Omega)] * 3
+
+
+def test_an_endwall_of_two_speeds_is_two_cuts(grid):
+    """Each piece is its own cut in its own frame, and the pieces tile the
+    face: their areas add up to the whole casing's."""
+    grid = grid.copy()
+    block = grid[0]
+    patch = ember.patch.RotatingPatch(i=(0, 20), j=-1)
+    block.patches.append(patch)
+    patch.set_Omega(100.0)
+
+    _, *casing = util.cut_endwalls(grid)[0]
+
+    assert [float(cut.Omega) for cut in casing] == [100.0, float(block.Omega)]
+    whole = block[:, -1, :].dA_quad
+    area = sum(np.linalg.norm(cut.dA_quad, axis=-1).sum() for cut in casing)
+    np.testing.assert_allclose(area, np.linalg.norm(whole, axis=-1).sum(), rtol=1e-6)
+
+
 def test_cuts_carry_the_speed_of_their_own_wall(grid):
     """Hub and blade turn with the block; the casing over a gap does not."""
     for i_row, block in enumerate(grid):
