@@ -100,6 +100,7 @@ dev = [
     'autodocsumm',
     'pytest',
     'pytest-xdist',
+    'filelock',  # a mesh several tests share is built once per run, see tests/turbigen/conftest.py
     'pre-commit',
     # No ruff here. It is pinned in .pre-commit-config.yaml, and that pin is
     # what CI enforces -- so a second, unpinned copy in this group is a second

@@ -1169,18 +1169,11 @@ def test_mesh_plot_draws_the_cut_surfaces(bladed, meshed):
     np.testing.assert_allclose(np.diff(mp), dm / (0.5 * (r[1:] + r[:-1])), rtol=0.02)
 
 
-def test_mesh_plot_draws_the_periodic_surface_of_an_ohp_mesh():
+def test_mesh_plot_draws_the_periodic_surface_of_an_ohp_mesh(ohp_guessed):
     """One surface per row from inlet to outlet, every grid line of it."""
-    from test_blade import ROUND, blade
-
     from turbigen import util
 
-    config = build(
-        blades=[blade(section={"thickness": ROUND})] * 2,
-        mesh={"type": "ohp", "dspf_mid": 0.1, "resolution_factor": 0.5},
-    )
-    _, machine, grid = pipeline.prepare(config)
-
+    config, machine, grid = ohp_guessed
     cut = Cuts.from_grid(grid, machine, config.cuts)
     meridional, *_ = MeshPlot().report(config, Result(machine=machine, cuts=cut))
 

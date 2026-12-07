@@ -534,12 +534,14 @@ def swept_h():
 
 
 @pytest.fixture(scope="module")
-def swept_ohp():
+def swept_ohp(build_once):
     from test_blade import ROUND
 
     config = build(blades=_swept_blades(ROUND), mesh=MESH_OHP)
     machine = config.design()
-    return machine, OHPassage.from_dict(MESH_OHP).mesh(machine)
+    return machine, build_once(
+        "swept_ohp", lambda: OHPassage.from_dict(MESH_OHP).mesh(machine)
+    )
 
 
 def _xyz(x, r, t):

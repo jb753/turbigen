@@ -19,7 +19,7 @@ Test cases:
 
 import numpy as np
 import pytest
-from test_blade import ROUND, blade, build
+from test_blade import build
 from test_cli import RUN_CASE
 from test_mesh import MESH, TIP
 
@@ -192,12 +192,8 @@ def test_a_section_wall_is_the_blade_surface(case, cuts):
         assert np.all(np.isfinite(yplus)) and np.all(yplus > 0.0)
 
 
-def test_a_section_wall_wraps_an_ohp_blade():
-    config = build(
-        blades=[blade(section={"thickness": ROUND})] * 2,
-        mesh={"type": "ohp", "dspf_mid": 0.1, "resolution_factor": 0.5},
-    )
-    _, machine, grid = pipeline.prepare(config)
+def test_a_section_wall_wraps_an_ohp_blade(ohp_guessed):
+    config, machine, grid = ohp_guessed
     cut = Cuts.from_grid(grid, machine, config.cuts)
     annulus = machine.annulus
     section = cut.section[0]

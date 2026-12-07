@@ -34,3 +34,61 @@ def snapshot():
             return {key: stored[key] for key in stored.files}
 
     return load
+
+
+@pytest.fixture(scope="session")
+def build_once(tmp_path_factory):
+    """Return a function that builds a grid once per run, for every worker.
+
+    Called as ``build_once(name, make)``. A session fixture alone is once per
+    process, and each pytest-xdist worker is its own process, so a mesh that
+    tests in several workers share would be built in each of them. Instead the
+    first worker to want it builds it, under a lock in the directory every
+    worker shares, and writes it there; the rest read the file. Each worker
+    then holds its one copy, so a test that changes the grid takes a copy.
+    """
+    from ember.grid import Grid
+    from filelock import FileLock
+
+    root = tmp_path_factory.getbasetemp()
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        root = root.parent
+    held = {}
+
+    def get(name, make):
+        if name not in held:
+            path = root / f"{name}.emb"
+            with FileLock(f"{path}.lock"):
+                if path.is_file():
+                    held[name] = Grid.read_emb(path)
+                else:
+                    held[name] = make()
+                    held[name].write_emb(str(path))
+        return held[name]
+
+    return get
+
+
+@pytest.fixture(scope="session")
+def ohp_case(build_once):
+    """The shared OHP case, :func:`ohp_cases.config`: its config, its
+    machine, and its grid, built once per run."""
+    import ohp_cases
+
+    config = ohp_cases.config()
+    machine = config.design()
+    grid = build_once("ohp_case", lambda: config.mesh.mesh(machine))
+    return config, machine, grid
+
+
+@pytest.fixture(scope="session")
+def ohp_guessed(ohp_case):
+    """The shared OHP case with a flow in it: a copy of its grid given its
+    boundary conditions and the meridional guess, as a run prepares one."""
+    from turbigen import bconds, guess
+
+    config, machine, grid = ohp_case
+    grid = grid.copy()
+    bconds.apply(grid, machine)
+    guess.apply(grid, machine)
+    return config, machine, grid

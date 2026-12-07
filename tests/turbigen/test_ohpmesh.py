@@ -15,6 +15,7 @@ does not run downstream.
 import ember.patch
 import numpy as np
 import pytest
+from ohp_cases import MESH, TIP
 from test_blade import ROUND, blade, build
 
 from turbigen import OHPassage, guess, util
@@ -28,34 +29,16 @@ from turbigen.ohpmesh import (
     _ratio_spread,
 )
 
-MESH = {
-    "type": "ohp",
-    "dspf_mid": 0.1,
-    "resolution_factor": 1.0,
-    "tune": {"n_span_smooth": 4},
-}
-"""A coarse mesh, swept on few planes, made as the mesher makes it: at a
-resolution factor of one, which every other factor is resampled from."""
-
-TIP = 0.02
-"""Clearance of the second row, as a fraction of span."""
+@pytest.fixture(scope="module")
+def machine(ohp_case):
+    _, machine, _ = ohp_case
+    return machine
 
 
 @pytest.fixture(scope="module")
-def machine():
-    config = build(
-        blades=[
-            blade(section={"thickness": ROUND}),
-            blade(dchi_LE=2.0, section={"thickness": ROUND}, tip=TIP),
-        ],
-        mesh=MESH,
-    )
-    return config.design()
-
-
-@pytest.fixture(scope="module")
-def grid(machine):
-    return OHPassage.from_dict(MESH).mesh(machine)
+def grid(ohp_case):
+    _, _, grid = ohp_case
+    return grid
 
 
 def blocks_of_row(grid, i_row):
@@ -342,18 +325,13 @@ def test_outlet_relaxation_moves_every_block_past_it_alike(machine, grid):
     np.testing.assert_allclose(np.diff(spf, axis=0), 1.0 / (dn.shape[1] - 1), atol=1e-5)
 
 
-def test_inviscid_ducts_end_at_their_grid_lines_and_the_casing_turns_short_of_them():
+def test_inviscid_ducts_end_at_their_grid_lines_and_the_casing_turns_short_of_them(
+    machine,
+):
     """Inviscid stretches of `mesh.endwalls` make the endwalls slip walls from
     the inlet and to the outlet, each to its nearest grid line, and the casing
     over the rotor with a clearance stands still only where the casing is not
     slip."""
-    config = build(
-        blades=[
-            blade(section={"thickness": ROUND}),
-            blade(dchi_LE=2.0, section={"thickness": ROUND}, tip=TIP),
-        ],
-        mesh=MESH,
-    )
     m_stretch = (0.5, 0.6, 4.4, 4.5)
     endwalls = {
         duct: {
@@ -362,7 +340,6 @@ def test_inviscid_ducts_end_at_their_grid_lines_and_the_casing_turns_short_of_th
         }
         for duct, pair in (("inlet", m_stretch[:2]), ("outlet", m_stretch[2:]))
     }
-    machine = config.design()
     grid = OHPassage.from_dict({**MESH, "endwalls": endwalls}).mesh(machine)
 
     def patches(block, kind):
@@ -435,7 +412,12 @@ def test_an_impeller_diffuser_hub_stands_still_by_default():
     from turbigen.config import Config
 
     example = Path(__file__).resolve().parents[2] / "examples/radial_compressor.yaml"
-    config = Config.from_dict(yaml.safe_load(example.read_text()))
+    doc = yaml.safe_load(example.read_text())
+    # Swept on fewer planes, since only where the patches go is checked; at
+    # the resolution factor of one the patches are placed at, and on no fewer
+    # than eight planes, four leaving this impeller's sweeps to overflow.
+    doc["mesh"]["tune"] = {**doc["mesh"].get("tune", {}), "n_span_smooth": 8}
+    config = Config.from_dict(doc)
     machine = config.design()
     grid = config.mesh.mesh(machine)
     dn = grid["row0_dn"]
@@ -445,10 +427,14 @@ def test_an_impeller_diffuser_hub_stands_still_by_default():
     assert hub.ist == 1
     assert hub.ien in (-1, dn.shape[0] - 1)
 
+    # The duct stretches are placed on the duct blocks alone, so the other
+    # setting is put on clean copies of them rather than meshed again
     mesh = config.mesh.to_dict()
     mesh["endwalls"] = {"outlet": {"hub": {"type": "inviscid", "m": 2.9}}}
-    grid = OHPassage.from_dict(mesh).mesh(machine)
-    labels = {p.label for p in grid["row0_dn"].patches}
+    up = grid["row0_up"].copy(keep_patches=False)
+    dn = grid["row0_dn"].copy(keep_patches=False)
+    OHPassage.from_dict(mesh)._duct_endwalls(machine, 0, up, dn)
+    labels = {p.label for p in dn.patches}
     assert "stationary_hub_out" not in labels
     assert "inviscid_hub_out" in labels
 
