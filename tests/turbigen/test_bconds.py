@@ -56,7 +56,7 @@ import numpy as np
 import pytest
 from test_blade import blade, build
 
-from turbigen import bconds
+from turbigen import bconds, guess
 
 MESH = {"type": "h", "resolution_factor": 0.5, "dspf_mid": 0.1}
 """Coarse, because none of this depends on the mesh being fine."""
@@ -588,18 +588,29 @@ def test_a_restart_starts_the_throttle_from_the_run_beside_it(
 #
 
 
-def settle(patch, level):
-    """Put the controller at `level` [Pa], as a converged march would leave it.
+def settle(grid, machine, level, ratio=1.0):
+    """Put the throttle at `level` [Pa], as a converged march would leave it.
 
-    The correction is derived from the gains and the error sum rather than
-    stored, so moving the level means moving what it is derived from --- and
-    with the measured flow on target, which is what `achieved` requires before
-    it will read anything back.
+    Through the patch's public interface only. The exit is prescribed at
+    `level` and the target set to the mass flow the face carries, divided by
+    `ratio`; one controller step then measures that flow, so with `ratio` one
+    the error is exactly zero, nothing moves, and the throttle reads as arrived
+    at `level` --- which is what `achieved` requires before it will read
+    anything back. The guess gives the face a flow to measure.
     """
-    dP = level - float(np.ravel(patch._P_raw)[0])
-    patch._mdot = patch._mdot_target
-    patch._Kp, patch._Ki = 0.0, 1.0
-    patch._eps_int = dP / float(patch.block.fluid.P_ref)
+    guess.apply(grid, machine)
+    (patch,) = grid.patches.outlet
+    Kp, Ki = patch.Kp, patch.Ki
+    patch.set_P(level)
+
+    # One step against any target, to measure the flow through the face
+    patch.set_throttle(1.0, Kp=Kp, Ki=Ki)
+    patch.update_target()
+    mdot = patch.get_throttle_stats()["mdot_throttle"]
+
+    # Setting the throttle clears the error sum, so this step starts afresh
+    patch.set_throttle(mdot / ratio, Kp=Kp, Ki=Ki)
+    patch.update_target()
 
 
 def test_an_unthrottled_run_has_nothing_to_read_back(shrouded):
@@ -619,9 +630,8 @@ def test_the_pressure_a_throttle_settled_at_comes_back_as_DP_adjust(shrouded):
     point = bconds.OperatingPoint(mdot_adjust=0.0)
     bconds.apply(grid, machine, point)
 
-    (patch,) = grid.patches.outlet
     design = bconds.exit_pressure(machine, point)
-    settle(patch, design - 1000.0)
+    settle(grid, machine, design - 1000.0)
 
     now = bconds.achieved(grid, machine, point)
 
@@ -639,10 +649,9 @@ def test_the_datum_is_the_nominal_pressure_change(shrouded):
     point = bconds.OperatingPoint(mdot_adjust=0.0)
     bconds.apply(grid, machine, point)
 
-    (patch,) = grid.patches.outlet
     Po_in = float(machine.mean_line.inlet.Po)
     DP_design = Po_in - float(machine.mean_line.outlet.P)
-    settle(patch, Po_in - 1.1 * DP_design)
+    settle(grid, machine, Po_in - 1.1 * DP_design)
 
     now = bconds.achieved(grid, machine, point)
 
@@ -662,8 +671,7 @@ def test_a_starting_guess_does_not_bias_what_is_read_back(shrouded):
     for guess in (0.0, 0.08):
         point = bconds.OperatingPoint(DP_adjust=guess, mdot_adjust=0.0)
         bconds.apply(grid, machine, point)
-        (patch,) = grid.patches.outlet
-        settle(patch, target)
+        settle(grid, machine, target)
         seen.append(bconds.achieved(grid, machine, point).DP_adjust)
 
     assert seen[0] == pytest.approx(seen[1], rel=1e-6)
@@ -676,9 +684,7 @@ def test_a_throttle_that_has_not_arrived_is_not_read_back(shrouded, caplog):
     point = bconds.OperatingPoint(mdot_adjust=0.0)
     bconds.apply(grid, machine, point)
 
-    (patch,) = grid.patches.outlet
-    settle(patch, bconds.exit_pressure(machine, point) - 1000.0)
-    patch._mdot = patch._mdot_target * 1.05
+    settle(grid, machine, bconds.exit_pressure(machine, point) - 1000.0, ratio=1.05)
 
     with caplog.at_level("WARNING", logger="turbigen"):
         assert bconds.achieved(grid, machine, point) is None
