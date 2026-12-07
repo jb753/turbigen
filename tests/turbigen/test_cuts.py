@@ -4,7 +4,6 @@ Test cases:
 - test_the_designed_sections_leave_out_the_endwalls: and explicit ones are held off
 - test_a_span_fraction_off_the_span_is_refused: as the config loads
 - test_every_cut_is_taken: one per station, per row and per section
-- test_the_hub_and_casing_are_the_endwalls_apart: each piece on one of them
 - test_the_cuts_carry_no_patches: so nothing of the grid comes with them
 - test_a_round_trip_keeps_the_flow: to within single precision
 - test_a_round_trip_keeps_the_layout: the nesting, the scalars and the edges
@@ -70,16 +69,6 @@ def test_every_cut_is_taken(case, cuts):
     )
     # An H mesh has its blade edges, which a section of it is read by
     assert all(edges is not None for edges in cuts.edges)
-
-
-def test_the_hub_and_casing_are_the_endwalls_apart(case, cuts):
-    """Every endwall piece is on exactly one of the two, and the casing over a
-    gridded clearance is on the casing."""
-    _, _, grid = case
-    for i_row, walls in enumerate(util.cut_endwalls(grid)):
-        hub, casing = cuts.hub[i_row], cuts.casing[i_row]
-        assert len(hub) + len(casing) == len(walls)
-        assert all(float(w.r.mean()) < float(c.r.min()) for w in hub for c in casing)
 
 
 def test_the_cuts_carry_no_patches(cuts):

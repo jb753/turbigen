@@ -746,21 +746,21 @@ def cut_blade_surfs(grid, offset=0):
     return surfs
 
 
-def cut_endwalls(grid, offset=0):
-    """Return the hub and casing surfaces of each row.
+def cut_hub_casing(grid, offset=0):
+    """Return the hub and the casing of each row.
 
     The endwalls need none of the edge-hunting `cut_blade_sides` does. The
     mesher's convention is that ``j`` runs hub to casing, so an endwall is one
     whole ``j`` face of a block and there is nothing to search for.
 
     How many faces that is depends on how the row is built. A pinched tip gap
-    leaves one block spanning the whole annulus, so the two endwalls are two
-    faces; an O-H row has several blocks spanning it, and a hub and casing
-    face for each, in pairs. A gridded one puts a block in the clearance, and the casing is then
+    leaves one block spanning the whole annulus, so each endwall is one face;
+    an O-H row has several blocks spanning it, and a face of each on either
+    wall. A gridded one puts a block in the clearance, and the casing is then
     the passage's ``j = -1`` outside the blade and the tip block's inside it
-    --- two pieces that tile it exactly once between them. So this returns a
-    list per row of whatever length the mesh implies, and a caller that wants
-    the casing wants all of the pieces rather than one of them. What is never
+    --- pieces that tile it exactly once between them. So each is a list per
+    row of whatever length the mesh implies, and a caller that wants the
+    casing wants all of the pieces rather than one of them. What is never
     returned is the tip block's ``j = 0``: that face is the tip of the blade,
     not an endwall, and :func:`cut_blade_tips` has it.
 
@@ -781,47 +781,10 @@ def cut_endwalls(grid, offset=0):
 
     Returns
     -------
-    list
-        One list of 2D ``(ni, nk)`` cuts per row, streamwise by pitchwise, of
-        no fixed length. Never `None`: unlike a blade surface, an endwall is
-        always there.
-
-    """
-    walls = []
-
-    for i_row in range(len(grid.rows)):
-        full, others = span_blocks(grid, i_row)
-        walls.append([])
-
-        faces = [(block, at_end) for block in full for at_end in (False, True)]
-        # A block inside the row reaches the casing and not the hub, its lower
-        # face being the tip of the blade it sits on.
-        faces += [(block, True) for block in others]
-
-        for block, at_end in faces:
-            walls[-1] += _endwall_pieces(block, at_end, offset)
-
-    return walls
-
-
-def cut_hub_casing(grid, offset=0):
-    """Return the hub and the casing of each row, apart.
-
-    The same pieces as :func:`cut_endwalls`, sorted by which wall they are on
-    rather than by block: every block that spans the row has a face on each,
-    and a block in a gridded clearance has one on the casing only.
-
-    Parameters
-    ----------
-    grid : ember.grid.Grid
-        A solved grid.
-    offset : int
-        Cells away from the surface, for reading just off the wall.
-
-    Returns
-    -------
     hub, casing : list
-        Each one list of 2D ``(ni, nk)`` cuts per row.
+        Each one list of 2D ``(ni, nk)`` cuts per row, streamwise by
+        pitchwise, of no fixed length. Never `None`: unlike a blade surface,
+        an endwall is always there.
 
     """
     hub, casing = [], []

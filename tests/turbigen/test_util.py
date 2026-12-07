@@ -61,40 +61,42 @@ def test_a_cut_landing_on_a_gridline_is_found_on_every_line(grid):
     np.testing.assert_allclose(j_cut, j_node, atol=1e-9)
 
 
-def test_endwalls_are_two_per_block(grid):
-    """One list per row, hub and casing for each block in it."""
-    walls = util.cut_endwalls(grid)
-    assert len(walls) == grid.n_row
-    for row_block, row_walls in zip(grid.rows, walls):
-        assert len(row_walls) == 2 * len(row_block)
+def test_hub_and_casing_are_one_per_block(grid):
+    """One list per row of each, a piece of hub and of casing per block."""
+    hub, casing = util.cut_hub_casing(grid)
+    assert len(hub) == len(casing) == grid.n_row
+    for row_block, row_hub, row_casing in zip(grid.rows, hub, casing):
+        assert len(row_hub) == len(row_casing) == len(row_block)
 
 
-def test_endwalls_span_the_passage(grid):
+def test_hub_and_casing_span_the_passage(grid):
     """Hub below casing, and both at the extremes of the block's radii."""
-    for row_block, row_walls in zip(grid.rows, util.cut_endwalls(grid)):
-        for block, hub, casing in zip(row_block, row_walls[::2], row_walls[1::2]):
-            np.testing.assert_allclose(hub.r, block.r[:, 0, :])
-            np.testing.assert_allclose(casing.r, block.r[:, -1, :])
-            assert hub.r.max() < casing.r.min()
+    hub, casing = util.cut_hub_casing(grid)
+    for row_block, row_hub, row_casing in zip(grid.rows, hub, casing):
+        for block, h, c in zip(row_block, row_hub, row_casing):
+            np.testing.assert_allclose(h.r, block.r[:, 0, :])
+            np.testing.assert_allclose(c.r, block.r[:, -1, :])
+            assert h.r.max() < c.r.min()
 
 
 def test_an_endwall_cut_has_an_area(grid):
     """Returned 2D, which is what `dA_quad` wants, with no squeeze in the way."""
-    for cut in util.cut_endwalls(grid)[0]:
+    hub, casing = util.cut_hub_casing(grid)
+    for cut in hub[0] + casing[0]:
         assert cut.ndim == 2
         assert cut.dA_quad.shape == (cut.shape[0] - 1, cut.shape[1] - 1, 3)
 
 
 def test_an_offset_reads_off_the_wall(grid):
     """One cell in from each surface, on the side the surface is on."""
-    walls = util.cut_endwalls(grid)
-    off = util.cut_endwalls(grid, offset=1)
-    for row_walls, row_off in zip(walls, off):
-        for i, (wall, inner) in enumerate(zip(row_walls, row_off)):
-            if i % 2:
-                assert (inner.r < wall.r).all()
-            else:
-                assert (inner.r > wall.r).all()
+    hub, casing = util.cut_hub_casing(grid)
+    hub_off, casing_off = util.cut_hub_casing(grid, offset=1)
+    for row_wall, row_inner in zip(hub, hub_off):
+        for wall, inner in zip(row_wall, row_inner):
+            assert (inner.r > wall.r).all()
+    for row_wall, row_inner in zip(casing, casing_off):
+        for wall, inner in zip(row_wall, row_inner):
+            assert (inner.r < wall.r).all()
 
 
 def _wall_cells(block):
@@ -269,7 +271,8 @@ def test_an_endwall_of_two_speeds_is_two_cuts(grid):
     block.patches.append(patch)
     patch.set_Omega(100.0)
 
-    _, *casing = util.cut_endwalls(grid)[0]
+    _, casing = util.cut_hub_casing(grid)
+    casing = casing[0]
 
     assert [float(cut.Omega) for cut in casing] == [100.0, float(block.Omega)]
     whole = block[:, -1, :].dA_quad
@@ -279,8 +282,9 @@ def test_an_endwall_of_two_speeds_is_two_cuts(grid):
 
 def test_cuts_carry_the_speed_of_their_own_wall(grid):
     """Hub and blade turn with the block; the casing over a gap does not."""
+    hubs, casings = util.cut_hub_casing(grid)
     for i_row, block in enumerate(grid):
-        hub, casing = util.cut_endwalls(grid)[i_row]
+        (hub,), (casing,) = hubs[i_row], casings[i_row]
         assert float(hub.Omega) == float(block.Omega)
         assert float(util.cut_blade_surfs(grid)[i_row][0].Omega) == float(block.Omega)
 
@@ -295,7 +299,8 @@ def test_a_stationary_casing_is_measured_in_the_absolute_frame(grid):
     must report the absolute stagnation enthalpy, which is what lets a caller
     read `ho_rel` without asking which wall it has.
     """
-    _, casing = util.cut_endwalls(grid)[1]
+    _, casings = util.cut_hub_casing(grid)
+    (casing,) = casings[1]
 
     assert float(casing.Omega) == 0.0
     # ho_rel and ho are separate float32 sums of h and a half velocity squared,
@@ -314,7 +319,8 @@ def test_setting_a_cut_speed_does_not_re_time_the_grid(grid):
     """
     before = [float(block.Omega) for block in grid]
 
-    for cuts in util.cut_endwalls(grid) + util.cut_blade_surfs(grid):
+    hub, casing = util.cut_hub_casing(grid)
+    for cuts in hub + casing + util.cut_blade_surfs(grid):
         for cut in cuts:
             cut.set_Omega(-999.0)
 
