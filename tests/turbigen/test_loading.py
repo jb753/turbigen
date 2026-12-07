@@ -1,7 +1,7 @@
 """Tests for placing a measured point back onto a blade.
 
 `turbigen.loading` mostly needs a solved grid to say anything, and the tests
-that exercise that live with the iterators and metrics that consume it. This is
+that exercise that live with the iterators that consume it. This is
 the part that does not: `locate_arc_length` takes coordinates and a blade, so
 what it promises can be checked against a point whose arc length is known by
 construction, with no flow anywhere.

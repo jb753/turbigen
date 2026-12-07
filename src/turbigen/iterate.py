@@ -1130,11 +1130,7 @@ class ClarkProfile(RowIterator):
     targets: ClassVar[tuple[str, ...]] = ("Ma_peak", "z_peak", "Ma_LE", "Ma_PS")
 
     Ma_peak: float = 1.2
-    """Target peak Mach number over the trailing edge value [--].
-
-    One more than the diffusion factor
-    :class:`turbigen.metric.DiffusionFactor` records.
-    """
+    """Target peak Mach number over the trailing edge value [--]."""
 
     Ma_peak_max: float = 1.1
     """Largest suction peak Mach number the target may ask for [--].

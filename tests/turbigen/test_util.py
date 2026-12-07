@@ -227,7 +227,7 @@ def test_a_stationary_casing_is_measured_in_the_absolute_frame(grid):
     """`ho_rel` on a cut is the stagnation enthalpy its own boundary layer sees.
 
     The mechanism rather than the label: a cut carrying zero angular velocity
-    must report the absolute stagnation enthalpy, which is what lets a metric
+    must report the absolute stagnation enthalpy, which is what lets a caller
     read `ho_rel` without asking which wall it has.
     """
     _, casing = util.cut_endwalls(grid)[1]

@@ -1639,32 +1639,6 @@ def test_a_report_hands_the_chain_the_whole_trajectory(tmp_path, monkeypatch):
     assert seen["post"][1] is trajectory[-1][1]
 
 
-METRIC_CASE = RUN_CASE + "\nmetrics:\n  - type: _test_grid_stats\n"
-
-
-def test_a_run_records_what_its_metrics_measured(tmp_path):
-    """A configured metric lands under `result: metrics:`, and a re-plot
-    reproduces it from the field left behind."""
-    import test_metric  # noqa: F401 - registers the _test_grid_stats metric
-
-    from turbigen import case
-
-    path = tmp_path / "cascade" / "input.yaml"
-    path.parent.mkdir()
-    path.write_text(METRIC_CASE)
-    out = path.parent
-
-    assert cli.main(["run", str(path)]) == 0
-    _, ran = case.read(out / cli.OUTPUT_NAME, design=False)
-    assert set(ran.metrics) == {"n_block", "shapes"}
-    assert isinstance(ran.metrics["n_block"], float)
-
-    (out / cli.OUTPUT_NAME).unlink()
-    assert cli.main(["report", str(path)]) == 0
-    _, reported = case.read(out / cli.OUTPUT_NAME, design=False)
-    assert reported.metrics == ran.metrics
-
-
 SETTLED_CASE = ITERATE_CASE.replace(
     "    - type: deviation\n", "    - type: deviation\n      tolerance: 20.0\n"
 ).replace("    - type: incidence\n", "")

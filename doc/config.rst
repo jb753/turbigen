@@ -36,8 +36,7 @@ which command.
      - running a characteristic in :ref:`chic <usage-chic>`
    * - :ref:`batch: <config-batch>`
      - configuration sweeping in :ref:`batch <usage-batch>`
-   * - :ref:`post_process: <config-post_process>`,
-       :ref:`metrics: <config-metrics>`
+   * - :ref:`post_process: <config-post_process>`
      - all commands excluding :ref:`design <usage-design>` and
        :ref:`batch <usage-batch>`
    * - :ref:`job: <config-job>`
@@ -55,14 +54,8 @@ case came from where a YAML comment would be lost; and ``result:``, which a
 finished run writes. Under ``result:`` sit what ran it under ``run:`` --- the
 turbigen and ember versions as installed, the host, and the start, finish and
 elapsed wall time --- the mixed-out mean line the CFD achieved, the entropy
-rise the mixing-out itself introduced at each station under ``Ds_mix:``, the
-error each iterator last measured, and, when the config asks for them under
-:ref:`metrics: <config-metrics>`, any
-quantities measured from the solved field --- a surface integral, a plane
-average, a loss breakdown. Each :ref:`metrics: <config-metrics>` entry is
-evaluated once the march is over and its value recorded under ``result:
-metrics:``, so a run archived today can be mined later. Metric designs of your
-own go in a ``turbigen_plugins`` directory, like any other.
+rise the mixing-out itself introduced at each station under ``Ds_mix:``, and
+the error each iterator last measured.
 
 Duplicate keys or subkeys are refused.
 

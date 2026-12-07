@@ -129,20 +129,6 @@ solver:
   n_levels: 3
   dampin: 25.0
 
-# Entropy generated in the boundary layers on every wetted wall, broken down by
-# row and by whether it was made on the endwalls or on the blades.
-metrics:
-  - type: surface_dissipation
-    Cd: 0.002
-  # How far the surface Mach number falls from its peak back to the trailing
-  # edge, which says whether the blade count suits the loading.
-  - type: diffusion_factor
-    spf: [0.5]
-  # Each row's loss split into profile, from the stream surface carrying the
-  # central tenth of the mass flow, and secondary, the rest of it.
-  - type: loss_breakdown
-    band: 0.1
-
 batch:
   bounds:
     mean_line.phi2: [0.4, 1.2]

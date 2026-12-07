@@ -4,6 +4,8 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* Remove the ``metrics:`` key and every metric. A config that still has the
+  key is refused
 * OHP mesher: new tuning ``slide_ER`` (1.5). Once the blade nodes have slid,
   before the held sweeps, no gap between them may be more than ``slide_ER``
   of either neighbour, or the ratio the algebraic plane built there if more:

@@ -12,7 +12,7 @@ Test cases:
 - test_sensitivity_of_an_additive_function: shares of the variance, by hand
 - test_total_index_counts_interactions: main and total differ by the cross term
 - test_line_and_partial_residuals: the cut, and the runs moved onto it
-- test_nan_runs_are_left_out_of_a_fit: a metric a run could not measure
+- test_nan_runs_are_left_out_of_a_fit: an output a run could not measure
 - test_hull_masks_extrapolation: NaN off the runs, opt in, even inside the box
 - test_hull_certificates_agree_with_a_solve_per_point: a grid, both ways
 - test_swap_fits_against_a_measured_variable: a measured column for a set one

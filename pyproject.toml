@@ -33,7 +33,7 @@ dependencies = [
     # patch releases are taken as they come. 0.4.0 made the flow-field base
     # class public as `ember.fluid.Fluid` (it was `_Fluid` through 0.3.x) and carries the
     # real-gas equation of state the RealFluid node needs; 0.4.1 promotes
-    # `ember.cut.signed_distance` to public, which `metric` and `util` had
+    # `ember.cut.signed_distance` to public, which `util` had
     # been reaching for as `_signed_distance`, and the private name is gone;
     # 0.4.5 adds `ember.elliptic`, the grid smoothing kernels the passage
     # mesher calls; 0.4.6 adds `BaseSolver.restart`, the solver without its

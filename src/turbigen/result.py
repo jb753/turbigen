@@ -36,9 +36,8 @@ class Result:
     The loss the reduction to :attr:`actual` introduces, one value per station
     in the same ``(2, n_row)`` shape --- the mixed-out entropy less the
     mass-averaged entropy of the cut. Kept beside ``actual`` because it is
-    measured in the same pass and is gone once the grid is, exactly like a
-    :class:`~turbigen.metric.Metric`. An ``ndarray`` in memory, nested lists
-    once serialised.
+    measured in the same pass and is gone once the grid is. An ``ndarray`` in
+    memory, nested lists once serialised.
     """
 
     grid: object | None = None
@@ -88,16 +87,6 @@ class Result:
     these errors later.
     """
 
-    metrics: dict = dataclasses.field(default_factory=dict)
-    """What each configured :class:`~turbigen.metric.Metric` measured, by name.
-
-    Kept for the same reason `error` is, and written beside it under
-    ``result: metrics:``. Nothing acts on these --- a metric is a passive
-    observation of the field, a surface integral or a loss breakdown that would
-    otherwise be lost when the grid goes out of scope. Values are numbers or
-    nested lists of them.
-    """
-
     run: dict = dataclasses.field(default_factory=dict)
     """What produced this result, and how long it took.
 
@@ -142,7 +131,6 @@ class Result:
             Ds_mix=np.asarray(Ds_mix, dtype=float) if Ds_mix is not None else None,
             converged=bool(data.get("converged", False)),
             error=dict(data.get("error", {})),
-            metrics=dict(data.get("metrics", {})),
             run=dict(data.get("run", {})),
         )
 
@@ -159,10 +147,4 @@ class Result:
             # Floats, not numpy scalars, so the file reads as YAML rather than
             # as a pickle of array types.
             data["error"] = {name: float(value) for name, value in self.error.items()}
-        if self.metrics:
-            # Same, but a metric may measure a profile, so coerce recursively.
-            data["metrics"] = {
-                name: np.asarray(value, dtype=float).tolist()
-                for name, value in self.metrics.items()
-            }
         return data

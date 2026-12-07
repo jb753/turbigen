@@ -383,14 +383,6 @@ ITERATORS = (
     {"type": "clark_profile"},
 )
 
-METRICS = (
-    {"type": "surface_dissipation"},
-    {"type": "diffusion_factor", "spf": [0.3, 0.5]},
-    {"type": "loss_breakdown"},
-    {"type": "loss_budget"},
-    {"type": "loss_span"},
-)
-
 
 def record_measure(snap, doc, config, result):
     machine, grid = result.machine, result.grid
@@ -432,15 +424,6 @@ def record_measure(snap, doc, config, result):
                 return (c.z, c.fac, c.Co, c.length_ratio)
 
             snap.attempt(f"{at}/clark", clark)
-
-    for spec in METRICS:
-        with_metric = Config.from_dict({**copy.deepcopy(doc), "metrics": [spec]})
-
-        def values(m=with_metric.metrics[0], c=with_metric):
-            out = m.evaluate(c, result)
-            return tuple(np.asarray(out[k], dtype=float) for k in sorted(out))
-
-        snap.attempt(f"metric/{spec['type']}", values)
 
     for spec in ITERATORS:
 

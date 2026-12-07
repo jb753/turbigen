@@ -27,7 +27,6 @@ from turbigen import (
     case,
     guess,
     iterate,
-    metric,
     mixout,
     nozzle,
     post,
@@ -264,20 +263,16 @@ def reconstruct(config, machine, grid, history, field):
 
 
 def observe(config, result, strict):
-    """Return `result` with its iterator errors and metrics measured.
+    """Return `result` with its iterator errors measured.
 
     Everything a solved grid is asked before it goes out of scope, shared by a
     run that has just marched and a report of a field a run left behind, so
     the two archive the same `result:`. `strict` is passed to
     :func:`turbigen.iterate.errors`; failures are the caller's to handle.
     """
-    result = dataclasses.replace(
+    return dataclasses.replace(
         result, error=iterate.errors(config, result, strict=strict)
     )
-
-    # Anything the config asked to measure from the field, for the same reason
-    # and against the same deadline.
-    return dataclasses.replace(result, metrics=metric.measure(config, result))
 
 
 def save_grid(path, grid):

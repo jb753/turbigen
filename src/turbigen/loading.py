@@ -1,16 +1,8 @@
 """What a blade does to the flow, read off both of its surfaces.
 
-One measurement with two consumers, which is why it has a module of its own.
-:class:`~turbigen.iterate.ClarkProfile` steers a blade onto a loading and
-:class:`~turbigen.metric.DiffusionFactor` records one without correcting
-anything --- and the two have to mean the same thing by "where the peak is"
-and "what circulation the blade drew", or a design would be iterated onto a
-target the report then contradicts. Both read :func:`surfaces`.
-
-Neither an iterator nor a metric owns it. `iterate` importing `metric` would
-reach `post`, which imports `iterate` back; that resolves today only because
-the import in `post` is deferred, and a leaf module both can depend on has no
-such trap in it.
+:class:`~turbigen.iterate.ClarkProfile` steers a blade onto a loading by
+reading :func:`surfaces`. A leaf module of its own, so that the post-processors
+can read the same distribution without importing the iterators.
 """
 
 import dataclasses
@@ -212,9 +204,7 @@ class Surfaces:
     """Both surfaces of one section, as a solution loaded them.
 
     The raw distribution every two-sided consumer reduces:
-    :func:`measure_clark_profile` samples it at a thickness's control points
-    and :class:`~turbigen.metric.DiffusionFactor` reads its peak, so the two
-    cannot disagree about where a surface starts or what its circulation is.
+    :func:`measure_clark_profile` samples it at a thickness's control points.
     """
 
     blade: object

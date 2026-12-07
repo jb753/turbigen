@@ -146,8 +146,8 @@ def collect(config, path, anchor="."):
 
     - the knobs its iterators settled on, named as `iterate.unknowns` names
       them: ``dchi_LE[1]``, ``mean_line.Ys[0]``;
-    - every number under ``result: metrics:`` and ``result: error:``, prefixed
-      ``metrics.`` and ``error.``: ``metrics.Ys_sec[1]``;
+    - every number under ``result: error:``, prefixed ``error.``:
+      ``error.dchi_LE[1][0]``;
     - :data:`EFFICIENCIES`, from the mixed-out mean line.
 
     """
@@ -193,7 +193,7 @@ def _outputs(config, result):
     out = dict(iterate.unknowns(config))
 
     leaves = {}
-    node._leaves({"metrics": result.metrics, "error": result.error}, "", leaves)
+    node._leaves({"error": result.error}, "", leaves)
     out.update(leaves)
 
     if result.actual is not None:

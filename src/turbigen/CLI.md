@@ -732,13 +732,6 @@ interpolation anyway. The integer blade count is the smaller worry it looks:
 on that cascade one blade is 0.36% of `Co`, far finer than any step taken,
 though it scales as `1/N_blade` and would matter on a row with forty.
 
-`metrics: diffusion_factor` records the same numbers without correcting
-anything, through the same `turbigen.loading.surfaces`, so a report cannot
-contradict what a design was iterated onto: `DF` is the suction-surface peak
-over the trailing edge value less one (so `Ma_peak - 1`), `zeta_peak` is where
-that peak sits on Clark's `z`, and `Co` is the circulation. All three are read
-directly off the data, with nothing fitted.
-
 ### Starting from designs already run
 
 The knobs start wherever the file leaves them, which is a waste when similar

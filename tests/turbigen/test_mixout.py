@@ -20,7 +20,7 @@ Test cases:
 - test_mixing_loss_has_the_shape_of_the_mean_line: one value per station
 - test_mixing_loss_is_a_real_entropy_rise: positive through the wake
 - test_mixing_loss_builds_through_the_row: exit lossier than inlet
-- test_mixing_loss_averages_the_cut_the_metrics_read: one regrid for both
+- test_mixing_loss_averages_the_structured_traverse_cut: one regrid for both
 - test_a_cut_that_misses_the_grid_is_reported: names the station
 """
 
@@ -270,10 +270,10 @@ def test_mixing_loss_builds_through_the_row(solved):
     assert np.all(Ds_mix[1] > Ds_mix[0])
 
 
-def test_mixing_loss_averages_the_cut_the_metrics_read(solved):
+def test_mixing_loss_averages_the_structured_traverse_cut(solved):
     """The mass-averaged entropy behind the mixing loss is that of the
-    structured traverse cut, so band averages a metric takes on the same
-    plane add up to it rather than to a different cut's."""
+    structured traverse cut, so band averages taken on the same plane add up
+    to it rather than to a different cut's."""
     machine, grid = solved
 
     _, Ds_mix = mixout.mean_line(grid, machine)

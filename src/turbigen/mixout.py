@@ -93,7 +93,7 @@ def mean_line(grid, machine, offset=None):
 
         # Mixing loss: entropy of the uniform state less the mass-averaged
         # entropy of the cut (the AR contraction is isentropic), both on the
-        # same cut the metrics take their bands from.
+        # same cut.
         s_cut = float(ember.average.mass_average(cut.s, cut))
         Ds_mix_flat[i_station] = float(mixed.s) - s_cut
 
