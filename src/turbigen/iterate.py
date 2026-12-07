@@ -33,7 +33,6 @@ import logging
 from typing import ClassVar
 
 import ember.average
-import ember.cut
 import numpy as np
 
 import turbigen.clark
@@ -665,11 +664,11 @@ def _check_i_row(i_row, n_row):
         )
 
 
-def _require_grid(result, what):
-    """Raise :class:`MeasurementError` unless `result` has a grid to cut."""
-    if result.grid is None or result.machine is None:
+def _require_cuts(result, what):
+    """Raise :class:`MeasurementError` unless `result` has cuts to read."""
+    if result.cuts is None or result.machine is None:
         raise MeasurementError(
-            f"there is no solved grid to cut, so {what} is unmeasured."
+            f"there is no solved grid, cut or saved, so {what} is unmeasured."
         )
 
 
@@ -890,11 +889,9 @@ class Incidence(Iterator):
         }
 
     def error(self, config, result):
-        _require_grid(result, "the incidence onto every row")
+        _require_cuts(result, "the incidence onto every row")
 
-        # One cut of each blade, not one per section: the cut is the expensive
-        # part of the measurement and does not depend on span.
-        surfaces = turbigen.util.cut_blade_surfs(result.grid)
+        surfaces = result.cuts.blade
 
         measured = {}
         for i_row, i_section, section in _sections(config):
@@ -1509,7 +1506,7 @@ class ClarkProfile(RowIterator):
         return paths
 
     def error(self, config, result):
-        _require_grid(result, f"the loading profile of row {self.i_row}")
+        _require_cuts(result, f"the loading profile of row {self.i_row}")
         self._check(config)
         if self.level:
             _circulation_count(config, self.i_row)
@@ -2321,7 +2318,7 @@ having.
 """
 
 
-def exit_profile(result, modes, order, offset=None):
+def exit_profile(result, modes, order):
     """Return the modal coefficients of the profile leaving `result`.
 
     Cut the last station, mass-average each quantity over the pitch, subtract
@@ -2343,8 +2340,6 @@ def exit_profile(result, modes, order, offset=None):
     order : int
         Number of modes to fit. The constant is fitted and dropped, a profile
         being a redistribution rather than a level.
-    offset : float or None
-        Cut plane offset in blade chords; `machine.CUT_OFFSET` by default.
 
     Returns
     -------
@@ -2352,7 +2347,7 @@ def exit_profile(result, modes, order, offset=None):
         One tuple of `order` coefficients per column of :attr:`Repeat.COLUMNS`.
 
     """
-    spf, deficit, _ = exit_deficit(result, offset)
+    spf, deficit, _ = exit_deficit(result)
 
     inner = slice(WALL_TRIM, spf.size - WALL_TRIM)
     return {
@@ -2361,7 +2356,7 @@ def exit_profile(result, modes, order, offset=None):
     }
 
 
-def _station_cut(result, k, offset=None):
+def _station_cut(result, k):
     """Return the structured traverse cut at station `k` of `result`.
 
     Parameters
@@ -2369,10 +2364,8 @@ def _station_cut(result, k, offset=None):
     result : Result
         A solved run.
     k : int
-        Index into :meth:`~turbigen.machine.Machine.cut_planes`: twice the
-        row index for its inlet, one more for its outlet, -1 for the exit.
-    offset : float or None
-        Cut plane offset in blade chords; `machine.CUT_OFFSET` by default.
+        Index into :attr:`turbigen.cuts.Cuts.plane`: twice the row index for
+        its inlet, one more for its outlet, -1 for the exit.
 
     Returns
     -------
@@ -2383,17 +2376,11 @@ def _station_cut(result, k, offset=None):
         Span fraction of each spanwise face of `cut`.
 
     """
-    xr = result.machine.cut_planes(offset)[k]
-
-    try:
-        cut = ember.cut.structured_traverse(result.grid, xr)
-    except ValueError as err:
-        raise ValueError(f"Could not cut the plane at {xr.tolist()}: {err}") from err
-
+    cut = result.cuts.plane[k]
     return cut, span_fractions(cut)
 
 
-def exit_deficit(result, offset=None):
+def exit_deficit(result):
     """Return the pitch-averaged spanwise profile leaving `result`, unfitted.
 
     The measurement :func:`exit_profile` fits, kept apart so that the sampled
@@ -2404,8 +2391,6 @@ def exit_deficit(result, offset=None):
     ----------
     result : Result
         A solved run.
-    offset : float or None
-        Cut plane offset in blade chords; `machine.CUT_OFFSET` by default.
 
     Returns
     -------
@@ -2419,16 +2404,7 @@ def exit_deficit(result, offset=None):
         ``q`` and dynamic temperature ``dT`` the deficits are normalised by.
 
     """
-    grid, machine = result.grid, result.machine
-    xr = machine.cut_planes(offset)[-1]
-
-    try:
-        cut = ember.cut.structured_traverse(grid, xr)
-    except ValueError as err:
-        raise ValueError(
-            f"Could not cut the exit plane at {xr.tolist()}: {err}"
-        ) from err
-
+    cut = result.cuts.plane[-1]
     mean = ember.average.mix_out(cut)
     spf = span_fractions(cut)
 
@@ -2502,13 +2478,6 @@ class Repeat(Iterator):
     Fixed for a sweep: the coefficients a run writes are in these modes, and a
     database only blends samples whose profiles share them. See
     :func:`turbigen.pod.build_basis` for making one.
-    """
-
-    offset: float = 0.5
-    """Where to read the exit profile, in blade chords past the trailing edge.
-
-    Far enough that the blade wakes have begun to mix but the plane is still in
-    the machine. The package this replaces reads at the same distance.
     """
 
     gain: float = 0.8
@@ -2635,9 +2604,9 @@ class Repeat(Iterator):
         return set(self.unknowns(config))
 
     def error(self, config, result):
-        _require_grid(result, "the exit profile that feeds the inlet")
+        _require_cuts(result, "the exit profile that feeds the inlet")
 
-        measured = exit_profile(result, self.modes(), self.order, self.offset)
+        measured = exit_profile(result, self.modes(), self.order)
         current = self.unknowns(config)
 
         # Inlet minus the exit profile this stage is fed by, so that
@@ -2719,7 +2688,7 @@ def station_profile(result, k):
         ``ho``.
 
     """
-    _require_grid(result, f"the spanwise profile at station {k}")
+    _require_cuts(result, f"the spanwise profile at station {k}")
     structured, spf = _station_cut(result, k)
 
     def pitchwise(values):
@@ -2909,7 +2878,7 @@ class SpanwiseInflow(_SpanwiseIterator):
         )
 
     def error(self, config, result):
-        _require_grid(result, "the spanwise inflow")
+        _require_cuts(result, "the spanwise inflow")
         merged = {}
         for k, field in self._owned(config):
             profile, values = self.measure(config, result, k, field)
@@ -2973,7 +2942,7 @@ class _OutletIterator(_SpanwiseIterator):
         the target moved by the difference between the two, and the row as a
         whole meets the mean line.
         """
-        _require_grid(result, f"the {self.type} of row {self.i_row}")
+        _require_cuts(result, f"the {self.type} of row {self.i_row}")
         mean_line = result.machine.mean_line
         k = 2 * self.i_row + 1
         station = _station(mean_line, k)

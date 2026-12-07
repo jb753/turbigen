@@ -133,10 +133,10 @@ def _cut(result, i_row, spf):
     None where there is nothing to measure: no blade at this row, no section at
     this span, or a trailing edge so thin `ma_TE` reads as zero.
     """
-    if result.grid is None or result.machine is None:
+    if result.cuts is None or result.machine is None:
         return None
 
-    surfaces = turbigen.util.cut_blade_surfs(result.grid)
+    surfaces = result.cuts.blade
     if i_row >= len(surfaces) or surfaces[i_row] is None:
         return None
 

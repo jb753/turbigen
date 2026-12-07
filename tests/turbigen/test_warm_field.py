@@ -23,7 +23,7 @@ import numpy as np
 from test_blade import build
 from test_mesh import MESH
 
-from turbigen import guess, mixout, restart, warm_field
+from turbigen import cuts, guess, mixout, restart, warm_field
 
 
 def _config(psi):
@@ -65,7 +65,9 @@ def _seeded(tmp_path, neighbour_psi, target_psi):
 
 def _station_error(machine, grid):
     """Return the fractional error of each mixed-out station, per quantity."""
-    achieved, _ = mixout.mean_line(grid, machine)
+    achieved, _ = mixout.mean_line(
+        cuts.cut_planes(grid, machine), cuts.shaft_speeds(grid), machine
+    )
     nominal = machine.mean_line.flat
     actual = achieved.flat
 

@@ -32,12 +32,12 @@ from typing import ClassVar
 
 import ember.average
 import ember.block_util
-import ember.cut
 import ember.util
 import numpy as np
 from pykdtree.kdtree import KDTree
 
 import turbigen.blade
+import turbigen.cuts
 import turbigen.util
 from turbigen.node import Node
 
@@ -57,9 +57,6 @@ PLOT_STRIDE = (turbigen.blade.N_CHORD - 1) // (N_CHORD_PLOT - 1)
 """Every how many of a section's points to draw it with: the section is
 evaluated at a resolution for geometry, not for a line on a page."""
 
-N_SEGMENT_CUT = 50
-"""Meridional points per annulus segment when cutting the whole machine."""
-
 MAS_STEP = 0.1
 """Step the isentropic Mach axis is rounded up to on a surface distribution.
 
@@ -75,15 +72,6 @@ CLIP_RTOL = 1e-6
 
 The stepper moves a clipped knob by exactly its clip, but the value comes back
 through a config and a sum of floats, so it need only arrive within rounding.
-"""
-
-SPF_WALL = 1e-4
-"""Closest span fraction to an endwall that a constant-span cut is taken at.
-
-On the endwall itself, and within about a millionth of span of it, the curve
-lies along the blocks' end faces rather than crossing them, and ember refuses
-the cut. A ten-thousandth is far enough to cut cleanly and too close to tell
-apart on a contour map.
 """
 
 N_SPAN_ANNULUS = 10
@@ -190,41 +178,7 @@ class Post(Node):
         )
 
 
-class SpanPlot(Post):
-    """Base for post-processors drawn at span fractions.
-
-    One rule for `spf`, whatever the plot: span fractions hub to casing, each
-    in ``[0, 1]``, checked when the processor is configured so that a bad value
-    fails as the config loads rather than when its cut comes back empty; and
-    empty for the designed sections. A plot of one row,
-    :class:`RowPlot`, takes that row's sections; a plot of the whole machine,
-    :class:`MachinePlot`, takes every row's together.
-    """
-
-    spf: tuple[float, ...] = ()
-    """Span fractions to draw at [--]. Empty for the designed sections."""
-
-    def __post_init__(self):
-        outside = [s for s in self.spf if not 0.0 <= s <= 1.0]
-        if outside:
-            raise ValueError(
-                f"{self.type}.spf are span fractions, hub to casing, so each must "
-                f"satisfy 0 <= spf <= 1, got {outside}."
-            )
-
-    @staticmethod
-    def _span_curve(annulus, spf):
-        """Return the ``(n, 2)`` meridional curve at span fraction `spf`
-        through the whole machine, ducts included.
-
-        The datum for the conformal coordinate ``m'``: one curve for every row
-        puts them all on a single meridional scale.
-        """
-        m = np.linspace(0.0, annulus.m_max, annulus.n_segment * N_SEGMENT_CUT + 1)
-        return annulus.evaluate_xr(m, spf)
-
-
-class RowPlot(SpanPlot):
+class RowPlot(Post):
     """Base for post-processors drawing one figure per blade row, a curve per
     span fraction.
 
@@ -264,8 +218,8 @@ class RowPlot(SpanPlot):
         if not rows or machine.annulus is None:
             logger.info(f"No blades were designed, skipping the {self.what}.")
             return []
-        if self.flow and result.grid is None:
-            logger.info(f"No solved grid, skipping the {self.what}.")
+        if self.flow and result.cuts is None:
+            logger.info(f"No cuts of a solved grid, skipping the {self.what}.")
             return []
         if self.flow and result.history is not None and result.history.diverged:
             logger.info(f"The march diverged, skipping the {self.what}.")
@@ -286,7 +240,7 @@ class RowPlot(SpanPlot):
 
             fig, ax = plt.subplots(layout="constrained")
             self._setup(ax, i_row)
-            for i_spf, spf in enumerate(self._spans(row.blade)):
+            for i_spf, spf in enumerate(self._spans(result, row.blade)):
                 # Above a clearance gap the blade has no surface to cut, the
                 # span there being trimmed off as flow rather than wall. Asked
                 # for a section that is not there, say so and draw the rest.
@@ -305,10 +259,10 @@ class RowPlot(SpanPlot):
 
         return figures
 
-    def _spans(self, blade):
-        """Return the span fractions to draw `blade` at: `spf`, or its
-        designed sections if that is empty."""
-        return tuple(self.spf) if self.spf else tuple(float(s) for s in blade.spf)
+    def _spans(self, result, blade):
+        """Return the span fractions to draw `blade` at: its designed
+        sections, unless a subclass says otherwise."""
+        return tuple(float(s) for s in blade.spf)
 
     def _prepare(self, config, result):
         """Return whatever every row's figure shares, computed once; nothing
@@ -335,20 +289,67 @@ class RowPlot(SpanPlot):
         ax.legend()
 
 
-class MachinePlot(SpanPlot):
-    """Base for post-processors drawing the whole machine at each span
-    fraction.
+class SpanPlot(RowPlot):
+    """Base for row plots drawn at span fractions of the plot's choosing.
 
-    One picture of the machine needs one set of span fractions, so an empty
-    `spf` is every row's designed sections together.
+    The design, and the blade surface a run saves whole, can be drawn at any
+    span. One rule for `spf`: span fractions hub to casing, each in
+    ``[0, 1]``, checked when the processor is configured so that a bad value
+    fails as the config loads rather than when its section comes back empty;
+    and empty for the row's designed sections.
     """
 
-    def _spans(self, machine):
-        """Return the span fractions to draw at: `spf`, or every row's
+    spf: tuple[float, ...] = ()
+    """Span fractions to draw at [--]. Empty for the designed sections."""
+
+    def __post_init__(self):
+        outside = [s for s in self.spf if not 0.0 <= s <= 1.0]
+        if outside:
+            raise ValueError(
+                f"{self.type}.spf are span fractions, hub to casing, so each must "
+                f"satisfy 0 <= spf <= 1, got {outside}."
+            )
+
+    def _spans(self, result, blade):
+        """Return the span fractions to draw `blade` at: `spf`, or its
         designed sections if that is empty."""
-        if self.spf:
-            return tuple(self.spf)
-        return tuple(sorted({float(s) for row in machine.rows for s in row.blade.spf}))
+        return tuple(self.spf) if self.spf else super()._spans(result, blade)
+
+
+class SectionWallPlot(RowPlot):
+    """Base for row plots read off the saved blade-to-blade sections.
+
+    What needs the flow off the wall --- the first cell's height, a boundary
+    layer integrated across the passage --- exists only on a section, so these
+    are drawn at the span fractions the run cut, :attr:`turbigen.cuts.Cuts.section`.
+    """
+
+    flow: ClassVar[bool] = True
+
+    def _spans(self, result, blade):
+        """Return the span fractions of the saved sections."""
+        return tuple(section.spf for section in result.cuts.section)
+
+    def _prepare(self, config, result):
+        """Return each section's blade walls, with y+ and the shape factor,
+        keyed by span fraction."""
+        # Under the law the solution was marched with, which only ember has; a
+        # solver without one is read under ember's default.
+        wall_law = getattr(config.solver, "wall_law", "fit")
+        annulus = result.machine.annulus
+        return {
+            section.spf: turbigen.util.section_walls(
+                section.pieces,
+                turbigen.cuts.span_curve(annulus, section.spf),
+                annulus,
+                result.cuts.edges,
+                wall_law,
+            )
+            for section in result.cuts.section
+        }
+
+    def _row_ready(self, ctx, i_row):
+        return any(walls[i_row] is not None for walls in ctx.values())
 
 
 def _blade_annulus_lines(blade):
@@ -438,7 +439,7 @@ class AnnulusPlot(Post):
         return [fig]
 
 
-class SectionsPlot(RowPlot):
+class SectionsPlot(SpanPlot):
     """Blade-to-blade sections of each row.
 
     Unwrapped onto the conformal ``(m', theta)`` plane exactly as the contour
@@ -460,7 +461,7 @@ class SectionsPlot(RowPlot):
     def _draw(self, ax, config, result, ctx, i_row, i_spf, spf):
         # The datum curve follows the section's own span, so each one sits in
         # its true conformal plane.
-        xr_curve = self._span_curve(result.machine.annulus, spf)
+        xr_curve = turbigen.cuts.span_curve(result.machine.annulus, spf)
         surfaces = result.machine.rows[i_row].blade.evaluate_section(spf)
         for i_surf, xrt in enumerate(surfaces):
             xrt = xrt[::PLOT_STRIDE, :3]
@@ -640,16 +641,15 @@ def _step_colours(step_ok, step_max):
     return matplotlib.colors.Normalize(1.0, step_max), cmap
 
 
-class MeshPlot(MachinePlot):
+class MeshPlot(Post):
     """Grid lines of an H or OHP mesh, meridional and blade-to-blade.
 
-    For an H mesh, whose index directions are streamwise, spanwise and
-    pitchwise in every block, the meridional view is the constant-`k` slice at
-    mid-pitch. An OHP mesh has no such common index, so its meridional view is
-    the periodic surface instead, :func:`turbigen.util.cut_periodic`, which
-    runs unbroken from inlet to outlet. Each blade-to-blade view is the
-    constant-`j` plane of every block nearest one of `spf`, mid-span unless
-    set, its span fraction in the title, in the conformal coordinates
+    Drawn from the cuts a run saves, so no grid is needed. The meridional view
+    is the periodic surface, :func:`turbigen.util.cut_periodic`, which on an
+    OHP mesh runs unbroken from inlet to outlet; on an H mesh it stops at the
+    blade, whose surface fills the gap. Each blade-to-blade view is a saved
+    section, :attr:`turbigen.cuts.Cuts.section`, whose lines are the grid's own
+    cut at that span, its span fraction in the title, in the conformal coordinates
     ``(m', theta)`` that :class:`ContourPlot` draws, along the annulus line
     at that span fraction through the whole machine: a cell keeps its shape on the
     stream surface at any radius, so a radial row is not stretched out where
@@ -663,11 +663,6 @@ class MeshPlot(MachinePlot):
     """
 
     type: ClassVar[str] = "mesh"
-
-    spf: tuple[float, ...] = (0.5,)
-    """Span fractions of the blade-to-blade views, each drawn on the
-    constant-`j` planes nearest it, with its close-ups [--]. Empty for every
-    row's designed sections."""
 
     linewidth: float = 0.05
     """Width of the grid lines [pt]."""
@@ -698,18 +693,14 @@ class MeshPlot(MachinePlot):
     `k` on a page of its own after each; zero for none [--]."""
 
     def report(self, config, result):
-        if result.grid is None:
-            logger.info("No grid, skipping the mesh plot.")
+        if result.cuts is None:
+            logger.info("No cuts of a grid, skipping the mesh plot.")
             return []
         if config.mesh is None or config.mesh.type not in ("h", "ohp"):
             logger.info("Not an H or OHP mesh, skipping the mesh plot.")
             return []
 
         import matplotlib.pyplot as plt
-
-        # The passage blocks only: a gridded tip block spans only a sliver of
-        # span, so has no mid-span slice and adds nothing seen meridionally.
-        blocks = [block for block in result.grid if "_tip" not in block.label]
 
         def draw(title, slices, cut=None, marks=()):
             fig, ax = plt.subplots(layout="constrained")
@@ -758,40 +749,31 @@ class MeshPlot(MachinePlot):
                 ax.plot(*mark["xy"], color="tab:purple", linewidth=1.0)
             return fig
 
+        cuts = result.cuts
+        surfaces = [surf for row in cuts.periodic for surf in row]
+        title = "Meridional Grid, Periodic Surface"
         if config.mesh.type == "h":
-            meridional = draw(
-                "Meridional Grid, Mid-Pitch",
-                [
-                    (
-                        block.x[:, :, block.shape[2] // 2],
-                        block.r[:, :, block.shape[2] // 2],
-                    )
-                    for block in blocks
-                ],
-            )
-        else:
-            meridional = draw(
-                "Meridional Grid, Periodic Surface",
-                [
-                    (surf.x, surf.r)
-                    for row in turbigen.util.cut_periodic(result.grid)
-                    for surf in row
-                ],
-            )
+            # The periodic faces stop at the blade, which takes over the same
+            # faces between its edges
+            surfaces += [surf for row in cuts.blade if row for surf in row]
+            title = "Meridional Grid, Periodic and Blade Surfaces"
+        meridional = draw(title, [(surf.x, surf.r) for surf in surfaces])
+
         annulus = result.machine.annulus
         figures = [meridional]
         planes = []
-        for spf_ask in self._spans(result.machine):
-            spf, xr_curve, slices = self._blade_to_blade(annulus, blocks, spf_ask)
+        for section in cuts.section:
+            spf, xr_curve, slices = self._blade_to_blade(annulus, section)
             where = f"spf={spf:.2f}"
             marks = []
             if self.debug and self.wall_line > 0.0 and config.mesh.type == "ohp":
                 marks = self._wall_lines(
-                    result.machine, blocks, spf_ask, spf, xr_curve, slices
+                    result.machine, section.pieces, spf, xr_curve, slices
                 )
-            figures.append(draw(f"Blade-to-Blade Grid, {where}", slices, blocks, marks))
+            pieces = section.pieces
+            figures.append(draw(f"Blade-to-Blade Grid, {where}", slices, pieces, marks))
             figures += self._wall_line_figures(plt, marks, spf)
-            planes.append((spf, xr_curve, slices, marks))
+            planes.append((spf, xr_curve, slices, pieces, marks))
         if self.closeup <= 0.0:
             return figures
 
@@ -807,36 +789,24 @@ class MeshPlot(MachinePlot):
                 ax.set_ylim(centre[1] - half, centre[1] + half)
                 figures.append(fig)
 
-        for spf, xr_curve, slices, marks in planes:
+        for spf, xr_curve, slices, pieces, marks in planes:
             for i_row, row in enumerate(result.machine.rows):
-                closeups(i_row, row, spf, xr_curve, slices, "", blocks, marks)
-        # Each row with a gridded tip gap again, on the plane through the
+                closeups(i_row, row, spf, xr_curve, slices, "", pieces, marks)
+        # Each row with a gridded tip gap again, on the section through the
         # middle of the gap: there every block is cut, the gap's own as well
         # as those round it, so the close-ups show how the gap's blocks meet
         # the O block over the blade's outline at either end.
-        for i_row, row in enumerate(result.machine.rows):
-            tip = [b for b in result.grid if b.label.startswith(f"row{i_row}_tip")]
-            if not tip:
+        for i_row, (row, gap) in enumerate(zip(result.machine.rows, cuts.gap)):
+            if gap is None:
                 continue
-            spf_gap = self._mid_gap(annulus, tip[0])
-            spf_g, xr_g, slices_g = self._blade_to_blade(
-                annulus, list(result.grid), spf_gap
-            )
-            closeups(
-                i_row,
-                row,
-                spf_g,
-                xr_g,
-                slices_g,
-                "Tip Gap ",
-                list(result.grid),
-            )
+            spf_g, xr_g, slices_g = self._blade_to_blade(annulus, gap)
+            closeups(i_row, row, spf_g, xr_g, slices_g, "Tip Gap ", gap.pieces)
         return figures
 
-    def _wall_lines(self, machine, blocks, spf_ask, spf, xr_curve, slices):
+    def _wall_lines(self, machine, pieces, spf, xr_curve, slices):
         """Return the O block's lines off the blade at `wall_line` of the way
         from each row's leading to trailing edge, either side, on the
-        blade-to-blade plane nearest `spf_ask`, at span fraction `spf`.
+        section `pieces` at span fraction `spf`.
 
         Each a dict of its row, its side, the one further to +theta of the
         line from edge to edge than the other or not, its `i`, its nodes as drawn, `xy` (2, nk), and its
@@ -844,13 +814,23 @@ class MeshPlot(MachinePlot):
         blade's wall nodes cross that fraction of the line from edge to edge,
         the nearer node of each crossing.
         """
+        # The piece wrapping each blade, which is the O block cut at this span
+        wrapping = {}
+        for n, piece in enumerate(pieces):
+            xrt = np.asarray(piece.xrt, dtype=float)
+            if np.allclose(xrt[0], xrt[-1]):
+                i_row = turbigen.util._piece_row(
+                    machine.annulus, xrt[:, 0, :2].mean(axis=0)
+                )
+                if i_row is not None:
+                    wrapping[i_row] = n
+
         out = []
         for i_row, row in enumerate(machine.rows):
-            label = f"row{i_row}_O"
-            n = [b for b, block in enumerate(blocks) if block.label == label]
-            if not n:
+            if i_row not in wrapping:
                 continue
-            block, (x, y) = blocks[n[0]], slices[n[0]]
+            n = wrapping[i_row]
+            piece, (x, y) = pieces[n], slices[n]
             (_, LE, _), (_, TE, _) = self._edges(
                 machine, i_row, row, spf, xr_curve, slices
             )
@@ -858,8 +838,7 @@ class MeshPlot(MachinePlot):
             chord = TE - LE
             wall = np.stack((x[:, 0], y[:, 0]), axis=1).astype(float) - LE
             f = wall @ chord / (chord @ chord) - self.wall_line
-            j, _ = self._plane_nearest(machine.annulus, block, spf_ask)
-            xrt = np.asarray(block.xrt[:, j, :], dtype=float)
+            xrt = np.asarray(piece.xrt, dtype=float)
             xyz = np.stack(
                 (
                     xrt[..., 0],
@@ -916,45 +895,23 @@ class MeshPlot(MachinePlot):
             figures.append(fig)
         return figures
 
-    def _blade_to_blade(self, annulus, blocks, spf):
+    @staticmethod
+    def _blade_to_blade(annulus, section):
         """Return the span fraction, annulus line and `(m', theta)` slices of
-        the constant-`j` plane of each of `blocks` nearest span fraction `spf`.
+        each piece of `section`.
 
-        The conformal coordinate is measured along the annulus line at the
-        planes' own span fraction, through the whole machine as the contour
-        maps do. Along mid-span's line instead, the nodes of a plane off it
-        would be projected onto the line's vertices and the grid drawn kinked.
+        The conformal coordinate is measured along the annulus line the
+        section was cut on, through the whole machine as the contour maps do.
         """
-        planes = [self._plane_nearest(annulus, block, spf) for block in blocks]
-        # Held to 0 to 1: a plane on an endwall can measure a hair beyond
-        spf = float(np.clip(np.median([spf_j for _, spf_j in planes]), 0.0, 1.0))
-        xr_curve = self._span_curve(annulus, spf)
+        xr_curve = turbigen.cuts.span_curve(annulus, section.spf)
         slices = [
             (
-                ember.util.unwrap_meridional(xr_curve, block.xrt[:, j, :, :2]),
-                np.asarray(block.t[:, j, :]),
+                ember.util.unwrap_meridional(xr_curve, piece.xrt[..., :2]),
+                np.asarray(piece.t),
             )
-            for block, (j, _) in zip(blocks, planes)
+            for piece in section.pieces
         ]
-        return spf, xr_curve, slices
-
-    @staticmethod
-    def _mid_gap(annulus, block):
-        """Return the span fraction half way through the tip gap `block`
-        spans, from its blade tip at ``j = 0`` to the casing, at its middle."""
-        i, k = block.shape[0] // 2, block.shape[2] // 2
-        xr = np.asarray(block.xrt[i, [0, -1], k, :2], dtype=float)
-        return float(np.mean(annulus.evaluate_mspf(xr)[1]))
-
-    @staticmethod
-    def _plane_nearest(annulus, block, spf):
-        """Return the index of the constant-`j` plane of `block` nearest span
-        fraction `spf`, and that plane's span fraction, at its middle node."""
-        i, k = block.shape[0] // 2, block.shape[2] // 2
-        xr = np.asarray(block.xrt[i, :, k, :2], dtype=float)
-        spf_j = annulus.evaluate_mspf(xr)[1]
-        j = int(np.nanargmin(np.abs(spf_j - spf)))
-        return j, float(spf_j[j])
+        return section.spf, xr_curve, slices
 
     def _edges(self, machine, i_row, row, spf, xr_curve, slices):
         """Return the name, centre `(m', theta)` and half-width of the square
@@ -997,7 +954,7 @@ def _plot_reference(ax, path):
     ax.plot(data[:, 0], data[:, 1], "k--", label="Reference")
 
 
-class CamberPlot(RowPlot):
+class CamberPlot(SpanPlot):
     """Metal angle along the camber line of each row.
 
     The design-side companion to :class:`SurfacePlot`: that draws what the
@@ -1046,7 +1003,7 @@ class CamberPlot(RowPlot):
         ax.legend()
 
 
-class ThicknessPlot(RowPlot):
+class ThicknessPlot(SpanPlot):
     """Thickness distribution along the camber line of each row.
 
     The companion to :class:`CamberPlot`, drawing the other half of a section.
@@ -1358,12 +1315,13 @@ def _draw_clark_profile(ax, config, result, i_row, spf, mas, color):
     )
 
 
-class SurfacePlot(RowPlot):
+class SurfacePlot(SpanPlot):
     """Isentropic Mach number around the blade surfaces.
 
-    Whatever field the grid holds is what gets drawn: a solution, a restored
-    one, or the meridional guess a mesh starts with, which is a legitimate way
-    to look at a mesh.
+    Whatever field was cut is what gets drawn: a solution, a restored one, or
+    the meridional guess a mesh starts with, which is a legitimate way to look
+    at a mesh. The saved blade surface holds every spanwise line, so any span
+    fraction can be drawn.
     """
 
     type: ClassVar[str] = "surface"
@@ -1373,13 +1331,8 @@ class SurfacePlot(RowPlot):
     what: ClassVar[str] = "surface distribution plot"
     flow: ClassVar[bool] = True
 
-    offset: int = 0
-    """Cells away from the wall to take the distribution at."""
-
     def _prepare(self, config, result):
-        # One cut of the whole blade per row, sliced at each span fraction:
-        # the cut is the expensive part and does not depend on span.
-        return turbigen.util.cut_blade_surfs(result.grid, self.offset)
+        return result.cuts.blade
 
     def _row_ready(self, ctx, i_row):
         return ctx[i_row] is not None
@@ -1417,7 +1370,7 @@ class SurfacePlot(RowPlot):
         ax.legend()
 
 
-class YplusPlot(RowPlot):
+class YplusPlot(SectionWallPlot):
     """y+ around the blade surfaces, as the wall function saw it."""
 
     type: ClassVar[str] = "yplus"
@@ -1425,46 +1378,29 @@ class YplusPlot(RowPlot):
     xlabel: ClassVar[str] = r"Normalised Surface Distance, $|\zeta|$"
     ylabel: ClassVar[str] = r"Wall Distance, $y^+$"
     what: ClassVar[str] = "y+ plot"
-    flow: ClassVar[bool] = True
-
-    spf: tuple[float, ...] = (0.5,)
-    """Span fractions to draw at [--]. Empty for the designed sections."""
-
-    def _prepare(self, config, result):
-        # Under the law the solution was marched with, which only ember has; a
-        # solver without one is read under ember's default.
-        wall_law = getattr(config.solver, "wall_law", "fit")
-        return (
-            turbigen.util.blade_yplus(result.grid, wall_law),
-            turbigen.util.cut_blade_surfs(result.grid),
-        )
-
-    def _row_ready(self, ctx, i_row):
-        return ctx[1][i_row] is not None
 
     def _draw(self, ax, config, result, ctx, i_row, i_spf, spf):
-        yplus, surfaces = ctx
-        machine = result.machine
-        surface = surfaces[i_row][0]
-        cut, xr = turbigen.util.cut_section(surface, machine.annulus, i_row, spf)
-        if cut is None:
+        walls = ctx[spf][i_row]
+        if walls is None:
             return False
+        wall, yplus, _ = walls
 
         # Placed on the same abscissa as the surface distribution, so the two
         # read against each other.
-        mas = turbigen.util.isentropic_mach(cut, machine.mean_line[:, i_row].s[0])[:, 0]
+        machine = result.machine
+        mas = turbigen.util.isentropic_mach(wall, machine.mean_line[:, i_row].s[0])[
+            :, 0
+        ]
         xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
-        zeta = turbigen.util.normalise_surface_distance(cut, mas, xrt_nose)
-
-        yp = turbigen.util.cut_field(surface, yplus[i_row][0], xr)
-        ax.plot(np.abs(zeta), yp, label=f"spf={spf:.2f}")
+        zeta = turbigen.util.normalise_surface_distance(wall, mas, xrt_nose)
+        ax.plot(np.abs(zeta), yplus, label=f"spf={spf:.2f}")
 
     def _finish(self, ax, config, result, i_row):
         ax.set_ylim(bottom=0.0)
         ax.legend()
 
 
-class ShapeFactorPlot(RowPlot):
+class ShapeFactorPlot(SectionWallPlot):
     """Kinematic boundary layer shape factor along the suction surfaces."""
 
     type: ClassVar[str] = "shape_factor"
@@ -1472,10 +1408,6 @@ class ShapeFactorPlot(RowPlot):
     xlabel: ClassVar[str] = r"Normalised Surface Distance, $|\zeta|$"
     ylabel: ClassVar[str] = r"Kinematic Shape Factor, $H = \delta^*/\theta$"
     what: ClassVar[str] = "shape factor plot"
-    flow: ClassVar[bool] = True
-
-    spf: tuple[float, ...] = (0.5,)
-    """Span fractions to draw at [--]. Empty for the designed sections."""
 
     line: bool = False
     """Draw the linear target from behind the shock to the trailing edge,
@@ -1483,23 +1415,14 @@ class ShapeFactorPlot(RowPlot):
     two thirds of the way along it, and give the subsonic Mach smoothness area,
     :func:`~turbigen.util.mach_smoothness`, in the legend."""
 
-    def _prepare(self, config, result):
-        return (
-            turbigen.util.blade_shape_factor(result.grid),
-            turbigen.util.cut_blade_surfs(result.grid),
-        )
-
-    def _row_ready(self, ctx, i_row):
-        H, surfaces = ctx
-        return surfaces[i_row] is not None and H[i_row] is not None
-
     def _draw(self, ax, config, result, ctx, i_row, i_spf, spf):
-        H, surfaces = ctx
-        zeta, mas, h = turbigen.util.suction_surface(
-            result.grid, result.machine, i_row, spf, H=H, surfaces=surfaces
-        )
-        if zeta is None:
+        walls = ctx[spf][i_row]
+        if walls is None:
             return False
+        wall, _, H = walls
+        zeta, mas, h = turbigen.util.suction_surface(
+            wall, H, result.machine, i_row, spf
+        )
 
         label = f"spf={spf:.2f}"
         if self.line:
@@ -1520,13 +1443,13 @@ class ShapeFactorPlot(RowPlot):
         ax.legend()
 
 
-class ContourPlot(MachinePlot):
-    """Contours of a flow variable on a constant-span surface."""
+class ContourPlot(Post):
+    """Contours of a flow variable on each saved blade-to-blade section.
+
+    At the span fractions the run cut, :attr:`turbigen.cuts.Cuts.section`.
+    """
 
     type: ClassVar[str] = "contour"
-
-    spf: tuple[float, ...] = (0.5,)
-    """Span fractions to cut at [--]. Empty for every row's designed sections."""
 
     variable: str = "Ma_rel"
     """Block property to contour, e.g. ``Ma_rel``, ``P``, ``s``."""
@@ -1549,8 +1472,8 @@ class ContourPlot(MachinePlot):
     def report(self, config, result):
         machine = result.machine
         annulus = machine.annulus if machine else None
-        if result.grid is None or annulus is None:
-            logger.info("No grid to cut, skipping the contour plot.")
+        if result.cuts is None or annulus is None:
+            logger.info("No cuts of a grid, skipping the contour plot.")
             return []
 
         if result.history is not None and result.history.diverged:
@@ -1560,20 +1483,18 @@ class ContourPlot(MachinePlot):
         import matplotlib.pyplot as plt
 
         figures = []
-        for spf in self._spans(machine):
-            # Held off the endwalls, where the curve lies along the blocks'
-            # end faces and does not cut them
-            spf = float(np.clip(spf, SPF_WALL, 1.0 - SPF_WALL))
+        for section in result.cuts.section:
+            spf = section.spf
 
-            # One curve spanning the whole machine, used twice: once to place
-            # the cut surface, and once as the datum for the conformal
-            # coordinate. Sharing it is what puts every row on a single
-            # meridional scale, with no per-block offsets to reconcile.
-            xr_curve = self._span_curve(annulus, spf)
+            # The curve the section was cut on, through the whole machine, and
+            # the datum for the conformal coordinate. Sharing it is what puts
+            # every row on a single meridional scale, with no per-block offsets
+            # to reconcile.
+            xr_curve = turbigen.cuts.span_curve(annulus, spf)
 
             # One or more 2D blocks per row, streamwise by pitchwise, each
             # with its own row's blade count
-            cut = ember.cut.structured_multiblock(result.grid, xr_curve)
+            cut = section.pieces
 
             # Gathered before anything is drawn, so that every block and every
             # repeated passage shares one set of levels. Contoured as they came
@@ -1668,24 +1589,6 @@ class ContourPlot(MachinePlot):
             ) from None
 
 
-def _cut_row(m, n_row):
-    """Return the row a cut at meridional position `m` is measured against.
-
-    Rows are the odd segments of an annulus and gaps the even ones, so a cut
-    inside a row belongs to it and there is nothing to decide. A cut in a gap
-    is a choice, and it is attributed to the row *upstream* of it: a profile
-    taken just past a trailing edge is read as what that row did, not as what
-    the next one is about to be given. The inlet duct has no upstream row, so
-    it falls to the first one.
-    """
-    segment = int(np.floor(m))
-    if segment % 2:
-        i_row = (segment - 1) // 2
-    else:
-        i_row = segment // 2 - 1
-    return int(np.clip(i_row, 0, n_row - 1))
-
-
 def _cut_spf(cut):
     """Return face-centred span fraction along a structured cut.
 
@@ -1741,8 +1644,8 @@ class SpanwiseTargetPlot(Post):
             logger.info("No spanwise iterators, skipping their plot.")
             return []
 
-        if result.grid is None or result.machine is None:
-            logger.info("No solved grid, skipping the spanwise target plot.")
+        if result.cuts is None or result.machine is None:
+            logger.info("No cuts of a solved grid, skipping the spanwise target plot.")
             return []
 
         if result.history is not None and result.history.diverged:
@@ -1805,7 +1708,7 @@ class SpanwiseTargetPlot(Post):
 
 
 class SpanwisePlot(Post):
-    """Pitch-averaged flow quantity against span fraction, at a cut plane.
+    """Pitch-averaged flow quantity against span fraction, at a design station.
 
     Where a row loses, rather than how much: the mixed-out mean line reduces a
     station to one number and a blade-to-blade contour shows one span fraction
@@ -1813,13 +1716,15 @@ class SpanwisePlot(Post):
 
     Everything is referred to `result.actual`, the mixed-out mean line the grid
     achieved, so the datum and the field being averaged are the same flow. A
-    result that has not been mixed out yields no figures.
+    result that has not been mixed out yields no figures. The planes are the
+    ones the mean line was mixed out on, :attr:`turbigen.cuts.Cuts.plane`.
     """
 
     type: ClassVar[str] = "spanwise"
 
-    m_cut: tuple[float, ...] = ()
-    """Normalised meridional positions to cut and pitch-average at."""
+    station: tuple[int, ...] = ()
+    """Stations to pitch-average at, indexing :attr:`turbigen.cuts.Cuts.plane`:
+    twice the row index for its inlet, one more for its outlet."""
 
     variable: str = "Ys"
     """Quantity to plot: ``Ys``, ``CP``, ``CPo``, ``Cho``, ``Vm``, ``Vt``,
@@ -1828,8 +1733,8 @@ class SpanwisePlot(Post):
     def report(self, config, result):
         machine = result.machine
         annulus = machine.annulus if machine else None
-        if result.grid is None or annulus is None:
-            logger.info("No grid to cut, skipping the spanwise plot.")
+        if result.cuts is None or annulus is None:
+            logger.info("No cuts of a grid, skipping the spanwise plot.")
             return []
 
         if result.history is not None and result.history.diverged:
@@ -1851,22 +1756,12 @@ class SpanwisePlot(Post):
         import matplotlib.pyplot as plt
 
         figures = []
-        for m in self.m_cut:
-            xr = annulus.evaluate_xr(m, [0.0, 1.0])
-            try:
-                structured = ember.cut.structured_traverse(result.grid, xr)
-            except ValueError as err:
-                # A plane that misses the grid, meets a blade, or lies between
-                # two rows of different blade count has no traverse to plot.
-                # That is a bad cut, not a broken report, so the other planes
-                # still get drawn.
-                logger.info(f"Could not cut the plane at m={m}: {err}")
-                continue
-
-            i_row = _cut_row(m, annulus.n_row)
+        for k in self.station:
+            structured = result.cuts.plane[k]
+            i_row = min(k // 2, annulus.n_row - 1)
             values, label = self._profile(structured, result.actual, i_row)
             figures.append(
-                self._draw(plt, values, _cut_spf(structured), label, m, i_row)
+                self._draw(plt, values, _cut_spf(structured), label, k, i_row)
             )
 
         return figures
@@ -1934,13 +1829,14 @@ class SpanwisePlot(Post):
 
         return values, _SPANWISE_LABELS[self.variable].replace("{sym}", sym)
 
-    def _draw(self, plt, values, spf, label, m, i_row):
+    def _draw(self, plt, values, spf, label, k, i_row):
         fig, ax = plt.subplots(layout="constrained")
         ax.plot(values, spf)
         ax.set_xlabel(label)
         ax.set_ylabel("Span Fraction")
         ax.set_ylim((0.0, 1.0))
-        ax.set_title(f"{self.variable} at m={m:.3g}, row {i_row}")
+        end = "outlet" if k % 2 else "inlet"
+        ax.set_title(f"{self.variable} at row {i_row} {end}, station {k}")
         return fig
 
 
@@ -1961,20 +1857,16 @@ class StationContourPlot(Post):
     a wake --- is seen over the whole passage at once, rather than as the
     pitch average :class:`SpanwisePlot` draws or one span at a time as in
     :class:`ContourPlot`. The cut is the one the spanwise iterators take,
-    :meth:`~turbigen.machine.Machine.cut_planes`, so the picture is of the
-    same flow they measure.
+    :attr:`turbigen.cuts.Cuts.plane`, so the picture is of the same flow they
+    measure.
     """
 
     type: ClassVar[str] = "station_contour"
 
     station: tuple[int, ...] = (1,)
-    """Stations to cut at, indexing :meth:`~turbigen.machine.Machine.cut_planes`:
-    twice the row index for its inlet, one more for its outlet. The default is
-    the first row's outlet."""
-
-    offset: float | None = None
-    """Distance of the cut into the adjacent gap, in blade chords; the
-    default :data:`~turbigen.machine.CUT_OFFSET` if None."""
+    """Stations to draw, indexing :attr:`turbigen.cuts.Cuts.plane`: twice the
+    row index for its inlet, one more for its outlet. The default is the first
+    row's outlet."""
 
     variable: str = "Ys"
     """``Ys``, the entropy rise over the row's inlet in units of its
@@ -2005,8 +1897,8 @@ class StationContourPlot(Post):
     def report(self, config, result):
         machine = result.machine
         annulus = machine.annulus if machine else None
-        if result.grid is None or annulus is None:
-            logger.info("No grid to cut, skipping the station contour plot.")
+        if result.cuts is None or annulus is None:
+            logger.info("No cuts of a grid, skipping the station contour plot.")
             return []
 
         if result.history is not None and result.history.diverged:
@@ -2023,17 +1915,9 @@ class StationContourPlot(Post):
         import matplotlib.colors
         import matplotlib.pyplot as plt
 
-        # Imported here, iterate being the heavier module and the one that owns
-        # how a station is cut.
-        import turbigen.iterate
-
         figures = []
         for k in self.station:
-            try:
-                cut, _ = turbigen.iterate._station_cut(result, k, self.offset)
-            except ValueError as err:
-                logger.info(f"Could not cut station {k}: {err}")
-                continue
+            cut = result.cuts.plane[k]
 
             i_row = min(k // 2, annulus.n_row - 1)
             values = self._values(cut, result.actual, i_row)

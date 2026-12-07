@@ -76,8 +76,8 @@ implementation detail of getting there.
 nothing to type:
 
 ```
-hiload/input.yaml -> hiload/{output.yaml, restart.npz, conv.cnv, post.pdf,
-                             log_turbigen.txt}
+hiload/input.yaml -> hiload/{output.yaml, restart.npz, cuts.npz, conv.cnv,
+                             post.pdf, log_turbigen.txt}
 ```
 
 Two rules make that safe, and each removes a check that would otherwise be
@@ -559,7 +559,8 @@ what it now is:
 
 ```
 hiload/input.yaml
-hiload/output.yaml     the converged answer, restart.npz, conv.cnv, post.pdf
+hiload/output.yaml     the converged answer, restart.npz, cuts.npz, conv.cnv,
+                       post.pdf
 hiload/iter_0000/      input.yaml, output.yaml, conv.cnv
 hiload/iter_0001/      input.yaml
 ```

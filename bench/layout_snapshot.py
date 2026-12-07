@@ -56,6 +56,7 @@ import ohp_mesh
 from test_cli import RUN_CASE
 
 import turbigen.blade
+import turbigen.cuts
 import turbigen.util
 from turbigen import (
     Config,
@@ -294,16 +295,17 @@ def _solve(doc):
     config = Config.from_dict(copy.deepcopy(doc))
     _, machine, grid = pipeline.prepare(config)
     history = config.solver.solve(grid)
-    actual, Ds_mix = mixout.mean_line(grid, machine)
+    cut = turbigen.cuts.Cuts.from_grid(grid, machine, config.cuts)
+    actual, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
     result = Result(
         machine=machine,
-        grid=grid,
+        cuts=cut,
         actual=actual,
         Ds_mix=Ds_mix,
         converged=True,
         history=history,
     )
-    return config, result
+    return config, result, grid
 
 
 def _solved_cases():
@@ -385,10 +387,17 @@ ITERATORS = (
 
 
 def record_measure(snap, doc, config, result):
-    machine, grid = result.machine, result.grid
-    surfaces = turbigen.util.cut_blade_surfs(grid)
-    H = turbigen.util.blade_shape_factor(grid)
-    yplus = turbigen.util.blade_yplus(grid)
+    machine, cuts = result.machine, result.cuts
+    surfaces = cuts.blade
+    walls = {
+        section.spf: turbigen.util.section_walls(
+            section.pieces,
+            turbigen.cuts.span_curve(machine.annulus, section.spf),
+            machine.annulus,
+            cuts.edges,
+        )
+        for section in cuts.section
+    }
 
     for i_row in range(len(machine.rows)):
         for spf in (0.2, 0.5, 0.8):
@@ -402,16 +411,15 @@ def record_measure(snap, doc, config, result):
                 if cut is not None:
                     snap.add(f"{at}/cut_xrt", cut.xrt)
                     snap.add(f"{at}/cut_conserved", cut.conserved)
-                    snap.attempt(
-                        f"{at}/cut_field",
-                        lambda: turbigen.util.cut_field(surface, yplus[i_row][0], xr),
-                    )
-            snap.attempt(
-                f"{at}/suction_surface",
-                lambda: turbigen.util.suction_surface(
-                    grid, machine, i_row, spf, H=H, surfaces=surfaces
-                ),
-            )
+            wall = walls.get(spf, [None] * len(machine.rows))[i_row]
+            if wall is not None:
+                snap.add(f"{at}/section_yplus", wall[1])
+                snap.attempt(
+                    f"{at}/suction_surface",
+                    lambda: turbigen.util.suction_surface(
+                        wall[0], wall[2], machine, i_row, spf
+                    ),
+                )
 
             def measured():
                 s = loading.surfaces(result, i_row, spf)
@@ -445,10 +453,9 @@ def record_measure(snap, doc, config, result):
         snap.add(f"warm_field/{name}", value)
 
 
-def record_morph(snap, result):
+def record_morph(snap, result, grid):
     """A nozzle squeezed into a copy of the solved grid, after everything
     else has read it."""
-    grid = result.grid
     operating_point = pipeline.bconds.OperatingPoint(nozzle_area=0.8)
 
     def morphed():
@@ -521,14 +528,14 @@ def record(groups, cases=None, jobs=1, tune=False):
     if whole and {"post", "measure"} & groups:
         for case, doc in _solved_cases().items():
             print(f"Marching {case}...", flush=True)
-            config, result = _solve(doc)
+            config, result, grid = _solve(doc)
             if "post" in groups:
                 snap.prefix = f"{case}/post"
                 record_post(snap, config, result)
             if "measure" in groups:
                 snap.prefix = f"{case}/measure"
                 record_measure(snap, doc, config, result)
-                record_morph(snap, result)
+                record_morph(snap, result, grid)
 
     return snap
 

@@ -36,12 +36,17 @@ class Result:
     The loss the reduction to :attr:`actual` introduces, one value per station
     in the same ``(2, n_row)`` shape --- the mixed-out entropy less the
     mass-averaged entropy of the cut. Kept beside ``actual`` because it is
-    measured in the same pass and is gone once the grid is. An ``ndarray`` in
-    memory, nested lists once serialised.
+    measured in the same pass. An ``ndarray`` in memory, nested lists once
+    serialised.
     """
 
-    grid: object | None = None
-    """Computational grid, once the machine has been meshed."""
+    cuts: object | None = None
+    """The :class:`~turbigen.cuts.Cuts` of the solved grid, once there is one.
+
+    Everything downstream of a solve reads the flow here rather than off the
+    grid, so the grid is cut once and need not outlive the run. In memory
+    only; a run saves them beside its config as ``cuts.npz``.
+    """
 
     converged: bool = False
     """Whether the run met its convergence criteria."""
@@ -49,7 +54,7 @@ class Result:
     history: object | None = None
     """Convergence history of the march, once there has been one.
 
-    In memory only, like the grid: it is one record every `n_step_log` steps of
+    In memory only, like the cuts: it is one record every `n_step_log` steps of
     residuals and station quantities, which is far more than a result file
     should carry, and it is worthless without the run it came from. The
     convergence plot reads it here rather than being handed it separately, so

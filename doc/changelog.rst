@@ -4,6 +4,16 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* Cut a solved grid once, into the blade and endwall surfaces, the traverse
+  planes at each station and blade-to-blade sections at the designed span
+  fractions, where a new ``cuts:`` key places them. The mix-out, the
+  iterators and every plot read these cuts, and a run saves them as
+  ``cuts.npz``, so a report of a finished run meshes nothing. Plots no longer
+  choose their own cuts: ``spf`` goes from the contour, mesh, y+ and shape
+  factor plots, which draw the saved sections, ``offset`` from the surface and
+  station contour plots, ``m_cut`` from the spanwise plot, which takes
+  ``station`` instead, and ``offset`` from the ``repeat`` iterator, which now
+  reads the exit plane every other consumer does
 * Remove the ``metrics:`` key and every metric. A config that still has the
   key is refused
 * OHP mesher: new tuning ``slide_ER`` (1.5). Once the blade nodes have slid,

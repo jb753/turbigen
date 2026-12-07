@@ -25,6 +25,7 @@ import turbigen
 from turbigen import (
     bconds,
     case,
+    cuts,
     guess,
     iterate,
     mixout,
@@ -37,6 +38,9 @@ from turbigen.result import Result
 logger = logging.getLogger("turbigen")
 
 RESTART_NAME = restart.RESTART_NAME
+
+CUTS_NAME = cuts.CUTS_NAME
+"""The cuts of the solved grid, which the report and a browser draw from."""
 """Re-exported from :mod:`turbigen.restart`, where the name lives so that
 :func:`turbigen.database.nearest_field` can find a neighbour's field without
 importing this module."""
@@ -153,6 +157,28 @@ def prepare(config, restart_path=None, warm=None):
     return config, machine, grid
 
 
+def prepare_report(config, field, beside):
+    """Return the resolved config, the machine, and the cuts a report draws.
+
+    The cuts a run saved beside `beside` if they were cut from this design,
+    so a report of a finished run needs no grid at all; otherwise the grid
+    `prepare` builds, with `field` in it, cut here. None for the cuts when the
+    config has no `mesh:` section.
+    """
+    resolved = iterate.resolve(config)
+    machine = resolved.design()
+    saved = cuts.load_beside(beside, resolved, machine)
+    if saved is not None:
+        run_log.info(machine.to_string())
+        run_log.info(f"Read the cuts saved beside {beside}")
+        return resolved, machine, saved
+
+    config, machine, grid = prepare(config, field)
+    if grid is None:
+        return config, machine, None
+    return config, machine, cuts.Cuts.from_grid(grid, machine, config.cuts)
+
+
 def stored_field(config_path):
     """Return the flow field a previous run left beside `config_path`.
 
@@ -196,11 +222,11 @@ def read_history(path):
         return None
 
 
-def reconstruct(config, machine, grid, history, field):
+def reconstruct(config, machine, cut, history, field):
     """Return the answer `field` records for `config`, or None if it cannot.
 
     A report has the same ingredients a run has once its march is over -- the
-    solved grid, the history beside it -- so it can measure the same three
+    cuts of the solved grid, the history beside it -- so it can measure the same three
     things `solve` does and archive an identical `result:`. What it does not
     have is the run itself, so it must first establish that the field it picked
     up is the solution to the config in front of it and not merely a useful
@@ -212,7 +238,7 @@ def reconstruct(config, machine, grid, history, field):
     `converged` is false, so guessing here would silently delete designs from a
     later fit.
     """
-    if field is None or grid is None:
+    if field is None or cut is None:
         return None
 
     stamp = restart.read_stamp(field)
@@ -242,7 +268,7 @@ def reconstruct(config, machine, grid, history, field):
         return None
 
     try:
-        actual, Ds_mix = mixout.mean_line(grid, machine)
+        actual, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
     except Exception as err:
         logger.warning(f"Could not mix out the stored field: {err}")
         return None
@@ -251,7 +277,7 @@ def reconstruct(config, machine, grid, history, field):
         machine=machine,
         actual=actual,
         Ds_mix=Ds_mix,
-        grid=grid,
+        cuts=cut,
         converged=config.solver.converged(history),
         history=history,
     )
@@ -474,19 +500,32 @@ def _measure(config, machine, grid, history, out_dir):
     converged = config.solver.converged(history)
     _log_outlet_mach(grid)
 
+    # Cut once, for everything downstream to read, and written straight away
+    # for the same reason the field is: nothing after this may cost the run
+    # what it has already earned. A cut that fails is a fault in where the
+    # cuts are placed, so it raises, with the grid kept to diagnose it from.
+    try:
+        cut = cuts.Cuts.from_grid(grid, machine, config.cuts)
+    except Exception:
+        if not (out_dir / GRID_NAME).is_file():
+            save_grid(out_dir / GRID_NAME, grid)
+        raise
+    cut.save(out_dir / CUTS_NAME, stamp=restart.design_stamp(config))
+    run_log.info(f"Wrote the cuts to {out_dir / CUTS_NAME}")
+
     # Reduce the solution to a mean line. A diverged grid has nothing to mix
     # out, and even a converged one can refuse, so this must not cost the run
     # the output it has already earned.
     actual = None
     Ds_mix = None
     try:
-        actual, Ds_mix = mixout.mean_line(grid, machine)
+        actual, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
     except Exception as err:
         logger.warning(f"Could not mix out the solution: {err}")
 
     result = Result(
         machine=machine,
-        grid=grid,
+        cuts=cut,
         actual=actual,
         Ds_mix=Ds_mix,
         converged=converged,

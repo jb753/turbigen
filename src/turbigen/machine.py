@@ -124,19 +124,19 @@ class Machine:
 
         return m_cut
 
-    def check_cuts(self):
-        """Raise unless the default cut planes fit, inside the annulus and in
-        streamwise order, clear of every row's furthest-reaching edges.
+    def check_cuts(self, offset=CUT_OFFSET):
+        """Raise unless the cut planes `offset` chords clear of the rows fit,
+        inside the annulus and in streamwise order, clear of every row's
+        furthest-reaching edges.
 
-        A cut further out, as an exit profile is read at, may cross the next
-        row's; that is the caller's to want. These are the cuts the mean line
-        is reduced on, and swept edges can leave no room for them.
+        These are the cuts the mean line is reduced on and every consumer
+        reads, and swept edges can leave no room for them.
         """
-        m_cut = self._m_cut()
+        m_cut = self._m_cut(offset)
         m_max = self.annulus.m_max
         if m_cut[0] <= 0.0 or m_cut[-1] >= m_max:
             raise ValueError(
-                f"The cut planes {CUT_OFFSET} chords clear of the rows leave the "
+                f"The cut planes {offset} chords clear of the rows leave the "
                 f"annulus, at m={m_cut[0]:.4g} and {m_cut[-1]:.4g} of 0 to "
                 f"{m_max:.4g}."
             )
@@ -144,7 +144,7 @@ class Machine:
             if m_cut[2 * i_row + 1] >= m_cut[2 * i_row + 2]:
                 raise ValueError(
                     f"Rows {i_row} and {i_row + 1} leave no room for cut planes "
-                    f"{CUT_OFFSET} chords clear of both: their edges reach too "
+                    f"{offset} chords clear of both: their edges reach too "
                     "far into the gap between them."
                 )
 

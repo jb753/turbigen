@@ -49,7 +49,7 @@ import logging
 import numpy as np
 from pykdtree.kdtree import KDTree
 
-from turbigen import mixout, restart
+from turbigen import cuts, mixout, restart
 
 logger = logging.getLogger("turbigen")
 
@@ -104,7 +104,9 @@ class Seed:
         # What the neighbour's field *is*, now that it sits on this geometry.
         # Cut at the design stations and contracted to the design areas, so it
         # is directly comparable with the nominal mean line station for station.
-        measured, _ = mixout.mean_line(grid, machine)
+        measured, _ = mixout.mean_line(
+            cuts.cut_planes(grid, machine), cuts.shaft_speeds(grid), machine
+        )
 
         delta = _station_delta(machine.mean_line.flat, measured.flat)
 
@@ -123,7 +125,9 @@ class Seed:
         # reproduce itself exactly in the mixed-out value. What is left is the
         # one number that says how good the seed is, and it costs another set
         # of cuts to know it.
-        check, _ = mixout.mean_line(grid, machine)
+        check, _ = mixout.mean_line(
+            cuts.cut_planes(grid, machine), cuts.shaft_speeds(grid), machine
+        )
         residual = _station_delta(machine.mean_line.flat, check.flat)
 
         logger.info(

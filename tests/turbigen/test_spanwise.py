@@ -146,7 +146,7 @@ def measure(monkeypatch):
     def result_for(config, **kwargs):
         profiles = fake_profiles(config, **kwargs)
         monkeypatch.setattr(iterate, "station_profile", lambda result, k: profiles[k])
-        return Result(machine=config.design(), grid=object())
+        return Result(machine=config.design(), cuts=object())
 
     return result_for
 

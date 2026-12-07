@@ -1016,9 +1016,10 @@ def _report_one(args, config_path):
     standard processor draws nothing when what it needs is absent, so there is
     no mode to select and no flag to remember.
 
-    Re-plotting is therefore the same command as plotting, and re-meshing to
-    get there costs seconds against the minutes of the march it stands in for
-    -- which is why the grid is not worth serialising.
+    Re-plotting is therefore the same command as plotting. A run leaves its
+    cuts beside the config, and when they were cut from the same design the
+    report draws from them and meshes nothing; otherwise it re-meshes, which
+    costs seconds against the minutes of the march it stands in for.
 
     The resolved config is written too, which is the one thing a report leaves
     that is not a picture. It is also the only way to get one without paying
@@ -1036,16 +1037,16 @@ def _report_one(args, config_path):
         config = load_config(config_path, args)
 
         field = pipeline.stored_field(source)
-        config, machine, grid = pipeline.prepare(config, field)
+        config, machine, cut = pipeline.prepare_report(config, field, source)
 
         # Looked for whether or not there is a field to go with it: a history
         # beside the config means a run happened here, and its convergence page
         # is worth drawing either way.
         history = pipeline.read_history(source.parent / HISTORY_NAME)
 
-        answer = pipeline.reconstruct(config, machine, grid, history, field)
+        answer = pipeline.reconstruct(config, machine, cut, history, field)
 
-        result = answer or Result(machine=machine, grid=grid, history=history)
+        result = answer or Result(machine=machine, cuts=cut, history=history)
 
         post.write_report([(config, result)], out_dir, svg=args.svg)
         _write_report_output(config, answer, out_dir, ran=source.parent / OUTPUT_NAME)

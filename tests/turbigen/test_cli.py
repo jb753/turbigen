@@ -1776,6 +1776,7 @@ def test_a_settled_design_prunes_its_iterations(tmp_path):
         cli.HISTORY_NAME,
         "post.pdf",
         pipeline.GRID_NAME,
+        pipeline.CUTS_NAME,
     )
     for i_iter in range(3):
         iter_dir = tmp_path / f"iter_{i_iter:04d}"

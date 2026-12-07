@@ -29,7 +29,7 @@ import ember.cut
 import numpy as np
 import pytest
 
-from turbigen import mixout, pipeline
+from turbigen import cuts, mixout, pipeline
 from turbigen.config import Config
 
 CASCADE = {
@@ -83,6 +83,13 @@ within a handful of steps.
 """
 
 
+
+def mean_line(grid, machine):
+    """Mix out `grid` at the design stations, as a run does off its cuts."""
+    return mixout.mean_line(
+        cuts.cut_planes(grid, machine), cuts.shaft_speeds(grid), machine
+    )
+
 @pytest.fixture(scope="module")
 def solved():
     """A machine and a short march on it, enough to have a valid field."""
@@ -100,7 +107,7 @@ def solved():
 def test_actual_has_the_shape_of_the_nominal(solved):
     machine, grid = solved
 
-    actual, _ = mixout.mean_line(grid, machine)
+    actual, _ = mean_line(grid, machine)
 
     assert actual.shape == machine.mean_line.shape
     assert actual.n_row == machine.mean_line.n_row
@@ -115,7 +122,7 @@ def test_actual_keeps_the_design_annulus_area(solved):
     """
     machine, grid = solved
 
-    actual, _ = mixout.mean_line(grid, machine)
+    actual, _ = mean_line(grid, machine)
 
     np.testing.assert_allclose(
         np.asarray(actual.flat.Am, dtype=float),
@@ -140,7 +147,7 @@ def test_actual_reports_the_speed_the_grid_ran_at(solved):
     for block in grid:
         block.set_Omega(100.0)
 
-    actual, _ = mixout.mean_line(grid, machine)
+    actual, _ = mean_line(grid, machine)
 
     assert np.all(np.asarray(actual.flat.Omega, dtype=float) == pytest.approx(100.0))
     # And the design it came from is untouched, this being a cascade at rest.
@@ -153,7 +160,7 @@ def test_actual_reports_the_speed_the_grid_ran_at(solved):
 def test_actual_is_a_plausible_flow(solved):
     machine, grid = solved
 
-    actual, _ = mixout.mean_line(grid, machine)
+    actual, _ = mean_line(grid, machine)
 
     assert np.all(np.isfinite(np.asarray(actual.flat.P)))
     assert np.all(np.asarray(actual.flat.P) > 0.0)
@@ -187,7 +194,7 @@ def test_actual_is_not_reinterpreted_by_the_datum(solved):
     grid.set_fluid(fluid.change_datum(P_dtm=0.5 * fluid.P_dtm, T_dtm=0.5 * fluid.T_dtm))
     assert grid[0].fluid.T_dtm != machine.mean_line.fluid.T_dtm
 
-    actual, _ = mixout.mean_line(grid, machine)
+    actual, _ = mean_line(grid, machine)
 
     T = np.asarray(actual.flat.T, dtype=float)
     T_nominal = np.asarray(machine.mean_line.flat.T, dtype=float)
@@ -216,7 +223,7 @@ def test_actual_carries_the_mass_flow_through_the_cut(solved):
         V[..., 2] = 30.0
         block.set_Vxrt(V)
 
-    actual, _ = mixout.mean_line(grid, machine)
+    actual, _ = mean_line(grid, machine)
 
     for i_station, xr in enumerate(machine.cut_planes()):
         cut = ember.cut.structured_traverse(grid, xr)
@@ -235,7 +242,7 @@ def test_mixing_loss_has_the_shape_of_the_mean_line(solved):
     """One entropy rise per station, laid out like every other mean-line field."""
     machine, grid = solved
 
-    actual, Ds_mix = mixout.mean_line(grid, machine)
+    actual, Ds_mix = mean_line(grid, machine)
 
     assert Ds_mix.shape == actual.shape
     assert np.all(np.isfinite(Ds_mix))
@@ -252,7 +259,7 @@ def test_mixing_loss_is_a_real_entropy_rise(solved):
     """
     machine, grid = solved
 
-    _, Ds_mix = mixout.mean_line(grid, machine)
+    _, Ds_mix = mean_line(grid, machine)
 
     assert np.all(Ds_mix[1] > 0.0)
 
@@ -265,7 +272,7 @@ def test_mixing_loss_builds_through_the_row(solved):
     """
     machine, grid = solved
 
-    _, Ds_mix = mixout.mean_line(grid, machine)
+    _, Ds_mix = mean_line(grid, machine)
 
     assert np.all(Ds_mix[1] > Ds_mix[0])
 
@@ -276,7 +283,7 @@ def test_mixing_loss_averages_the_structured_traverse_cut(solved):
     to it rather than to a different cut's."""
     machine, grid = solved
 
-    _, Ds_mix = mixout.mean_line(grid, machine)
+    _, Ds_mix = mean_line(grid, machine)
 
     nominal = machine.mean_line.flat
     for i_station, xr in enumerate(machine.cut_planes()):
@@ -303,4 +310,4 @@ def test_a_cut_that_misses_the_grid_is_reported(solved, monkeypatch):
     monkeypatch.setattr(type(machine), "cut_planes", lambda self, offset=None: planes)
 
     with pytest.raises(ValueError, match="station 0"):
-        mixout.mean_line(grid, machine)
+        mean_line(grid, machine)

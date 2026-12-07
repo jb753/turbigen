@@ -18,6 +18,7 @@ from turbigen.batch import Batch
 from turbigen.bconds import InletProfile, OperatingPoint
 from turbigen.blade import BladeDesign
 from turbigen.chic import Chic
+from turbigen.cuts import CutSpec
 from turbigen.database import Database
 from turbigen.design import MeanLineDesign
 from turbigen.fluid import Fluid
@@ -151,6 +152,10 @@ class Config(Node):
     the command that writes a batch, and stripped from the configs it emits: a
     member is one design, not a design of experiments."""
 
+    cuts: CutSpec = CutSpec()
+    """Where the solved grid is cut, once, for the mix-out, the iterators and
+    the report to read."""
+
     post_process: tuple[Post, ...] = ()
     """Post-processors to run. Nothing is added implicitly: what the config
     asks for is what runs."""
@@ -239,6 +244,6 @@ class Config(Node):
         # Rows swept so far into a gap that no cut fits between them fail here,
         # not when the solution is first reduced
         if rows:
-            machine.check_cuts()
+            machine.check_cuts(self.cuts.offset)
         self.iterate.check(machine)
         return machine

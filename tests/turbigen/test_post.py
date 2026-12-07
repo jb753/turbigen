@@ -42,6 +42,7 @@ from turbigen import (
     pipeline,
     post,
 )
+from turbigen.cuts import Cuts, CutSpec
 from turbigen.post import IterationPlot, ShapeFactorPlot
 
 FLUID = {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5}
@@ -94,25 +95,40 @@ def bladed():
 
 
 @pytest.fixture(scope="module")
-def meshed(bladed):
+def meshed_grid(bladed):
     """Meshed and given an initial guess, but never marched."""
     _, machine, grid = pipeline.prepare(bladed)
-    return Result(machine=machine, grid=grid)
+    return machine, grid
 
 
 @pytest.fixture(scope="module")
-def solved(bladed):
-    """The same case marched briefly, for a real field and a real history.
+def meshed(bladed, meshed_grid):
+    """The cuts of the meshed grid, as a report of it reads them."""
+    machine, grid = meshed_grid
+    return Result(machine=machine, cuts=Cuts.from_grid(grid, machine, bladed.cuts))
+
+
+@pytest.fixture(scope="module")
+def solved_grid(bladed):
+    """The same case marched briefly, for a real field and a real history."""
+    _, machine, grid = pipeline.prepare(bladed)
+    history = bladed.solver.solve(grid)
+    return machine, grid, history
+
+
+@pytest.fixture(scope="module")
+def solved(bladed, solved_grid):
+    """The cuts of the marched grid.
 
     Mixed out as well, because a spanwise profile is referred to the mean line
     the grid achieved and there is no reason for a second march to get one.
     """
-    _, machine, grid = pipeline.prepare(bladed)
-    history = bladed.solver.solve(grid)
-    actual, Ds_mix = mixout.mean_line(grid, machine)
+    machine, grid, history = solved_grid
+    cut = Cuts.from_grid(grid, machine, bladed.cuts)
+    actual, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
     return Result(
         machine=machine,
-        grid=grid,
+        cuts=cut,
         actual=actual,
         Ds_mix=Ds_mix,
         converged=True,
@@ -130,8 +146,9 @@ def gapped():
     """
     config = build(blades=TIP, mesh=MESH)
     _, machine, grid = pipeline.prepare(config)
-    actual, Ds_mix = mixout.mean_line(grid, machine)
-    return config, Result(machine=machine, grid=grid, actual=actual, Ds_mix=Ds_mix)
+    cut = Cuts.from_grid(grid, machine, config.cuts)
+    actual, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
+    return config, Result(machine=machine, cuts=cut, actual=actual, Ds_mix=Ds_mix)
 
 
 @pytest.fixture(autouse=True)
@@ -517,10 +534,10 @@ def test_surface_plot_skips_a_diverged_march(bladed, solved):
 
 
 def test_contour_plot_draws_a_blade_to_blade_view(bladed, solved):
-    """One figure per span fraction, holding every row that was cut."""
-    figures = ContourPlot(spf=(0.5,)).report(bladed, solved)
+    """One figure per saved section, holding every row that was cut."""
+    figures = ContourPlot().report(bladed, solved)
 
-    assert len(figures) == 1
+    assert len(figures) == len(solved.cuts.section) == 1
     ax = figures[0].axes[0]
 
     # One filled set per block per passage, all on one colour scale.
@@ -528,13 +545,6 @@ def test_contour_plot_draws_a_blade_to_blade_view(bladed, solved):
     assert len(ax.collections) >= ContourPlot().n_passage
     # The conformal plane is only conformal if both axes are scaled alike.
     assert ax.get_aspect() == 1.0
-
-
-def test_contour_plot_draws_the_endwalls(bladed, solved):
-    """A span fraction on the hub or casing is cut just off it, not refused."""
-    figures = ContourPlot(spf=(0.0, 1.0)).report(bladed, solved)
-
-    assert len(figures) == 2
 
 
 def _span_plots():
@@ -555,7 +565,7 @@ def _span_plots():
 def test_the_span_plots_are_all_found():
     """The search below is not quietly finding nothing."""
     names = {cls.__name__ for cls in _span_plots()}
-    assert {"ContourPlot", "SurfacePlot", "MeshPlot", "SectionsPlot"} <= names
+    assert {"SurfacePlot", "SectionsPlot", "CamberPlot", "ThicknessPlot"} <= names
 
 
 @pytest.mark.parametrize("spf", [-0.01, 1.01])
@@ -572,15 +582,14 @@ def test_span_fractions_on_the_endwalls_are_accepted(cls):
     assert cls(spf=(0.0, 1.0)).spf == (0.0, 1.0)
 
 
-def test_contour_plot_with_no_span_fractions_draws_the_designed_sections(
-    bladed, solved
-):
-    """One rule for an empty `spf`: the designed sections, here every row's."""
+def test_contour_plot_draws_the_designed_sections(bladed, solved):
+    """The sections a run cuts by default, every row's designed ones off the
+    endwalls."""
     designed = {float(s) for row in solved.machine.rows for s in row.blade.spf}
 
-    figures = ContourPlot(spf=()).report(bladed, solved)
+    figures = ContourPlot().report(bladed, solved)
 
-    assert len(figures) == len(designed)
+    assert len(figures) == len({s for s in designed if 0.0 < s < 1.0})
 
 
 def test_contour_plot_frames_the_whole_machine(bladed, solved):
@@ -625,24 +634,8 @@ def test_contour_plot_rejects_a_variable_no_block_carries(bladed, solved):
 #
 
 
-def test_cut_row_attributes_a_gap_to_the_row_upstream():
-    """Rows are the odd segments, gaps the even ones.
-
-    A cut inside a row belongs to it and there is nothing to decide. A cut in a
-    gap is a choice, and the row that produced the flow is the one it is read
-    against -- except in the inlet duct, where there is no upstream row.
-    """
-    n_row = 2
-
-    assert [post._cut_row(m, n_row) for m in (0.5, 1.0, 1.5, 2.0)] == [0, 0, 0, 0]
-    assert [post._cut_row(m, n_row) for m in (2.5, 3.0, 3.5, 4.0)] == [0, 1, 1, 1]
-
-    # The exit duct has no downstream row to fall to.
-    assert post._cut_row(4.5, n_row) == 1
-
-
 def test_spanwise_plot_draws_one_profile_per_cut(bladed, solved):
-    figures = SpanwisePlot(m_cut=(0.9, 2.1)).report(bladed, solved)
+    figures = SpanwisePlot(station=(0, 1)).report(bladed, solved)
 
     assert len(figures) == 2
     for figure in figures:
@@ -659,12 +652,12 @@ def test_spanwise_plot_draws_one_profile_per_cut(bladed, solved):
 def test_spanwise_loss_is_the_size_the_mean_line_reports(bladed, solved):
     """A units-and-blunders guard on the datum and the scaling velocity.
 
-    The profile is taken inside the trailing edge gap and the mean line is
-    reduced at the station beyond it, mixing included, so the two are not the
-    same number -- but a wrong entropy datum or the other row's kinetic energy
-    would be out by far more than the gap between them.
+    The profile is the pitch average of the station the mean line is reduced
+    at, which mixing out loses more on, so the two are not the same number --
+    but a wrong entropy datum or the other row's kinetic energy would be out by
+    far more than the mixing.
     """
-    (figure,) = SpanwisePlot(m_cut=(2.1,), variable="Ys").report(bladed, solved)
+    (figure,) = SpanwisePlot(station=(1,), variable="Ys").report(bladed, solved)
     Ys, _ = figure.axes[0].lines[0].get_data()
 
     row = solved.actual[:, 0]
@@ -686,12 +679,12 @@ def test_spanwise_plot_refers_each_cut_to_its_own_row(gapped):
     config, result = gapped
 
     Vt = [
-        SpanwisePlot(m_cut=(m,), variable="Vt")
+        SpanwisePlot(station=(k,), variable="Vt")
         .report(config, result)[0]
         .axes[0]
         .lines[0]
         .get_data()[0]
-        for m in (2.1, 4.1)
+        for k in (1, 3)
     ]
 
     assert np.all(Vt[0] > 0.0)
@@ -701,7 +694,7 @@ def test_spanwise_plot_refers_each_cut_to_its_own_row(gapped):
 def test_spanwise_velocity_is_scaled_by_blade_speed_where_there_is_one(gapped):
     config, result = gapped
 
-    (figure,) = SpanwisePlot(m_cut=(2.1,), variable="Vt").report(config, result)
+    (figure,) = SpanwisePlot(station=(1,), variable="Vt").report(config, result)
 
     assert figure.axes[0].get_xlabel().endswith("$V_\\theta/U$")
 
@@ -712,7 +705,7 @@ def test_spanwise_velocity_of_a_cascade_falls_back_to_its_own_velocity(bladed, s
     Scaled by the velocity of the row's characteristic station instead, which
     the label has to say -- a profile against an unnamed datum is unreadable.
     """
-    (figure,) = SpanwisePlot(m_cut=(2.1,), variable="Vt").report(bladed, solved)
+    (figure,) = SpanwisePlot(station=(1,), variable="Vt").report(bladed, solved)
     Vt, _ = figure.axes[0].lines[0].get_data()
 
     assert figure.axes[0].get_xlabel().endswith("$V_\\theta/V$")
@@ -730,7 +723,7 @@ def test_spanwise_yaw_angle_is_the_angle_the_row_turned_to(bladed, solved):
     the other way -- so this is what says the profile is neither in radians nor
     referred to some scale it does not need.
     """
-    (figure,) = SpanwisePlot(m_cut=(2.1,), variable="Alpha").report(bladed, solved)
+    (figure,) = SpanwisePlot(station=(1,), variable="Alpha").report(bladed, solved)
     Alpha, _ = figure.axes[0].lines[0].get_data()
 
     assert figure.axes[0].get_xlabel().endswith("/deg")
@@ -748,7 +741,7 @@ def test_spanwise_yaw_angle_is_taken_in_the_frame_it_is_asked_for(gapped):
     config, result = gapped
 
     angles = [
-        SpanwisePlot(m_cut=(4.1,), variable=variable)
+        SpanwisePlot(station=(3,), variable=variable)
         .report(config, result)[0]
         .axes[0]
         .lines[0]
@@ -764,18 +757,18 @@ def test_spanwise_yaw_angle_is_taken_in_the_frame_it_is_asked_for(gapped):
 
 def test_spanwise_plot_rejects_a_variable_it_cannot_build(bladed, solved):
     with pytest.raises(ValueError, match="no spanwise variable 'Wobble'"):
-        SpanwisePlot(m_cut=(2.1,), variable="Wobble").report(bladed, solved)
+        SpanwisePlot(station=(1,), variable="Wobble").report(bladed, solved)
 
 
 def test_spanwise_plot_without_a_grid_is_empty(config, result):
-    assert SpanwisePlot(m_cut=(2.1,)).report(config, result) == []
+    assert SpanwisePlot(station=(1,)).report(config, result) == []
 
 
 def test_spanwise_plot_without_a_mixed_out_mean_line_is_empty(bladed, meshed):
     """The datum is the mean line the grid achieved, so there is nothing to
     refer a profile to until the grid has been reduced to one."""
     assert meshed.actual is None
-    assert SpanwisePlot(m_cut=(2.1,)).report(bladed, meshed) == []
+    assert SpanwisePlot(station=(1,)).report(bladed, meshed) == []
 
 
 def test_spanwise_plot_skips_a_diverged_march(bladed, solved):
@@ -785,7 +778,7 @@ def test_spanwise_plot_skips_a_diverged_march(bladed, solved):
     history.diverged = True
     diverged = dataclasses.replace(solved, history=history)
 
-    assert SpanwisePlot(m_cut=(2.1,)).report(bladed, diverged) == []
+    assert SpanwisePlot(station=(1,)).report(bladed, diverged) == []
 
 
 #
@@ -1072,8 +1065,11 @@ def test_yplus_plot_draws_a_physical_distribution(bladed, solved):
 
 
 def test_yplus_plot_skips_a_section_above_a_clearance_gap(gapped):
-    config, result = gapped
-    figures = YplusPlot(spf=(0.5, 0.99)).report(config, result)
+    config, _ = gapped
+    _, machine, grid = pipeline.prepare(config)
+    cut = Cuts.from_grid(grid, machine, CutSpec(spf=(0.5, 0.99)))
+    result = Result(machine=machine, cuts=cut)
+    figures = YplusPlot().report(config, result)
 
     assert [len(fig.axes[0].lines) for fig in figures] == [2, 1]
 
@@ -1082,11 +1078,11 @@ def test_yplus_plot_without_a_grid_is_empty(config, result):
     assert YplusPlot().report(config, result) == []
 
 
-def test_yplus_plot_with_no_span_fractions_draws_the_designed_sections(bladed, solved):
-    """One rule for an empty `spf`: the row's designed sections."""
-    (figure,) = YplusPlot(spf=()).report(bladed, solved)
+def test_yplus_plot_draws_the_saved_sections(bladed, solved):
+    """y+ needs the flow off the wall, so it is drawn on the saved sections."""
+    (figure,) = YplusPlot().report(bladed, solved)
 
-    assert len(figure.axes[0].lines) == len(solved.machine.rows[0].blade.spf)
+    assert len(figure.axes[0].lines) == len(solved.cuts.section)
 
 
 def test_station_contour_plot_draws_one_figure_per_station(bladed, solved):
@@ -1095,7 +1091,7 @@ def test_station_contour_plot_draws_one_figure_per_station(bladed, solved):
 
 
 def test_station_contour_plot_without_a_mean_line_skips_ys(bladed, solved):
-    unmixed = Result(machine=solved.machine, grid=solved.grid, history=solved.history)
+    unmixed = Result(machine=solved.machine, cuts=solved.cuts, history=solved.history)
     assert StationContourPlot().report(bladed, unmixed) == []
     assert len(StationContourPlot(variable="Ma_rel").report(bladed, unmixed)) == 1
 
@@ -1104,12 +1100,13 @@ def test_station_contour_plot_without_a_grid_is_empty(config, result):
     assert StationContourPlot().report(config, result) == []
 
 
-def test_shape_factor_on_an_h_mesh_matches_the_blade_surface(solved):
+def test_shape_factor_on_an_h_mesh_matches_the_blade_surface(solved_grid):
     """One value per node of the surface the distributions are drawn on."""
     import turbigen.util
 
-    (H,) = turbigen.util.blade_shape_factor(solved.grid)
-    (surface,) = turbigen.util.cut_blade_surfs(solved.grid)
+    _, grid, _ = solved_grid
+    (H,) = turbigen.util.blade_shape_factor(grid)
+    (surface,) = turbigen.util.cut_blade_surfs(grid)
     assert H[0].shape == surface[0].shape
     # Mostly measurable, however briefly the march ran
     assert np.isfinite(H[0]).mean() > 0.5
@@ -1139,31 +1136,35 @@ def test_shape_factor_plot_draws_the_line_it_is_asked_for(bladed, solved):
 def test_mesh_plot_draws_every_grid_line_of_both_slices(bladed, meshed):
     meridional, blade_to_blade, *_ = MeshPlot().report(bladed, meshed)
 
-    (block,) = meshed.grid
-    ni, nj, nk = block.shape
-    # One line per index in each of the two directions of a slice
-    assert len(meridional.axes[0].lines) == ni + nj
-    assert len(blade_to_blade.axes[0].lines) == ni + nk
+    cuts = meshed.cuts
+    # The periodic faces of an H mesh stop at the blade, whose surface fills
+    # the gap; one line per index in each of the two directions of each
+    surfaces = [s for row in cuts.periodic for s in row]
+    surfaces += [s for row in cuts.blade for s in row]
+    assert len(meridional.axes[0].lines) == sum(sum(s.shape) for s in surfaces)
+    pieces = cuts.section[0].pieces
+    assert len(blade_to_blade.axes[0].lines) == sum(sum(p.shape) for p in pieces)
     # Both to scale
     assert meridional.axes[0].get_aspect() == 1.0
     assert blade_to_blade.axes[0].get_aspect() == 1.0
 
 
-def test_mesh_plot_slices_at_mid_pitch_and_mid_span(bladed, meshed):
+def test_mesh_plot_draws_the_cut_surfaces(bladed, meshed):
     meridional, blade_to_blade, *_ = MeshPlot().report(bladed, meshed)
 
-    (block,) = meshed.grid
-    ni, nj, nk = block.shape
-    # The first line of each is the first column: i varying, at j = 0 or k = 0
+    cuts = meshed.cuts
+    # The first line of each is the first column of the first surface drawn
+    periodic = cuts.periodic[0][0]
     x, r = meridional.axes[0].lines[0].get_data()
-    np.testing.assert_allclose(r, block.r[:, 0, nk // 2])
+    np.testing.assert_allclose(r, periodic.r[:, 0])
     # The blade-to-blade view in conformal coordinates, as the contour maps:
     # theta as it is, and m' increasing downstream along the first column
+    piece = cuts.section[0].pieces[0]
     mp, t = blade_to_blade.axes[0].lines[0].get_data()
-    np.testing.assert_allclose(t, block.t[:, nj // 2, 0])
+    np.testing.assert_allclose(t, piece.t[:, 0])
     assert np.all(np.diff(mp) > 0.0)
     # dm' = dm / r: a step along the column is its meridional length over r
-    x, r = block.x[:, nj // 2, 0], block.r[:, nj // 2, 0]
+    x, r = piece.x[:, 0], piece.r[:, 0]
     dm = np.hypot(np.diff(x), np.diff(r))
     np.testing.assert_allclose(np.diff(mp), dm / (0.5 * (r[1:] + r[:-1])), rtol=0.02)
 
@@ -1180,7 +1181,8 @@ def test_mesh_plot_draws_the_periodic_surface_of_an_ohp_mesh():
     )
     _, machine, grid = pipeline.prepare(config)
 
-    meridional, *_ = MeshPlot().report(config, Result(machine=machine, grid=grid))
+    cut = Cuts.from_grid(grid, machine, config.cuts)
+    meridional, *_ = MeshPlot().report(config, Result(machine=machine, cuts=cut))
 
     surfaces = [surface for row in util.cut_periodic(grid) for surface in row]
     assert len(surfaces) == 2
@@ -1221,7 +1223,7 @@ def test_spanwise_mach_number_is_taken_in_the_frame_it_is_asked_for(gapped):
     config, result = gapped
 
     Ma, Ma_rel = [
-        SpanwisePlot(m_cut=(4.1,), variable=variable)
+        SpanwisePlot(station=(3,), variable=variable)
         .report(config, result)[0]
         .axes[0]
         .lines[0]

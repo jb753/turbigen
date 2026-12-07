@@ -17,6 +17,7 @@ from test_cli import RUN_CASE
 
 import turbigen.util
 from turbigen import Config, Result, pipeline
+from turbigen.cuts import Cuts
 from turbigen.blade import to_xrrt
 from turbigen.loading import locate_arc_length, measure_clark_profile
 
@@ -131,7 +132,8 @@ def solved():
     config = Config.from_dict(case)
     _, machine, grid = pipeline.prepare(config)
     config.solver.solve(grid)
-    return config, Result(machine=machine, grid=grid, converged=True)
+    cut = Cuts.from_grid(grid, machine, config.cuts)
+    return config, Result(machine=machine, cuts=cut, converged=True)
 
 
 def _thickness(config):
@@ -207,7 +209,7 @@ def test_a_section_above_a_gap_is_unmeasured(solved):
     assert measure_clark_profile(result, 5, 0.5, np.array([0.5])) is None
 
 
-@pytest.mark.parametrize("missing", ["grid", "machine"])
+@pytest.mark.parametrize("missing", ["cuts", "machine"])
 def test_an_unsolved_run_is_unmeasured(solved, missing):
     config, result = solved
     stripped = dataclasses.replace(result, **{missing: None})

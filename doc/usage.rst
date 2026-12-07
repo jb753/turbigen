@@ -75,6 +75,10 @@ there, and write all output there. The commands produce the following files:
      - post-processed figures
    * - `restart.npz`
      - CFD-predicted flow field, to start a new run from a converged solution
+   * - `cuts.npz`
+     - the solved flow on the blade and endwall surfaces, the traverse planes
+       and the blade-to-blade sections, where the `cuts:` key places them;
+       everything a report draws, so that it needs no grid
    * - `conv.cnv`
      - the CFD convergence history
    * - `log_turbigen.txt`
@@ -90,7 +94,7 @@ Three notes on the output files:
 * `output.yaml` is refused as an input file name, to prevent results being
   overwritten.
 * After `iterate` or `chic`, the final run's `output.yaml`, `restart.npz`,
-  `conv.cnv` and `post.pdf` are promoted to the top level working
+  `cuts.npz`, `conv.cnv` and `post.pdf` are promoted to the top level working
   directory, whereas the intermediate iterations stay in their own directories.
 * The full three-dimensional mesh is never written, only stored in memory.
 

@@ -31,7 +31,13 @@ from turbigen import (
     restart,
     warm_field,
 )
-from turbigen.pipeline import GRID_NAME, HISTORY_NAME, OUTPUT_NAME, RESTART_NAME
+from turbigen.pipeline import (
+    CUTS_NAME,
+    GRID_NAME,
+    HISTORY_NAME,
+    OUTPUT_NAME,
+    RESTART_NAME,
+)
 
 logger = logging.getLogger("turbigen")
 
@@ -284,7 +290,7 @@ class _Chain:
             self.DP_adjust = result.operating_point.DP_adjust
 
         self.trajectory.append(
-            (config_now, dataclasses.replace(result, grid=None, history=None))
+            (config_now, dataclasses.replace(result, cuts=None, history=None))
         )
 
         return result
@@ -424,7 +430,7 @@ def _with_achieved(config, result):
     return dataclasses.replace(config, operating_point=result.operating_point)
 
 
-PROMOTED = (OUTPUT_NAME, RESTART_NAME, HISTORY_NAME, "post.pdf", GRID_NAME)
+PROMOTED = (OUTPUT_NAME, RESTART_NAME, CUTS_NAME, HISTORY_NAME, "post.pdf", GRID_NAME)
 """What a settled design leaves at the root of its directory.
 
 Everything a `run` leaves beside its config, so that a finished `iterate`

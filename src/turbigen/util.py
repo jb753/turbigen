@@ -1285,57 +1285,6 @@ def _faces_to_nodes(faces, wrap=False):
     )
 
 
-def blade_yplus(grid, wall_law="fit"):
-    """Return y+ on the blade surface of each row, at its nodes.
-
-    Evaluated by :func:`ember.block_util.wall_yplus` on whole blocks, then read
-    off the same faces `cut_blade_surfs` cuts at no offset, so each array lines
-    up node for node with the surface it belongs to and can be cut alongside it
-    by `cut_field`. The wall function samples the first node off the wall, so
-    this is y+ there, not at the centroid of the wall cell.
-
-    Parameters
-    ----------
-    grid : ember.grid.Grid
-        A solved grid.
-    wall_law : {"fit", "reichardt"}
-        Wall law the solution was marched with.
-
-    Returns
-    -------
-    list
-        Shaped as `cut_blade_surfs` returns: one list of ``(ni, nj)`` arrays
-        per row, or None for a row with no blade surface found.
-
-    """
-    out = []
-
-    if _is_h_mesh(grid):
-        for i_row in range(len(grid.rows)):
-            passage, _ = row_blocks(grid, i_row)
-            limits = _blade_side_limits(passage)
-            if limits is None:
-                out.append(None)
-                continue
-            ile, ite, jst, jen = limits
-            yplus = ember.block_util.wall_yplus(passage, wall_law)
-            sides = [
-                _faces_to_nodes(yplus[key][ile:ite, jst : jen - 1])
-                for key in ("yplus_k1", "yplus_nk")
-            ]
-            # Joined as `cut_blade_surfs` joins the sides.
-            out.append([np.concatenate((sides[0][::-1], sides[1][1:]), axis=0)])
-        return out
-
-    for row in grid.rows:
-        out.append([])
-        for block, jen in _o_blade_blocks(row):
-            yplus = ember.block_util.wall_yplus(block, wall_law)["yplus_k1"]
-            out[-1].append(_faces_to_nodes(yplus[:, : jen - 1], wrap=True))
-
-    return out
-
-
 EDGE_RATIO = 0.99
 """Fraction of the isentropic velocity that marks a boundary layer's edge."""
 
@@ -1493,70 +1442,210 @@ def _layer_integrals(B, wrap):
     return np.where(bad, np.nan, H), np.where(bad, np.nan, d_star)
 
 
-def cut_field(surface, field, xr):
-    """Return a nodal field on `surface` along the cut `cut_section` made.
+N_EXTRUDE = 3
+"""Spanwise layers of a section extruded into a block one cell thick.
 
-    :func:`cut_section` interpolates only what a block holds, so a field
-    computed beside one, y+ say, is cut here by the same rule: linearly, at the
-    first crossing of each spanwise line with the curve `xr`.
+Three rather than two: ember's wall functions cannot be called on a block two
+nodes thick in `j`, whose face arrays then have a length-one axis that the
+Fortran wrapper takes for a different one.
+"""
+
+EXTRUDE_FRAC = 1e-3
+"""Thickness of an extruded section, as a fraction of its meridional extent.
+
+Immaterial to what is computed on it, which is a height and an integral in the
+plane of the section; only kept small, so the radius barely changes across it.
+"""
+
+
+def extrude(cut, xr_curve):
+    """Return a 2D blade-to-blade `cut` as a 3D block one cell thick.
+
+    The cut, which lies on the surface of revolution through `xr_curve`, is
+    stacked :data:`N_EXTRUDE` times along the surface's own normal, in the
+    meridional plane, symmetric about where it was. Along the normal, the
+    wall-adjacent cell's volume over its wall face is the height of the first
+    node off the wall in the plane of the cut, so the 3D wall functions and
+    layer integrals measure the section and nothing else; another direction
+    would mix in a component along the wall. The flow is the same on every
+    layer.
 
     Parameters
     ----------
-    surface : ember.block.Block
-        The 2D ``(ni, nj)`` surface that was cut.
-    field : ndarray
-        ``(ni, nj)`` values at the nodes of `surface`.
-    xr : ndarray
-        The ``(n, 2)`` curve `cut_section` returned.
+    cut : ember.block.Block
+        A 2D ``(ni, nk)`` cut on the surface through `xr_curve`.
+    xr_curve : ndarray
+        The ``(n, 2)`` meridional curve the cut was taken on.
 
     Returns
     -------
-    ndarray
-        ``(ni,)`` values on the cut, NaN where a line does not cross it.
+    ember.block.Block
+        Shaped ``(ni, N_EXTRUDE, nk)``, the original cut in the middle layer.
 
     """
-    return _span_cut(surface, xr, field)[0]
+    from pykdtree.kdtree import KDTree
+
+    ni, nk = cut.shape
+    xr = np.asarray(cut.xrt[..., :2], dtype=float).reshape(-1, 2)
+    tangent = np.gradient(np.asarray(xr_curve, dtype=float), axis=0)
+    tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
+    _, near = KDTree(np.asarray(xr_curve, dtype=float)).query(xr)
+    normal = np.stack((-tangent[near, 1], tangent[near, 0]), axis=-1)
+    normal = normal.reshape(ni, 1, nk, 2)
+
+    dz = EXTRUDE_FRAC * float(np.ptp(xr, axis=0).max())
+    layers = []
+    for f in np.linspace(-0.5, 0.5, N_EXTRUDE):
+        layer = cut.copy(keep_patches=False).reshape((ni, 1, nk))
+        xrt = np.array(layer.xrt, dtype=float)
+        xrt[..., :2] += f * dz * normal
+        layer.set_xrt(xrt)
+        layers.append(layer)
+    return ember.block_util.concatenate(*layers, axis=1)
 
 
-def suction_surface(grid, machine, i_row, spf, H=None, surfaces=None):
+def _section_blade_span(piece):
+    """Return the stretch of an H section piece where its pitchwise ends are
+    not one pitch apart, ``(first, last)``, or None where there is none.
+
+    Away from the blade the two ends are periodic, one pitch apart at the same
+    meridional position. Over the blade they are its two sides, and behind a
+    cusped trailing edge they close on each other, so this says which row the
+    piece passes through but not exactly where the blade ends.
+    """
+    t = np.asarray(piece.t, dtype=float)
+    xr = np.asarray(piece.xrt[..., :2], dtype=float)
+    pitch = float(piece.pitch)
+    scale = float(np.ptp(xr, axis=(0, 1)).max())
+    apart = ~np.isclose(t[:, -1] - t[:, 0], pitch, rtol=1e-5, atol=0.0)
+    apart |= np.linalg.norm(xr[:, -1] - xr[:, 0], axis=-1) > 1e-6 * scale
+    span = np.flatnonzero(apart)
+    if not span.size:
+        return None
+    return int(span[0]), int(span[-1])
+
+
+def _piece_row(annulus, xr):
+    """Return the row a point `xr` of a section lies in, or None in a duct."""
+    m, _ = annulus.evaluate_mspf(np.asarray(xr, dtype=float)[None, :])
+    segment = int(np.floor(float(m[0])))
+    return (segment - 1) // 2 if segment % 2 else None
+
+
+def section_walls(pieces, xr_curve, annulus, edges, wall_law="fit"):
+    """Return the blade wall of each row on a section, with y+ and the shape factor.
+
+    Off the blade-to-blade `pieces` cut on the surface through `xr_curve`: the
+    O block wrapping each blade on an O-H mesh, or on an H mesh the stretch of
+    each passage's two pitchwise ends the blade occupies, with the lines across
+    the passage running off it. Each is extruded one cell thick, by
+    :func:`extrude`, and given to the same wall function and layer integrals
+    that :func:`blade_shape_factor` uses on a whole grid, so the section is
+    measured in its own plane.
+
+    Parameters
+    ----------
+    pieces : list of ember.block.Block
+        A blade-to-blade section, as :class:`turbigen.cuts.Section` holds it.
+    xr_curve : ndarray
+        The ``(n, 2)`` meridional curve the section was cut on.
+    annulus : Annulus
+        The annulus, which says which row a piece belongs to.
+    edges : list
+        Per row of an H mesh, where its blade lies along the passage, as
+        :attr:`turbigen.cuts.Cuts.edges` holds it.
+    wall_law : {"fit", "reichardt"}
+        Wall law the solution was marched with.
+
+    Returns
+    -------
+    list
+        Per row, ``(wall, yplus, H)`` or None for a row with no blade on the
+        section: `wall` a 2D ``(n, 1)`` cut of the blade surface running
+        trailing edge, round the nose and back, as :func:`cut_section` returns
+        one, and `yplus` and `H` ``(n,)`` arrays at its nodes.
+
+    """
+    out = [None] * annulus.n_row
+    for piece in pieces:
+        xrt = np.asarray(piece.xrt, dtype=float)
+        if np.allclose(xrt[0], xrt[-1]):
+            # Its first node is a trailing edge, on the row's boundary; the
+            # mean of the wall is well inside it
+            i_row = _piece_row(annulus, xrt[:, 0, :2].mean(axis=0))
+            if i_row is None:
+                continue
+            B = extrude(piece, xr_curve)
+            yplus = ember.block_util.wall_yplus(B, wall_law)["yplus_k1"]
+            out[i_row] = (
+                piece[:, :1].copy(keep_patches=False),
+                _faces_to_nodes(yplus, wrap=True)[:, 1],
+                _layer_integrals(B, wrap=True)[0][:, 1],
+            )
+            continue
+
+        # Above a clearance gap the ends are periodic all along, and there is
+        # no blade on the section
+        span = _section_blade_span(piece)
+        if span is None:
+            continue
+        i_row = _piece_row(annulus, xrt[sum(span) // 2, 0, :2])
+        if i_row is None or edges[i_row] is None:
+            continue
+        ile, ite = edges[i_row]
+
+        B = extrude(piece, xr_curve)
+        yplus = ember.block_util.wall_yplus(B, wall_law)
+        y0, y1 = (
+            _faces_to_nodes(yplus[key][ile:ite])[:, 1]
+            for key in ("yplus_k1", "yplus_nk")
+        )
+
+        # Each side with its wall at k = 0 and the passage middle outermost
+        kmid = piece.shape[1] // 2
+        near = B[ile : (ite + 1), :, : kmid + 1].copy(keep_patches=False)
+        far = B[ile : (ite + 1), :, kmid:].copy(keep_patches=False).flip(axis=2)
+        H0, H1 = (_layer_integrals(side, wrap=False)[0][:, 1] for side in (near, far))
+
+        # Joined as `cut_blade_surfs` joins the sides: trailing edge, round the
+        # nose, and back
+        wall = ember.block_util.concatenate(
+            piece[ile : (ite + 1), :1].copy(keep_patches=False).flip(axis=0),
+            piece[(ile + 1) : (ite + 1), -1:].copy(keep_patches=False),
+            axis=0,
+        )
+        out[i_row] = (
+            wall,
+            np.concatenate((y0[::-1], y1[1:])),
+            np.concatenate((H0[::-1], H1[1:])),
+        )
+    return out
+
+
+def suction_surface(wall, h, machine, i_row, spf):
     """Return surface distance, isentropic Mach number and shape factor along a
     row's suction side.
 
-    At span fraction `spf`, from the stagnation point to the trailing edge,
-    ordered by normalised surface distance in [0, 1]. The suction side is the
-    surface with the higher mean isentropic Mach number, where the layer grows
-    and separates. The shape factor is the kinematic ``delta* / theta``. `H`
-    and `surfaces`, from :func:`blade_shape_factor` and
-    :func:`cut_blade_surfs`, may be passed in to share them between rows.
+    On the blade surface `wall` of a section at span fraction `spf`, with the
+    shape factor `h` at its nodes, both as :func:`section_walls` returns them;
+    from the stagnation point to the trailing edge, ordered by normalised
+    surface distance in [0, 1]. The suction side is the surface with the
+    higher mean isentropic Mach number, where the layer grows and separates.
 
     Returns
     -------
-    zeta, mas, h : ndarray or None
-        None, None, None when the row or that span has no blade surface to cut.
+    zeta, mas, h : ndarray
 
     """
-    if H is None:
-        H = blade_shape_factor(grid)
-    if surfaces is None:
-        surfaces = cut_blade_surfs(grid)
-    if surfaces[i_row] is None or H[i_row] is None:
-        return None, None, None
-
-    surface = surfaces[i_row][0]
-    cut, xr = cut_section(surface, machine.annulus, i_row, spf)
-    if cut is None:
-        return None, None, None
-
-    mas = isentropic_mach(cut, machine.mean_line[:, i_row].s[0])[:, 0]
+    mas = isentropic_mach(wall, machine.mean_line[:, i_row].s[0])[:, 0]
     xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
-    zeta = normalise_surface_distance(cut, mas, xrt_nose)
+    zeta = normalise_surface_distance(wall, mas, xrt_nose)
 
-    h = cut_field(surface, H[i_row][0], xr)
     side = np.sign(zeta)
     ss = 1.0 if np.nanmean(mas[side > 0]) > np.nanmean(mas[side < 0]) else -1.0
     on = side == ss
     order = np.argsort(np.abs(zeta[on]))
-    return np.abs(zeta[on])[order], mas[on][order], h[on][order]
+    return np.abs(zeta[on])[order], mas[on][order], np.asarray(h)[on][order]
 
 
 def shape_factor_line(zeta, mas, h, zeta_TE=0.97):
