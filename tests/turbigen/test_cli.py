@@ -84,7 +84,7 @@ def case(tmp_path):
     """A config file in a directory of its own, one directory being one run."""
     directory = tmp_path / "case"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(CASE)
     return path
 
@@ -371,7 +371,7 @@ def test_written_config_re_runs_from_its_output_directory(tmp_path, clean_regist
 
     directory = tmp_path / "stage"
     directory.mkdir()
-    case = directory / "input.yaml"
+    case = directory / "case.yaml"
     case.write_text(PLUGIN_CASE.format(name="_t_rerun"))
 
     assert cli.main(["design", str(case)]) == 0
@@ -452,7 +452,7 @@ multigrid divisibility check, so the whole thing runs in about a second.
 def run_case(tmp_path):
     directory = tmp_path / "cascade"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(RUN_CASE)
     return path
 
@@ -1114,8 +1114,9 @@ def test_no_verb_will_run_on_what_a_run_wrote(run_case, verb, capsys):
 
     printed = capsys.readouterr().err
     assert "not one to run on" in printed
-    # Named, because the whole point is that there is something else to type.
-    assert str(run_case) in printed
+    # Named, because the whole point is that there is something else to type:
+    # the config the run recorded beside its answer.
+    assert str(run_case.parent / "input.yaml") in printed
 
 
 def test_output_may_be_run_on_when_o_writes_elsewhere(run_case, tmp_path):
@@ -1159,7 +1160,7 @@ def test_refusing_an_orphan_output_suggests_adopting_it(tmp_path, capsys):
 
     assert cli.main(["design", str(orphan / cli.OUTPUT_NAME)]) == 1
 
-    assert "copy it to input.yaml" in capsys.readouterr().err
+    assert "copy it to another name" in capsys.readouterr().err
 
 
 #
@@ -1183,17 +1184,16 @@ def test_out_dir_runs_the_case_somewhere_new(run_case, tmp_path):
         assert (workdir / name).is_file(), name
 
     # The directory the config came from is left exactly as it was.
-    assert sorted(p.name for p in run_case.parent.iterdir()) == [batch.INPUT_NAME]
+    assert sorted(p.name for p in run_case.parent.iterdir()) == [run_case.name]
 
 
-def test_out_dir_copies_the_document_not_the_resolved_config(run_case, tmp_path):
-    """What lands there is what was asked for, includes and overrides folded in.
+def test_out_dir_writes_the_config_with_every_default(run_case, tmp_path):
+    """What lands there is the config that was run, defaults and all.
 
-    Not the fully defaulted document: that is what `output.yaml` is for, and
-    the difference between the two is the difference between an input and an
-    answer.
+    Includes and overrides folded in, and every default written out, so the
+    copy repeats the run even after a default has changed.
     """
-    from turbigen import batch
+    from turbigen import Config, batch
 
     directory = run_case.parent
     fluid, _, rest = RUN_CASE.partition("mean_line:")
@@ -1214,8 +1214,86 @@ def test_out_dir_copies_the_document_not_the_resolved_config(run_case, tmp_path)
     assert "cp: 1005" in copied
     # The override is baked in: the workdir records what was asked for.
     assert "yplus: 25.0" in copied
-    # And it is the slim document, not the one with every default in it.
-    assert len(copied) < len((workdir / cli.OUTPUT_NAME).read_text())
+    # And every default is there: building it and writing it again adds
+    # nothing.
+    document = yaml.safe_load(copied)
+    assert Config.from_dict(document).to_dict() == document
+
+
+def test_a_run_in_place_records_its_config_beside_it(run_case, caplog):
+    """Every directory a solve happened in holds an expanded `input.yaml`.
+
+    A config run where it is, under another name, gets one written beside it,
+    overrides and defaults included, the config itself left alone.
+    """
+    from turbigen import Config, batch
+
+    config = run_case.with_name("case.yaml")
+    run_case.rename(config)
+    text = config.read_text()
+
+    assert cli.main(["run", str(config), "-s", "mesh.yplus=25.0"]) == 0
+
+    written = yaml.safe_load((config.parent / batch.INPUT_NAME).read_text())
+    assert written["mesh"]["yplus"] == 25.0
+    assert Config.from_dict(written).to_dict() == written
+    assert config.read_text() == text
+
+    # The same config again writes the same record, without complaint.
+    assert cli.main(["run", str(config), "-s", "mesh.yplus=25.0", "-f"]) == 0
+
+
+def test_a_run_in_place_will_not_replace_an_input_it_did_not_write(
+    run_case, capsys
+):
+    """An `input.yaml` beside the config may be someone's own: -f to replace."""
+    from turbigen import batch
+
+    config = run_case.with_name("case.yaml")
+    run_case.rename(config)
+    draft = config.parent / batch.INPUT_NAME
+    draft.write_text("# still writing this\n")
+
+    assert cli.main(["run", str(config)]) == 1
+
+    assert "is not the config about to be solved" in capsys.readouterr().err
+    assert draft.read_text() == "# still writing this\n"
+    assert not (config.parent / cli.OUTPUT_NAME).exists()
+
+
+def test_an_input_yaml_is_rewritten_as_what_was_solved(run_case, tmp_path, capsys):
+    """The name is turbigen's, so one run in place is rewritten as what ran.
+
+    As it stands it already says that, and is left as it is. With `-s` it
+    would no longer say what was solved, so it is refused until `-f`.
+    """
+    from turbigen import Config, batch
+
+    directory = tmp_path / "recorded"
+    directory.mkdir()
+    recorded = directory / batch.INPUT_NAME
+    Config.from_file(run_case).to_file(recorded)
+    text = recorded.read_text()
+
+    assert cli.main(["run", str(recorded), "-s", "mesh.yplus=25.0"]) == 1
+    assert "is not the config about to be solved" in capsys.readouterr().err
+    assert recorded.read_text() == text
+
+    assert cli.main(["run", str(recorded)]) == 0
+    assert recorded.read_text() == text
+
+    assert cli.main(["run", str(recorded), "-s", "mesh.yplus=25.0", "-f"]) == 0
+    assert yaml.safe_load(recorded.read_text())["mesh"]["yplus"] == 25.0
+
+
+def test_design_in_place_records_nothing(case):
+    """A verb that solves nothing writes no input record."""
+    config = case.with_name("case.yaml")
+    case.rename(config)
+
+    assert cli.main(["design", str(config)]) == 0
+
+    assert sorted(p.name for p in config.parent.iterdir()) == ["case.yaml"]
 
 
 def test_out_dir_keeps_a_plugin_reachable(tmp_path, clean_registry):
@@ -1228,7 +1306,7 @@ def test_out_dir_keeps_a_plugin_reachable(tmp_path, clean_registry):
     plug_dir.mkdir(parents=True)
     (plug_dir / "mine.py").write_text(plugin_source("_t_workdir", "WorkdirStage"))
 
-    case_path = tmp_path / "project" / "stage" / "input.yaml"
+    case_path = tmp_path / "project" / "stage" / "case.yaml"
     case_path.parent.mkdir()
     case_path.write_text(PLUGIN_CASE.format(name="_t_workdir"))
 
@@ -1248,10 +1326,10 @@ def test_out_dir_refuses_several_targets(run_case, tmp_path, capsys):
     """One directory is one run."""
     other = tmp_path / "second"
     other.mkdir()
-    (other / "input.yaml").write_text(RUN_CASE)
+    (other / "case.yaml").write_text(RUN_CASE)
 
     status = cli.main(
-        ["run", str(run_case), str(other / "input.yaml"), "-o", str(tmp_path / "one")]
+        ["run", str(run_case), str(other / "case.yaml"), "-o", str(tmp_path / "one")]
     )
 
     assert status == 1
@@ -1315,7 +1393,7 @@ def test_out_dir_will_not_replace_a_config_it_did_not_write(run_case, tmp_path, 
 
     assert cli.main(["run", str(run_case), "-o", str(workdir)]) == 1
 
-    assert "is a different config" in capsys.readouterr().err
+    assert "is not the config about to be solved" in capsys.readouterr().err
     assert draft.read_text() == "# still writing this\n"
 
     # And -f is how you say you meant it.
@@ -1362,10 +1440,10 @@ def test_a_failing_target_stops_the_ones_behind_it(run_case, tmp_path, capsys):
     ):
         directory = tmp_path / name
         directory.mkdir()
-        (directory / "input.yaml").write_text(text)
+        (directory / "case.yaml").write_text(text)
         directories.append(directory)
 
-    status = cli.main(["run", *[str(d / "input.yaml") for d in directories]])
+    status = cli.main(["run", *[str(d / "case.yaml") for d in directories]])
 
     assert status == 1
     assert "must be float" in capsys.readouterr().err
@@ -1537,12 +1615,12 @@ def test_a_verb_with_no_answer_to_lose_never_refuses(run_case, tmp_path, verb):
     """
     second = tmp_path / "second"
     second.mkdir()
-    (second / "input.yaml").write_text(RUN_CASE)
+    (second / "case.yaml").write_text(RUN_CASE)
 
-    for path in (run_case, second / "input.yaml"):
+    for path in (run_case, second / "case.yaml"):
         assert cli.main(["run", str(path)]) == 0
 
-    assert cli.main([verb, str(run_case), str(second / "input.yaml")]) == 0
+    assert cli.main([verb, str(run_case), str(second / "case.yaml")]) == 0
 
 
 def test_a_reported_case_is_not_a_run_one(run_case):
@@ -1578,7 +1656,7 @@ iterate:
 def iterate_case(tmp_path):
     directory = tmp_path / "iterate"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(ITERATE_CASE)
     return path
 
@@ -1659,7 +1737,7 @@ directory rather than about what settled it.
 def settled_case(tmp_path):
     directory = tmp_path / "settled"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(SETTLED_CASE)
     return path
 
@@ -2087,7 +2165,7 @@ def test_iterate_starts_from_the_database(iterate_case, tmp_path):
 
     out = tmp_path / "with_database"
     out.mkdir()
-    with_database = out / "input.yaml"
+    with_database = out / "case.yaml"
     with_database.write_text(
         ITERATE_CASE + f'\ndatabase:\n  path: "../archive/*/{cli.OUTPUT_NAME}"\n'
     )
@@ -2121,7 +2199,7 @@ def batch_case(tmp_path):
     """A datum config, in the directory its batches will be written into."""
     directory = tmp_path / "datum"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(BATCH_CASE)
     return path
 
@@ -2184,7 +2262,7 @@ def test_batch_continue_is_the_tail_of_one_batch(tmp_path):
     def datum(name):
         directory = tmp_path / name
         directory.mkdir()
-        path = directory / "input.yaml"
+        path = directory / "case.yaml"
         path.write_text(BATCH_CASE)
         return path
 
@@ -2265,7 +2343,7 @@ def grid_case(tmp_path):
     """A datum naming its points outright, rather than a box to fill."""
     directory = tmp_path / "datum"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(GRID_CASE)
     return path
 
@@ -2644,7 +2722,7 @@ def split_case(tmp_path):
     fluid, _, mean_line = CASE.partition("mean_line:")
     (directory / "mean_line.yaml").write_text(f"mean_line:{mean_line}")
 
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(f"include: [mean_line.yaml]\n{fluid}")
     return path
 
@@ -2744,7 +2822,7 @@ nothing more.
 def chic_case(tmp_path):
     directory = tmp_path / "chic"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(CHIC_CASE)
     return path
 
@@ -2753,7 +2831,7 @@ def chic_case(tmp_path):
 def chic_iterate_case(tmp_path):
     directory = tmp_path / "chic_iterate"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(CHIC_ITERATE_CASE)
     return path
 
@@ -2829,7 +2907,7 @@ def test_chic_iterates_the_design_first_when_it_can(chic_iterate_case, capsys):
 def test_chic_refuses_to_sweep_a_design_that_did_not_settle(iterate_case, capsys):
     """A characteristic of a machine still being redesigned is a
     characteristic of no machine in particular."""
-    unsettled = iterate_case.parent / "input.yaml"
+    unsettled = iterate_case.parent / "case.yaml"
     unsettled.write_text(ITERATE_CASE + SWEEP)
 
     assert cli.main(["chic", str(unsettled), "-s", "iterate.max_iter=1"]) == 1
@@ -2847,9 +2925,9 @@ def test_chic_skips_a_design_that_has_already_settled(chic_case, capsys):
     settled = chic_case.parent / "settled"
     settled.mkdir()
     answer = (chic_case.parent / cli.OUTPUT_NAME).resolve()
-    (settled / "input.yaml").write_text(answer.read_text())
+    (settled / "case.yaml").write_text(answer.read_text())
 
-    cli.main(["chic", str(settled / "input.yaml")])
+    cli.main(["chic", str(settled / "case.yaml")])
     printed = capsys.readouterr().err
 
     assert "Sweeping straight away" in printed

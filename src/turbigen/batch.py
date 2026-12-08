@@ -683,8 +683,9 @@ it reaches sit side by side and neither can overwrite the other.
 
 Named here because a batch member was the first thing to need it, but the
 convention is general: `iterate` and `chic` write it into the directories they
-invent too, so that every directory a run happened in holds the input that
-produced it. That is what lets ``output.yaml`` be refused as a target --- there
+invent, `-o` into its workdir and a solve in place beside its config, every
+default spelled out, so that every directory a run happened in holds the input
+that produced it. That is what lets ``output.yaml`` be refused as a target --- there
 is always another file naming the same directory.
 """
 

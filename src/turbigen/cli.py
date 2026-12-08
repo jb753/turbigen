@@ -338,9 +338,9 @@ def load_document(config_path, args):
 
     Everything that happens before validation: plugins registered, includes
     assembled, a previous answer dropped, overrides applied. What comes back is
-    what the user asked for and nothing more --- no defaults filled in --- which
-    is what makes it the right thing to copy into a workdir. `output.yaml` is
-    where the fully expanded version belongs.
+    what the user asked for and nothing more --- no defaults filled in. What
+    is written as `input.yaml` is the `Config` built from it, with every
+    default spelled out (see `_write_input`).
 
     Separate from `load_config` because `-o` needs the document without the
     `Config`, and because the discovery it does has to happen against the
@@ -452,7 +452,10 @@ def check_not_output(args, path):
         if entry.name != OUTPUT_NAME
     )
 
-    if len(siblings) == 1:
+    if batch.INPUT_NAME in siblings:
+        # What every solve leaves beside its answer: the config it solved
+        instead = f"Run on {path.parent / batch.INPUT_NAME} instead."
+    elif len(siblings) == 1:
         instead = f"Run on {path.parent / siblings[0]} instead."
     elif siblings:
         listed = ", ".join(siblings)
@@ -462,8 +465,8 @@ def check_not_output(args, path):
         # copied out of its run on its own. Adopting it as an input is fine,
         # but it should be a thing you did rather than a thing that happened.
         instead = (
-            f"Nothing else is beside it, so copy it to {batch.INPUT_NAME} if you "
-            "mean to adopt it as an input."
+            "Nothing else is beside it, so copy it to another name, such as "
+            "case.yaml, if you mean to adopt it as an input."
         )
 
     raise ValueError(f"{path} is a file turbigen wrote, not one to run on. {instead}")
@@ -586,39 +589,72 @@ def redirect(args, paths):
 
 
 def _copy_into_workdir(args, config_path, workdir):
-    """Write `config_path` into `workdir` as `input.yaml`, and return the copy.
+    """Write `config_path` into `workdir` as `input.yaml`, and return the copy."""
+    copied = _write_input(args, config_path, workdir)
+    logger.info(f"Copied the config to {copied}")
+    return copied
 
-    What lands there is the *document*: includes assembled, overrides applied,
-    defaults left out. Expanding the includes is not optional, because their
-    paths resolve against the directory the config came from and would dangle
-    the moment it moves. Baking the overrides in is what makes the workdir a
-    record of what was asked for rather than of what was typed.
+
+def record_input(args, config_path):
+    """Write the config at `config_path` beside it as `input.yaml`, for a verb
+    that solves in place.
+
+    So that every directory a solve happened in holds an `input.yaml` saying
+    what was solved, every default spelled out, whether turbigen made the
+    directory or the config was the user's: re-running it repeats the run
+    after a default has changed, which the config it was given need not.
+
+    The name is turbigen's, whatever the config being run is called. One
+    called `input.yaml` is rewritten as what was solved, which is the same
+    file for one turbigen wrote and run as it stands, and for anything else
+    -- a config written by hand under that name, or one run with `-s` -- is
+    refused without `-f` by `_check_not_someone_elses`. A config of the
+    user's own belongs under another name, such as `case.yaml`.
+
+    Only for the verbs that solve, told apart as `check_clobber` tells them,
+    by offering `--force`: `design` writes nothing, and `report` writes no
+    answer.
+    """
+    if not hasattr(args, "force"):
+        return
+    _write_input(args, config_path, Path(config_path).parent)
+
+
+def _write_input(args, config_path, directory):
+    """Write the config at `config_path` into `directory` as `input.yaml`, and
+    return its path.
+
+    What lands there is the `Config`: includes assembled, overrides applied,
+    and every default written out, as for an iteration's or a batch member's.
+    Expanding the includes is not optional, because their paths resolve
+    against the directory the config came from and would dangle the moment it
+    moves. Baking the overrides in is what makes the directory a record of
+    what was asked for rather than of what was typed, and writing the defaults
+    is what lets it be re-run after one of them has changed. The config as the
+    user wrote it is wherever they keep it.
 
     Comments do not survive, the safe loader having dropped them. That is the
-    cost of a generated directory, and the reason the original is left alone.
+    cost of a generated file, and the reason the original is left alone.
     """
-    data = load_document(config_path, args)
-
     # Validated before anything is written into the directory. `each` has
     # already checked this document when a `%` was resolved -- which it must,
     # the claim creating the directory -- but a `-o` naming a path outright
     # arrives here unchecked, and either way a config that will not build has
-    # no business being copied anywhere.
-    Config.from_dict(data)
+    # no business being written anywhere.
+    config = Config.from_dict(load_document(config_path, args))
 
-    # A field it names goes down relative to the copy, as an include would, so
-    # it still names the same file from the directory it is copied into.
-    data = include.relative(data, workdir)
+    # A field it names goes down relative to where it is written, as an
+    # include would, so it still names the same file from there.
+    data = include.relative(config.to_dict(), directory)
 
-    copied = workdir / batch.INPUT_NAME
-    _check_not_someone_elses(args, copied, data)
+    path = directory / batch.INPUT_NAME
+    _check_not_someone_elses(args, path, data)
 
-    workdir.mkdir(parents=True, exist_ok=True)
+    directory.mkdir(parents=True, exist_ok=True)
+    ember.yaml_util.write_yaml(data, path)
+    logger.debug(f"Wrote the config being solved to {path}")
 
-    ember.yaml_util.write_yaml(data, copied)
-    logger.info(f"Copied the config to {copied}")
-
-    return copied
+    return path
 
 
 def _check_not_someone_elses(args, copied, data):
@@ -628,7 +664,8 @@ def _check_not_someone_elses(args, copied, data):
     recorded answer, which `check_clobber` refuses. Neither covers a config
     sitting in the workdir with no answer beside it yet --- an unrun batch
     member, or something being drafted --- and `-o` pointed at one used to
-    replace it without a word.
+    replace it without a word. The same goes for the `input.yaml` a solve in
+    place records, beside its config or over it, which may be someone's own.
 
     Compared as parsed documents rather than as text, so re-running `-o` into
     the same directory after a failure is silent when the config has not
@@ -648,9 +685,11 @@ def _check_not_someone_elses(args, copied, data):
         return
 
     raise ValueError(
-        f"{copied} is a different config from the one being copied there. "
-        "Writing it would lose whatever it says; pass -f to do that anyway, "
-        "or name a workdir that is empty."
+        f"{copied} is not the config about to be solved there, every default "
+        f"written out, and {batch.INPUT_NAME} is where turbigen records that. "
+        "Writing it would lose whatever it says; pass -f to do that anyway. "
+        f"Keep a config of your own under another name, such as case.yaml, "
+        f"and turbigen writes {batch.INPUT_NAME} beside it."
     )
 
 
@@ -716,6 +755,11 @@ def each(args, one):
     for path in paths:
         if len(paths) > 1:
             logger.info(f"--- {path}")
+        # As each target starts rather than all of them first, so that one
+        # that will not build stops the ones behind it, not the ones before.
+        # A queued target records its own when the job runs it.
+        if getattr(args, "workdir", None) is None:
+            record_input(args, path)
         status = max(status, one(args, path))
 
     return status
@@ -1639,8 +1683,9 @@ def _add_out_dir_argument(parser):
         metavar="DIR",
         help=(
             "work in DIR instead of beside the config: the config is copied "
-            f"there as {batch.INPUT_NAME}, with its includes expanded and any "
-            "--set applied, and everything the run writes lands there. This is "
+            f"there as {batch.INPUT_NAME}, with its includes expanded, any "
+            "--set applied and every default written out, and everything the "
+            "run writes lands there. This is "
             "how to try a variant without replacing the answer you already "
             f"have. A '{shown}' in the last part of DIR is replaced by the next "
             f"free number, so -o runs/v{shown} writes runs/v0000, then "

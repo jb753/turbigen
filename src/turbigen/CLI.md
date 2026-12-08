@@ -76,8 +76,8 @@ implementation detail of getting there.
 nothing to type:
 
 ```
-hiload/input.yaml -> hiload/{output.yaml, restart.npz, cuts.npz, conv.cnv,
-                             post.pdf, post.npz, log_turbigen.txt}
+hiload/case.yaml -> hiload/{input.yaml, output.yaml, restart.npz, cuts.npz,
+                             conv.cnv, post.pdf, post.npz, log_turbigen.txt}
 ```
 
 Two rules make that safe, and each removes a check that would otherwise be
@@ -94,8 +94,8 @@ and wrote one back. `report` does both, so it is now enforced instead: **no
 verb will run on a file named `output.yaml`**, `design` included. An
 `output.yaml` only exists because some other config was run, and that config is
 still there --- `run` leaves the file it was handed, whatever it was called,
-and `batch`, `iterate` and `chic` write an `input.yaml` into every directory
-they invent. So there is always another file naming the same directory, and
+and writes an `input.yaml` beside it, and `batch`, `iterate` and `chic` write
+one into every directory they invent. So there is always another file naming the same directory, and
 wanting this one is not a case to support.
 
 One flat rule rather than an exemption for `design`, which writes nothing and
@@ -153,7 +153,7 @@ end rather than a safeguard.
 The flat rule only works because **`-o DIR` runs a config somewhere new**:
 
 ```
-turbigen run case/input.yaml -o runs/v2
+turbigen run case/case.yaml -o runs/v2
 ```
 
 The config is copied into the workdir as `input.yaml`, with its includes
@@ -167,9 +167,20 @@ target, so config and output stay together and no verb learns about the flag.
 That colocation is load-bearing: `report` finds `restart.npz` beside the
 config, plugin discovery walks up from it, and `iterate` and `chic` write an
 `input.yaml` into every directory they invent. A flag that put output somewhere
-else would break all three. What is written is the *document* --- what you
-asked for, not what it expands to --- because the expanded version is
-`output.yaml`, sitting next to it.
+else would break all three. What is written is the config with every default
+spelled out, as for every other `input.yaml` turbigen writes, so the directory
+repeats its run even after a default has changed. `output.yaml` does not do
+that job: it holds the answer, and for `iterate` it is the design the run
+ended on, not the one it started from.
+
+The same expanded `input.yaml` is written by `run`, `iterate` and `chic` in
+place, so that every directory a solve happened in has one. **The name is
+turbigen's**: keep a config of your own under another, such as `case.yaml`,
+and `input.yaml` is written beside it. A config that is itself called
+`input.yaml` is rewritten as what was solved, which changes nothing for one
+turbigen wrote and run as it stands. An `input.yaml` that says anything else
+--- one written by hand, one from an earlier config, or the config being run
+with `-s` --- is refused without `-f`, as it is under `-o`.
 
 On `run`, `iterate`, `chic` and `report`. `design` writes nothing and `batch`
 numbers its own directories. Several targets with `-o` refuse, one directory
@@ -202,7 +213,7 @@ says where and whether.
 **A `%` in the last part of the path is the next free number:**
 
 ```
-turbigen run case/input.yaml -o runs/v%      # runs/v0000, then runs/v0001
+turbigen run case/case.yaml -o runs/v%      # runs/v0000, then runs/v0001
 ```
 
 One spelling, not the `%`-versus-`*` pair the old package took, where which of
@@ -396,8 +407,8 @@ was changed in the command line, whereas an editor session leaves none unless
 ## `design` — implemented
 
 ```
-turbigen design case/input.yaml
-turbigen design case/input.yaml -s mean_line.psi=1.8
+turbigen design case/case.yaml
+turbigen design case/case.yaml -s mean_line.psi=1.8
 ```
 
 1. Discover and load plugins, walking up from the config file's directory.
@@ -415,8 +426,8 @@ worth keeping comes from `report`, whose output is its point.
 ## `report` — implemented
 
 ```
-turbigen report case/input.yaml            # draw what the case supports
-turbigen report hiload/input.yaml          # re-plot a finished run
+turbigen report case/case.yaml            # draw what the case supports
+turbigen report hiload/case.yaml          # re-plot a finished run
 turbigen report hiload/iter_0003/input.yaml   # or one pass of an iterated one
 ```
 
@@ -465,9 +476,9 @@ the grid the verb already has.
 ## `run` — implemented
 
 ```
-turbigen run hiload/input.yaml
-turbigen run hiload/input.yaml -o runs/v2       # a variant, somewhere new
-turbigen run hiload/input.yaml -o runs/v%       # the next free runs/vNNNN
+turbigen run hiload/case.yaml
+turbigen run hiload/case.yaml -o runs/v2       # a variant, somewhere new
+turbigen run hiload/case.yaml -o runs/v%       # the next free runs/vNNNN
 turbigen run batch_0000/*/input.yaml            # serially, here
 turbigen run batch_0000/*/input.yaml --queue    # as one submission
 ```
@@ -542,8 +553,8 @@ to a mean line is exactly the one whose output someone needs to look at.
 ## `iterate` — implemented
 
 ```
-turbigen iterate hiload/input.yaml
-turbigen iterate hiload/input.yaml -s iterate.max_iter=6
+turbigen iterate hiload/case.yaml
+turbigen iterate hiload/case.yaml -s iterate.max_iter=6
 ```
 
 A mean line is a set of assumptions the CFD then contradicts: flow leaves a
@@ -558,7 +569,8 @@ A design that **settles** ends up reading as a `run` directory, because that is
 what it now is:
 
 ```
-hiload/input.yaml
+hiload/case.yaml
+hiload/input.yaml      the design it started from, every default written out
 hiload/output.yaml     the converged answer, restart.npz, cuts.npz, conv.cnv,
                        post.pdf, post.npz
 hiload/iter_0000/      input.yaml, output.yaml, conv.cnv
@@ -779,8 +791,8 @@ job:
 ```
 turbigen run batch_0000/*/input.yaml -Q
 turbigen run batch_0000/*/input.yaml -Q -s job.hours=12
-turbigen iterate hiload/input.yaml -Q -s job.type=tsp
-turbigen batch datum/input.yaml -n 32 -Q
+turbigen iterate hiload/case.yaml -Q -s job.type=tsp
+turbigen batch datum/case.yaml -n 32 -Q
 ```
 
 **The key says how, the flag says whether.** That is the whole difference from
@@ -827,7 +839,7 @@ would put in front of them.
 ## `chic` — implemented
 
 ```
-turbigen chic case/input.yaml
+turbigen chic case/case.yaml
 ```
 
 Converge the design, then hold its geometry fixed and step the back pressure
@@ -885,8 +897,8 @@ where `run` with a `restart:` truncates nothing.
 ### Sweeping a design converged earlier
 
 ```
-mkdir chic && cp case/output.yaml chic/input.yaml
-turbigen chic chic/input.yaml -s restart=case/restart.npz
+mkdir chic && cp case/output.yaml chic/case.yaml
+turbigen chic chic/case.yaml -s restart=case/restart.npz
 ```
 
 A directory of its own because one directory is one run. The copied config
@@ -943,7 +955,7 @@ any point converged — a point that refused is the answer here, not a failure.
 ## `batch` — implemented
 
 ```
-turbigen batch datum/input.yaml -n 32
+turbigen batch datum/case.yaml -n 32
 ```
 
 One verb for a set of related runs, whichever question you are asking of the
@@ -993,8 +1005,8 @@ than in shell history.
 inspecting them before spending cluster hours costs nothing. `-Q` submits:
 
 ```
-turbigen batch datum/input.yaml -n 32            # write only
-turbigen batch datum/input.yaml -n 32 -Q         # write, then submit
+turbigen batch datum/case.yaml -n 32            # write only
+turbigen batch datum/case.yaml -n 32 -Q         # write, then submit
 ```
 
 **A grid is reachable from the command line**, which is what makes a study a
@@ -1040,7 +1052,7 @@ re-create on each member the key `_strip` deliberately removed.
 The two-step still works, and is what to use when you want the other verb:
 
 ```
-turbigen run $(turbigen batch datum/input.yaml -n 32)/*/input.yaml -Q
+turbigen run $(turbigen batch datum/case.yaml -n 32)/*/input.yaml -Q
 ```
 
 ### Sobol', not Latin hypercube
@@ -1067,7 +1079,7 @@ The batch directory is *when you asked*; the file name is *which point in the
 sequence*:
 
 ```
-datum/input.yaml
+datum/case.yaml
 datum/batch_0000/0000/input.yaml … 0031/input.yaml
 datum/batch_0001/0032/input.yaml … 0063/input.yaml
 ```
@@ -1086,13 +1098,13 @@ A batch is many designs and hours of solving to come, so it is numbered
 rather than named and never written into twice. Because the directory cannot
 then be given in advance, `batch` prints it on **stdout** — the
 machine-readable channel this document reserves — so
-`BATCH=$(turbigen batch datum/input.yaml)` works. No other verb writes to
+`BATCH=$(turbigen batch datum/case.yaml)` works. No other verb writes to
 stdout.
 
 ### Extending
 
 ```
-turbigen batch datum/input.yaml -n 32 --continue
+turbigen batch datum/case.yaml -n 32 --continue
 ```
 
 `--continue` needs no argument because the datum config already names the

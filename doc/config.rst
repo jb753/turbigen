@@ -101,8 +101,8 @@ repeatable:
 
 .. code-block:: console
 
-   $ turbigen design input.yaml -s mean_line.psi=1.8
-   $ turbigen design input.yaml -s mean_line.Ys=0.03 -s blades[0].count.Co=0.8
+   $ turbigen design case.yaml -s mean_line.psi=1.8
+   $ turbigen design case.yaml -s mean_line.Ys=0.03 -s blades[0].count.Co=0.8
 
 The value after the `=` is read as YAML, so lists and mappings work as well as
 numbers. Keys are joined with dots, and entries in a list are indexed with

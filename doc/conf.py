@@ -15,7 +15,7 @@ import turbigen
 
 # -- Tutorial figures --------------------------------------------------------
 # The Plotting section of the tutorial embeds the plots from step 5's report.
-# The reader is shown `turbigen report input.yaml`; the SVGs it needs come from
+# The reader is shown `turbigen report case.yaml`; the SVGs it needs come from
 # the --svg variant, rendered here so that step is not part of the walkthrough.
 
 # Which report processors the tutorial shows, mapped to the static file each is
@@ -42,7 +42,7 @@ def _render_tutorial_figures():
             "from turbigen.cli import main; raise SystemExit(main())",
             "report",
             "--svg",
-            "input.yaml",
+            "case.yaml",
         ],
         cwd=step5,
         check=True,

@@ -46,11 +46,10 @@ def write_input(config, out_dir, start=None):
     """Record `config` as the input of the run about to happen in `out_dir`,
     starting from the field at `start`, or from the guess if None.
 
-    For the verbs that solve into directories they invent. `run` needs nothing
-    of the sort -- the file it was handed is already sitting there, whatever it
-    was called -- but an iteration's config exists only in memory, having been
-    moved there by the iterator, so without this the only record of what
-    `iter_0003` solved is the config half of its own `output.yaml`.
+    For the verbs that solve into directories they invent: an iteration's
+    config exists only in memory, having been moved there by the iterator, so
+    without this the only record of what `iter_0003` solved is the config half
+    of its own `output.yaml`. The CLI writes the same for a run in place.
 
     That matters because `output.yaml` is not a file anyone may hand back to
     us. Writing the input is what keeps every directory a run happened in

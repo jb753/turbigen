@@ -27,7 +27,7 @@ for the design:
    $ mkdir tutorial
    $ cd tutorial
    $ mkdir turbigen_plugins
-   $ touch input.yaml turbigen_plugins/fan.py
+   $ touch case.yaml turbigen_plugins/fan.py
 
 The file structure should then look like this:
 
@@ -35,7 +35,7 @@ The file structure should then look like this:
 
    $ tree
    .
-   ├── input.yaml
+   ├── case.yaml
    └── turbigen_plugins
        └── fan.py
 
@@ -158,18 +158,18 @@ string is the name a input file will use to ask for the new turbomachine, and
    :language: python
    :caption: turbigen_plugins/fan.py
 
-We can now copy into `input.yaml` a skeleton configuration that asks for this
+We can now copy into `case.yaml` a skeleton configuration that asks for this
 design, but in order for the mean-line design to run we also need to specify the
 working fluid. The :ref:`fluid: <config-fluid>` section names a fluid by its `type` and sets any
 properties needed to specify that type.
 
-.. literalinclude:: ../tutorial/step1/input.yaml
+.. literalinclude:: ../tutorial/step1/case.yaml
    :language: yaml
-   :caption: input.yaml
+   :caption: case.yaml
 
-If we ask :program:`turbigen` to run the design for `input.yaml` at this point, it will load the input data but stop because `forward` is not implemented.
+If we ask :program:`turbigen` to run the design for `case.yaml` at this point, it will load the input data but stop because `forward` is not implemented.
 
-.. program-output:: turbigen design input.yaml
+.. program-output:: turbigen design case.yaml
    :cwd: ../tutorial/step1
    :returncode: 1
    :prompt:
@@ -191,17 +191,17 @@ by adding them as fields to the class.
 
 Optionally, a default can be set for a field, which will be used if the input file does not specify a value; the input file must include all fields without defaults. Hence, running the design now will produce a different error:
 
-.. program-output:: turbigen design input.yaml
+.. program-output:: turbigen design case.yaml
    :cwd: ../tutorial/step2
    :returncode: 1
    :prompt:
    :ellipsis: 1, -2
 
-Note that `To1` and `Po1` are not mentioned in the error message, because we specified their defaults in the class (although the input file can override those defaults if needed). Finally, before moving to implementing the algorithm, add values for the missing design variables to `input.yaml`:
+Note that `To1` and `Po1` are not mentioned in the error message, because we specified their defaults in the class (although the input file can override those defaults if needed). Finally, before moving to implementing the algorithm, add values for the missing design variables to `case.yaml`:
 
-.. literalinclude:: ../tutorial/step3/input.yaml
+.. literalinclude:: ../tutorial/step3/case.yaml
    :language: yaml
-   :caption: input.yaml
+   :caption: case.yaml
    :start-at: mean_line:
    :prepend: # ...
 
@@ -305,9 +305,9 @@ That is every quantity the mean line needs, so `forward` can now return it. In f
    :pyobject: Fan.forward
    :dedent: 4
 
-If we now run :program:`turbigen` on `input.yaml`, it will load the input data, build the mean line, and then fall over because `backward` is not implemented:
+If we now run :program:`turbigen` on `case.yaml`, it will load the input data, build the mean line, and then fall over because `backward` is not implemented:
 
-.. program-output:: turbigen design input.yaml
+.. program-output:: turbigen design case.yaml
    :cwd: ../tutorial/step3
    :returncode: 1
    :prompt:
@@ -341,7 +341,7 @@ calls `forward` to build the mean line, passes it back through `backward` to
 check that the design variables it asked for are the ones it got, and prints
 the result --- the :ref:`design-process` in full:
 
-.. program-output:: turbigen design input.yaml
+.. program-output:: turbigen design case.yaml
    :cwd: ../tutorial/step4
    :returncode: 0
    :prompt:
@@ -357,9 +357,9 @@ To use the built-in annulus requires only a few fairly self-explanatory
 lines in the input file. See :doc:`/annulus` for the designs available and
 what each key means:
 
-.. literalinclude:: ../tutorial/step5/input.yaml
+.. literalinclude:: ../tutorial/step5/case.yaml
    :language: yaml
-   :caption: input.yaml
+   :caption: case.yaml
    :start-at: annulus:
    :end-before: blades:
    :prepend:
@@ -373,9 +373,9 @@ can construct the blade sections at any number spanwise positions by choosing
 camber and thickness distribution, with the camber and thickness parameters
 smoothly interpolated across the span.
 
-.. literalinclude:: ../tutorial/step5/input.yaml
+.. literalinclude:: ../tutorial/step5/case.yaml
    :language: yaml
-   :caption: input.yaml
+   :caption: case.yaml
    :start-at: blades:
    :end-before: # Velocity triangles
    :prepend:
@@ -384,7 +384,7 @@ smoothly interpolated across the span.
 Now passing the input file to :program:`turbigen` will now build the mean line
 and the annulus and blade shapes to give us some more printout, including the calculated meridional chord, number of blades, tip gap, and pitch-to-chord ratio:
 
-.. program-output:: turbigen design input.yaml
+.. program-output:: turbigen design case.yaml
    :cwd: ../tutorial/step5
    :returncode: 0
    :prompt:
@@ -400,16 +400,16 @@ design, and if CFD were run the post-processed flow field as well. The velocity
 triangles are not among the plots drawn by default, so the input file asks for
 them by name:
 
-.. literalinclude:: ../tutorial/step5/input.yaml
+.. literalinclude:: ../tutorial/step5/case.yaml
    :language: yaml
-   :caption: input.yaml
+   :caption: case.yaml
    :start-at: # Velocity triangles
    :prepend:
       # ...
 
 Report mode also saves an `output.yaml` file which is the same as the input file but with any defaults filled in, and a transcript of the console output in `log_turbigen.txt`. So if we run:
 
-.. program-output:: turbigen report input.yaml
+.. program-output:: turbigen report case.yaml
    :cwd: ../tutorial/step5
    :returncode: 0
    :prompt:
@@ -443,7 +443,7 @@ This tutorial has demonstrated some of the functionality of
 :program:`turbigen`. We have now designed a new turbomachine and had a look at the resulting geometry.
 
 Within the current choice of mean-line parameterisation,
-any change to the design is just an edit to `input.yaml`:
+any change to the design is just an edit to `case.yaml`:
 
 * Change the number of blades by changing the diffusion factor
   :ref:`DFL <config-blades-count-dfl>`, or fix a

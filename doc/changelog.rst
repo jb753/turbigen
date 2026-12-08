@@ -4,6 +4,12 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* Every ``input.yaml`` turbigen writes has every default spelled out, so it
+  repeats its run after a default changes. The copy ``-o`` makes used to be
+  only what was asked for. ``run``, ``iterate`` and ``chic`` in place now
+  write one beside the config too, and refuse to replace a different one
+  without ``-f``. The name is turbigen's: keep your own config under another,
+  such as ``case.yaml``
 * A report saves what it drew each figure from as ``post.npz`` beside
   ``post.pdf``: per plot, its arrays and the settings it was configured
   with, keyed by its type and a digest of the settings that change what it

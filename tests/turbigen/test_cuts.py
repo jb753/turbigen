@@ -212,7 +212,7 @@ def test_a_section_wall_wraps_an_ohp_blade(ohp_guessed):
 def test_a_run_saves_its_cuts_and_a_report_reads_them(tmp_path, monkeypatch):
     directory = tmp_path / "cascade"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(RUN_CASE)
 
     assert cli.main(["run", str(path)]) == 0

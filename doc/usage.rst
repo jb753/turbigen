@@ -22,25 +22,25 @@ Examples
 .. code-block:: console
 
    # Construct a design and print to console
-   $ turbigen design input.yaml
+   $ turbigen design case.yaml
 
    # Construct a design and write plots to disk
-   $ turbigen report input.yaml
+   $ turbigen report case.yaml
 
    # The same, with one design variable changed
-   $ turbigen design input.yaml -s mean_line.psi=1.8
+   $ turbigen design case.yaml -s mean_line.psi=1.8
 
    # Design, run CFD, and post process one case
-   $ turbigen run input.yaml
+   $ turbigen run case.yaml
 
    # Iterate a geometry until it matches design intent
-   $ turbigen iterate input.yaml
+   $ turbigen iterate case.yaml
 
    # Sweep a characteristic
-   $ turbigen chic input.yaml
+   $ turbigen chic case.yaml
 
    # Write configurations over a design space
-   $ turbigen batch input.yaml
+   $ turbigen batch case.yaml
 
 A command only asks of a configuration what its own stage needs, and says so
 when it is missing: `run`, `iterate` and `chic` want a
@@ -66,8 +66,12 @@ there, and write all output there. The commands produce the following files:
    * - File
      - What it is
    * - `input.yaml`
-     - the original input file copied into the newly created working directory
-       if requested by `-o DIR`
+     - the configuration that was run, with includes expanded, any `-s`
+       applied and every default written out, so the run can be repeated
+       after a default changes. Written into the working directory by
+       `-o DIR`, and beside the config by `run`, `iterate` and `chic` in place.
+       The name is turbigen's: keep your own config under another, such as
+       `case.yaml`. A different `input.yaml` is replaced only with `-f`
    * - `output.yaml`
      - the achieved design together with the configuration that produced it,
        which may differ from the input if `-s` or `iterate` were used
