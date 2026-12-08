@@ -1838,13 +1838,77 @@ class ShapeFactorPlot(SectionWallPlot):
         ax.legend()
 
 
-class ContourPlot(Post):
+class ContourBlock(PlotData):
+    """One block of a blade-to-blade section, one passage of it."""
+
+    mp: np.ndarray
+    """Conformal meridional coordinate, ``m'``, of each node [--]."""
+
+    t: np.ndarray
+    """Pitchwise angle of each node [rad]."""
+
+    values: np.ndarray
+    """The variable contoured, at each node."""
+
+    pitch: float
+    """Blade pitch of the block's row, to repeat the passage by [rad]."""
+
+
+class ContourSection(PlotData):
+    """One saved blade-to-blade section of a :class:`ContourPlot`."""
+
+    spf: float
+    """Span fraction the section was cut at [--]."""
+
+    blocks: tuple[ContourBlock, ...]
+
+
+class ContourData(PlotData):
+    """What :class:`ContourPlot` draws."""
+
+    variable: str
+    """Block property contoured."""
+
+    sections: tuple[ContourSection, ...]
+
+
+def _levels(fields, n_level, clip_percentile):
+    """Return rounded band edges for `fields`, and the ``extend`` for them.
+
+    The range is taken from the ``clip_percentile``--``100 - clip_percentile``
+    span of the pooled field, not its raw extremes, then rounded outward to a
+    nice step, at most `n_level` bands. ``extend`` then reports whether any
+    real value falls past the rounded edges -- which the percentile trim makes
+    likely -- so the colourbar grows a triangle rather than the plot silently
+    clipping.
+    """
+    import matplotlib.ticker as mticker
+
+    pooled = np.concatenate([field.ravel() for field in fields])
+    lo, hi = np.percentile(pooled, [clip_percentile, 100 - clip_percentile])
+    levels = mticker.MaxNLocator(nbins=n_level, steps=[1, 2, 5, 10]).tick_values(lo, hi)
+
+    below = pooled.min() < levels[0]
+    above = pooled.max() > levels[-1]
+    extend = {(True, True): "both", (True, False): "min", (False, True): "max"}.get(
+        (below, above), "neither"
+    )
+    return levels, extend
+
+
+class ContourPlot(DataPost):
     """Contours of a flow variable on each saved blade-to-blade section.
 
     At the span fractions the run cut, :attr:`turbigen.cuts.Cuts.section`.
     """
 
     type: ClassVar[str] = "contour"
+    cosmetic_fields: ClassVar[tuple[str, ...]] = (
+        "n_passage",
+        "n_level",
+        "clip_percentile",
+        "cmap",
+    )
 
     variable: str = "Ma_rel"
     """Block property to contour, e.g. ``Ma_rel``, ``P``, ``s``."""
@@ -1864,81 +1928,68 @@ class ContourPlot(Post):
     cmap: str = "viridis"
     """Colour map to fill with."""
 
-    def report(self, config, result):
+    def extract(self, config, result):
         machine = result.machine
         annulus = machine.annulus if machine else None
         if result.cuts is None or annulus is None:
             logger.info("No cuts of a grid, skipping the contour plot.")
-            return []
+            return None
 
         if result.history is not None and result.history.diverged:
             logger.info("The march diverged, skipping the contour plot.")
-            return []
+            return None
 
-        import matplotlib.pyplot as plt
-
-        figures = []
+        sections = []
         for section in result.cuts.section:
-            spf = section.spf
-
             # The curve the section was cut on, through the whole machine, and
             # the datum for the conformal coordinate. Sharing it is what puts
             # every row on a single meridional scale, with no per-block offsets
             # to reconcile.
-            xr_curve = turbigen.cuts.span_curve(annulus, spf)
+            xr_curve = turbigen.cuts.span_curve(annulus, section.spf)
 
             # One or more 2D blocks per row, streamwise by pitchwise, each
             # with its own row's blade count
-            cut = section.pieces
+            blocks = [
+                ContourBlock(
+                    mp=ember.util.unwrap_meridional(xr_curve, block.xrt[..., :2]),
+                    t=block.t,
+                    values=self._values(block),
+                    pitch=float(block.pitch),
+                )
+                for block in section.pieces
+            ]
+            sections.append(ContourSection(spf=section.spf, blocks=blocks))
 
-            # Gathered before anything is drawn, so that every block and every
-            # repeated passage shares one set of levels. Contoured as they came
-            # they would each get their own, and the colours either side of a
-            # mixing plane would mean different things.
-            passages = []
-            fields = []
-            for block in cut:
-                mp = ember.util.unwrap_meridional(xr_curve, block.xrt[..., :2])
-                values = self._values(block)
-                fields.append(values)
-                # Only theta moves between passages, so the conformal
-                # coordinate and the field are computed once and reused.
-                for passage in ember.block_util.repeat_pitchwise(block, self.n_passage):
-                    passages.append((mp, passage.t, values))
+        return ContourData(variable=self.variable, sections=sections)
 
-            levels, extend = self._levels(fields)
+    def draw(self, data):
+        import matplotlib.pyplot as plt
 
-            figures.append(self._draw(plt, passages, levels, extend, f"spf={spf:.2f}"))
+        figures = []
+        for section in data.sections:
+            # Every block and every repeated passage shares one set of levels.
+            # Contoured as they came they would each get their own, and the
+            # colours either side of a mixing plane would mean different
+            # things. Only theta moves between passages, so the conformal
+            # coordinate and the field are shared by every copy.
+            passages = [
+                (block.mp, block.t + i * block.pitch, block.values)
+                for block in section.blocks
+                for i in range(self.n_passage)
+            ]
+            levels, extend = _levels(
+                [block.values for block in section.blocks],
+                self.n_level,
+                self.clip_percentile,
+            )
+            title = f"spf={section.spf:.2f}"
+            figures.append(
+                self._draw(plt, passages, levels, extend, title, data.variable)
+            )
 
         return figures
 
-    def _levels(self, fields):
-        """Return rounded band edges for `fields`, and the ``extend`` for them.
-
-        The range is taken from the ``clip_percentile``--``100 - clip_percentile``
-        span of the pooled field, not its raw extremes, then rounded outward to
-        a nice step. ``extend`` then reports whether any real value falls past
-        the rounded edges -- which the percentile trim makes likely -- so the
-        colourbar grows a triangle rather than the plot silently clipping.
-        """
-        import matplotlib.ticker as mticker
-
-        pooled = np.concatenate([field.ravel() for field in fields])
-        lo, hi = np.percentile(
-            pooled, [self.clip_percentile, 100 - self.clip_percentile]
-        )
-        levels = mticker.MaxNLocator(
-            nbins=self.n_level, steps=[1, 2, 5, 10]
-        ).tick_values(lo, hi)
-
-        below = pooled.min() < levels[0]
-        above = pooled.max() > levels[-1]
-        extend = {(True, True): "both", (True, False): "min", (False, True): "max"}.get(
-            (below, above), "neither"
-        )
-        return levels, extend
-
-    def _draw(self, plt, passages, levels, extend, title):
+    def _draw(self, plt, passages, levels, extend, title, variable):
         """Contour every passage of every row, on one set of axes.
 
         The whole machine in one frame, ducts included: rows drawn apart could
@@ -1969,7 +2020,7 @@ class ContourPlot(Post):
         # from the field. The colourbar is the only quantitative key kept.
         ax.axis("off")
         ax.set_title(title)
-        fig.colorbar(filled, label=LABELS.get(self.variable, self.variable), shrink=0.8)
+        fig.colorbar(filled, label=LABELS.get(variable, variable), shrink=0.8)
 
         return fig
 
@@ -2244,7 +2295,41 @@ def _station_plane(r, x, dt, radial):
     return r * np.sin(dt), r * np.cos(dt)
 
 
-class StationContourPlot(Post):
+class StationCut(PlotData):
+    """One design station of a :class:`StationContourPlot`."""
+
+    k: int
+    """Station, indexing :attr:`turbigen.cuts.Cuts.plane`."""
+
+    i_row: int
+    """Row the station belongs to."""
+
+    r: np.ndarray
+    """Radius of each node [m]."""
+
+    x: np.ndarray
+    """Axial coordinate of each node [m]."""
+
+    t: np.ndarray
+    """Pitchwise angle of each node [rad]."""
+
+    values: np.ndarray
+    """The variable contoured, at each node."""
+
+    pitch: float
+    """Blade pitch of the station's row, to repeat the passage by [rad]."""
+
+
+class StationContourData(PlotData):
+    """What :class:`StationContourPlot` draws."""
+
+    variable: str
+    """``Ys``, or the block property contoured."""
+
+    stations: tuple[StationCut, ...]
+
+
+class StationContourPlot(DataPost):
     """Contours of a flow variable over a cut plane at a design station.
 
     Looking along the machine axis at the plane the mean line is reduced
@@ -2257,6 +2342,13 @@ class StationContourPlot(Post):
     """
 
     type: ClassVar[str] = "station_contour"
+    cosmetic_fields: ClassVar[tuple[str, ...]] = (
+        "n_passage",
+        "n_level",
+        "clip_percentile",
+        "cmap",
+        "cmap_start",
+    )
 
     station: tuple[int, ...] = (1,)
     """Stations to draw, indexing :attr:`turbigen.cuts.Cuts.plane`: twice the
@@ -2287,49 +2379,60 @@ class StationContourPlot(Post):
     a light grey rather than white, and reads as part of the passage rather
     than as a hole in it."""
 
-    _levels = ContourPlot._levels
-
-    def report(self, config, result):
+    def extract(self, config, result):
         machine = result.machine
         annulus = machine.annulus if machine else None
         if result.cuts is None or annulus is None:
             logger.info("No cuts of a grid, skipping the station contour plot.")
-            return []
+            return None
 
         if result.history is not None and result.history.diverged:
             logger.info("The march diverged, skipping the station contour plot.")
-            return []
+            return None
 
         if self.variable == "Ys" and result.actual is None:
             logger.info(
                 "No mixed-out mean line to refer Ys to, skipping the station "
                 "contour plot."
             )
-            return []
+            return None
 
+        stations = []
+        for k in self.station:
+            cut = result.cuts.plane[k]
+            i_row = min(k // 2, annulus.n_row - 1)
+            stations.append(
+                StationCut(
+                    k=k,
+                    i_row=i_row,
+                    r=cut.r,
+                    x=cut.x,
+                    t=cut.t,
+                    values=self._values(cut, result.actual, i_row),
+                    # The row's pitch in theta, 2 pi / Nb: each pitchwise line
+                    # of the cut spans one pitch less any solid it meets, so no
+                    # line's own extent is the period to repeat by.
+                    pitch=float(cut.pitch),
+                )
+            )
+        return StationContourData(variable=self.variable, stations=stations)
+
+    def draw(self, data):
         import matplotlib.colors
         import matplotlib.pyplot as plt
 
         figures = []
-        for k in self.station:
-            cut = result.cuts.plane[k]
-
-            i_row = min(k // 2, annulus.n_row - 1)
-            values = self._values(cut, result.actual, i_row)
-            r = np.asarray(cut.r)
-            t = np.asarray(cut.t)
-            x = np.asarray(cut.x)
-            # The row's pitch in theta, 2 pi / Nb: each pitchwise line of the
-            # cut spans one pitch less any solid it meets, so no line's own
-            # extent is the period to repeat by.
-            pitch = float(cut.pitch)
+        for station in data.stations:
+            k, i_row = station.k, station.i_row
+            r, x, t, pitch = station.r, station.x, station.t, station.pitch
 
             # Loss is a rise over the inlet, so the scale stops at zero: the
             # slightly negative values in the free stream are the round-off of
             # referring to a mixed-out inlet, not flow worth a colour.
-            if self.variable == "Ys":
+            values = station.values
+            if data.variable == "Ys":
                 values = np.maximum(values, 0.0)
-            levels, extend = self._levels([values])
+            levels, extend = _levels([values], self.n_level, self.clip_percentile)
 
             # Where every pitchwise line spans the whole pitch, the passages
             # are joined into one field and filled once: filled separately,
@@ -2391,8 +2494,8 @@ class StationContourPlot(Post):
             ax.axis("off")
             end = "outlet" if k % 2 else "inlet"
             ax.set_title(f"Row {i_row} {end}, station {k}")
-            label = LABELS.get(self.variable) or _SPANWISE_LABELS.get(
-                self.variable, self.variable
+            label = LABELS.get(data.variable) or _SPANWISE_LABELS.get(
+                data.variable, data.variable
             )
             # Inset beside the axes rather than given a slot of its own, which
             # with an equal aspect pushes the passage to one side of the page:

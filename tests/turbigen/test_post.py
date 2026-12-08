@@ -1317,6 +1317,22 @@ SPLIT = [
     (SurfacePlot(), "solved", {}),
     (YplusPlot(), "solved", {}),
     (ShapeFactorPlot(), "solved", {"line": True}),
+    (
+        ContourPlot(),
+        "solved",
+        {"n_passage": 3, "n_level": 11, "clip_percentile": 5.0, "cmap": "magma"},
+    ),
+    (
+        StationContourPlot(station=(0, 1)),
+        "solved",
+        {
+            "n_passage": 3,
+            "n_level": 11,
+            "clip_percentile": 5.0,
+            "cmap": "magma",
+            "cmap_start": 0.0,
+        },
+    ),
 ]
 """A plot, the result fixture to draw, and another value of each of its cosmetic
 fields."""
