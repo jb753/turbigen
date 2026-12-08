@@ -39,6 +39,7 @@ ALLOWED_DIRS = {
 # Files allowed to sit directly at the repo root.
 ALLOWED_ROOT_FILES = {
     "COPYING",
+    "conftest.py",
     "README.md",
     "pyproject.toml",
     "pytest.ini",
