@@ -601,6 +601,24 @@ def test_target_plot_draws_what_the_iterator_drives_to(measure):
     assert post.SpanwiseTargetPlot().report(spline_config(), result) == []
 
 
+def test_target_plot_draws_from_its_data_alone(measure):
+    """A figure per outlet iterator, and one per station and profile copied."""
+    correct = [
+        {"type": "spanwise_swirl", "i_row": 0, "rVt": list(DELTA)},
+        {"type": "spanwise_inflow"},
+    ]
+    config = spline_config(correct=correct)
+    result = measure(config)
+    plot = post.SpanwiseTargetPlot()
+
+    data = plot.extract(config, result)
+
+    titles = [figure.title for figure in data.figures]
+    assert titles[0] == "Row 0 spanwise_swirl"
+    assert len(titles) > 1
+    assert [fig.axes[0].get_title() for fig in plot.draw(data)] == titles
+
+
 def test_a_station_list_round_trips():
     config = spline_config(stations=[{"Vm": VM_SHAPE, "rVt": tuple(DELTA)}] * 4)
 

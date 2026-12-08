@@ -2062,7 +2062,48 @@ _TARGET_LABELS = {
 """Axis labels for what each spanwise iterator measures."""
 
 
-class SpanwiseTargetPlot(Post):
+class TargetFigure(PlotData):
+    """One figure of a :class:`SpanwiseTargetPlot`: a profile and its target."""
+
+    spf: np.ndarray
+    """Span fraction of each face the profile was measured on [--]."""
+
+    values: np.ndarray
+    """The profile measured, at each face."""
+
+    fitted: np.ndarray
+    """Whether each face is one the iterator fits its knots to."""
+
+    knots: np.ndarray
+    """Span fraction of each knot [--]."""
+
+    target: np.ndarray
+    """The target at each knot."""
+
+    s: np.ndarray
+    """Span fractions the curve through the knots is sampled at [--]."""
+
+    curve: np.ndarray
+    """The curve through the knots, at `s`."""
+
+    measured_label: str
+    """Legend entry for the profile, e.g. ``Actual``."""
+
+    target_label: str
+    """Legend entry for the target, e.g. ``Target``."""
+
+    title: str
+
+    xlabel: str
+
+
+class TargetData(PlotData):
+    """What :class:`SpanwiseTargetPlot` draws."""
+
+    figures: tuple[TargetFigure, ...]
+
+
+class SpanwiseTargetPlot(DataPost):
     """Target against actual for every spanwise iterator.
 
     For spanwise_work and spanwise_swirl, one figure per iterator: what it
@@ -2081,42 +2122,40 @@ class SpanwiseTargetPlot(Post):
 
     type: ClassVar[str] = "spanwise_targets"
 
-    def report(self, config, result):
+    def extract(self, config, result):
         from turbigen import iterate, spanwise
 
         kinds = (iterate._OutletIterator, iterate.SpanwiseInflow)
         iterators = [it for it in config.iterate.correct if isinstance(it, kinds)]
         if not iterators:
             logger.info("No spanwise iterators, skipping their plot.")
-            return []
+            return None
 
         if result.cuts is None or result.machine is None:
             logger.info("No cuts of a solved grid, skipping the spanwise target plot.")
-            return []
+            return None
 
         if result.history is not None and result.history.diverged:
             logger.info("The march diverged, skipping the spanwise target plot.")
-            return []
-
-        import matplotlib.pyplot as plt
+            return None
 
         s = np.linspace(0.0, 1.0, 201)
 
         def draw(knots, profile, values, line, labels, title, xlabel):
             spf = np.asarray(profile["spf"])
-            keep = iterate._fitted_faces(knots, spf)
-            values = np.asarray(values)
-            fig, ax = plt.subplots(layout="constrained")
-            ax.plot(values, spf, color="C0", alpha=0.3)
-            ax.plot(np.where(keep, values, np.nan), spf, color="C0", label=labels[0])
-            ax.plot(spanwise.spline(knots, line)(s), s, "k--", label=labels[1])
-            ax.plot(line, knots, "ko")
-            ax.set_xlabel(xlabel)
-            ax.set_ylabel("Span Fraction")
-            ax.set_ylim(0.0, 1.0)
-            ax.set_title(title)
-            ax.legend()
-            return fig
+            return TargetFigure(
+                spf=spf,
+                values=values,
+                fitted=iterate._fitted_faces(knots, spf),
+                knots=knots,
+                target=line,
+                s=s,
+                curve=spanwise.spline(knots, line)(s),
+                measured_label=labels[0],
+                target_label=labels[1],
+                title=title,
+                xlabel=xlabel,
+            )
 
         figures = []
         for it in iterators:
@@ -2150,10 +2189,62 @@ class SpanwiseTargetPlot(Post):
                     )
                 )
 
+        return TargetData(figures=figures)
+
+    def draw(self, data):
+        import matplotlib.pyplot as plt
+
+        figures = []
+        for f in data.figures:
+            fig, ax = plt.subplots(layout="constrained")
+            ax.plot(f.values, f.spf, color="C0", alpha=0.3)
+            ax.plot(
+                np.where(f.fitted, f.values, np.nan),
+                f.spf,
+                color="C0",
+                label=f.measured_label,
+            )
+            ax.plot(f.curve, f.s, "k--", label=f.target_label)
+            ax.plot(f.target, f.knots, "ko")
+            ax.set_xlabel(f.xlabel)
+            ax.set_ylabel("Span Fraction")
+            ax.set_ylim(0.0, 1.0)
+            ax.set_title(f.title)
+            ax.legend()
+            figures.append(fig)
+
         return figures
 
 
-class SpanwisePlot(Post):
+class SpanwiseStation(PlotData):
+    """One design station of a :class:`SpanwisePlot`."""
+
+    k: int
+    """Station, indexing :attr:`turbigen.cuts.Cuts.plane`."""
+
+    i_row: int
+    """Row the station belongs to."""
+
+    spf: np.ndarray
+    """Span fraction of each face [--]."""
+
+    values: np.ndarray
+    """The quantity, pitch-averaged over each face."""
+
+    label: str
+    """Axis label for the quantity, reference velocity symbol filled in."""
+
+
+class SpanwiseData(PlotData):
+    """What :class:`SpanwisePlot` draws."""
+
+    variable: str
+    """Quantity averaged."""
+
+    stations: tuple[SpanwiseStation, ...]
+
+
+class SpanwisePlot(DataPost):
     """Pitch-averaged flow quantity against span fraction, at a design station.
 
     Where a row loses, rather than how much: the mixed-out mean line reduces a
@@ -2176,22 +2267,22 @@ class SpanwisePlot(Post):
     """Quantity to plot: ``Ys``, ``CP``, ``CPo``, ``Cho``, ``Vm``, ``Vt``,
     ``Alpha``, ``Alpha_rel``, ``Ma`` or ``Ma_rel``."""
 
-    def report(self, config, result):
+    def extract(self, config, result):
         machine = result.machine
         annulus = machine.annulus if machine else None
         if result.cuts is None or annulus is None:
             logger.info("No cuts of a grid, skipping the spanwise plot.")
-            return []
+            return None
 
         if result.history is not None and result.history.diverged:
             logger.info("The march diverged, skipping the spanwise plot.")
-            return []
+            return None
 
         if result.actual is None:
             logger.info(
                 "No mixed-out mean line to refer to, skipping the spanwise plot."
             )
-            return []
+            return None
 
         if self.variable not in _SPANWISE_LABELS:
             raise ValueError(
@@ -2199,16 +2290,38 @@ class SpanwisePlot(Post):
                 f"try one of {sorted(_SPANWISE_LABELS)}."
             )
 
-        import matplotlib.pyplot as plt
-
-        figures = []
+        stations = []
         for k in self.station:
             structured = result.cuts.plane[k]
             i_row = min(k // 2, annulus.n_row - 1)
             values, label = self._profile(structured, result.actual, i_row)
-            figures.append(
-                self._draw(plt, values, _cut_spf(structured), label, k, i_row)
+            stations.append(
+                SpanwiseStation(
+                    k=k,
+                    i_row=i_row,
+                    spf=_cut_spf(structured),
+                    values=values,
+                    label=label,
+                )
             )
+
+        return SpanwiseData(variable=self.variable, stations=stations)
+
+    def draw(self, data):
+        import matplotlib.pyplot as plt
+
+        figures = []
+        for station in data.stations:
+            fig, ax = plt.subplots(layout="constrained")
+            ax.plot(station.values, station.spf)
+            ax.set_xlabel(station.label)
+            ax.set_ylabel("Span Fraction")
+            ax.set_ylim((0.0, 1.0))
+            end = "outlet" if station.k % 2 else "inlet"
+            ax.set_title(
+                f"{data.variable} at row {station.i_row} {end}, station {station.k}"
+            )
+            figures.append(fig)
 
         return figures
 
@@ -2274,16 +2387,6 @@ class SpanwisePlot(Post):
             raise ValueError(f"Unhandled spanwise variable {self.variable!r}.")
 
         return values, _SPANWISE_LABELS[self.variable].replace("{sym}", sym)
-
-    def _draw(self, plt, values, spf, label, k, i_row):
-        fig, ax = plt.subplots(layout="constrained")
-        ax.plot(values, spf)
-        ax.set_xlabel(label)
-        ax.set_ylabel("Span Fraction")
-        ax.set_ylim((0.0, 1.0))
-        end = "outlet" if k % 2 else "inlet"
-        ax.set_title(f"{self.variable} at row {i_row} {end}, station {k}")
-        return fig
 
 
 def _station_plane(r, x, dt, radial):

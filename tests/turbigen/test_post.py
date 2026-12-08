@@ -1322,6 +1322,7 @@ SPLIT = [
         "solved",
         {"n_passage": 3, "n_level": 11, "clip_percentile": 5.0, "cmap": "magma"},
     ),
+    (SpanwisePlot(station=(0, 1)), "solved", {}),
     (
         StationContourPlot(station=(0, 1)),
         "solved",
