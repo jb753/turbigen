@@ -1039,7 +1039,7 @@ for that rather than colliding with it.
 `run` when it does not, logged either way. Inferred rather than asked for,
 because the depth of a design is already set by what the config contains — and
 because getting it wrong is quiet. A batch submitted as `run` builds an archive
-`database` reads back as **empty**: `_sample` takes a run only if it converged
+`database` reads back as **empty**: it takes a run only if it is settled, converged
 *and* `iterate.converged` holds on its stored errors, and a single solve of a
 freshly drawn design will not put those inside their tolerances. Closing that
 gap is what iterating is for.

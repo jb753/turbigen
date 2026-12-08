@@ -70,8 +70,12 @@ class Database(Node):
     ``output.yaml`` is written by any command with something to record, `report`
     included, so matching one is not by itself evidence that a run happened
     there. What makes a match a sample is its ``result:``, and a report that
-    reached no answer writes the config alone --- which :func:`_sample` skips,
-    on the same line that skips a march which blew up.
+    reached no answer writes the config alone --- which has no status but
+    :attr:`~turbigen.runs.Status.NONE`, and only a settled run is a sample.
+
+    The matches are found by :func:`turbigen.runs.find`, as any list of runs
+    is: one per directory, none under a hidden directory. An ``input.yaml``
+    matched is answered by the ``output.yaml`` beside it.
     """
 
     power: float = 2.0
@@ -124,25 +128,39 @@ class Database(Node):
         The same walk :meth:`load` does, keeping the two things a warm start
         wants besides the knobs: where the sample lives, so its ``restart.npz``
         can be found beside it, and the :class:`~turbigen.result.Result` that
-        :func:`_sample` had to read anyway to check the run finished --- so the
-        one glob-and-parse serves both the geometry blend and the field seed.
+        had to be read anyway to check the run settled --- so the one
+        glob-and-parse serves both the geometry blend and the field seed.
+
+        A sample is a run :func:`~turbigen.runs.find` reads as settled on an
+        answer of its own --- not one it gave a root from that root's
+        iterations, which would be the same design counted twice --- whose
+        knobs are this design's.
         """
+        # Imported here because `runs` reads cases, and a `Config` holds a
+        # `Database`: at module scope this closes a cycle through `case`.
+        from turbigen import runs
+
         wanted = set(iterate.unknowns(config))
         identity = _profile_identity(config)
         excluded = tuple(Path(directory).resolve() for directory in exclude)
 
         rows = []
-        for match in sorted(Path(anchor).glob(self.path)):
-            resolved = match.resolve()
-
+        for run in runs.find(self.path, anchor):
             # A run whose own output is under the glob would otherwise be
             # started from itself, predicting its own answer with no error.
-            if any(resolved.is_relative_to(directory) for directory in excluded):
+            if any(run.directory.is_relative_to(d) for d in excluded):
                 continue
 
-            sample = _sample(resolved, wanted, identity)
-            if sample is not None:
-                rows.append((resolved, *sample))
+            # Either never run, a march that blew up, or a design still on its
+            # way somewhere: its knobs are where the iteration happened to be
+            # standing, not an answer.
+            if run.status is not runs.Status.SETTLED:
+                continue
+            if run.answered_by != run.directory:
+                continue
+
+            if _compatible(run.path, run.config, wanted, identity):
+                rows.append((run.path.resolve(), run.config, run.result))
 
         return rows
 
@@ -306,8 +324,8 @@ def nearest_field(config, samples):
             return None
 
         field = path.parent / restart.RESTART_NAME
-        # A field and nothing more. `_sample` has already turned away anything
-        # that did not finish, so a `restart.npz` beside one of these is a
+        # A field and nothing more. `load_samples` has already turned away
+        # anything that did not finish, so a `restart.npz` beside one of these is a
         # march that ran --- and even one that did not converge is a better
         # place to start than a uniform guess.
         if field.is_file():
@@ -343,42 +361,19 @@ def _profile_identity(config):
     return None
 
 
-def _sample(path, wanted, identity=None):
-    """Return ``(config, result)`` if `path` is a sample, and None if it is not.
+def _compatible(path, config, wanted, identity=None):
+    """Return whether the settled run at `path` can be blended with a design
+    whose knobs are `wanted`.
 
     `identity` is the query's :func:`_profile_identity`. A sample whose inlet
     profile is written in other modes is refused even though its knobs carry
     the same names: ``inlet_profile.DPo[0]`` is a Legendre coefficient in one
     and a POD coefficient in the other, and blending the two is meaningless.
     """
-    # Imported here because `case` reads a `Config`, and a `Config` holds a
-    # `Database`: at module scope this closes a cycle that only stays unbroken
-    # while `turbigen/__init__.py` happens to import `case` before `config`.
-    from turbigen import case
-
-    try:
-        # No machine designed: the knobs and the design variables are both read
-        # off the config, and the result is wanted only to say whether the run
-        # finished.
-        config, result = case.read(path, design=False)
-    except Exception as err:
-        logger.warning(f"Skipping {path}, which did not read as a case: {err}")
-        return None
-
-    if result is None or not result.converged:
-        # Either never run, or a march that blew up. Its knobs are where the
-        # iteration happened to be standing, not an answer.
-        return None
-
-    if not iterate.converged(config, result):
-        # Run to convergence, but the *design* had not settled: an intermediate
-        # iteration, whose recambers are on their way somewhere.
-        return None
-
     if set(iterate.unknowns(config)) != wanted:
         # A different row count, or a different set of iterators. There is no
         # correspondence between its knobs and this design's.
-        return None
+        return False
 
     if identity is not None:
         theirs = getattr(config.inlet_profile, "identity", None)
@@ -387,9 +382,9 @@ def _sample(path, wanted, identity=None):
                 f"Skipping {path}, whose inlet profile is written in different "
                 f"modes ({theirs}) from this design's ({identity})."
             )
-            return None
+            return False
 
-    return config, result
+    return True
 
 
 def _scale(X):
