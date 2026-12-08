@@ -516,6 +516,42 @@ def _leaves(value, prefix, leaves):
         leaves[prefix] = value
 
 
+def varying(flats):
+    """Return the paths along which the trees `flats` differ, sorted.
+
+    `flats` are what :func:`flatten` returns, one per tree. A path counts if
+    every tree has it, its values are all numbers, and they are not all equal.
+    The one rule for "what a set of configs differs in", shared by the
+    columns of a list of runs and the axes a warm start measures distance
+    along.
+    """
+    flats = list(flats)
+    if not flats:
+        return ()
+
+    shared = set(flats[0])
+    for leaves in flats[1:]:
+        shared &= set(leaves)
+
+    found = []
+    for path in shared:
+        values = [leaves[path] for leaves in flats]
+        if all(_is_number(value) for value in values) and max(values) > min(values):
+            found.append(path)
+
+    return tuple(sorted(found))
+
+
+def _is_number(value):
+    """Return whether `value` is a number a distance can be measured along.
+
+    Booleans are not, although Python says they are integers: a switch that
+    happens to differ between two runs is a different machine, not a machine
+    a little further along an axis.
+    """
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def parse_path(path):
     """Return the segments of `path`, the inverse of how :func:`flatten` spells one.
 

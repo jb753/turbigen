@@ -2989,6 +2989,18 @@ def _save_report_data(path, entries, stamp):
     np.savez_compressed(path, **arrays)
 
 
+def read_report_stamp(path):
+    """Return the design stamp a report saved `path` with, or None.
+
+    Only the stamp is read, so asking whether a report is this design's costs
+    nothing of the arrays beside it.
+    """
+    with np.load(path) as stored:
+        if "design_stamp" not in stored.files:
+            return None
+        return str(stored["design_stamp"])
+
+
 def read_report_data(path):
     """Return what a report saved to `path`, ``{key: (processor, data)}``.
 

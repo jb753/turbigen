@@ -165,25 +165,17 @@ class Database(Node):
                 f"iterate.correct[{i_iterator}].{name}" for name in iterator.targets
             }
 
-        flat = [node.flatten(sample) for sample in samples]
+        # A query cannot be placed on an axis its own config does not have; a
+        # sample missing one is already left out by `varying`.
+        query = set(node.flatten(config))
 
-        # A query cannot be placed on an axis its own config does not have, and
-        # a sample cannot be placed on one it is missing either.
-        shared = set(node.flatten(config))
-        for leaves in flat:
-            shared &= set(leaves)
-
-        varying = set()
-        for path in shared - owned:
-            if _root(path) not in SUBTREE and path not in targets:
-                continue
-            values = [leaves[path] for leaves in flat]
-            if not all(_is_number(value) for value in values):
-                continue
-            if max(values) > min(values):
-                varying.add(path)
-
-        return tuple(sorted(varying))
+        return tuple(
+            path
+            for path in node.varying(node.flatten(sample) for sample in samples)
+            if path in query
+            and path not in owned
+            and (_root(path) in SUBTREE or path in targets)
+        )
 
 
 def warm_start(config, anchor, exclude=(), samples=None):
@@ -506,13 +498,3 @@ def _format_table(before, after):
 def _root(path):
     """Return the config key a flattened path starts under."""
     return path.split(".")[0].split("[")[0]
-
-
-def _is_number(value):
-    """Return whether `value` is a number a distance can be measured along.
-
-    Booleans are not, although Python says they are integers: a switch that
-    happens to differ between two runs is a different machine, not a machine
-    a little further along an axis.
-    """
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
