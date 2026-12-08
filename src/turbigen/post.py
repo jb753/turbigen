@@ -247,17 +247,43 @@ class DataPost(Post):
         return [] if data is None else self.draw(data)
 
 
-class RowPlot(Post):
+class Curve(PlotData):
+    """One line on a plot, abscissa against ordinate."""
+
+    x: np.ndarray
+    y: np.ndarray
+
+
+class RowSpan(PlotData):
+    """Base for what a :class:`RowPlot` draws of one row at one span fraction."""
+
+    i_row: int
+    """Row the section belongs to."""
+
+    spf: float
+    """Span fraction of the section [--]."""
+
+
+class RowPlot(DataPost):
     """Base for post-processors drawing one figure per blade row, a curve per
     span fraction.
 
-    The report is written once here: the checks that there is something to
-    draw, the loop over rows and span fractions, and closing a figure nothing
-    was drawn on, since an empty frame in the report is worse than none and a
-    legend with no lines in it warns. A subclass says what to draw through
-    the class variables and the hooks `_prepare`, `_row_ready`, `_setup`,
-    `_draw` and `_finish`.
+    The loop is written once here: the checks that there is something to
+    draw, the loop over rows and span fractions, and leaving out a row with
+    nothing drawn on it, since an empty frame in the report is worse than none
+    and a legend with no lines in it warns. A subclass says what to extract
+    through `data_class` and the hooks `_prepare`, `_row_ready`, `_extract_span`
+    and `_extras`, and how to draw it through the class variables and the
+    hooks `_setup`, `_draw_span` and `_finish`.
+
+    The data is every section drawn, in row order, each carrying its row: a
+    row that could not be cut has no sections and so no figure.
     """
+
+    data_class: ClassVar[type] = None
+    """The :class:`~turbigen.plotdata.PlotData` extracted, which holds the
+    sections as ``spans``, a tuple of a :class:`RowSpan`, and whatever
+    `_extras` adds."""
 
     title: ClassVar[str] = ""
     """Figure title, formatted with ``i_row``."""
@@ -281,24 +307,22 @@ class RowPlot(Post):
     to look at.
     """
 
-    def report(self, config, result):
+    def extract(self, config, result):
         machine = result.machine
         rows = machine.rows if machine else ()
         if not rows or machine.annulus is None:
             logger.info(f"No blades were designed, skipping the {self.what}.")
-            return []
+            return None
         if self.flow and result.cuts is None:
             logger.info(f"No cuts of a solved grid, skipping the {self.what}.")
-            return []
+            return None
         if self.flow and result.history is not None and result.history.diverged:
             logger.info(f"The march diverged, skipping the {self.what}.")
-            return []
-
-        import matplotlib.pyplot as plt
+            return None
 
         ctx = self._prepare(config, result)
 
-        figures = []
+        spans = []
         for i_row, row in enumerate(rows):
             if not self._row_ready(ctx, i_row):
                 logger.info(
@@ -307,23 +331,38 @@ class RowPlot(Post):
                 )
                 continue
 
-            fig, ax = plt.subplots(layout="constrained")
-            self._setup(ax, i_row)
-            for i_spf, spf in enumerate(self._spans(result, row.blade)):
+            for spf in self._spans(result, row.blade):
                 # Above a clearance gap the blade has no surface to cut, the
                 # span there being trimmed off as flow rather than wall. Asked
                 # for a section that is not there, say so and draw the rest.
-                if self._draw(ax, config, result, ctx, i_row, i_spf, spf) is False:
+                span = self._extract_span(config, result, ctx, i_row, spf)
+                if span is None:
                     logger.info(
                         f"Row {i_row} has no blade surface at spf={spf:.2f}, "
                         "skipping that section."
                     )
+                    continue
+                spans.append(span)
 
-            if not ax.lines:
-                plt.close(fig)
-                continue
+        if not spans:
+            return None
+        return self.data_class(spans=spans, **self._extras(config, result))
 
-            self._finish(ax, config, result, i_row)
+    def draw(self, data):
+        import matplotlib.pyplot as plt
+
+        # Grouped by row, in the order extracted, which is row order
+        by_row = {}
+        for span in data.spans:
+            by_row.setdefault(span.i_row, []).append(span)
+
+        figures = []
+        for i_row, spans in by_row.items():
+            fig, ax = plt.subplots(layout="constrained")
+            self._setup(ax, i_row)
+            for i_spf, span in enumerate(spans):
+                self._draw_span(ax, span, i_spf)
+            self._finish(ax, data, spans)
             figures.append(fig)
 
         return figures
@@ -348,13 +387,22 @@ class RowPlot(Post):
         ax.set_ylabel(self.ylabel)
         ax.set_xlim(0.0, 1.0)
 
-    def _draw(self, ax, config, result, ctx, i_row, i_spf, spf):
-        """Draw row `i_row` at span fraction `spf`, the `i_spf`-th; return
-        False if there was no section there to draw."""
-        raise NotImplementedError(f"{type(self).__name__} must implement _draw")
+    def _extract_span(self, config, result, ctx, i_row, spf):
+        """Return row `i_row` at span fraction `spf`, a :class:`RowSpan`, or
+        None if there was no section there."""
+        raise NotImplementedError(f"{type(self).__name__} must implement _extract_span")
 
-    def _finish(self, ax, config, result, i_row):
-        """Finish a figure that something was drawn on."""
+    def _extras(self, config, result):
+        """Return the fields of `data_class` other than ``spans``; none by
+        default."""
+        return {}
+
+    def _draw_span(self, ax, span, i_spf):
+        """Draw `span`, the `i_spf`-th of its row."""
+        raise NotImplementedError(f"{type(self).__name__} must implement _draw_span")
+
+    def _finish(self, ax, data, spans):
+        """Finish a row's figure, `spans` being the row's part of `data`."""
         ax.legend()
 
 
@@ -548,6 +596,19 @@ class AnnulusPlot(DataPost):
         return [fig]
 
 
+class SectionSpan(RowSpan):
+    """One section of a :class:`SectionsPlot`."""
+
+    surfaces: tuple[Curve, ...]
+    """Each surface of the section in conformal coordinates, ``(m', theta)``."""
+
+
+class SectionsData(PlotData):
+    """What :class:`SectionsPlot` draws."""
+
+    spans: tuple[SectionSpan, ...]
+
+
 class SectionsPlot(SpanPlot):
     """Blade-to-blade sections of each row.
 
@@ -559,37 +620,47 @@ class SectionsPlot(SpanPlot):
     """
 
     type: ClassVar[str] = "sections"
+    data_class = SectionsData
     title: ClassVar[str] = "Row {i_row} Sections"
     what: ClassVar[str] = "sections plot"
+
+    def _extract_span(self, config, result, ctx, i_row, spf):
+        # The datum curve follows the section's own span, so each one sits in
+        # its true conformal plane.
+        xr_curve = turbigen.cuts.span_curve(result.machine.annulus, spf)
+        surfaces = []
+        for xrt in result.machine.rows[i_row].blade.evaluate_section(spf):
+            xrt = xrt[::PLOT_STRIDE, :3]
+            surfaces.append(
+                Curve(
+                    x=ember.util.unwrap_meridional(xr_curve, xrt[:, :2]),
+                    y=xrt[:, 2],
+                )
+            )
+        return SectionSpan(i_row=i_row, spf=spf, surfaces=surfaces)
 
     def _setup(self, ax, i_row):
         ax.set_aspect("equal")
         ax.axis("off")
         ax.set_title(self.title.format(i_row=i_row))
 
-    def _draw(self, ax, config, result, ctx, i_row, i_spf, spf):
-        # The datum curve follows the section's own span, so each one sits in
-        # its true conformal plane.
-        xr_curve = turbigen.cuts.span_curve(result.machine.annulus, spf)
-        surfaces = result.machine.rows[i_row].blade.evaluate_section(spf)
-        for i_surf, xrt in enumerate(surfaces):
-            xrt = xrt[::PLOT_STRIDE, :3]
+    def _draw_span(self, ax, span, i_spf):
+        for i_surf, surface in enumerate(span.surfaces):
             ax.plot(
-                ember.util.unwrap_meridional(xr_curve, xrt[:, :2]),
-                xrt[:, 2],
+                surface.x,
+                surface.y,
                 color=f"C{i_spf}",
-                label=f"spf={spf:.2f}" if i_surf == 0 else None,
+                label=f"spf={span.spf:.2f}" if i_surf == 0 else None,
             )
 
-    def _finish(self, ax, config, result, i_row):
+    def _finish(self, ax, data, spans):
         # Coordinate arrows below the blade, in place of the axes, framed off
         # the curves drawn
-        mps = [line.get_xdata() for line in ax.lines]
-        thetas = [line.get_ydata() for line in ax.lines]
-        mp_min = min(a.min() for a in mps)
-        mp_max = max(a.max() for a in mps)
-        th_min = min(a.min() for a in thetas)
-        th_max = max(a.max() for a in thetas)
+        curves = [surface for span in spans for surface in span.surfaces]
+        mp_min = min(curve.x.min() for curve in curves)
+        mp_max = max(curve.x.max() for curve in curves)
+        th_min = min(curve.y.min() for curve in curves)
+        th_max = max(curve.y.max() for curve in curves)
         span = mp_max - mp_min
         length = 0.32 * span
         gy = th_min - 0.1 * span - length
@@ -1053,21 +1124,48 @@ class MeshPlot(Post):
         return out
 
 
-def _plot_reference(ax, path):
-    """Draw the two columns of the CSV at `path` on `ax`, as a reference.
+def _read_reference(path):
+    """Return the two columns of the CSV at `path` as a reference curve.
 
-    Relative to the working directory, not the config: a run copies its config
-    into a fresh directory, so the config's own location says nothing about
-    where its data is. A file that is not there is warned about and skipped,
-    since a missing overlay is no reason to lose the rest of a report.
+    A tuple of none or one :class:`Curve`, none when there is no `path` or no
+    file there. Relative to the working directory, not the config: a run
+    copies its config into a fresh directory, so the config's own location
+    says nothing about where its data is. A file that is not there is warned
+    about and skipped, since a missing overlay is no reason to lose the rest
+    of a report.
     """
     if not path:
-        return
+        return ()
     if not Path(path).is_file():
         logger.warning(f"No reference data at {path}, so none is drawn.")
-        return
+        return ()
     data = np.loadtxt(path, delimiter=",", comments="#", ndmin=2)
-    ax.plot(data[:, 0], data[:, 1], "k--", label="Reference")
+    return (Curve(x=data[:, 0], y=data[:, 1]),)
+
+
+def _plot_reference(ax, reference):
+    """Draw each of the `reference` curves on `ax`."""
+    for curve in reference:
+        ax.plot(curve.x, curve.y, "k--", label="Reference")
+
+
+class CamberSpan(RowSpan):
+    """One section of a :class:`CamberPlot`."""
+
+    m: np.ndarray
+    """Meridional distance as a fraction of meridional chord [--]."""
+
+    chi: np.ndarray
+    """Metal angle [deg]."""
+
+
+class CamberData(PlotData):
+    """What :class:`CamberPlot` draws."""
+
+    spans: tuple[CamberSpan, ...]
+
+    reference: tuple[Curve, ...]
+    """The `reference_csv`, if there is one."""
 
 
 class CamberPlot(SpanPlot):
@@ -1087,6 +1185,8 @@ class CamberPlot(SpanPlot):
     """
 
     type: ClassVar[str] = "camber"
+    data_class = CamberData
+    cosmetic_fields: ClassVar[tuple[str, ...]] = ("normalised",)
     title: ClassVar[str] = "Row {i_row} Camber"
     xlabel: ClassVar[str] = r"Meridional Distance, $m/c_m$"
     what: ClassVar[str] = "camber plot"
@@ -1106,17 +1206,45 @@ class CamberPlot(SpanPlot):
         else:
             ax.set_ylabel(r"Metal Angle, $\chi$ / deg")
 
-    def _draw(self, ax, config, result, ctx, i_row, i_spf, spf):
+    def _extract_span(self, config, result, ctx, i_row, spf):
         m = np.linspace(0.0, 1.0, N_CHORD_PLOT)
         camber, _ = result.machine.rows[i_row].blade._get_cam_thick(spf)
-        chi = camber.chi(m)
+        return CamberSpan(i_row=i_row, spf=spf, m=m, chi=camber.chi(m))
+
+    def _extras(self, config, result):
+        return {"reference": _read_reference(self.reference_csv)}
+
+    def _draw_span(self, ax, span, i_spf):
+        chi = span.chi
         if self.normalised:
             chi = (chi - chi[0]) / (chi[-1] - chi[0])
-        ax.plot(m, chi, label=f"spf={spf:.2f}")
+        ax.plot(span.m, chi, label=f"spf={span.spf:.2f}")
 
-    def _finish(self, ax, config, result, i_row):
-        _plot_reference(ax, self.reference_csv)
+    def _finish(self, ax, data, spans):
+        _plot_reference(ax, data.reference)
         ax.legend()
+
+
+class ThicknessSpan(RowSpan):
+    """One section of a :class:`ThicknessPlot`."""
+
+    s: np.ndarray
+    """Camber line arc length as a fraction of its whole [--]."""
+
+    t_s: np.ndarray
+    """Suction side half of the thickness over the reference length [--]."""
+
+    t_p: np.ndarray
+    """Pressure side half of the thickness over the reference length [--]."""
+
+
+class ThicknessData(PlotData):
+    """What :class:`ThicknessPlot` draws."""
+
+    spans: tuple[ThicknessSpan, ...]
+
+    reference: tuple[Curve, ...]
+    """The `reference_csv`, if there is one."""
 
 
 class ThicknessPlot(SpanPlot):
@@ -1133,6 +1261,7 @@ class ThicknessPlot(SpanPlot):
     """
 
     type: ClassVar[str] = "thickness"
+    data_class = ThicknessData
     title: ClassVar[str] = "Row {i_row} Thickness"
     xlabel: ClassVar[str] = r"Camber Line Arc Length, $s$"
     ylabel: ClassVar[str] = r"Thickness, $t/\ell_\mathrm{ref}$"
@@ -1143,17 +1272,24 @@ class ThicknessPlot(SpanPlot):
     reference length, to overlay for comparison, relative to the working
     directory. Empty for none."""
 
-    def _draw(self, ax, config, result, ctx, i_row, i_spf, spf):
+    def _extract_span(self, config, result, ctx, i_row, spf):
         s = np.linspace(0.0, 1.0, N_CHORD_PLOT)
         _, thickness = result.machine.rows[i_row].blade._get_cam_thick(spf)
         t_s, t_p = thickness.thick_both(s)
-        ax.plot(s, t_s + t_p, color=f"C{i_spf}", label=f"spf={spf:.2f}")
+        return ThicknessSpan(i_row=i_row, spf=spf, s=s, t_s=t_s, t_p=t_p)
+
+    def _extras(self, config, result):
+        return {"reference": _read_reference(self.reference_csv)}
+
+    def _draw_span(self, ax, span, i_spf):
+        s, t_s, t_p = span.s, span.t_s, span.t_p
+        ax.plot(s, t_s + t_p, color=f"C{i_spf}", label=f"spf={span.spf:.2f}")
         if not np.allclose(t_s, t_p):
             ax.plot(s, 2.0 * t_s, color=f"C{i_spf}", ls="--")
             ax.plot(s, 2.0 * t_p, color=f"C{i_spf}", ls=":")
 
-    def _finish(self, ax, config, result, i_row):
-        _plot_reference(ax, self.reference_csv)
+    def _finish(self, ax, data, spans):
+        _plot_reference(ax, data.reference)
         ax.set_ylim(bottom=0.0)
         ax.legend()
 
@@ -1428,8 +1564,12 @@ def _matching(config, cls, i_row, spf):
     return None
 
 
-def _draw_clark_profile(ax, config, result, i_row, spf, mas, color):
-    """Overlay what a `clark_profile` iterator is aiming this section at.
+def _clark_profile(config, result, i_row, spf, mas):
+    """Return what a `clark_profile` iterator is aiming this section at.
+
+    Two tuples of :class:`Curve`, both in isentropic Mach number: the target
+    on each surface, and the samples the iterator measured, one curve of them
+    or none. Both empty if no `clark_profile` reads this section.
 
     Two curves rather than one, and no straight lines: a
     :class:`~turbigen.iterate.ClarkProfile` shapes both surfaces against
@@ -1456,11 +1596,11 @@ def _draw_clark_profile(ax, config, result, i_row, spf, mas, color):
 
     profile = _matching(config, ClarkProfile, i_row, spf)
     if profile is None:
-        return
+        return (), ()
 
     ma_TE = 0.5 * (mas[0] + mas[-1])
     if not ma_TE:
-        return
+        return (), ()
 
     thickness = profile._section(config).thickness
 
@@ -1468,15 +1608,10 @@ def _draw_clark_profile(ax, config, result, i_row, spf, mas, color):
     # side separately -- the two surfaces are not the same length, so one grid
     # of `z` does not serve both.
     drawn = np.linspace(0.0, 1.0, 201)
-    for target in profile.target(np.stack((drawn, drawn)), result.machine):
-        ax.plot(
-            drawn,
-            target * ma_TE,
-            linestyle="--",
-            color=color,
-            linewidth=1.0,
-        )
-    ax.plot([], [], linestyle="--", color=color, label=f"target, spf={spf:.2f}")
+    targets = tuple(
+        Curve(x=drawn, y=target * ma_TE)
+        for target in profile.target(np.stack((drawn, drawn)), result.machine)
+    )
 
     # Measured the same way the iterator measures, rather than read off the
     # curves above.
@@ -1485,18 +1620,88 @@ def _draw_clark_profile(ax, config, result, i_row, spf, mas, color):
     m_ctl = result.machine.rows[i_row].blade.evaluate_m_of_s(spf, thickness.s_ctl)
     measured = measure_clark_profile(result, i_row, spf, m_ctl)
     if measured is None:
-        return
-    z_knob, fac_knob = measured.z, measured.fac
+        return targets, ()
 
-    ax.plot(
-        z_knob.ravel(),
-        fac_knob.ravel() * ma_TE,
-        linestyle="none",
-        marker="o",
-        markerfacecolor="none",
-        color=color,
-        label=f"samples, spf={spf:.2f}",
-    )
+    return targets, (Curve(x=measured.z.ravel(), y=measured.fac.ravel() * ma_TE),)
+
+
+def _draw_clark_profile(ax, span, color):
+    """Draw the `clark_profile` target and samples of a :class:`SurfaceSpan`."""
+    for target in span.target:
+        ax.plot(target.x, target.y, linestyle="--", color=color, linewidth=1.0)
+    if span.target:
+        label = f"target, spf={span.spf:.2f}"
+        ax.plot([], [], linestyle="--", color=color, label=label)
+
+    for samples in span.samples:
+        ax.plot(
+            samples.x,
+            samples.y,
+            linestyle="none",
+            marker="o",
+            markerfacecolor="none",
+            color=color,
+            label=f"samples, spf={span.spf:.2f}",
+        )
+
+
+class SurfaceSpan(RowSpan):
+    """One section of a :class:`SurfacePlot`."""
+
+    zeta: np.ndarray
+    """Surface distance from the stagnation point, signed by surface, as
+    :func:`~turbigen.util.normalise_surface_distance` gives it [--]."""
+
+    mas: np.ndarray
+    """Isentropic Mach number [--]."""
+
+    target: tuple[Curve, ...]
+    """Isentropic Mach number a `clark_profile` iterator aims each surface at,
+    against surface fraction; empty if none reads this section."""
+
+    samples: tuple[Curve, ...]
+    """The points that iterator measured, as one curve; empty if none."""
+
+
+class SurfaceData(PlotData):
+    """What :class:`SurfacePlot` draws."""
+
+    spans: tuple[SurfaceSpan, ...]
+
+
+class WallSpan(RowSpan):
+    """One section of a :class:`YplusPlot`."""
+
+    zeta: np.ndarray
+    """Surface distance from the stagnation point, signed by surface [--]."""
+
+    yplus: np.ndarray
+    """Wall distance of the first cell [--]."""
+
+
+class WallData(PlotData):
+    """What :class:`YplusPlot` draws."""
+
+    spans: tuple[WallSpan, ...]
+
+
+class SuctionSpan(RowSpan):
+    """One section of a :class:`ShapeFactorPlot`, along its suction side."""
+
+    zeta: np.ndarray
+    """Surface distance from the stagnation point [--]."""
+
+    mas: np.ndarray
+    """Isentropic Mach number [--]."""
+
+    h: np.ndarray
+    """Kinematic shape factor [--]."""
+
+
+class SuctionData(PlotData):
+    """What :class:`ShapeFactorPlot` draws."""
+
+    spans: tuple[SuctionSpan, ...]
 
 
 class SurfacePlot(SpanPlot):
@@ -1509,6 +1714,7 @@ class SurfacePlot(SpanPlot):
     """
 
     type: ClassVar[str] = "surface"
+    data_class = SurfaceData
     title: ClassVar[str] = "Row {i_row} Surface Distribution"
     xlabel: ClassVar[str] = r"Normalised Surface Distance, $|\zeta|$"
     ylabel: ClassVar[str] = r"Isentropic Mach Number, $\mathit{Ma}_s$"
@@ -1521,12 +1727,12 @@ class SurfacePlot(SpanPlot):
     def _row_ready(self, ctx, i_row):
         return ctx[i_row] is not None
 
-    def _draw(self, ax, config, result, ctx, i_row, i_spf, spf):
+    def _extract_span(self, config, result, ctx, i_row, spf):
         machine = result.machine
         surface = ctx[i_row][0]
         cut, _ = turbigen.util.cut_section(surface, machine.annulus, i_row, spf)
         if cut is None:
-            return False
+            return None
 
         mas = turbigen.util.isentropic_mach(cut, machine.mean_line[:, i_row].s[0])[:, 0]
 
@@ -1535,21 +1741,30 @@ class SurfacePlot(SpanPlot):
         xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
         zeta = turbigen.util.normalise_surface_distance(cut, mas, xrt_nose)
 
+        target, samples = _clark_profile(config, result, i_row, spf, mas)
+        return SurfaceSpan(
+            i_row=i_row, spf=spf, zeta=zeta, mas=mas, target=target, samples=samples
+        )
+
+    def _draw_span(self, ax, span, i_spf):
         # Folded onto the positive axis, so both surfaces run from the
         # stagnation point at zero out to the trailing edge at one and can be
         # read against each other directly.
-        (line,) = ax.plot(np.abs(zeta), mas, label=f"spf={spf:.2f}")
+        (line,) = ax.plot(np.abs(span.zeta), span.mas, label=f"spf={span.spf:.2f}")
+        _draw_clark_profile(ax, span, line.get_color())
 
-        _draw_clark_profile(ax, config, result, i_row, spf, mas, line.get_color())
-
-    def _finish(self, ax, config, result, i_row):
-        # Off the data bound rather than the autoscaled one, which carries a
+    def _finish(self, ax, data, spans):
+        # Off the data rather than the autoscaled bound, which carries a
         # margin -- so the top is a round number the curve reaches, not a
         # round number plus five per cent. Everything drawn counts, targets
         # included: an axis that cut off the curve being iterated towards
         # would hide exactly the gap the plot is for.
-        top = float(ax.dataLim.y1)
-        if np.isfinite(top) and top > 0.0:
+        ys = [span.mas for span in spans]
+        ys += [curve.y for span in spans for curve in span.target + span.samples]
+        finite = np.concatenate([np.ravel(y) for y in ys])
+        finite = finite[np.isfinite(finite)]
+        top = float(finite.max()) if finite.size else 0.0
+        if top > 0.0:
             ax.set_ylim(0.0, np.ceil(top / MAS_STEP) * MAS_STEP)
         ax.legend()
 
@@ -1558,15 +1773,16 @@ class YplusPlot(SectionWallPlot):
     """y+ around the blade surfaces, as the wall function saw it."""
 
     type: ClassVar[str] = "yplus"
+    data_class = WallData
     title: ClassVar[str] = "Row {i_row} Wall $y^+$"
     xlabel: ClassVar[str] = r"Normalised Surface Distance, $|\zeta|$"
     ylabel: ClassVar[str] = r"Wall Distance, $y^+$"
     what: ClassVar[str] = "y+ plot"
 
-    def _draw(self, ax, config, result, ctx, i_row, i_spf, spf):
+    def _extract_span(self, config, result, ctx, i_row, spf):
         walls = ctx[spf][i_row]
         if walls is None:
-            return False
+            return None
         wall, yplus, _ = walls
 
         # Placed on the same abscissa as the surface distribution, so the two
@@ -1577,9 +1793,12 @@ class YplusPlot(SectionWallPlot):
         ]
         xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
         zeta = turbigen.util.normalise_surface_distance(wall, mas, xrt_nose)
-        ax.plot(np.abs(zeta), yplus, label=f"spf={spf:.2f}")
+        return WallSpan(i_row=i_row, spf=spf, zeta=zeta, yplus=yplus)
 
-    def _finish(self, ax, config, result, i_row):
+    def _draw_span(self, ax, span, i_spf):
+        ax.plot(np.abs(span.zeta), span.yplus, label=f"spf={span.spf:.2f}")
+
+    def _finish(self, ax, data, spans):
         ax.set_ylim(bottom=0.0)
         ax.legend()
 
@@ -1588,6 +1807,8 @@ class ShapeFactorPlot(SectionWallPlot):
     """Kinematic boundary layer shape factor along the suction surfaces."""
 
     type: ClassVar[str] = "shape_factor"
+    data_class = SuctionData
+    cosmetic_fields: ClassVar[tuple[str, ...]] = ("line",)
     title: ClassVar[str] = "Row {i_row} Suction Side Boundary Layer Shape Factor"
     xlabel: ClassVar[str] = r"Normalised Surface Distance, $|\zeta|$"
     ylabel: ClassVar[str] = r"Kinematic Shape Factor, $H = \delta^*/\theta$"
@@ -1599,16 +1820,19 @@ class ShapeFactorPlot(SectionWallPlot):
     two thirds of the way along it, and give the subsonic Mach smoothness area,
     :func:`~turbigen.util.mach_smoothness`, in the legend."""
 
-    def _draw(self, ax, config, result, ctx, i_row, i_spf, spf):
+    def _extract_span(self, config, result, ctx, i_row, spf):
         walls = ctx[spf][i_row]
         if walls is None:
-            return False
+            return None
         wall, _, H = walls
         zeta, mas, h = turbigen.util.suction_surface(
             wall, H, result.machine, i_row, spf
         )
+        return SuctionSpan(i_row=i_row, spf=spf, zeta=zeta, mas=mas, h=h)
 
-        label = f"spf={spf:.2f}"
+    def _draw_span(self, ax, span, i_spf):
+        zeta, mas, h = span.zeta, span.mas, span.h
+        label = f"spf={span.spf:.2f}"
         if self.line:
             area, _, _ = turbigen.util.mach_smoothness(zeta, mas)
             label += rf", $\Delta A_{{sb}}={area:.2g}$"
@@ -1620,7 +1844,7 @@ class ShapeFactorPlot(SectionWallPlot):
             frac = np.array([1.0, 2.0]) / 3.0
             ax.plot(z0 + frac * (z1 - z0), h0 + frac * (h1 - h0), "o", color=color)
 
-    def _finish(self, ax, config, result, i_row):
+    def _finish(self, ax, data, spans):
         # Reference trailing edge shape factor, H_TE = 2.2
         ax.axhline(2.2, color="0.5", lw=0.5, zorder=0)
         ax.set_ylim(1.0, 3.0)

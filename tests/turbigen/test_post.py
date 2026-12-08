@@ -1311,6 +1311,12 @@ SPLIT = [
     (AnnulusPlot(m_cut=(1.0, 2.0)), "meshed", {"show_axis": True, "show_blades": False}),
     (VelocityTrianglePlot(), "solved", {}),
     (ConvergencePlot(), "solved", {"semilogy": False}),
+    (SectionsPlot(spf=(0.25, 0.75)), "meshed", {}),
+    (CamberPlot(), "meshed", {"normalised": True}),
+    (ThicknessPlot(), "meshed", {}),
+    (SurfacePlot(), "solved", {}),
+    (YplusPlot(), "solved", {}),
+    (ShapeFactorPlot(), "solved", {"line": True}),
 ]
 """A plot, the result fixture to draw, and another value of each of its cosmetic
 fields."""
@@ -1343,3 +1349,34 @@ def test_cosmetic_fields_do_not_change_the_data(plot, which, cosmetic, bladed, r
         assert getattr(plot, name) != value
         changed = dataclasses.replace(plot, **{name: value})
         assert changed.extract(bladed, result) == data
+
+
+def test_a_row_plot_keeps_each_section_with_its_row(gapped):
+    """One figure per row, drawn from the sections that carry that row."""
+    config, result = gapped
+    data = SurfacePlot(spf=(0.3, 0.7)).extract(config, result)
+
+    assert [(span.i_row, span.spf) for span in data.spans] == [
+        (i_row, spf) for i_row in (0, 1) for spf in (0.3, 0.7)
+    ]
+
+
+def test_a_surface_distance_is_kept_signed_and_drawn_folded(bladed, solved):
+    """Folding the surfaces onto one axis is for the picture, not the data."""
+    plot = SurfacePlot()
+    (span,) = plot.extract(bladed, solved).spans
+    assert span.zeta.min() < 0.0 < span.zeta.max()
+
+    (line,) = plot.report(bladed, solved)[0].axes[0].lines
+    assert np.array_equal(line.get_xdata(), np.abs(span.zeta))
+
+
+def test_a_reference_csv_is_read_into_the_data(bladed, meshed, tmp_path):
+    path = tmp_path / "reference.csv"
+    path.write_text("0.0, 0.1\n1.0, 0.3\n")
+
+    data = CamberPlot(reference_csv=str(path)).extract(bladed, meshed)
+
+    (reference,) = data.reference
+    assert list(reference.x) == [0.0, 1.0]
+    assert list(reference.y) == [0.1, 0.3]
