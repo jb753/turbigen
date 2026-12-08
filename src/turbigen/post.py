@@ -1728,18 +1728,10 @@ class SurfacePlot(SpanPlot):
         return ctx[i_row] is not None
 
     def _extract_span(self, config, result, ctx, i_row, spf):
-        machine = result.machine
-        surface = ctx[i_row][0]
-        cut, _ = turbigen.util.cut_section(surface, machine.annulus, i_row, spf)
+        cut = turbigen.util.blade_section(result, i_row, spf)
         if cut is None:
             return None
-
-        mas = turbigen.util.isentropic_mach(cut, machine.mean_line[:, i_row].s[0])[:, 0]
-
-        # Either surface would do for the nose: the thickness vanishes at
-        # m = 0, so the two coincide exactly there.
-        xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
-        zeta = turbigen.util.normalise_surface_distance(cut, mas, xrt_nose)
+        zeta, mas = turbigen.util.surface_distribution(cut, result.machine, i_row, spf)
 
         target, samples = _clark_profile(config, result, i_row, spf, mas)
         return SurfaceSpan(
@@ -1787,12 +1779,7 @@ class YplusPlot(SectionWallPlot):
 
         # Placed on the same abscissa as the surface distribution, so the two
         # read against each other.
-        machine = result.machine
-        mas = turbigen.util.isentropic_mach(wall, machine.mean_line[:, i_row].s[0])[
-            :, 0
-        ]
-        xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
-        zeta = turbigen.util.normalise_surface_distance(wall, mas, xrt_nose)
+        zeta, _ = turbigen.util.surface_distribution(wall, result.machine, i_row, spf)
         return WallSpan(i_row=i_row, spf=spf, zeta=zeta, yplus=yplus)
 
     def _draw_span(self, ax, span, i_spf):

@@ -215,3 +215,46 @@ def test_an_unsolved_run_is_unmeasured(solved, missing):
     stripped = dataclasses.replace(result, **{missing: None})
 
     assert measure_clark_profile(stripped, 0, 0.5, np.array([0.5])) is None
+
+
+#
+# THE SECTION AND ITS DISTRIBUTION, which the surface plot reads the same way
+#
+
+
+def test_a_blade_section_loops_round_the_blade(solved):
+    config, result = solved
+    cut = turbigen.util.blade_section(result, 0, 0.5)
+
+    assert cut.shape[1] == 1
+    # From one trailing edge round to the other, so both ends at the back
+    x = np.asarray(cut.x[:, 0])
+    assert x[0] == pytest.approx(x.max(), rel=1e-2)
+    assert x[-1] == pytest.approx(x.max(), rel=1e-2)
+
+
+@pytest.mark.parametrize("missing", ["cuts", "machine"])
+def test_no_blade_section_without_a_solution(solved, missing):
+    config, result = solved
+    stripped = dataclasses.replace(result, **{missing: None})
+
+    assert turbigen.util.blade_section(stripped, 0, 0.5) is None
+
+
+def test_no_blade_section_of_a_row_that_is_not_there(solved):
+    config, result = solved
+    assert turbigen.util.blade_section(result, 5, 0.5) is None
+
+
+def test_a_surface_distribution_runs_from_stagnation_to_each_trailing_edge(solved):
+    config, result = solved
+    cut = turbigen.util.blade_section(result, 0, 0.5)
+
+    zeta, mas = turbigen.util.surface_distribution(cut, result.machine, 0, 0.5)
+
+    assert zeta.shape == mas.shape == (cut.shape[0],)
+    # Signed by surface, each normalised by its own length
+    assert zeta.min() == pytest.approx(-1.0)
+    assert zeta.max() == pytest.approx(1.0)
+    # The stagnation point is the slowest point on the surface
+    assert zeta[np.argmin(mas)] == pytest.approx(0.0, abs=1e-12)

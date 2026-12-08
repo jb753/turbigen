@@ -1119,6 +1119,50 @@ def cut_section(surface, annulus, i_row, spf, n=N_SPAN_CUT):
     return cut, xr
 
 
+def blade_section(result, i_row, spf):
+    """Return the cut of row `i_row`'s blade surface at span fraction `spf`.
+
+    From the blade surface `result` saved, :attr:`turbigen.cuts.Cuts.blade`,
+    by :func:`cut_section`. None where there is nothing to cut: no saved cuts,
+    no blade surface for this row, or no section at this span, as above a
+    clearance gap.
+    """
+    if result.cuts is None or result.machine is None:
+        return None
+
+    surfaces = result.cuts.blade
+    if i_row >= len(surfaces) or surfaces[i_row] is None:
+        return None
+
+    cut, _ = cut_section(surfaces[i_row][0], result.machine.annulus, i_row, spf)
+    return cut
+
+
+def surface_distribution(cut, machine, i_row, spf):
+    """Return surface distance and isentropic Mach number around a section.
+
+    On `cut`, a section of row `i_row`'s blade surface at span fraction `spf`
+    looping from one trailing edge round to the other: a :func:`blade_section`,
+    or a blade wall of :func:`section_walls`. The Mach number is referred to
+    the row's inlet entropy on the mean line.
+
+    Returns
+    -------
+    zeta : ndarray
+        Signed surface distance from the stagnation point, as
+        :func:`normalise_surface_distance` gives it.
+    mas : ndarray
+        Isentropic Mach number, :func:`isentropic_mach`.
+
+    """
+    mas = isentropic_mach(cut, machine.mean_line[:, i_row].s[0])[:, 0]
+
+    # Either surface would do for the nose: the thickness vanishes at m = 0,
+    # so the two coincide exactly there.
+    xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
+    return normalise_surface_distance(cut, mas, xrt_nose), mas
+
+
 def isentropic_mach(cut, s_ref):
     """Return isentropic Mach number over `cut`, referred to entropy `s_ref`.
 
@@ -1642,9 +1686,7 @@ def suction_surface(wall, h, machine, i_row, spf):
     zeta, mas, h : ndarray
 
     """
-    mas = isentropic_mach(wall, machine.mean_line[:, i_row].s[0])[:, 0]
-    xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
-    zeta = normalise_surface_distance(wall, mas, xrt_nose)
+    zeta, mas = surface_distribution(wall, machine, i_row, spf)
 
     side = np.sign(zeta)
     ss = 1.0 if np.nanmean(mas[side > 0]) > np.nanmean(mas[side < 0]) else -1.0

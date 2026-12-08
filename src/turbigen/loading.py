@@ -133,20 +133,12 @@ def _cut(result, i_row, spf):
     None where there is nothing to measure: no blade at this row, no section at
     this span, or a trailing edge so thin `ma_TE` reads as zero.
     """
-    if result.cuts is None or result.machine is None:
-        return None
-
-    surfaces = result.cuts.blade
-    if i_row >= len(surfaces) or surfaces[i_row] is None:
+    cut = turbigen.util.blade_section(result, i_row, spf)
+    if cut is None:
         return None
 
     machine = result.machine
     blade = machine.rows[i_row].blade
-
-    cut, _ = turbigen.util.cut_section(surfaces[i_row][0], machine.annulus, i_row, spf)
-    if cut is None:
-        return None
-
     mas = turbigen.util.isentropic_mach(cut, machine.mean_line[:, i_row].s[0])[:, 0]
 
     # The cut wraps the blade from one trailing edge round to the other, so its
