@@ -23,6 +23,7 @@ from inside a plot.
 """
 
 import contextlib
+import dataclasses
 import importlib.resources
 import itertools
 import logging
@@ -40,6 +41,7 @@ import turbigen.blade
 import turbigen.cuts
 import turbigen.util
 from turbigen.node import Node
+from turbigen.plotdata import PlotData
 
 logger = logging.getLogger("turbigen")
 
@@ -176,6 +178,73 @@ class Post(Node):
         raise NotImplementedError(
             f"{type(self).__name__} must implement report(self, config, result)"
         )
+
+
+class DataPost(Post):
+    """Base for post-processors that compute what they draw, then draw it.
+
+    Two steps where a `Post` has one:
+
+    * :meth:`extract` reads the config and result and returns a
+      :class:`~turbigen.plotdata.PlotData` of the physical quantities to plot,
+      or None if there is nothing to plot, saying why in the log;
+    * :meth:`draw` turns that into figures, reading nothing else: no config,
+      no result, no file. Whatever a figure shows that depends on the design
+      --- a target, a label with the reference velocity's symbol in it --- is
+      in the data.
+
+    So the data can be kept and drawn again without the run that made it, and
+    a transform that is only for the picture --- folding a surface distance,
+    clipping a loss at zero --- belongs in `draw`, so that what is kept does
+    not depend on how it was last drawn.
+
+    `report` is the two in sequence and is not overridden: a subclass that
+    needs to draw from more than its data is a plain `Post`.
+    """
+
+    cosmetic_fields: ClassVar[tuple[str, ...]] = ()
+    """Fields that change only how the data is drawn, never what is extracted."""
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if "report" in cls.__dict__:
+            raise TypeError(
+                f"{cls.__name__} overrides report; a DataPost is drawn as "
+                "draw(extract(...)), so override those instead."
+            )
+        names = {field.name for field in dataclasses.fields(cls)}
+        unknown = [name for name in cls.cosmetic_fields if name not in names]
+        if unknown:
+            raise TypeError(
+                f"{cls.__name__}.cosmetic_fields names {unknown}, which are not "
+                "fields of it."
+            )
+
+    def extract(self, config, result):
+        """Return the data to draw `result` from, or None if there is none.
+
+        Parameters
+        ----------
+        config : Config
+            The configuration that was run, for design intent.
+        result : Result
+            What designing and running produced.
+
+        Returns
+        -------
+        PlotData or None
+            None if there is nothing to plot, which is not an error.
+
+        """
+        raise NotImplementedError(f"{type(self).__name__} must implement extract")
+
+    def draw(self, data):
+        """Return figures of `data`, as :meth:`extract` returned it."""
+        raise NotImplementedError(f"{type(self).__name__} must implement draw")
+
+    def report(self, config, result):
+        data = self.extract(config, result)
+        return [] if data is None else self.draw(data)
 
 
 class RowPlot(Post):
@@ -377,10 +446,36 @@ def _blade_annulus_lines(blade):
     return xr.transpose(1, 0, 2)
 
 
-class AnnulusPlot(Post):
+class Polyline(PlotData):
+    """One line on a meridional view, as `(x, r)` pairs along the last axis."""
+
+    xr: np.ndarray
+
+
+class AnnulusData(PlotData):
+    """What :class:`AnnulusPlot` draws."""
+
+    hub: np.ndarray
+    """Hub line, `(x, r)` along the last axis."""
+
+    casing: np.ndarray
+    """Casing line, `(x, r)` along the last axis."""
+
+    cuts: tuple[Polyline, ...]
+    """Hub-to-casing line at each of the plot's `m_cut`."""
+
+    blades: tuple[Polyline, ...]
+    """Edges and diagonals outlining every blade row."""
+
+    ends: tuple[Polyline, ...]
+    """Hub-to-casing lines closing the annulus at inlet and exit."""
+
+
+class AnnulusPlot(DataPost):
     """Meridional view of the annulus."""
 
     type: ClassVar[str] = "annulus"
+    cosmetic_fields: ClassVar[tuple[str, ...]] = ("show_axis", "show_blades")
 
     m_cut: tuple[float, ...] = ()
     """Normalised meridional positions at which to draw a cut plane."""
@@ -391,12 +486,38 @@ class AnnulusPlot(Post):
     show_blades: bool = True
     """Outline each blade row with its leading and trailing edges and diagonals."""
 
-    def report(self, config, result):
+    def extract(self, config, result):
         annulus = result.machine.annulus
         if annulus is None:
             logger.info("No annulus was designed, skipping the annulus plot.")
-            return []
+            return None
 
+        # Sample the hub and casing straight from the annulus. Everything a
+        # meridional view needs is a view on evaluate_xr, so nothing is added
+        # to Annulus to support this: shapes wanted by one consumer belong in
+        # that consumer.
+        m = np.linspace(0.0, annulus.m_max, annulus.n_segment * 50 + 1)
+
+        # A cut plane is the hub-to-casing line at one meridional position
+        return AnnulusData(
+            hub=annulus.evaluate_xr(m, 0.0),
+            casing=annulus.evaluate_xr(m, 1.0),
+            cuts=[
+                Polyline(xr=annulus.evaluate_xr(m_cut, [0.0, 1.0]))
+                for m_cut in self.m_cut
+            ],
+            blades=[
+                Polyline(xr=xr)
+                for row in result.machine.rows
+                for xr in _blade_annulus_lines(row.blade)
+            ],
+            ends=[
+                Polyline(xr=annulus.evaluate_xr(m_end, [0.0, 1.0]))
+                for m_end in (0.0, annulus.m_max)
+            ],
+        )
+
+    def draw(self, data):
         # Imported here so that turbigen can be used without a display, and
         # without paying for matplotlib when nothing is being plotted.
         import matplotlib.pyplot as plt
@@ -405,35 +526,23 @@ class AnnulusPlot(Post):
         ax.axis("off")
         ax.axis("equal")
 
-        # Sample the hub and casing straight from the annulus. Everything a
-        # meridional view needs is a view on evaluate_xr, so nothing is added
-        # to Annulus to support this: shapes wanted by one consumer belong in
-        # that consumer.
-        m = np.linspace(0.0, annulus.m_max, annulus.n_segment * 50 + 1)
-        xr_hub = annulus.evaluate_xr(m, 0.0)
-        xr_cas = annulus.evaluate_xr(m, 1.0)
-
-        # A cut plane is the hub-to-casing line at one meridional position
-        for m_cut in self.m_cut:
-            xr = annulus.evaluate_xr(m_cut, [0.0, 1.0])
-            ax.plot(xr[..., 0], xr[..., 1], "-", color="C0")
+        for cut in data.cuts:
+            ax.plot(cut.xr[..., 0], cut.xr[..., 1], "-", color="C0")
 
         # Blade rows, drawn before the hub and casing so those stay on top.
         if self.show_blades:
-            for row in result.machine.rows:
-                for xr in _blade_annulus_lines(row.blade):
-                    ax.plot(xr[:, 0], xr[:, 1], "-", color="0.4")
+            for line in data.blades:
+                ax.plot(line.xr[:, 0], line.xr[:, 1], "-", color="0.4")
 
-        ax.plot(xr_hub[:, 0], xr_hub[:, 1], "k-")
-        ax.plot(xr_cas[:, 0], xr_cas[:, 1], "k-")
+        ax.plot(data.hub[:, 0], data.hub[:, 1], "k-")
+        ax.plot(data.casing[:, 0], data.casing[:, 1], "k-")
 
         # Dotted hub-to-casing lines closing the annulus at inlet and exit.
-        for m_end in (0.0, annulus.m_max):
-            xr = annulus.evaluate_xr(m_end, [0.0, 1.0])
-            ax.plot(xr[..., 0], xr[..., 1], "k:")
+        for end in data.ends:
+            ax.plot(end.xr[..., 0], end.xr[..., 1], "k:")
 
         if self.show_axis:
-            ax.plot(xr_hub[(0, -1), 0], np.zeros(2), "k-.")
+            ax.plot(data.hub[(0, -1), 0], np.zeros(2), "k-.")
 
         ax.set_title("Annulus")
         return [fig]
@@ -1049,7 +1158,32 @@ class ThicknessPlot(SpanPlot):
         ax.legend()
 
 
-class VelocityTrianglePlot(Post):
+class TriangleStation(PlotData):
+    """One mean-line station of a :class:`VelocityTrianglePlot`."""
+
+    label: str
+    """Which row and end, e.g. ``Row 0 inlet``."""
+
+    Vm: float
+    """Meridional velocity [m/s]."""
+
+    Vt: float
+    """Absolute circumferential velocity [m/s]."""
+
+    Vt_rel: float
+    """Relative circumferential velocity [m/s]."""
+
+    rotating: bool
+    """Whether the row turns, so has a blade speed and a relative frame."""
+
+
+class TriangleData(PlotData):
+    """What :class:`VelocityTrianglePlot` draws, every station in flow order."""
+
+    stations: tuple[TriangleStation, ...]
+
+
+class VelocityTrianglePlot(DataPost):
     """Mean-line velocity triangles at inlet and exit of each row.
 
     Drawn from the mean line alone, so this is the one flow plot that has
@@ -1065,25 +1199,38 @@ class VelocityTrianglePlot(Post):
 
     type: ClassVar[str] = "triangle"
 
-    def report(self, config, result):
+    def extract(self, config, result):
         mean_line = result.machine.mean_line if result.machine else None
         if mean_line is None or not mean_line.n_row:
             logger.info("No mean line, skipping the velocity triangle plot.")
-            return []
-
-        import matplotlib.pyplot as plt
+            return None
 
         # Every station, in streamwise order: inlet then exit of each row.
         stations = []
         for i_row in range(mean_line.n_row):
             row = mean_line[:, i_row]
             for i_end, label in ((0, "inlet"), (1, "exit")):
-                stations.append((f"Row {i_row} {label}", row[i_end]))
+                st = row[i_end]
+                stations.append(
+                    TriangleStation(
+                        label=f"Row {i_row} {label}",
+                        Vm=float(st.Vm),
+                        Vt=float(st.Vt),
+                        Vt_rel=float(st.Vt_rel),
+                        rotating=abs(float(st.Omega)) > 0.0,
+                    )
+                )
+        return TriangleData(stations=stations)
+
+    def draw(self, data):
+        import matplotlib.pyplot as plt
+
+        stations = data.stations
 
         # One pitch for every gap, wide enough that the longest triangle clears
         # its neighbour. Meridional velocity is the only thing that reaches
         # along x, and it is never negative on a mean line.
-        Vm = np.array([float(st.Vm) for _, st in stations])
+        Vm = np.array([st.Vm for st in stations])
         pitch = 1.15 * Vm.max()
 
         # A row of triangles is a wide plot: widen the figure with the station
@@ -1095,11 +1242,11 @@ class VelocityTrianglePlot(Post):
         ax.axis("off")
         ax.set_title("Velocity Triangles")
 
-        for i_station, (label, st) in enumerate(stations):
+        for i_station, st in enumerate(stations):
             x0 = i_station * pitch
-            vm = float(st.Vm)
-            vt = float(st.Vt)
-            vt_rel = float(st.Vt_rel)
+            vm = st.Vm
+            vt = st.Vt
+            vt_rel = st.Vt_rel
 
             # Absolute velocity from the station origin.
             _arrow(ax, (x0, 0.0), (x0 + vm, vt), "C0", r"$V$")
@@ -1109,7 +1256,7 @@ class VelocityTrianglePlot(Post):
             # tangential, so it runs from the tip of the relative vector to the
             # tip of the absolute one; its label goes on the far side so it
             # clears the two arrowheads meeting there.
-            if abs(float(st.Omega)) > 0.0:
+            if st.rotating:
                 _arrow(ax, (x0, 0.0), (x0 + vm, vt_rel), "C1", r"$V^\mathrm{rel}$")
                 _arrow(ax, (x0 + vm, vt_rel), (x0 + vm, vt), "k", r"$U$", side=-1)
 
@@ -1117,8 +1264,8 @@ class VelocityTrianglePlot(Post):
         # outside a default view. Framed from the vectors themselves.
         all_vt = np.concatenate(
             [
-                [float(st.Vt) for _, st in stations],
-                [float(st.Vt_rel) for _, st in stations],
+                [st.Vt for st in stations],
+                [st.Vt_rel for st in stations],
                 [0.0],
             ]
         )
@@ -1128,11 +1275,11 @@ class VelocityTrianglePlot(Post):
         # Station names on a single baseline below every triangle, standing in
         # for the axis that has been taken away.
         y_label = y_bot - 0.18 * pitch
-        for i_station, (label, st) in enumerate(stations):
+        for i_station, st in enumerate(stations):
             ax.text(
-                i_station * pitch + 0.5 * float(st.Vm),
+                i_station * pitch + 0.5 * st.Vm,
                 y_label,
-                label,
+                st.label,
                 ha="center",
                 va="top",
                 fontsize="small",
@@ -1149,53 +1296,83 @@ class VelocityTrianglePlot(Post):
         return [fig]
 
 
-class ConvergencePlot(Post):
+class ConvergenceData(PlotData):
+    """What :class:`ConvergencePlot` draws, one entry per logged record."""
+
+    step: np.ndarray
+    """Step each record was logged at."""
+
+    residual: np.ndarray
+    """Residual of each conserved variable, record by conserved variable."""
+
+    err_mass: np.ndarray
+    """Mass flow error as a percentage of the mean through-flow, signed."""
+
+    err_work: np.ndarray
+    """Work coefficient as a percentage error on its final value, signed."""
+
+    err_loss: np.ndarray
+    """Loss coefficient as a percentage error on its final value, signed."""
+
+
+class ConvergencePlot(DataPost):
     """Residuals and integral errors over the course of a march."""
 
     type: ClassVar[str] = "convergence"
+    cosmetic_fields: ClassVar[tuple[str, ...]] = ("semilogy",)
 
     semilogy: bool = True
     """Draw the size of each integral error on a log scale, from 0.01% to
     100%, rather than its signed value on a linear one. Steady convergence
     is then a straight line, and the floor it settles on reads directly."""
 
-    def report(self, config, result):
+    def extract(self, config, result):
         history = result.history
         if history is None:
             logger.info("No solution was marched, skipping the convergence plot.")
-            return []
+            return None
         if history.i_log < 0:
             logger.info("The march logged no records, skipping the convergence plot.")
-            return []
+            return None
 
-        import matplotlib.pyplot as plt
-        import matplotlib.ticker as mticker
+        # All three errors as a percentage, so they read on one scale against
+        # one question: how far is each integral quantity from where the march
+        # left it? The mass error is already a fraction of the mean
+        # through-flow; work and loss are referred to their own final value,
+        # (x / x[-1] - 1), so a settled march sits on zero. The residuals carry
+        # the absolute story; these say how close to done it is.
+        final_psi = history.psi[-1] or 1.0
+        final_zeta = history.zeta[-1] or 1.0
 
         # A history arrives trimmed to the records actually written, so there
         # is no NaN tail to slice off here.
-        steps = history.i_step
+        return ConvergenceData(
+            step=history.i_step,
+            residual=history.residual,
+            err_mass=100.0 * history.err_mdot,
+            err_work=100.0 * (history.psi / final_psi - 1.0),
+            err_loss=100.0 * (history.zeta / final_zeta - 1.0),
+        )
+
+    def draw(self, data):
+        import matplotlib.pyplot as plt
+        import matplotlib.ticker as mticker
+
+        steps = data.step
 
         fig_resid, ax = plt.subplots(layout="constrained")
         names = ("rho", "rhoVx", "rhoVr", "rhorVt", "rhoe")
         for i_var, name in enumerate(names):
-            ax.semilogy(steps, history.residual[:, i_var], label=name)
+            ax.semilogy(steps, data.residual[:, i_var], label=name)
         ax.set_xlabel("Step")
         ax.set_ylabel("Residual")
         ax.set_title("Convergence History")
         ax.legend()
 
-        # All three panels as a percentage error, so they read on one scale
-        # against one question: how far is each integral quantity from where
-        # the march left it? The mass error is already a fraction of the mean
-        # through-flow; work and loss are referred to their own final value,
-        # (x / x[-1] - 1), so a settled march sits on zero. The residuals
-        # carry the absolute story; these say how close to done it is.
-        final_psi = history.psi[-1] or 1.0
-        final_zeta = history.zeta[-1] or 1.0
         panels = (
-            (100.0 * history.err_mdot, r"Mass, $\varepsilon$"),
-            (100.0 * (history.psi / final_psi - 1.0), r"Work, $\psi$"),
-            (100.0 * (history.zeta / final_zeta - 1.0), r"Loss, $\zeta$"),
+            (data.err_mass, r"Mass, $\varepsilon$"),
+            (data.err_work, r"Work, $\psi$"),
+            (data.err_loss, r"Loss, $\zeta$"),
         )
 
         # No axis labels: the title names the quantity and the ticks are plain

@@ -5,7 +5,9 @@ which is what makes these tests possible at all: each one can be run alone and
 asserted on without a PdfPages or a filesystem.
 """
 
+import dataclasses
 import types
+from typing import ClassVar
 
 import matplotlib
 
@@ -43,6 +45,7 @@ from turbigen import (
     post,
 )
 from turbigen.cuts import Cuts, CutSpec
+from turbigen.plotdata import PlotData
 from turbigen.post import IterationPlot, ShapeFactorPlot
 
 FLUID = {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5}
@@ -1280,3 +1283,63 @@ def test_missing_reference_csv_is_skipped(cls, bladed, meshed, tmp_path):
     figures = cls(reference_csv=str(tmp_path / "absent.csv")).report(bladed, meshed)
 
     assert len(figures[0].axes[0].lines) == 1
+
+
+#
+# A DATA POST COMPUTES ITS DATA, THEN DRAWS FROM THAT ALONE --- so the data can
+# be kept and drawn again without the run that made it.
+#
+
+
+def test_a_data_post_may_not_override_report():
+    """report is extract then draw; a plot that needs more is a plain Post."""
+    with pytest.raises(TypeError, match="overrides report"):
+
+        class Overrides(post.DataPost):
+            def report(self, config, result):
+                return []
+
+
+def test_cosmetic_fields_must_be_fields():
+    with pytest.raises(TypeError, match="not fields"):
+
+        class Misnamed(post.DataPost):
+            cosmetic_fields: ClassVar[tuple[str, ...]] = ("cmap",)
+
+
+SPLIT = [
+    (AnnulusPlot(m_cut=(1.0, 2.0)), "meshed", {"show_axis": True, "show_blades": False}),
+    (VelocityTrianglePlot(), "solved", {}),
+    (ConvergencePlot(), "solved", {"semilogy": False}),
+]
+"""A plot, the result fixture to draw, and another value of each of its cosmetic
+fields."""
+
+
+@pytest.mark.parametrize(
+    "plot, which, cosmetic", SPLIT, ids=lambda x: type(x).__name__
+)
+def test_a_split_plot_draws_from_its_data_alone(plot, which, cosmetic, bladed, request):
+    result = request.getfixturevalue(which)
+    data = plot.extract(bladed, result)
+    assert isinstance(data, PlotData)
+
+    n_figure = len(plot.report(bladed, result))
+    plt.close("all")
+    assert n_figure
+    assert len(plot.draw(data)) == n_figure
+
+
+@pytest.mark.parametrize(
+    "plot, which, cosmetic", SPLIT, ids=lambda x: type(x).__name__
+)
+def test_cosmetic_fields_do_not_change_the_data(plot, which, cosmetic, bladed, request):
+    """What is kept does not depend on how it was last drawn."""
+    assert set(cosmetic) == set(type(plot).cosmetic_fields)
+
+    result = request.getfixturevalue(which)
+    data = plot.extract(bladed, result)
+    for name, value in cosmetic.items():
+        assert getattr(plot, name) != value
+        changed = dataclasses.replace(plot, **{name: value})
+        assert changed.extract(bladed, result) == data
