@@ -24,8 +24,10 @@ from inside a plot.
 
 import contextlib
 import dataclasses
+import hashlib
 import importlib.resources
 import itertools
+import json
 import logging
 import sys
 from pathlib import Path
@@ -41,7 +43,7 @@ import turbigen.blade
 import turbigen.cuts
 import turbigen.util
 from turbigen.node import Node
-from turbigen.plotdata import PlotData
+from turbigen.plotdata import PlotData, flatten, unflatten
 
 logger = logging.getLogger("turbigen")
 
@@ -2939,6 +2941,87 @@ def processors(config):
     return standard + list(config.post_process)
 
 
+POST_DATA_NAME = "post.npz"
+"""The file a report saves what it extracted to, beside `post.pdf`."""
+
+POST_DATA_FORMAT = 1
+"""Version of what a post data file holds. Bumped whenever any plot's data
+class changes, so that a reader of an old file refuses it rather than
+misreading it."""
+
+
+def data_key(processor):
+    """Return the key `processor`'s data is saved under in a post data file.
+
+    A :class:`DataPost`'s type, then a digest of its settings that change what
+    it extracts: two processors that would extract the same thing share a key,
+    whatever their cosmetic settings, and two that would not do not. A
+    :class:`PostChain` has no settings, so is keyed by its class alone.
+    """
+    if isinstance(processor, PostChain):
+        return f"chain@{type(processor).__name__.lower()}"
+    settings = processor.to_dict()
+    settings.pop("type", None)
+    for name in processor.cosmetic_fields:
+        settings.pop(name)
+    text = json.dumps(settings, sort_keys=True, separators=(",", ":"))
+    return f"{processor.type}@{hashlib.sha1(text.encode()).hexdigest()[:12]}"
+
+
+def _save_report_data(path, entries, stamp):
+    """Write `entries`, ``{key: (processor, data)}``, to `path` with `stamp`.
+
+    Each entry is its data, flattened under ``<key>/data/``, and the processor
+    that extracted it under ``<key>/processor``: its settings as JSON, cosmetic
+    ones included, so it is drawn back as it was, or a chain's class name.
+    """
+    arrays = {
+        "format": np.asarray(POST_DATA_FORMAT),
+        "design_stamp": np.asarray(stamp),
+    }
+    for key, (processor, data) in entries.items():
+        if isinstance(processor, PostChain):
+            spec = type(processor).__name__
+        else:
+            spec = json.dumps(processor.to_dict())
+        arrays[f"{key}/processor"] = np.asarray(spec)
+        arrays.update(flatten(data, f"{key}/data/"))
+    np.savez_compressed(path, **arrays)
+
+
+def read_report_data(path):
+    """Return what a report saved to `path`, ``{key: (processor, data)}``.
+
+    In the order the report drew them. Each processor is rebuilt from the
+    settings saved with it, so ``processor.draw(data)`` draws the figures the
+    report did. A file of another format is refused rather than misread.
+    """
+    with np.load(path) as stored:
+        arrays = {key: stored[key] for key in stored.files}
+
+    found = int(arrays["format"]) if "format" in arrays else None
+    if found != POST_DATA_FORMAT:
+        raise ValueError(
+            f"{path} is post data format {found}, and this turbigen reads "
+            f"format {POST_DATA_FORMAT}."
+        )
+
+    chains = {type(chain).__name__: chain for chain in STANDARD_CHAIN}
+    entries = {}
+    for name in arrays:
+        if not name.endswith("/processor"):
+            continue
+        key = name.removesuffix("/processor")
+        spec = str(arrays[name][()])
+        if key.startswith("chain@"):
+            processor = chains[spec]
+        else:
+            processor = Post.from_dict(json.loads(spec))
+        data = unflatten(processor.data_class, arrays, f"{key}/data/")
+        entries[key] = (processor, data)
+    return entries
+
+
 def write_report(trajectory, out_dir, svg=False):
     """Run the post-processors and collect their figures into one PDF.
 
@@ -2960,7 +3043,14 @@ def write_report(trajectory, out_dir, svg=False):
     pictures nobody opens is worse than the one PDF that holds them. The names
     carry the post-processor that drew each figure rather than a page number,
     so adding a plot cannot silently rename the images after it.
+
+    What each processor with a `data_class` extracted is saved too, as
+    `post.npz`, stamped with the design as the cuts are, so the figures can be
+    drawn again without the run: see :func:`read_report_data`. A processor
+    without one, such as :class:`MeshPlot`, is only drawn.
     """
+    import turbigen.restart
+
     # Imported here so that the CLI does not pay for matplotlib until there is
     # something to plot.
     import matplotlib
@@ -2975,6 +3065,18 @@ def write_report(trajectory, out_dir, svg=False):
 
     config, result = trajectory[-1]
 
+    entries = {}
+
+    def figures(processor, *args):
+        """Draw `processor` on `args`, keeping what it extracted."""
+        if getattr(processor, "data_class", None) is None:
+            return processor.report(*args)
+        data = processor.extract(*args)
+        if data is None:
+            return []
+        entries[data_key(processor)] = (processor, data)
+        return processor.draw(data)
+
     path = out_dir / "post.pdf"
     n_page = 0
     # styled() spans figure creation, not just savefig: rcParams are read as
@@ -2984,7 +3086,7 @@ def write_report(trajectory, out_dir, svg=False):
             logger.debug(f"Running post-processor {processor}")
             stem = out_dir / f"post_{i_processor:02d}_{processor.type}"
             n_page += _save_figures(
-                pdf, processor.report(config, result), stem if svg else None
+                pdf, figures(processor, config, result), stem if svg else None
             )
 
         # After the per-design pages, and named apart from them: a chain plot
@@ -2995,8 +3097,13 @@ def write_report(trajectory, out_dir, svg=False):
             name = type(processor).__name__.lower()
             stem = out_dir / f"chain_{i_processor:02d}_{name}"
             n_page += _save_figures(
-                pdf, processor.report(trajectory), stem if svg else None
+                pdf, figures(processor, trajectory), stem if svg else None
             )
+
+    if entries:
+        data_path = out_dir / POST_DATA_NAME
+        _save_report_data(data_path, entries, turbigen.restart.design_stamp(config))
+        run_log.info(f"Wrote what the report plotted to {data_path}")
 
     # Nothing to draw is normal -- a mean-line design gives every standard plot
     # nothing to work with -- and matplotlib writes no file for an empty

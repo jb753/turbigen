@@ -903,7 +903,7 @@ def test_a_failing_post_processor_is_not_swallowed(tmp_path, monkeypatch):
     def boom(self, config, result):
         raise RuntimeError("plot exploded")
 
-    monkeypatch.setattr(AnnulusPlot, "report", boom)
+    monkeypatch.setattr(AnnulusPlot, "extract", boom)
 
     case = tmp_path / "case.yaml"
     case.write_text(CASE)
@@ -1442,3 +1442,85 @@ def test_every_data_post_names_its_data_class():
     assert found
     missing = [cls.__name__ for cls in found if cls.data_class is None]
     assert not missing
+
+
+#
+# A REPORT SAVES WHAT IT EXTRACTED, beside the PDF, so the figures can be drawn
+# again without the run.
+#
+
+
+def test_a_report_saves_what_it_plotted(bladed, solved, tmp_path):
+    plots = (SurfacePlot(), ContourPlot(cmap="magma"), MeshPlot())
+    config = dataclasses.replace(bladed, post_process=plots)
+
+    post.write_report([(config, solved)], tmp_path)
+    entries = post.read_report_data(tmp_path / post.POST_DATA_NAME)
+
+    # Every plot that extracted something, in the order drawn; the mesh plot,
+    # having no data class, is only drawn
+    running = [p for p in post.processors(config) if p.type != "mesh"]
+    extracted = [(p, p.extract(config, solved)) for p in running]
+    extracted = [(p, data) for p, data in extracted if data is not None]
+    assert list(entries) == [post.data_key(p) for p, _ in extracted]
+
+    n_figure = 0
+    for (processor, data), (p, fresh) in zip(entries.values(), extracted):
+        # Rebuilt with its cosmetic settings, so drawn as the report drew it
+        assert processor == p
+        assert data == fresh
+        n_figure += len(processor.draw(data))
+        plt.close("all")
+    assert n_figure == sum(len(p.report(config, solved)) for p, _ in extracted)
+
+
+def test_saved_plot_data_is_stamped_with_the_design(bladed, solved, tmp_path):
+    from turbigen import restart
+
+    post.write_report([(bladed, solved)], tmp_path)
+
+    with np.load(tmp_path / post.POST_DATA_NAME) as stored:
+        assert str(stored["design_stamp"]) == restart.design_stamp(bladed)
+
+
+def test_cosmetic_settings_share_a_key_and_others_do_not():
+    key = post.data_key(ContourPlot())
+
+    assert post.data_key(ContourPlot(cmap="magma", n_passage=3)) == key
+    assert post.data_key(ContourPlot(variable="P")) != key
+    assert post.data_key(SurfacePlot()) != key
+    assert key.startswith("contour@")
+    assert post.data_key(IterationPlot()) == "chain@iterationplot"
+
+
+def test_plot_data_of_another_format_is_refused(tmp_path):
+    path = tmp_path / post.POST_DATA_NAME
+    np.savez_compressed(path, format=np.asarray(post.POST_DATA_FORMAT + 1))
+
+    with pytest.raises(ValueError, match="post data format"):
+        post.read_report_data(path)
+
+
+def test_a_report_with_nothing_extracted_saves_no_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(post, "STANDARD", ())
+    case = tmp_path / "case.yaml"
+    case.write_text(f"fluid: {FLUID}\nmean_line: {MEAN_LINE}\n")
+
+    assert cli.main(["report", str(case)]) == 0
+
+    assert not (tmp_path / post.POST_DATA_NAME).exists()
+
+
+def test_the_iteration_history_is_saved_as_a_chain(iterating, tmp_path, monkeypatch):
+    """Under the chain's own key. The per-design plots are left out: the
+    hand-built results carry no machine to draw."""
+    monkeypatch.setattr(post, "STANDARD", ())
+    config, names = iterating
+    trajectory = trajectory_of(config, names, 4)
+
+    post.write_report(trajectory, tmp_path)
+    entries = post.read_report_data(tmp_path / post.POST_DATA_NAME)
+
+    processor, data = entries["chain@iterationplot"]
+    assert isinstance(processor, IterationPlot)
+    assert data == IterationPlot().extract(trajectory)

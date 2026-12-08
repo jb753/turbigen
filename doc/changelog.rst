@@ -4,6 +4,12 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* A report saves what it drew each figure from as ``post.npz`` beside
+  ``post.pdf``: per plot, its arrays and the settings it was configured
+  with, keyed by its type and a digest of the settings that change what it
+  extracts, and stamped with the design as ``cuts.npz`` is. Every plot but
+  the mesh plot computes its data and then draws from that alone, so figures
+  drawn from the file are exactly those in ``post.pdf``
 * Cut a solved grid once, into the blade and endwall surfaces, the traverse
   planes at each station and blade-to-blade sections at the designed span
   fractions, where a new ``cuts:`` key places them. The mix-out, the

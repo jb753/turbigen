@@ -73,6 +73,9 @@ there, and write all output there. The commands produce the following files:
        which may differ from the input if `-s` or `iterate` were used
    * - `post.pdf`
      - post-processed figures
+   * - `post.npz`
+     - what each figure was drawn from, its arrays and the settings of the plot
+       that drew it, so the figures can be drawn again without the run
    * - `restart.npz`
      - CFD-predicted flow field, to start a new run from a converged solution
    * - `cuts.npz`
@@ -94,7 +97,7 @@ Three notes on the output files:
 * `output.yaml` is refused as an input file name, to prevent results being
   overwritten.
 * After `iterate` or `chic`, the final run's `output.yaml`, `restart.npz`,
-  `cuts.npz`, `conv.cnv` and `post.pdf` are promoted to the top level working
+  `cuts.npz`, `conv.cnv`, `post.pdf` and `post.npz` are promoted to the top level working
   directory, whereas the intermediate iterations stay in their own directories.
 * The full three-dimensional mesh is never written, only stored in memory.
 

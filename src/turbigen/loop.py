@@ -430,7 +430,15 @@ def _with_achieved(config, result):
     return dataclasses.replace(config, operating_point=result.operating_point)
 
 
-PROMOTED = (OUTPUT_NAME, RESTART_NAME, CUTS_NAME, HISTORY_NAME, "post.pdf", GRID_NAME)
+PROMOTED = (
+    OUTPUT_NAME,
+    RESTART_NAME,
+    CUTS_NAME,
+    HISTORY_NAME,
+    "post.pdf",
+    "post.npz",
+    GRID_NAME,
+)
 """What a settled design leaves at the root of its directory.
 
 Everything a `run` leaves beside its config, so that a finished `iterate`
