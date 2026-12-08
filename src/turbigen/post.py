@@ -2645,13 +2645,82 @@ class PostChain:
     A trajectory is a sequence of ``(config, result)`` pairs, oldest first,
     each the design one iteration ran and what it achieved. Plain data: no
     grid, no filesystem, and a test can build one by hand.
+
+    Split as a :class:`DataPost` is, into :meth:`extract` and :meth:`draw`,
+    which `report` runs in sequence.
     """
+
+    def extract(self, trajectory):
+        """Return the data to draw `trajectory` from, or None if there is none.
+
+        As :meth:`DataPost.extract`, for a sequence of designs.
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__} must implement extract(trajectory)"
+        )
+
+    def draw(self, data):
+        """Return figures of `data`, as :meth:`extract` returned it."""
+        raise NotImplementedError(f"{type(self).__name__} must implement draw")
 
     def report(self, trajectory):
         """Return figures describing `trajectory`, which may be empty."""
-        raise NotImplementedError(
-            f"{type(self).__name__} must implement report(trajectory)"
-        )
+        data = self.extract(trajectory)
+        return [] if data is None else self.draw(data)
+
+
+class IterationKnob(PlotData):
+    """One knob's errors over the iterations of an :class:`IterationPlot`."""
+
+    name: str
+
+    error: np.ndarray
+    """Error at each iteration, NaN where the knob was not measured."""
+
+    clipped: np.ndarray
+    """Whether the step taken from each iteration was clipped; empty where no
+    step of this knob was checked against a clip."""
+
+
+class IterationPage(PlotData):
+    """The knobs of one iterator that share a tolerance, drawn on one page."""
+
+    tolerance: float
+    """The tolerance they share, NaN if they have none."""
+
+    knobs: tuple[IterationKnob, ...]
+
+
+class IterationOverview(PlotData):
+    """One knob on the overview page, against its own tolerance."""
+
+    name: str
+
+    error: np.ndarray
+    """Error at each iteration, NaN where the knob was not measured."""
+
+    tolerance: float
+
+
+class IterationGroup(PlotData):
+    """One iterator of an :class:`IterationPlot`."""
+
+    iterator: str
+    """Its type."""
+
+    overview: tuple[IterationOverview, ...]
+    """Its knobs with a tolerance, for the overview page."""
+
+    pages: tuple[IterationPage, ...]
+
+
+class IterationData(PlotData):
+    """What :class:`IterationPlot` draws."""
+
+    n: int
+    """Number of iterations."""
+
+    groups: tuple[IterationGroup, ...]
 
 
 class IterationPlot(PostChain):
@@ -2670,19 +2739,17 @@ class IterationPlot(PostChain):
     with a filled circle where the step taken from that iteration was clipped.
     """
 
-    def report(self, trajectory):
+    def extract(self, trajectory):
         from turbigen import iterate
 
         if len(trajectory) < 2:
             logger.info("Fewer than two iterations, so there is no history to draw.")
-            return []
+            return None
 
         config = trajectory[-1][0]
         if not config.iterate.correct:
             logger.info("Nothing was being corrected, skipping the iteration plot.")
-            return []
-
-        import matplotlib.pyplot as plt
+            return None
 
         # Read once for every page below. A knob missing from an iteration is
         # a gap rather than a zero: an iterator that could not measure omits
@@ -2710,14 +2777,51 @@ class IterationPlot(PostChain):
                     if abs(after[name] - before[name]) >= (1.0 - CLIP_RTOL) * clip:
                         clipped.setdefault(name, np.zeros(n, dtype=bool))[i] = True
 
-        iterators = list(config.iterate.correct)
-        figures = [self._overview(plt, config, iterators, errors, n)]
-        for iterator in iterators:
-            figures.extend(self._one(plt, config, iterator, errors, clipped, n))
+        groups = []
+        for iterator in config.iterate.correct:
+            tolerances = iterator.tolerances(config)
+            overview = [
+                IterationOverview(name=name, error=errors[name], tolerance=tolerance)
+                for name, tolerance in tolerances.items()
+                if name in errors and tolerance
+            ]
 
+            # Knobs of one iterator need not share a tolerance, and a page
+            # with a rule for each of several is unreadable, so split them into
+            # a page per tolerance, in the order the knobs first appear.
+            names = [name for name in iterator.unknowns(config) if name in errors]
+            by_tolerance = {}
+            for name in names:
+                by_tolerance.setdefault(tolerances.get(name), []).append(name)
+            pages = [
+                IterationPage(
+                    tolerance=np.nan if tolerance is None else tolerance,
+                    knobs=[
+                        IterationKnob(
+                            name=name,
+                            error=errors[name],
+                            clipped=clipped.get(name, np.zeros(0, dtype=bool)),
+                        )
+                        for name in group
+                    ],
+                )
+                for tolerance, group in by_tolerance.items()
+            ]
+            groups.append(
+                IterationGroup(iterator=iterator.type, overview=overview, pages=pages)
+            )
+
+        return IterationData(n=n, groups=groups)
+
+    def draw(self, data):
+        import matplotlib.pyplot as plt
+
+        figures = [self._overview(plt, data)]
+        for group in data.groups:
+            figures.extend(self._one(plt, group, data.n))
         return figures
 
-    def _overview(self, plt, config, iterators, errors, n):
+    def _overview(self, plt, data):
         """Every knob against its own tolerance, on one axis."""
         fig, ax = plt.subplots(layout="constrained")
         ax.set_xlabel("Iteration")
@@ -2725,20 +2829,17 @@ class IterationPlot(PostChain):
         ax.set_yscale("log")
         ax.set_ylim(1e-2, 1e2)
 
-        for i_iterator, iterator in enumerate(iterators):
-            tolerances = iterator.tolerances(config)
-            for name, tolerance in tolerances.items():
-                if name not in errors or not tolerance:
-                    continue
+        for i_iterator, group in enumerate(data.groups):
+            for knob in group.overview:
                 ax.plot(
-                    np.arange(n),
-                    np.abs(errors[name]) / tolerance,
+                    np.arange(data.n),
+                    np.abs(knob.error) / knob.tolerance,
                     color=f"C{i_iterator}",
                     linewidth=1.0,
                 )
             # One legend entry per iterator, not per knob: twenty-five lines
             # named individually is a legend nobody reads.
-            ax.plot([], [], color=f"C{i_iterator}", label=iterator.type)
+            ax.plot([], [], color=f"C{i_iterator}", label=group.iterator)
 
         # Converged is below one, whatever the knob is measured in, which is
         # the whole reason for dividing through.
@@ -2746,34 +2847,25 @@ class IterationPlot(PostChain):
         ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5))
         return fig
 
-    def _one(self, plt, config, iterator, errors, clipped, n):
+    def _one(self, plt, group, n):
         """One iterator's errors in their own units, a page per tolerance."""
-        names = [name for name in iterator.unknowns(config) if name in errors]
-
-        # Knobs of one iterator need not share a tolerance, and a page with a
-        # rule for each of several is unreadable, so split them into a page
-        # per tolerance, in the order the knobs first appear.
-        tolerances = iterator.tolerances(config)
-        groups = {}
-        for name in names:
-            groups.setdefault(tolerances.get(name), []).append(name)
-
         figures = []
         iteration = np.arange(n)
-        for tolerance, group in groups.items():
+        for page in group.pages:
+            tolerance = page.tolerance
             fig, ax = plt.subplots(layout="constrained")
-            ax.set_title(f"{iterator.type} Iteration")
+            ax.set_title(f"{group.iterator} Iteration")
             ax.set_xlabel("Iteration")
             ax.set_ylabel(r"Error, $\epsilon$")
 
-            for i_name, name in enumerate(group):
+            for i_name, knob in enumerate(page.knobs):
                 color = f"C{i_name}"
-                ax.plot(iteration, errors[name], color=color, label=name)
-                if name in clipped:
-                    mask = clipped[name]
+                ax.plot(iteration, knob.error, color=color, label=knob.name)
+                if knob.clipped.size:
+                    mask = knob.clipped
                     ax.plot(
                         iteration[mask],
-                        errors[name][mask],
+                        knob.error[mask],
                         color=color,
                         linestyle="none",
                         marker="o",
@@ -2781,7 +2873,7 @@ class IterationPlot(PostChain):
                     )
 
             # The errors are signed, so a knob is converged between the rules.
-            if tolerance:
+            if tolerance and not np.isnan(tolerance):
                 for sign in (-1.0, 1.0):
                     ax.axhline(
                         sign * tolerance, color="k", linestyle="--", linewidth=1.0

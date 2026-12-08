@@ -1397,3 +1397,17 @@ def test_a_reference_csv_is_read_into_the_data(bladed, meshed, tmp_path):
     (reference,) = data.reference
     assert list(reference.x) == [0.0, 1.0]
     assert list(reference.y) == [0.1, 0.3]
+
+
+def test_the_iteration_plot_draws_from_its_data_alone(iterating):
+    config, names = iterating
+    plot = IterationPlot()
+    trajectory = trajectory_of(config, names, 4)
+
+    data = plot.extract(trajectory)
+
+    assert isinstance(data, PlotData)
+    assert [group.iterator for group in data.groups] == [
+        iterator.type for iterator in config.iterate.correct
+    ]
+    assert len(plot.draw(data)) == len(plot.report(trajectory))
