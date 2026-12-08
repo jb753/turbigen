@@ -202,6 +202,10 @@ class DataPost(Post):
     needs to draw from more than its data is a plain `Post`.
     """
 
+    data_class: ClassVar[type] = None
+    """The :class:`~turbigen.plotdata.PlotData` :meth:`extract` returns, which
+    is what a file of it is read back as."""
+
     cosmetic_fields: ClassVar[tuple[str, ...]] = ()
     """Fields that change only how the data is drawn, never what is extracted."""
 
@@ -272,18 +276,14 @@ class RowPlot(DataPost):
     draw, the loop over rows and span fractions, and leaving out a row with
     nothing drawn on it, since an empty frame in the report is worse than none
     and a legend with no lines in it warns. A subclass says what to extract
-    through `data_class` and the hooks `_prepare`, `_row_ready`, `_extract_span`
+    through :attr:`~DataPost.data_class`, which holds the sections as
+    ``spans``, a tuple of a :class:`RowSpan`, and the hooks `_prepare`, `_row_ready`, `_extract_span`
     and `_extras`, and how to draw it through the class variables and the
     hooks `_setup`, `_draw_span` and `_finish`.
 
     The data is every section drawn, in row order, each carrying its row: a
     row that could not be cut has no sections and so no figure.
     """
-
-    data_class: ClassVar[type] = None
-    """The :class:`~turbigen.plotdata.PlotData` extracted, which holds the
-    sections as ``spans``, a tuple of a :class:`RowSpan`, and whatever
-    `_extras` adds."""
 
     title: ClassVar[str] = ""
     """Figure title, formatted with ``i_row``."""
@@ -523,6 +523,7 @@ class AnnulusPlot(DataPost):
     """Meridional view of the annulus."""
 
     type: ClassVar[str] = "annulus"
+    data_class = AnnulusData
     cosmetic_fields: ClassVar[tuple[str, ...]] = ("show_axis", "show_blades")
 
     m_cut: tuple[float, ...] = ()
@@ -1334,6 +1335,7 @@ class VelocityTrianglePlot(DataPost):
     """
 
     type: ClassVar[str] = "triangle"
+    data_class = TriangleData
 
     def extract(self, config, result):
         mean_line = result.machine.mean_line if result.machine else None
@@ -1455,6 +1457,7 @@ class ConvergencePlot(DataPost):
     """Residuals and integral errors over the course of a march."""
 
     type: ClassVar[str] = "convergence"
+    data_class = ConvergenceData
     cosmetic_fields: ClassVar[tuple[str, ...]] = ("semilogy",)
 
     semilogy: bool = True
@@ -1903,6 +1906,7 @@ class ContourPlot(DataPost):
     """
 
     type: ClassVar[str] = "contour"
+    data_class = ContourData
     cosmetic_fields: ClassVar[tuple[str, ...]] = (
         "n_passage",
         "n_level",
@@ -2121,6 +2125,7 @@ class SpanwiseTargetPlot(DataPost):
     """
 
     type: ClassVar[str] = "spanwise_targets"
+    data_class = TargetData
 
     def extract(self, config, result):
         from turbigen import iterate, spanwise
@@ -2258,6 +2263,7 @@ class SpanwisePlot(DataPost):
     """
 
     type: ClassVar[str] = "spanwise"
+    data_class = SpanwiseData
 
     station: tuple[int, ...] = ()
     """Stations to pitch-average at, indexing :attr:`turbigen.cuts.Cuts.plane`:
@@ -2445,6 +2451,7 @@ class StationContourPlot(DataPost):
     """
 
     type: ClassVar[str] = "station_contour"
+    data_class = StationContourData
     cosmetic_fields: ClassVar[tuple[str, ...]] = (
         "n_passage",
         "n_level",
@@ -2650,6 +2657,9 @@ class PostChain:
     which `report` runs in sequence.
     """
 
+    data_class = None
+    """The :class:`~turbigen.plotdata.PlotData` :meth:`extract` returns."""
+
     def extract(self, trajectory):
         """Return the data to draw `trajectory` from, or None if there is none.
 
@@ -2738,6 +2748,8 @@ class IterationPlot(PostChain):
     errors in their own units, one line per knob and one page per tolerance,
     with a filled circle where the step taken from that iteration was clipped.
     """
+
+    data_class = IterationData
 
     def extract(self, trajectory):
         from turbigen import iterate

@@ -45,7 +45,7 @@ from turbigen import (
     post,
 )
 from turbigen.cuts import Cuts, CutSpec
-from turbigen.plotdata import PlotData
+from turbigen.plotdata import PlotData, flatten, unflatten
 from turbigen.post import IterationPlot, ShapeFactorPlot
 
 FLUID = {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5}
@@ -1345,7 +1345,7 @@ fields."""
 def test_a_split_plot_draws_from_its_data_alone(plot, which, cosmetic, bladed, request):
     result = request.getfixturevalue(which)
     data = plot.extract(bladed, result)
-    assert isinstance(data, PlotData)
+    assert isinstance(data, type(plot).data_class)
 
     n_figure = len(plot.report(bladed, result))
     plt.close("all")
@@ -1411,3 +1411,34 @@ def test_the_iteration_plot_draws_from_its_data_alone(iterating):
         iterator.type for iterator in config.iterate.correct
     ]
     assert len(plot.draw(data)) == len(plot.report(trajectory))
+
+
+@pytest.mark.parametrize(
+    "plot, which, cosmetic", SPLIT, ids=lambda x: type(x).__name__
+)
+def test_extracted_data_round_trips_through_flat_arrays(
+    plot, which, cosmetic, bladed, request
+):
+    data = plot.extract(bladed, request.getfixturevalue(which))
+    assert unflatten(type(plot).data_class, flatten(data)) == data
+
+
+def test_iteration_data_round_trips_through_flat_arrays(iterating):
+    config, names = iterating
+    data = IterationPlot().extract(trajectory_of(config, names, 4))
+
+    assert isinstance(data, IterationPlot.data_class)
+    assert unflatten(IterationPlot.data_class, flatten(data)) == data
+
+
+def test_every_data_post_names_its_data_class():
+    """What a saved extract is read back as."""
+    todo, found = list(post.DataPost.__subclasses__()), []
+    while todo:
+        cls = todo.pop()
+        todo += cls.__subclasses__()
+        if cls.type:
+            found.append(cls)
+    assert found
+    missing = [cls.__name__ for cls in found if cls.data_class is None]
+    assert not missing

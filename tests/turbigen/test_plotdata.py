@@ -9,7 +9,7 @@ values.
 import numpy as np
 import pytest
 
-from turbigen.plotdata import PlotData
+from turbigen.plotdata import PlotData, flatten, unflatten
 
 
 class Leaf(PlotData):
@@ -146,3 +146,76 @@ def test_any_difference_compares_unequal(change):
 def test_plot_data_is_not_hashable():
     with pytest.raises(TypeError):
         hash(tree())
+
+
+#
+# FLATTENED TO ONE ARRAY PER LEAF, AND READ BACK FROM THE ANNOTATIONS
+#
+
+
+class Holder(PlotData):
+    """Members that hold nothing but tuples, which an empty one leaves bare."""
+
+    trees: tuple[Tree, ...]
+
+
+class Outer(PlotData):
+    holders: tuple[Holder, ...]
+
+
+def round_trip(data, tmp_path=None, prefix=""):
+    arrays = flatten(data, prefix)
+    if tmp_path is not None:
+        np.savez_compressed(tmp_path / "data.npz", **arrays)
+        with np.load(tmp_path / "data.npz") as stored:
+            arrays = {key: stored[key] for key in stored.files}
+    return unflatten(type(data), arrays, prefix)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {},
+        {"x": np.array([0.0, np.nan, 1.0])},
+        {"x": np.arange(6, dtype=np.float32).reshape(2, 3)},
+        {"x": np.zeros(0)},
+        {"x": np.array(2.5)},
+        {"x": np.array([True, False])},
+        {"leaves": ()},
+        {"leaves": (Leaf(y=np.ones(2), label="a"), Leaf(y=np.zeros(3), label=""))},
+    ],
+)
+def test_a_round_trip_through_a_file_changes_nothing(change, tmp_path):
+    data = tree(**change)
+    assert round_trip(data, tmp_path) == data
+
+
+def test_scalars_come_back_as_python_scalars(tmp_path):
+    data = round_trip(tree(), tmp_path)
+    assert type(data.scale) is float
+    assert type(data.count) is int
+    assert type(data.on) is bool
+    assert type(data.leaves[0].label) is str
+
+
+def test_a_member_holding_only_empty_tuples_survives(tmp_path):
+    data = Outer(holders=(Holder(trees=()), Holder(trees=(tree(),))))
+    assert round_trip(data, tmp_path) == data
+
+
+def test_flat_keys_are_paths_under_the_prefix():
+    keys = set(flatten(tree(), "plot/"))
+    assert keys == {
+        "plot/x",
+        "plot/scale",
+        "plot/count",
+        "plot/on",
+        "plot/leaves",
+        "plot/leaves/0/y",
+        "plot/leaves/0/label",
+    }
+
+
+def test_arrays_keep_their_dtype():
+    x = np.arange(4, dtype=np.float32)
+    assert flatten(tree(x=x))["x"].dtype == np.float32

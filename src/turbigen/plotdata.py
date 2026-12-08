@@ -27,6 +27,11 @@ Subclassing does what it does for a :class:`~turbigen.node.Node`: the class
 becomes a frozen, keyword-only dataclass with no decorator. Equality compares
 arrays by value, with NaN equal to NaN, so two extracts of the same design
 compare equal.
+
+:func:`flatten` turns an instance into one array per leaf, keyed by its path,
+for an npz file; :func:`unflatten` reads it back. The file needs no index of
+what it holds: the annotations of the class at the top say everything below
+it.
 """
 
 import dataclasses
@@ -100,7 +105,8 @@ def _convert(annotation, value, where):
             return float(value)
     elif annotation is str:
         if isinstance(value, str):
-            return value
+            # str() for a numpy string read back from a file
+            return str(value)
     else:
         member = _member(annotation)
         if isinstance(value, (tuple, list)):
@@ -161,3 +167,48 @@ class PlotData:
         )
 
     __hash__ = None
+
+
+def flatten(data, prefix=""):
+    """Return `data` as one array per leaf, keyed by path from `prefix`.
+
+    A field's key is `prefix` and its name. An array goes in as it is, so its
+    dtype and shape are kept exactly; a scalar or a string becomes a 0-d
+    array. A tuple field stores its length under its own key, and each member
+    under the key, its index and a slash, so an empty tuple, or a member whose
+    only fields are empty tuples, reads back as what it was.
+    """
+    arrays = {}
+    for name, annotation in data._hints.items():
+        key = f"{prefix}{name}"
+        value = getattr(data, name)
+        if _member(annotation) is None:
+            arrays[key] = np.asarray(value)
+            continue
+        arrays[key] = np.asarray(len(value))
+        for i, item in enumerate(value):
+            arrays.update(flatten(item, f"{key}/{i}/"))
+    return arrays
+
+
+def unflatten(cls, arrays, prefix=""):
+    """Return the `cls` that :func:`flatten` wrote into `arrays` at `prefix`.
+
+    Built through its constructor, so the values are checked and the arrays
+    made read-only, as for an instance made any other way.
+    """
+    fields = {}
+    for name, annotation in cls._hints.items():
+        key = f"{prefix}{name}"
+        member = _member(annotation)
+        if member is not None:
+            fields[name] = tuple(
+                unflatten(member, arrays, f"{key}/{i}/")
+                for i in range(int(arrays[key]))
+            )
+        elif annotation is np.ndarray:
+            fields[name] = arrays[key]
+        else:
+            # The 0-d array's element, a numpy scalar the constructor converts
+            fields[name] = arrays[key][()]
+    return cls(**fields)
