@@ -36,6 +36,7 @@ import ember.average
 import numpy as np
 
 import turbigen.clark
+import turbigen.cuts
 import turbigen.loading
 import turbigen.shapespace
 import turbigen.spanwise
@@ -308,6 +309,40 @@ class Iteration(Node):
             raise ValueError(
                 f"Two spanwise outlet iterators set the same row, rows {rows}."
             )
+        self._check_spans(config)
+
+    def _check_spans(self, config):
+        """Raise if an iterator measures a row at a span the run does not cut.
+
+        The span fractions of the cuts are the only ones a run draws at, so one
+        an iterator reads off but nothing draws would leave its target and what
+        it steers out of the report.
+        """
+        if not config.blades:
+            return
+        spans = np.array(
+            config.cuts.span_fractions(
+                section.spf for blade in config.blades for section in blade.sections
+            )
+        )
+        wall = turbigen.cuts.SPF_WALL
+        for k, iterator in enumerate(self.correct):
+            if not isinstance(iterator, RowIterator):
+                continue
+            if not 0.0 <= iterator.spf <= 1.0:
+                raise ValueError(
+                    f"iterate.correct[{k}] ({iterator.type}) spf is a span "
+                    f"fraction, hub to casing, so must satisfy 0 <= spf <= 1, got "
+                    f"{iterator.spf}."
+                )
+            spf = float(np.clip(iterator.spf, wall, 1.0 - wall))
+            if not np.isclose(spans, spf, rtol=0.0, atol=1e-9).any():
+                raise ValueError(
+                    f"iterate.correct[{k}] ({iterator.type}) measures row "
+                    f"{iterator.i_row} at spf={iterator.spf}, but the run cuts and "
+                    f"draws only at {[round(float(s), 4) for s in spans]}; add "
+                    f"{iterator.spf} to cuts.spf."
+                )
 
 
 #

@@ -4,6 +4,14 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* ``cuts.spf`` is the one choice of span fractions for a run: the sections,
+  camber, thickness and surface plots lose their own ``spf`` and draw at the
+  cuts' like every other plot of a row, so all of a report's plots show the
+  same sections. A plot given ``spf`` is refused with a message saying to move
+  it to ``cuts.spf``. A designed section on an endwall is no longer left out of
+  the cuts but held just off the wall, as a listed one already was, so hub and
+  tip sections are drawn. A row iterator measuring at a span fraction not cut,
+  or outside 0 to 1, is refused as the config loads
 * A run's ``result:`` says what it achieved in the design's own terms, as
   ``actual``: the mean-line design's ``backward`` of the mixed-out mean line,
   its design variables and diagnostics under the names ``mean_line:`` uses,

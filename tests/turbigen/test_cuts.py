@@ -44,11 +44,11 @@ def cuts(case):
     return Cuts.from_grid(grid, machine, config.cuts)
 
 
-def test_the_designed_sections_leave_out_the_endwalls(case):
+def test_the_designed_sections_are_held_off_the_endwalls(case):
     _, machine, _ = case
     designed = sorted({float(s) for row in machine.rows for s in row.blade.spf})
-    inner = [s for s in designed if 0.0 < s < 1.0]
-    assert CutSpec().section_spf(machine) == tuple(inner)
+    held = [min(max(s, 1e-4), 1.0 - 1e-4) for s in designed]
+    assert CutSpec().section_spf(machine) == tuple(held)
     assert CutSpec(spf=(0.0, 0.5, 1.0)).section_spf(machine) == (1e-4, 0.5, 1.0 - 1e-4)
 
 

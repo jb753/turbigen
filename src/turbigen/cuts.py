@@ -15,6 +15,9 @@ ember it was written under.
 Where the cuts are taken is :class:`CutSpec`, the ``cuts:`` key of a config:
 the planes at :data:`~turbigen.machine.CUT_OFFSET` chords clear of each row and
 the sections at every row's designed span fractions, unless it says otherwise.
+Its span fractions are the only ones a run draws at: every plot of a row at
+some span, flow or geometry, takes them from :meth:`CutSpec.section_spf`, and
+an iterator measuring at a span not among them is refused as the config loads.
 """
 
 import dataclasses
@@ -64,8 +67,9 @@ class CutSpec(Node):
     chords at mid-span."""
 
     spf: tuple[float, ...] = ()
-    """Span fractions of the blade-to-blade sections [--]. Empty for every
-    row's designed sections, those on an endwall left out."""
+    """Span fractions of the blade-to-blade sections, and of every plot drawn
+    at a span [--]. Empty for every row's designed sections. One on an endwall
+    is held off it by :data:`SPF_WALL`."""
 
     def __post_init__(self):
         outside = [s for s in self.spf if not 0.0 <= s <= 1.0]
@@ -76,16 +80,21 @@ class CutSpec(Node):
             )
 
     def section_spf(self, machine):
-        """Return the span fractions of the sections to cut `machine` at.
+        """Return the span fractions of the sections to cut `machine` at."""
+        return self.span_fractions(s for row in machine.rows for s in row.blade.spf)
 
-        Designed sections on an endwall are left out, there being nothing on a
-        section there that is not on the endwall cut; asked for explicitly,
-        one is held off the wall by :data:`SPF_WALL`.
+    def span_fractions(self, designed):
+        """Return the span fractions to cut at, given those `designed`.
+
+        :attr:`spf` if set, else the designed ones, each once, in order. Either
+        way one on an endwall, as 0 or 1 in a config is, is held off it by
+        :data:`SPF_WALL`, where ember can cut: a hub or tip section draws as
+        the wall's own, near enough to be no different on a plot.
         """
-        if self.spf:
-            return tuple(float(np.clip(s, SPF_WALL, 1.0 - SPF_WALL)) for s in self.spf)
-        designed = {float(s) for row in machine.rows for s in row.blade.spf}
-        return tuple(sorted(s for s in designed if SPF_WALL < s < 1.0 - SPF_WALL))
+        chosen = self.spf if self.spf else sorted({float(s) for s in designed})
+        return tuple(
+            dict.fromkeys(float(np.clip(s, SPF_WALL, 1.0 - SPF_WALL)) for s in chosen)
+        )
 
 
 def span_curve(annulus, spf):

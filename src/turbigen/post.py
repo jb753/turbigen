@@ -333,7 +333,7 @@ class RowPlot(DataPost):
                 )
                 continue
 
-            for spf in self._spans(result, row.blade):
+            for spf in self._spans(config, result):
                 # Above a clearance gap the blade has no surface to cut, the
                 # span there being trimmed off as flow rather than wall. Asked
                 # for a section that is not there, say so and draw the rest.
@@ -369,10 +369,23 @@ class RowPlot(DataPost):
 
         return figures
 
-    def _spans(self, result, blade):
-        """Return the span fractions to draw `blade` at: its designed
-        sections, unless a subclass says otherwise."""
-        return tuple(float(s) for s in blade.spf)
+    @classmethod
+    def from_dict(cls, data):
+        # A plot of a row at some span used to choose its own; refused with
+        # where the choice went, rather than as any unknown key
+        if isinstance(data, dict) and "spf" in data:
+            asked = list(data["spf"] or ())
+            raise ValueError(
+                f"{data.get('type', cls.__name__)} has no spf: every plot of a row "
+                f"is drawn at the span fractions in cuts.spf"
+                + (f", so move {asked} there." if asked else ".")
+            )
+        return super().from_dict(data)
+
+    def _spans(self, config, result):
+        """Return the span fractions to draw at: those of the cuts, one choice
+        for every plot of the run, so that each draws the same sections."""
+        return config.cuts.section_spf(result.machine)
 
     def _prepare(self, config, result):
         """Return whatever every row's figure shares, computed once; nothing
@@ -408,33 +421,6 @@ class RowPlot(DataPost):
         ax.legend()
 
 
-class SpanPlot(RowPlot):
-    """Base for row plots drawn at span fractions of the plot's choosing.
-
-    The design, and the blade surface a run saves whole, can be drawn at any
-    span. One rule for `spf`: span fractions hub to casing, each in
-    ``[0, 1]``, checked when the processor is configured so that a bad value
-    fails as the config loads rather than when its section comes back empty;
-    and empty for the row's designed sections.
-    """
-
-    spf: tuple[float, ...] = ()
-    """Span fractions to draw at [--]. Empty for the designed sections."""
-
-    def __post_init__(self):
-        outside = [s for s in self.spf if not 0.0 <= s <= 1.0]
-        if outside:
-            raise ValueError(
-                f"{self.type}.spf are span fractions, hub to casing, so each must "
-                f"satisfy 0 <= spf <= 1, got {outside}."
-            )
-
-    def _spans(self, result, blade):
-        """Return the span fractions to draw `blade` at: `spf`, or its
-        designed sections if that is empty."""
-        return tuple(self.spf) if self.spf else super()._spans(result, blade)
-
-
 class SectionWallPlot(RowPlot):
     """Base for row plots read off the saved blade-to-blade sections.
 
@@ -445,7 +431,7 @@ class SectionWallPlot(RowPlot):
 
     flow: ClassVar[bool] = True
 
-    def _spans(self, result, blade):
+    def _spans(self, config, result):
         """Return the span fractions of the saved sections."""
         return tuple(section.spf for section in result.cuts.section)
 
@@ -612,7 +598,7 @@ class SectionsData(PlotData):
     spans: tuple[SectionSpan, ...]
 
 
-class SectionsPlot(SpanPlot):
+class SectionsPlot(RowPlot):
     """Blade-to-blade sections of each row.
 
     Unwrapped onto the conformal ``(m', theta)`` plane exactly as the contour
@@ -1171,7 +1157,7 @@ class CamberData(PlotData):
     """The `reference_csv`, if there is one."""
 
 
-class CamberPlot(SpanPlot):
+class CamberPlot(RowPlot):
     """Metal angle along the camber line of each row.
 
     The design-side companion to :class:`SurfacePlot`: that draws what the
@@ -1250,7 +1236,7 @@ class ThicknessData(PlotData):
     """The `reference_csv`, if there is one."""
 
 
-class ThicknessPlot(SpanPlot):
+class ThicknessPlot(RowPlot):
     """Thickness distribution along the camber line of each row.
 
     The companion to :class:`CamberPlot`, drawing the other half of a section.
@@ -1563,7 +1549,11 @@ def _matching(config, cls, i_row, spf):
         if (
             isinstance(iterator, cls)
             and iterator.i_row == i_row
-            and np.isclose(iterator.spf, spf)
+            # Within the wall offset: an iterator at 0 or 1 reads the section
+            # the cuts hold just off that wall
+            and np.isclose(
+                iterator.spf, spf, rtol=0.0, atol=1.01 * turbigen.cuts.SPF_WALL
+            )
         ):
             return iterator
     return None
@@ -1709,7 +1699,7 @@ class SuctionData(PlotData):
     spans: tuple[SuctionSpan, ...]
 
 
-class SurfacePlot(SpanPlot):
+class SurfacePlot(RowPlot):
     """Isentropic Mach number around the blade surfaces.
 
     Whatever field was cut is what gets drawn: a solution, a restored one, or

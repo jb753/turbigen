@@ -294,8 +294,9 @@ def test_sections_plot_draws_each_row(bladed, meshed):
     assert len(figures[0].axes[0].lines) == 2
 
 
-def test_sections_plot_takes_the_span_fractions_it_is_given(bladed, meshed):
-    figures = SectionsPlot(spf=(0.25, 0.75)).report(bladed, meshed)
+def test_sections_plot_draws_at_the_span_fractions_of_the_cuts(bladed, meshed):
+    config = dataclasses.replace(bladed, cuts=CutSpec(spf=(0.25, 0.75)))
+    figures = SectionsPlot().report(config, meshed)
 
     assert len(figures[0].axes[0].lines) == 4
 
@@ -501,7 +502,8 @@ def test_surface_plot_skips_a_section_above_a_clearance_gap(gapped):
     The row still gets its figure: the sections below the gap are real.
     """
     config, result = gapped
-    figures = SurfacePlot(spf=(0.5, 0.99)).report(config, result)
+    config = dataclasses.replace(config, cuts=CutSpec(spf=(0.5, 0.99)))
+    figures = SurfacePlot().report(config, result)
 
     # The shrouded row draws both sections, the gapped one only the section
     # that has a blade under it.
@@ -511,7 +513,8 @@ def test_surface_plot_skips_a_section_above_a_clearance_gap(gapped):
 def test_surface_plot_drops_a_row_left_with_no_section(gapped):
     """An empty frame in the report is worse than no frame."""
     config, result = gapped
-    figures = SurfacePlot(spf=(0.995,)).report(config, result)
+    config = dataclasses.replace(config, cuts=CutSpec(spf=(0.995,)))
+    figures = SurfacePlot().report(config, result)
 
     assert len(figures) == 1
 
@@ -550,49 +553,25 @@ def test_contour_plot_draws_a_blade_to_blade_view(bladed, solved):
     assert ax.get_aspect() == 1.0
 
 
-def _span_plots():
-    """Every post-processor with a span fraction field."""
-    import dataclasses
-
-    import turbigen.post
-
-    found, todo = [], list(turbigen.post.Post.__subclasses__())
-    while todo:
-        cls = todo.pop()
-        todo += cls.__subclasses__()
-        if "spf" in {f.name for f in dataclasses.fields(cls)}:
-            found.append(cls)
-    return sorted(found, key=lambda cls: cls.__name__)
-
-
-def test_the_span_plots_are_all_found():
-    """The search below is not quietly finding nothing."""
-    names = {cls.__name__ for cls in _span_plots()}
-    assert {"SurfacePlot", "SectionsPlot", "CamberPlot", "ThicknessPlot"} <= names
-
-
-@pytest.mark.parametrize("spf", [-0.01, 1.01])
-@pytest.mark.parametrize("cls", _span_plots(), ids=lambda cls: cls.__name__)
-def test_a_span_fraction_off_the_annulus_is_refused(cls, spf):
-    """Checked when the plot is configured, not when the cut comes back empty."""
-    with pytest.raises(ValueError, match="0 <= spf <= 1"):
-        cls(spf=(0.5, spf))
-
-
-@pytest.mark.parametrize("cls", _span_plots(), ids=lambda cls: cls.__name__)
-def test_span_fractions_on_the_endwalls_are_accepted(cls):
-    """Both ends of the span are inside it."""
-    assert cls(spf=(0.0, 1.0)).spf == (0.0, 1.0)
+@pytest.mark.parametrize(
+    "cls",
+    [SectionsPlot, CamberPlot, ThicknessPlot, SurfacePlot, YplusPlot],
+    ids=lambda cls: cls.__name__,
+)
+def test_a_row_plot_given_span_fractions_of_its_own_is_refused(cls):
+    """Every plot of a row draws at those of the cuts; the message says so."""
+    with pytest.raises(ValueError, match=r"cuts\.spf"):
+        Post.from_dict({"type": cls.type, "spf": [0.5]})
 
 
 def test_contour_plot_draws_the_designed_sections(bladed, solved):
-    """The sections a run cuts by default, every row's designed ones off the
-    endwalls."""
+    """The sections a run cuts by default, every row's designed ones, those on
+    an endwall held just off it."""
     designed = {float(s) for row in solved.machine.rows for s in row.blade.spf}
 
     figures = ContourPlot().report(bladed, solved)
 
-    assert len(figures) == len({s for s in designed if 0.0 < s < 1.0})
+    assert len(figures) == len(designed)
 
 
 def test_contour_plot_frames_the_whole_machine(bladed, solved):
@@ -926,8 +905,9 @@ def test_camber_plot_draws_each_row(bladed, meshed):
     assert len(shape.lines) == 1
 
 
-def test_camber_plot_takes_the_span_fractions_it_is_given(bladed, meshed):
-    figures = CamberPlot(spf=(0.25, 0.75)).report(bladed, meshed)
+def test_camber_plot_draws_at_the_span_fractions_of_the_cuts(bladed, meshed):
+    config = dataclasses.replace(bladed, cuts=CutSpec(spf=(0.25, 0.75)))
+    figures = CamberPlot().report(config, meshed)
 
     assert len(figures[0].axes[0].lines) == 2
 
@@ -1247,8 +1227,9 @@ def test_thickness_plot_draws_the_total_thickness_of_each_row(bladed, meshed):
     assert line.get_ydata().max() == pytest.approx(2.0 * thickness.t_max, rel=0.01)
 
 
-def test_thickness_plot_takes_the_span_fractions_it_is_given(bladed, meshed):
-    figures = ThicknessPlot(spf=(0.25, 0.75)).report(bladed, meshed)
+def test_thickness_plot_draws_at_the_span_fractions_of_the_cuts(bladed, meshed):
+    config = dataclasses.replace(bladed, cuts=CutSpec(spf=(0.25, 0.75)))
+    figures = ThicknessPlot().report(config, meshed)
 
     assert len(figures[0].axes[0].lines) == 2
 
@@ -1311,7 +1292,7 @@ SPLIT = [
     (AnnulusPlot(m_cut=(1.0, 2.0)), "meshed", {"show_axis": True, "show_blades": False}),
     (VelocityTrianglePlot(), "solved", {}),
     (ConvergencePlot(), "solved", {"semilogy": False}),
-    (SectionsPlot(spf=(0.25, 0.75)), "meshed", {}),
+    (SectionsPlot(), "meshed", {}),
     (CamberPlot(), "meshed", {"normalised": True}),
     (ThicknessPlot(), "meshed", {}),
     (SurfacePlot(), "solved", {}),
@@ -1338,16 +1319,29 @@ SPLIT = [
 """A plot, the result fixture to draw, and another value of each of its cosmetic
 fields."""
 
+SPLIT_SPANS = {SectionsPlot: (0.25, 0.75)}
+"""Span fractions to cut at for a plot whose split is also checked over more
+than one section, set on the config since a plot no longer chooses its own."""
+
+
+def _split_config(bladed, plot):
+    """The config `plot` is extracted from in the split tests."""
+    spans = SPLIT_SPANS.get(type(plot))
+    if spans is None:
+        return bladed
+    return dataclasses.replace(bladed, cuts=CutSpec(spf=spans))
+
 
 @pytest.mark.parametrize(
     "plot, which, cosmetic", SPLIT, ids=lambda x: type(x).__name__
 )
 def test_a_split_plot_draws_from_its_data_alone(plot, which, cosmetic, bladed, request):
     result = request.getfixturevalue(which)
-    data = plot.extract(bladed, result)
+    config = _split_config(bladed, plot)
+    data = plot.extract(config, result)
     assert isinstance(data, type(plot).data_class)
 
-    n_figure = len(plot.report(bladed, result))
+    n_figure = len(plot.report(config, result))
     plt.close("all")
     assert n_figure
     assert len(plot.draw(data)) == n_figure
@@ -1361,17 +1355,19 @@ def test_cosmetic_fields_do_not_change_the_data(plot, which, cosmetic, bladed, r
     assert set(cosmetic) == set(type(plot).cosmetic_fields)
 
     result = request.getfixturevalue(which)
-    data = plot.extract(bladed, result)
+    config = _split_config(bladed, plot)
+    data = plot.extract(config, result)
     for name, value in cosmetic.items():
         assert getattr(plot, name) != value
         changed = dataclasses.replace(plot, **{name: value})
-        assert changed.extract(bladed, result) == data
+        assert changed.extract(config, result) == data
 
 
 def test_a_row_plot_keeps_each_section_with_its_row(gapped):
     """One figure per row, drawn from the sections that carry that row."""
     config, result = gapped
-    data = SurfacePlot(spf=(0.3, 0.7)).extract(config, result)
+    config = dataclasses.replace(config, cuts=CutSpec(spf=(0.3, 0.7)))
+    data = SurfacePlot().extract(config, result)
 
     assert [(span.i_row, span.spf) for span in data.spans] == [
         (i_row, spf) for i_row in (0, 1) for spf in (0.3, 0.7)

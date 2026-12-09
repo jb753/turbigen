@@ -45,6 +45,7 @@ from test_blade import FLUID, MEAN_LINE, blade, build
 import turbigen.loading
 import turbigen.util
 from turbigen import Config, DesignError, Result, iterate, node, shapespace
+from turbigen.cuts import CutSpec
 
 NO_BLADES = types.SimpleNamespace(blade=[None, None])
 """Cuts of a two-row grid on which neither blade was found, for iterators
@@ -1282,11 +1283,48 @@ def test_clark_lone_one_still_owns_the_whole_row(clark):
 
 def test_clark_measures_only_at_a_section(clark):
     """A span between sections is refused, not interpolated."""
+    # Cut there, so that the config reaches the iterator's own check
     config = dataclasses.replace(
-        clark, iterate=iterate.Iteration(correct=(iterate.ClarkProfile(spf=0.4),))
+        clark,
+        cuts=CutSpec(spf=(0.2, 0.4, 0.5, 0.8)),
+        iterate=iterate.Iteration(correct=(iterate.ClarkProfile(spf=0.4),)),
     )
     with pytest.raises(ValueError, match="no section's"):
         config.iterate.correct[0].unknowns(config)
+
+
+def test_an_iterator_at_a_span_the_run_does_not_cut_is_refused(clark):
+    """Its target would be missing from every plot: the cuts set the spans."""
+    with pytest.raises(ValueError, match=r"add 0\.3 to cuts\.spf"):
+        dataclasses.replace(
+            clark,
+            cuts=CutSpec(spf=(0.2, 0.5)),
+            iterate=iterate.Iteration(correct=(iterate.ClarkProfile(spf=0.3),)),
+        )
+
+
+def test_an_iterator_off_the_span_is_refused(clark):
+    for spf in (-0.1, 1.1):
+        with pytest.raises(ValueError, match="0 <= spf <= 1"):
+            dataclasses.replace(
+                clark,
+                iterate=iterate.Iteration(correct=(iterate.ClarkProfile(spf=spf),)),
+            )
+
+
+def test_an_iterator_on_an_endwall_matches_the_section_held_off_it(clark):
+    """0 and 1 are cut just off the wall, and an iterator there reads that."""
+    config = dataclasses.replace(
+        clark,
+        cuts=CutSpec(spf=(0.0, 0.5, 1.0)),
+        iterate=iterate.Iteration(
+            correct=(
+                iterate.ClarkProfile(spf=0.0),
+                iterate.ClarkProfile(i_row=1, spf=1.0),
+            )
+        ),
+    )
+    assert [it.spf for it in config.iterate.correct] == [0.0, 1.0]
 
 
 def test_clark_refuses_two_at_one_span(clark):
