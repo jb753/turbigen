@@ -780,7 +780,7 @@ class Deviation(Iterator):
         return _recamber_paths(config, "dchi_TE")
 
     def error(self, config, result):
-        if result.actual is None or result.machine is None:
+        if result.mixed_out is None or result.machine is None:
             raise MeasurementError(
                 "there is no mixed-out mean line to read an exit angle off, so "
                 "the deviation of every row is unmeasured."
@@ -789,7 +789,7 @@ class Deviation(Iterator):
         nominal = result.machine.mean_line
         return {
             f"dchi_TE[{i_row}]": float(
-                result.actual[:, i_row].Alpha_rel[1] - nominal[:, i_row].Alpha_rel[1]
+                result.mixed_out[:, i_row].Alpha_rel[1] - nominal[:, i_row].Alpha_rel[1]
             )
             for i_row in range(len(config.blades))
         }
@@ -2099,13 +2099,13 @@ class MeanLine(Iterator):
         return set(self.unknowns(config))
 
     def error(self, config, result):
-        if result.actual is None:
+        if result.mixed_out is None:
             raise MeasurementError(
                 "there is no mixed-out mean line, so the design variables "
                 f"{sorted(self.variables)} are unmeasured."
             )
 
-        achieved = config.mean_line.backward(result.actual)
+        achieved = config.mean_line.backward(result.mixed_out)
 
         merged = {}
         for name in self.variables:

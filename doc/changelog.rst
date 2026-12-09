@@ -4,6 +4,12 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* A run's ``result:`` says what it achieved in the design's own terms, as
+  ``actual``: the mean-line design's ``backward`` of the mixed-out mean line,
+  its design variables and diagnostics under the names ``mean_line:`` uses,
+  written as plain numbers. The mixed-out mean line it comes from, which was
+  ``actual``, is now ``mixed_out``, in the file and as ``Result.mixed_out``,
+  and an ``output.yaml`` that still has it under the old name is refused
 * Every ``input.yaml`` turbigen writes has every default spelled out, so it
   repeats its run after a default changes. The copy ``-o`` makes used to be
   only what was asked for. ``run``, ``iterate`` and ``chic`` in place now

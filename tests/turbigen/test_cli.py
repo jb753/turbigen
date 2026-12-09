@@ -887,13 +887,25 @@ def test_run_writes_its_answer_beside_the_config(run_case):
     config, result = case.read(run_case.parent / cli.OUTPUT_NAME)
 
     assert result.converged is True
-    assert result.actual is not None
-    assert result.actual.shape == result.nominal.shape
+    assert result.mixed_out is not None
+    assert result.mixed_out.shape == result.nominal.shape
 
-    # The achieved design variables come back in the design's own vocabulary,
-    # recomputed from the stored state rather than stored themselves.
-    achieved = config.mean_line.backward(result.actual)
-    assert 0.0 < float(achieved["Ma2"]) < 1.0
+    import numpy as np
+
+    # What it achieved is written in the design's own vocabulary, under the
+    # names the config's mean_line uses, and is what the stored state gives
+    assert 0.0 < float(result.actual["Ma2"]) < 1.0
+    # To the single precision the stored state is written in, it having been
+    # worked out from the state in memory before that was written
+    again = config.mean_line.backward(result.mixed_out)
+    for name, value in result.actual.items():
+        np.testing.assert_allclose(
+            value, np.asarray(again[name], float), rtol=1e-4, atol=1e-5
+        )
+    # Less what the design declares it cannot invert
+    assert {name for name, value in again.items() if value is None}.isdisjoint(
+        result.actual
+    )
 
 
 def test_run_records_what_ran_it_its_notes_and_on_request_its_grid(run_case):
@@ -1045,7 +1057,7 @@ def test_report_records_the_answer_a_stamped_field_holds(run_case):
     _, reported = case.read(out / cli.OUTPUT_NAME, design=False)
     assert reported is not None
     assert reported.converged is ran.converged
-    assert reported.actual is not None
+    assert reported.mixed_out is not None
     assert set(reported.error) == set(ran.error)
 
 
@@ -2455,7 +2467,7 @@ def test_reporting_in_place_keeps_the_recorded_answer(run_case):
 
     _, same = case.read(out / cli.OUTPUT_NAME, design=False)
     assert same.converged is True
-    assert same.actual is not None
+    assert same.mixed_out is not None
 
     # Preserved: the override moves the design, so the field beside it is no
     # longer its solution and this report has nothing to record.
@@ -2463,7 +2475,7 @@ def test_reporting_in_place_keeps_the_recorded_answer(run_case):
 
     _, after = case.read(out / cli.OUTPUT_NAME, design=False)
     assert after.converged is True
-    assert after.actual is not None
+    assert after.mixed_out is not None
 
 
 def test_run_writes_its_convergence_history(run_case):
@@ -2597,7 +2609,7 @@ def _table(nominal_config, actual_config=None):
         machine if actual_config is None else Config.from_dict(actual_config).design()
     )
     return pipeline.design_variable_string(
-        config, Result(machine=machine, actual=other.mean_line)
+        config, Result(machine=machine, mixed_out=other.mean_line)
     )
 
 

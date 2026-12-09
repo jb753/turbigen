@@ -392,7 +392,7 @@ def solved(directory, config, actual=True, field=True):
     result = Result(
         converged=True,
         error={name: 0.0 for name in iterate.unknowns(config)},
-        actual=machine.mean_line if actual else None,
+        mixed_out=machine.mean_line if actual else None,
     )
     case.write(directory / "config.yaml", config, result)
     if field:

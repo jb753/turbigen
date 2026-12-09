@@ -731,7 +731,7 @@ def characteristic(
         field = previous
         chic.logger.info(
             f"Speed {speed:.4g}: datum passed mdot="
-            f"{float(result.actual.outlet.mdot):.5g} kg/s."
+            f"{float(result.mixed_out.outlet.mdot):.5g} kg/s."
         )
         stall_soft = False
         # The choke leg on the open duct, from the pressure the datum left
@@ -774,7 +774,7 @@ def _outlet_DP_adjust(config, result):
     where a choke leg departs from, one step from which is its first point.
     """
     machine = config.design()
-    at_exit = bconds.exit_flow(result.actual, machine.annulus)
+    at_exit = bconds.exit_flow(result.mixed_out, machine.annulus)
     return bconds.DP_adjust_at(machine, float(at_exit.P))
 
 
@@ -805,13 +805,13 @@ def sized_throat(config, design):
     ValueError
         If the design point has no mixed-out mean line to size from.
     """
-    if design.actual is None:
+    if design.mixed_out is None:
         raise ValueError(
             "Sizing a nozzle needs the mixed-out mean line the design point "
             "reached, and its result holds none."
         )
-    target = float(design.actual.outlet.mdot)
-    area = nozzle.throat_fraction(design.actual.outlet, config.design().annulus)
+    target = float(design.mixed_out.outlet.mdot)
+    area = nozzle.throat_fraction(design.mixed_out.outlet, config.design().annulus)
     chic.logger.info(
         f"Sizing a choked nozzle to pass mdot={target:.5g} kg/s: a throat of "
         f"{area:.5g} of the outlet area, one-dimensionally."

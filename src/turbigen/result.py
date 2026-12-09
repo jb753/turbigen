@@ -17,7 +17,8 @@ class Result:
     produce a different one. The same holds for blades --- the deviation
     iterator changes a blade, but that yields a new *design* for the next
     iteration, not an actual version of the current one. So geometry is held
-    once, on the machine, and the mean line appears twice.
+    once, on the machine, and the mean line appears twice: as designed, and
+    mixed out of the CFD.
     """
 
     machine: Machine | None = None
@@ -27,17 +28,36 @@ class Result:
     script scraping many runs may not want to pay for.
     """
 
-    actual: MeanLine | None = None
-    """Mean line mixed out from the CFD solution, once there is one."""
+    mixed_out: MeanLine | None = None
+    """Mean line mixed out from the CFD solution, once there is one.
+
+    The whole record of the answer at the stations: everything else about it,
+    :attr:`actual` included, can be worked out again from this.
+    """
+
+    actual: dict = dataclasses.field(default_factory=dict)
+    """What the CFD achieved, in the design's own terms: the mean-line
+    design's :meth:`~turbigen.design.MeanLineDesign.backward` of
+    :attr:`mixed_out`, its design variables and diagnostics, less any it
+    declares it cannot invert.
+
+    Under the names the config's ``mean_line:`` uses, so ``mean_line.psi`` is
+    what was asked for and ``actual.psi`` what the CFD gave. Derived, but
+    written into the result as plain numbers and read back as they are, so
+    that what reads a finished run needs neither the design's code nor a
+    designed machine to know how it did. Empty without a mixed-out mean line.
+    Floats, or lists of them for a quantity per row.
+    """
 
     Ds_mix: object | None = None
     """Specific entropy rise from mixing each cut to uniformity [J/kg/K].
 
-    The loss the reduction to :attr:`actual` introduces, one value per station
-    in the same ``(2, n_row)`` shape --- the mixed-out entropy less the
-    mass-averaged entropy of the cut. Kept beside ``actual`` because it is
-    measured in the same pass. An ``ndarray`` in memory, nested lists once
-    serialised.
+    The loss the reduction to :attr:`mixed_out` introduces, one value per
+    station in the same ``(2, n_row)`` shape --- the mixed-out entropy less
+    the mass-averaged entropy of the cut. Kept beside ``mixed_out`` because it
+    is measured in the same pass, and not within it because it compares the
+    mixed-out state with the cut, which the mean line does not hold. An
+    ``ndarray`` in memory, nested lists once serialised.
     """
 
     cuts: object | None = None
@@ -121,18 +141,31 @@ class Result:
     # SERIALISATION
     #
     # Written under `result:` beside the config. `to_dict` stores only small
-    # measured quantities, listed explicitly; the machine, grid and derived
-    # values are rebuilt or recomputed instead.
+    # measured quantities, listed explicitly, and `actual`, derived but kept
+    # so that a reader needs no design code; the machine, grid and other
+    # derived values are rebuilt or recomputed instead.
     #
 
     @classmethod
     def from_dict(cls, data, fluid, machine=None):
         """Rebuild a result from `data`, an equation of state and a machine."""
-        actual = data.get("actual")
+        # The mixed-out state was once written as `actual`, the name that now
+        # holds what it achieved in the design's terms. Read as the new one it
+        # would pass for a dict of design variables named P, T and Vx.
+        actual = data.get("actual") or {}
+        if "mixed_out" not in data and set(MeanLine._STATE) <= set(actual):
+            raise ValueError(
+                "This result holds its mixed-out mean line under `actual`, the "
+                "name it had before `actual` came to mean what the run achieved "
+                "in the design's terms; it is now `mixed_out`. Rename the key, "
+                "or run the case again."
+            )
+        mixed_out = data.get("mixed_out")
         Ds_mix = data.get("Ds_mix")
         return cls(
             machine=machine,
-            actual=MeanLine.from_dict(actual, fluid) if actual else None,
+            mixed_out=MeanLine.from_dict(mixed_out, fluid) if mixed_out else None,
+            actual=dict(data.get("actual", {})),
             Ds_mix=np.asarray(Ds_mix, dtype=float) if Ds_mix is not None else None,
             converged=bool(data.get("converged", False)),
             error=dict(data.get("error", {})),
@@ -144,8 +177,12 @@ class Result:
         data = {"converged": bool(self.converged)}
         if self.run:
             data["run"] = dict(self.run)
-        if self.actual is not None:
-            data["actual"] = self.actual.to_dict()
+        if self.actual:
+            data["actual"] = {
+                name: _plain(value) for name, value in self.actual.items()
+            }
+        if self.mixed_out is not None:
+            data["mixed_out"] = self.mixed_out.to_dict()
         if self.Ds_mix is not None:
             data["Ds_mix"] = np.asarray(self.Ds_mix, dtype=float).tolist()
         if self.error:
@@ -153,3 +190,9 @@ class Result:
             # as a pickle of array types.
             data["error"] = {name: float(value) for name, value in self.error.items()}
         return data
+
+
+def _plain(value):
+    """Return `value` as YAML writes plainly: a float, or nested lists."""
+    array = np.asarray(value, dtype=float)
+    return float(array) if array.ndim == 0 else array.tolist()

@@ -391,7 +391,7 @@ def test_converge_gives_up():
 def test_the_step_is_the_declared_gain(config):
     """`u -= gain * e`, sign and size, on every iteration."""
     machine = config.design()
-    result = Result(machine=machine, actual=machine.mean_line, error={})
+    result = Result(machine=machine, mixed_out=machine.mean_line, error={})
 
     for gain in (1.0, -1.0, 0.5):
         one = dataclasses.replace(
@@ -513,7 +513,7 @@ def test_the_loop_holds_no_grids():
 def test_deviation_error_is_zero_for_a_machine_that_matches(config):
     """The datum of the whole scheme: no mismatch, no correction."""
     machine = config.design()
-    result = Result(machine=machine, actual=machine.mean_line)
+    result = Result(machine=machine, mixed_out=machine.mean_line)
 
     error = config.iterate.correct[0].error(config, result)
 
@@ -527,7 +527,7 @@ def test_mean_line_error_is_zero_for_its_own_design():
         iterate=iterate.Iteration(correct=(iterate.MeanLine(variables=("psi", "Ys")),)),
     )
     machine = config.design()
-    result = Result(machine=machine, actual=machine.mean_line)
+    result = Result(machine=machine, mixed_out=machine.mean_line)
 
     error = config.iterate.correct[0].error(config, result)
 

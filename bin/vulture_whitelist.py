@@ -18,3 +18,7 @@ n_stage
 n_levels
 fac_mgrid
 sf_resid
+
+# turbigen.serve request handler: http.server calls these by name.
+do_GET
+log_message

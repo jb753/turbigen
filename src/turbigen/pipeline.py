@@ -268,14 +268,15 @@ def reconstruct(config, machine, cut, history, field):
         return None
 
     try:
-        actual, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
+        mixed_out, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
     except Exception as err:
         logger.warning(f"Could not mix out the stored field: {err}")
         return None
 
     result = Result(
         machine=machine,
-        actual=actual,
+        mixed_out=mixed_out,
+        actual=actual_of(config, mixed_out),
         Ds_mix=Ds_mix,
         cuts=cut,
         converged=config.solver.converged(history),
@@ -516,17 +517,18 @@ def _measure(config, machine, grid, history, out_dir):
     # Reduce the solution to a mean line. A diverged grid has nothing to mix
     # out, and even a converged one can refuse, so this must not cost the run
     # the output it has already earned.
-    actual = None
+    mixed_out = None
     Ds_mix = None
     try:
-        actual, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
+        mixed_out, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
     except Exception as err:
         logger.warning(f"Could not mix out the solution: {err}")
 
     result = Result(
         machine=machine,
         cuts=cut,
-        actual=actual,
+        mixed_out=mixed_out,
+        actual=actual_of(config, mixed_out),
         Ds_mix=Ds_mix,
         converged=converged,
         history=history,
@@ -561,13 +563,32 @@ def _measure(config, machine, grid, history, out_dir):
     return config, result
 
 
+def actual_of(config, mixed_out):
+    """Return what `mixed_out` achieved in the terms of `config`'s mean-line
+    design: its `backward`, less what it declares it cannot invert.
+
+    Empty with no mixed-out mean line, or if the design cannot invert this
+    one, which is logged: describing an answer must not cost the run it.
+    """
+    if mixed_out is None:
+        return {}
+    try:
+        values = config.mean_line.backward(mixed_out)
+    except Exception as err:
+        logger.warning(
+            f"Could not express the mixed-out mean line as the design's: {err}"
+        )
+        return {}
+    return {name: value for name, value in values.items() if value is not None}
+
+
 def _log_answer(config, result):
     """Log the verdict, the mixed-out mean line and the design comparison."""
     run_log.info(convergence_string(result.converged))
-    if result.actual is None:
+    if result.mixed_out is None:
         return
 
-    run_log.info(result.actual.to_string())
+    run_log.info(result.mixed_out.to_string())
 
     # Last, because it is the answer to the question the config asked, and what
     # someone reads first when scrolling back. Guarded for the same reason the
@@ -762,8 +783,11 @@ def _design_variable_rows(config, result):
     # actual to invert -- every row is nominal-only, not "neither can be
     # compared" (that verdict is for a field a run's actual declines to
     # invert, not for a run that never had one).
-    has_actual = result.actual is not None
-    actual = config.mean_line.backward(result.actual) if has_actual else {}
+    has_actual = result.mixed_out is not None
+    # What the run recorded, or worked out for a result built without it
+    actual = (
+        (result.actual or actual_of(config, result.mixed_out)) if has_actual else {}
+    )
 
     for name, value in nominal.items():
         # A design may declare a variable as not invertible, and it may return
@@ -806,7 +830,7 @@ def design_variable_string(config, result):
 
     # `design` never has a CFD actual to set against the nominal, so it gets
     # the narrower table this degrades to: a value, not a comparison.
-    has_actual = result.actual is not None
+    has_actual = result.mixed_out is not None
     if has_actual:
         header = f"{'name':<{width}}  {'nominal':>10}  {'actual':>10}  {'err':>10}  {'err/%':>8}"
     else:

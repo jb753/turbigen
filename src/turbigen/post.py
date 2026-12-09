@@ -2258,7 +2258,7 @@ class SpanwisePlot(DataPost):
     station to one number and a blade-to-blade contour shows one span fraction
     at a time, so neither can say that the loss sits in a corner or at the tip.
 
-    Everything is referred to `result.actual`, the mixed-out mean line the grid
+    Everything is referred to `result.mixed_out`, the mixed-out mean line the grid
     achieved, so the datum and the field being averaged are the same flow. A
     result that has not been mixed out yields no figures. The planes are the
     ones the mean line was mixed out on, :attr:`turbigen.cuts.Cuts.plane`.
@@ -2286,7 +2286,7 @@ class SpanwisePlot(DataPost):
             logger.info("The march diverged, skipping the spanwise plot.")
             return None
 
-        if result.actual is None:
+        if result.mixed_out is None:
             logger.info(
                 "No mixed-out mean line to refer to, skipping the spanwise plot."
             )
@@ -2302,7 +2302,7 @@ class SpanwisePlot(DataPost):
         for k in self.station:
             structured = result.cuts.plane[k]
             i_row = min(k // 2, annulus.n_row - 1)
-            values, label = self._profile(structured, result.actual, i_row)
+            values, label = self._profile(structured, result.mixed_out, i_row)
             stations.append(
                 SpanwiseStation(
                     k=k,
@@ -2502,7 +2502,7 @@ class StationContourPlot(DataPost):
             logger.info("The march diverged, skipping the station contour plot.")
             return None
 
-        if self.variable == "Ys" and result.actual is None:
+        if self.variable == "Ys" and result.mixed_out is None:
             logger.info(
                 "No mixed-out mean line to refer Ys to, skipping the station "
                 "contour plot."
@@ -2520,7 +2520,7 @@ class StationContourPlot(DataPost):
                     r=cut.r,
                     x=cut.x,
                     t=cut.t,
-                    values=self._values(cut, result.actual, i_row),
+                    values=self._values(cut, result.mixed_out, i_row),
                     # The row's pitch in theta, 2 pi / Nb: each pitchwise line
                     # of the cut spans one pitch less any solid it meets, so no
                     # line's own extent is the period to repeat by.

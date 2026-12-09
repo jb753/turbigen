@@ -296,11 +296,11 @@ def _solve(doc):
     _, machine, grid = pipeline.prepare(config)
     history = config.solver.solve(grid)
     cut = turbigen.cuts.Cuts.from_grid(grid, machine, config.cuts)
-    actual, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
+    mixed_out, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
     result = Result(
         machine=machine,
         cuts=cut,
-        actual=actual,
+        mixed_out=mixed_out,
         Ds_mix=Ds_mix,
         converged=True,
         history=history,
@@ -445,9 +445,9 @@ def record_measure(snap, doc, config, result):
         snap.attempt(f"iterator/{spec['type']}", error)
 
     for prop in ("r", "Vx", "Vt", "P", "s", "ho"):
-        snap.add(f"actual/{prop}", getattr(result.actual.flat, prop))
+        snap.add(f"actual/{prop}", getattr(result.mixed_out.flat, prop))
 
-    delta = warm_field._station_delta(machine.mean_line.flat, result.actual.flat)
+    delta = warm_field._station_delta(machine.mean_line.flat, result.mixed_out.flat)
     _, delta_fine = warm_field._interpolator(machine, delta)
     for name, value in delta_fine.items():
         snap.add(f"warm_field/{name}", value)

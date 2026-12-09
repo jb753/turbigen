@@ -189,7 +189,7 @@ def choking(limit=-float("inf"), choked_at=-0.3, log=None):
             log.append(DP_adjust)
         mdot = 30.0 * (1.0 - 0.1 * max(DP_adjust, choked_at))
         actual = SimpleNamespace(outlet=SimpleNamespace(mdot=mdot), PR_ts=1.0)
-        return SimpleNamespace(converged=DP_adjust > limit, actual=actual)
+        return SimpleNamespace(converged=DP_adjust > limit, mixed_out=actual)
 
     return run
 

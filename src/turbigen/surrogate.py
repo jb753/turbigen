@@ -196,9 +196,9 @@ def _outputs(config, result):
     node._leaves({"error": result.error}, "", leaves)
     out.update(leaves)
 
-    if result.actual is not None:
+    if result.mixed_out is not None:
         for name in EFFICIENCIES:
-            out[name] = getattr(result.actual, name)
+            out[name] = getattr(result.mixed_out, name)
 
     return {
         name: float(value)

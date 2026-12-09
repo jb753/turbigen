@@ -1214,8 +1214,8 @@ def _iterate_one(args, config_path):
         # The answer, on a console that has been shown only the iteration
         # table. Not for a march that blew up, whose mixed-out mean line is
         # whatever its NaNs averaged to and would read as a result.
-        if result is not None and result.converged and result.actual is not None:
-            iterate.logger.info(result.actual.to_string())
+        if result is not None and result.converged and result.mixed_out is not None:
+            iterate.logger.info(result.mixed_out.to_string())
 
     return 0 if converged else 2
 

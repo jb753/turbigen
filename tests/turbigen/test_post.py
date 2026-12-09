@@ -132,7 +132,7 @@ def solved(bladed, solved_grid):
     return Result(
         machine=machine,
         cuts=cut,
-        actual=actual,
+        mixed_out=actual,
         Ds_mix=Ds_mix,
         converged=True,
         history=history,
@@ -151,7 +151,7 @@ def gapped():
     _, machine, grid = pipeline.prepare(config)
     cut = Cuts.from_grid(grid, machine, config.cuts)
     actual, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
-    return config, Result(machine=machine, cuts=cut, actual=actual, Ds_mix=Ds_mix)
+    return config, Result(machine=machine, cuts=cut, mixed_out=actual, Ds_mix=Ds_mix)
 
 
 @pytest.fixture(autouse=True)
@@ -663,8 +663,8 @@ def test_spanwise_loss_is_the_size_the_mean_line_reports(bladed, solved):
     (figure,) = SpanwisePlot(station=(1,), variable="Ys").report(bladed, solved)
     Ys, _ = figure.axes[0].lines[0].get_data()
 
-    row = solved.actual[:, 0]
-    reference = solved.actual.get_characteristic_station(0)
+    row = solved.mixed_out[:, 0]
+    reference = solved.mixed_out.get_characteristic_station(0)
     Ys_mean_line = (
         float(row.T[1]) * float(row.s[1] - row.s[0]) / float(reference.halfVsq_rel)
     )
@@ -730,7 +730,7 @@ def test_spanwise_yaw_angle_is_the_angle_the_row_turned_to(bladed, solved):
     Alpha, _ = figure.axes[0].lines[0].get_data()
 
     assert figure.axes[0].get_xlabel().endswith("/deg")
-    assert np.mean(Alpha) == pytest.approx(float(solved.actual[:, 0].Alpha[1]), abs=2.0)
+    assert np.mean(Alpha) == pytest.approx(float(solved.mixed_out[:, 0].Alpha[1]), abs=2.0)
 
 
 def test_spanwise_yaw_angle_is_taken_in_the_frame_it_is_asked_for(gapped):
@@ -754,7 +754,7 @@ def test_spanwise_yaw_angle_is_taken_in_the_frame_it_is_asked_for(gapped):
 
     assert np.all(np.abs(angles[0] - angles[1]) > 1.0)
     assert np.mean(angles[1]) == pytest.approx(
-        float(result.actual[:, 1].Alpha_rel[1]), abs=2.0
+        float(result.mixed_out[:, 1].Alpha_rel[1]), abs=2.0
     )
 
 
@@ -770,7 +770,7 @@ def test_spanwise_plot_without_a_grid_is_empty(config, result):
 def test_spanwise_plot_without_a_mixed_out_mean_line_is_empty(bladed, meshed):
     """The datum is the mean line the grid achieved, so there is nothing to
     refer a profile to until the grid has been reduced to one."""
-    assert meshed.actual is None
+    assert meshed.mixed_out is None
     assert SpanwisePlot(station=(1,)).report(bladed, meshed) == []
 
 
@@ -1229,7 +1229,7 @@ def test_spanwise_mach_number_is_taken_in_the_frame_it_is_asked_for(gapped):
 
     assert np.all(np.abs(Ma - Ma_rel) > 0.01)
     assert np.mean(Ma_rel) == pytest.approx(
-        float(result.actual[:, 1].Ma_rel[1]), abs=0.05
+        float(result.mixed_out[:, 1].Ma_rel[1]), abs=0.05
     )
 
 

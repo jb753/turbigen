@@ -545,8 +545,9 @@ disables its residual-decay and residual-slope criteria at their defaults and
 always checks divergence, so calling it bare is exactly that, and is the call
 that grows thresholds later without a signature change.
 
-The solution is then mixed out at each design station into `Result.actual`, and
-written into `output.yaml` under a `result:` key. A failed mix-out is
+The solution is then mixed out at each design station into
+`Result.mixed_out`, expressed in the design's own terms as `Result.actual`
+(its `backward`), and both written into `output.yaml` under a `result:` key. A failed mix-out is
 logged and the run still writes everything else: a march that will not reduce
 to a mean line is exactly the one whose output someone needs to look at.
 

@@ -757,6 +757,10 @@ solver: {...}
 result:
   converged: true
   actual:
+    psi: 1.62
+    eta_tt: 0.914
+    ...
+  mixed_out:
     P: [95185., 76842.]
     T: [295.6, 287.4]
     ...
@@ -771,11 +775,17 @@ This does not put results back on the config. `Config` stays frozen and unaware
 of them; it is `case.read` that returns two objects from one file. A file is not
 an object, and that distinction is what the old config lost.
 
-**State is stored, never derived quantities.** `eta_tt`, `PR_tt` and the whole
-`backward()` dict are recomputed from the reconstructed mean line, so an
-archived file cannot hold a number that no longer matches the definition that
-produced it. The package this replaces stored the derived `design_vars_actual`
-dict instead.
+**State is the record; one extract of it is kept beside.** `mixed_out` is the
+mixed-out mean line's state, from which anything about the answer can be
+worked out again. `actual` is the design's `backward()` of it --- its design
+variables and diagnostics, under the names `mean_line:` uses --- written once,
+when the run writes its answer, and read back as plain numbers. The split is
+the one `cuts.npz` and `post.npz` make: the state is complete and the extract is
+convenient, so a reader of an archive of runs needs neither the design's code,
+which may be someone's plugin, nor a designed machine to know how each did,
+and anything the extract lacks is still in the state. An extract written under
+an older definition keeps that definition's numbers, which is what a record of
+a run should do; `backward(mixed_out)` gives today's.
 
 **And dimensionally.** `MeanLine.STATE` is eight quantities --- `P`, `T`, the
 three velocity components, `r`, `Am` and `Omega`. Not the conserved variables,
@@ -796,7 +806,7 @@ an entropy flux dominated by the near-wall profile. It is also not free ---
 re-deriving means re-meshing, interpolating, cutting and mixing, every time
 someone wants to plot. The stored state is about 2 KB against the restart's
 1.9 MB, and it is exact. They are complements: a restart is an *input* to the
-next run, `actual` is *this* run's answer.
+next run, `mixed_out` is *this* run's answer.
 
 ## Restart guesses
 
@@ -908,7 +918,8 @@ Running a machine produces a `Result`:
 @dataclass(frozen=True)
 class Result:
     machine: Machine  # geometry, and the flow it was designed for
-    actual: MeanLine | None = None  # mixed out from the CFD solution
+    mixed_out: MeanLine | None = None  # mixed out from the CFD solution
+    actual: dict = {}  # mean_line.backward(mixed_out), as written
     grid: Grid | None = None
     converged: bool = False
 
@@ -937,7 +948,9 @@ Note that this is also the naming trap the old config fell into. There,
 `config.mean_line_actual` (a dict) sat alongside `config.mean_line.actual` (a
 MeanLine), because "actual" was attached to a config object rather than kept
 beside the design it is compared with. Here `result.nominal` and
-`result.actual` sit at the same level, one step away from the `Machine`.
+`result.mixed_out` sit at the same level, one step away from the `Machine`,
+and `result.actual` is the second's `backward`, as `mean_line:` is the
+first's inputs.
 
 ### What a run says at the end
 
@@ -945,8 +958,9 @@ beside the design it is compared with. Here `result.nominal` and
 config stated against what the CFD achieved, in the same units --- and it is
 the last thing a run logs, being the answer to the question the config asked.
 
-**Both columns come from one `backward()`,** applied to `result.nominal` and to
-`result.actual`, rather than reading the nominal off the config's own fields.
+**Both columns come from one `backward()`,** applied to `result.nominal` and,
+as `result.actual` records it, to `result.mixed_out`, rather than reading the
+nominal off the config's own fields.
 So whatever definition of loss or loading a design uses, both sides are
 measured through it, and a difference is always the flow differing rather than
 the two sides being computed differently.
