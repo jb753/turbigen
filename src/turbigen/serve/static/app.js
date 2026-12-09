@@ -397,19 +397,6 @@ function runLink(id) {
   return el("a", { href: `#run/${encodeURIComponent(id)}` }, id || "(root)");
 }
 
-// The params where the given runs differ, for labelling them apart
-function differing(runs) {
-  return state.columns.filter((column) => {
-    const values = runs.map((run) => run.params[column]);
-    return values.some((value) => value !== values[0]);
-  });
-}
-
-function label(run, columns) {
-  if (!columns.length) return run.id || "(root)";
-  return columns.map((c) => `${c.split(".").pop()}=${fmt(run.params[c])}`).join(", ");
-}
-
 // ---------------------------------------------------------------------------
 // THE TABLE
 
@@ -512,12 +499,19 @@ function sortBy(key) {
   renderTable();
 }
 
+// Whether the table on the page sorts by a click on a header: the table of
+// all runs does, the few rows on a run's page or a comparison do not
+let sortable = true;
+
+function sortArrow(key) {
+  return sortable && state.sortKey === key ? (state.sortDir > 0 ? " ^" : " v") : "";
+}
+
 function header(key, text, rowspan) {
-  const arrow = state.sortKey === key ? (state.sortDir > 0 ? " ^" : " v") : "";
   return el("th", {
     class: key === "id" ? "id" : "", title: key, rowspan,
-    onclick: () => sortBy(key),
-  }, text + arrow);
+    onclick: sortable ? () => sortBy(key) : undefined,
+  }, text + sortArrow(key));
 }
 
 // A label broken before each dot, so `correct[0].Ma_peak` takes two short
@@ -554,8 +548,8 @@ function treeHeader(cell) {
   };
   if (cell.shown && !cell.strip) {
     // A leaf: sort by it
-    const arrow = state.sortKey === node.path ? (state.sortDir > 0 ? " ^" : " v") : "";
-    return el("th", { ...attrs, onclick: () => sortBy(node.path) }, headerLabel(node.label, arrow));
+    return el("th", { ...attrs, onclick: sortable ? () => sortBy(node.path) : undefined },
+      headerLabel(node.label, sortArrow(node.path)));
   }
   if (cell.strip) {
     return el("th", { ...attrs, class: `${attrs.class} strip`, onclick: () => toggleFold(node, false) },
@@ -565,19 +559,25 @@ function treeHeader(cell) {
     foldBox(true), headerLabel(node.label));
 }
 
+// A tick box adding the run to those to compare
+function selectBox(run) {
+  return el("input", {
+    type: "checkbox", ...(state.selected.has(run.id) ? { checked: "" } : {}),
+    onchange: (e) => {
+      if (e.target.checked) state.selected.add(run.id);
+      else state.selected.delete(run.id);
+      const button = document.getElementById("compare");
+      if (button) updateCompare(button);
+    },
+  });
+}
+
 // The body: a cell for every node of the column tree, hidden or not. Built
-// when the rows change (filter, sort, rescan), never on a fold.
-function tableBody(rows) {
+// when the rows change (filter, sort, rescan), never on a fold. The first
+// cell of each row holds what `lead` gives for its run.
+function tableBody(rows, lead) {
   return el("tbody", {}, ...rows.map((run) => el("tr", {},
-    el("td", {},
-      el("input", {
-        type: "checkbox", ...(state.selected.has(run.id) ? { checked: "" } : {}),
-        onchange: (e) => {
-          if (e.target.checked) state.selected.add(run.id);
-          else state.selected.delete(run.id);
-          updateCompare();
-        },
-      })),
+    el("td", {}, lead(run)),
     el("td", { class: run.parent !== null ? "id child" : "id" }, runLink(run.id)),
     el("td", { class: `status-${run.status}` }, run.status.toLowerCase()),
     ...state.nodes.map((node) => node.path === null
@@ -636,15 +636,23 @@ function applyFolds() {
 
 let focusSearch = false;
 
+// The rows given under the column tree; applyFolds draws its header once
+// it is on the page
+function runTable(rows, lead) {
+  return el("table", { onmousemove: stripTooltip },
+    el("colgroup"), el("thead"), tableBody(rows, lead));
+}
+
 function renderTable(keepFocus) {
+  unpin();
+  sortable = true;
   focusSearch = Boolean(keepFocus);
   const rows = visibleRuns();
   state.uniform = uniformColumns(rows);
   const same = state.columns.filter((c) => state.uniform.has(c)).length;
   main.replaceChildren(filters(),
     el("p", {}, `${rows.length} shown` + (same ? `, hiding ${same} column${same === 1 ? "" : "s"} the same in all` : "")),
-    el("table", { onmousemove: stripTooltip },
-      el("colgroup"), el("thead"), tableBody(rows)));
+    runTable(rows, selectBox));
   applyFolds();
   if (focusSearch) {
     const search = main.querySelector("input[type=search]");
@@ -719,11 +727,45 @@ function alone(series) {
   return series.length === 1 && !series[0].compared;
 }
 
-// What every figure shares: the page's font, room for a horizontal legend
+// The house style, after turbigen.mplstyle: FreeSans at one size for text and
+// titles alike, a black frame on all four sides with ticks out on the bottom
+// and left only, no grid, a framed legend in smaller text. Sizes are scaled
+// from the 3.4 inch figure the style is for to a panel on screen.
+const HOUSE_FONT = "FreeSans, 'Nimbus Sans', Helvetica, Arial, sans-serif";
+const HOUSE_AXIS = {
+  showgrid: false, zeroline: false,
+  showline: true, mirror: true, linecolor: "black", linewidth: 1,
+  ticks: "outside", ticklen: 5, tickwidth: 1, tickcolor: "black", automargin: true,
+};
+
+// Put the house style under whatever `layout` already sets, on every axis it
+// shows
+function house(layout) {
+  layout.font = { family: HOUSE_FONT, size: 13, color: "black", ...(layout.font || {}) };
+  layout.paper_bgcolor = "white";
+  layout.plot_bgcolor = layout.plot_bgcolor || "white";
+  if (layout.title && layout.title.text) {
+    layout.title.font = { size: 13, ...(layout.title.font || {}) };
+  }
+  layout.legend = {
+    font: { size: 12 }, bgcolor: "rgba(255,255,255,0.8)", bordercolor: "#cccccc",
+    borderwidth: 1, ...(layout.legend || {}),
+  };
+  for (const key of Object.keys(layout)) {
+    if (/^[xy]axis\d*$/.test(key) && layout[key].visible !== false) {
+      layout[key] = { ...HOUSE_AXIS, ...layout[key] };
+    }
+  }
+  for (const note of layout.annotations || []) {
+    if (!note.showarrow) note.font = { size: 13, ...(note.font || {}) };
+  }
+  return layout;
+}
+
+// What every figure shares: room for a horizontal legend; the look is house()
 function baseLayout(title, xlabel, ylabel) {
   return {
-    title: { text: title, font: { size: 14 } },
-    font: { family: getComputedStyle(document.body).fontFamily, size: 12 },
+    title: { text: title },
     margin: { l: 60, r: 15, t: 40, b: 50 },
     xaxis: { title: { text: xlabel }, zeroline: false },
     yaxis: { title: { text: ylabel }, zeroline: false },
@@ -851,18 +893,16 @@ function thicknessFigures(series) {
     xlabel: "Camber Line Arc Length, <i>s</i>",
     ylabel: `Thickness, <i>t</i>/${ELL}<sub>ref</sub>`,
     traces: (s, span, look) => {
-      const total = span.t_s.map((t, i) => t + span.t_p[i]);
-      const out = [line(span.s, total, look)];
-      // A distribution that differs between the surfaces draws each half,
-      // doubled to the same scale: suction dashed, pressure dotted
+      // The total; or, for a distribution that differs between the surfaces,
+      // each half doubled to the same scale, both in the span's style
       const same = span.t_s.every((t, i) => Math.abs(t - span.t_p[i]) <= 1e-8 + 1e-5 * Math.abs(span.t_p[i]));
-      if (!same) {
-        out.push(line(span.s, span.t_s.map((t) => 2 * t), { ...look, dash: "dash" },
-          { showlegend: false, line: { color: look.colour, dash: "dash", width: 1.2 } }));
-        out.push(line(span.s, span.t_p.map((t) => 2 * t), { ...look, dash: "dot" },
-          { showlegend: false, line: { color: look.colour, dash: "dot", width: 1.2 } }));
-      }
-      return out;
+      if (same) return [line(span.s, span.t_s.map((t, i) => t + span.t_p[i]), look)];
+      return [
+        line(span.s, span.t_s.map((t) => 2 * t), look, { hovertemplate:
+          `${look.name} suction<br>%{x:.3f}, %{y:.4g}<extra></extra>` }),
+        line(span.s, span.t_p.map((t) => 2 * t), look, { showlegend: false, hovertemplate:
+          `${look.name} pressure<br>%{x:.3f}, %{y:.4g}<extra></extra>` }),
+      ];
     },
     extra: referenceTraces,
     finish: (layout) => { layout.yaxis.rangemode = "tozero"; },
@@ -1053,8 +1093,9 @@ function convergenceFigures(series) {
   first.yaxis.type = "log";
   first.yaxis.exponentformat = "power";
 
-  // Each error in its own panel, titled with the quantity and no axis labels,
-  // on a fixed four decades of size or, linear, symmetric about zero
+  // Each error in its own panel, titled with the quantity and no axis labels:
+  // its size as a fraction on a fixed four decades, or linear, in percent and
+  // symmetric about zero. The saved errors are fractions
   const semilogy = series[0].settings.semilogy !== false;
   const panels = [["err_mass", `Mass, ${EPSILON}`], ["err_work", `Work, ${PSI}`],
     ["err_loss", `Loss, ${ZETA}`]];
@@ -1069,10 +1110,10 @@ function convergenceFigures(series) {
     const lo = k * 0.355, hi = lo + 0.29;
     layout[`xaxis${n}`] = { domain: [lo, hi], anchor: `y${n}`, zeroline: false,
       ...(stepRange[1] > stepRange[0] ? { range: stepRange } : {}) };
-    const values = series.map((s) => s.data[field]);
+    const values = series.map((s) => s.data[field].map((v) => (v === null ? null : 100 * v)));
     if (semilogy) {
       // Decades only, as the report's NullLocator leaves the minor ticks bare
-      layout[`yaxis${n}`] = { anchor: `x${n}`, type: "log", range: [-2, 2], dtick: 1,
+      layout[`yaxis${n}`] = { anchor: `x${n}`, type: "log", range: [-4, 0], dtick: 1,
         exponentformat: "power", zeroline: false };
     } else {
       const top = finiteMax(values.map(absolute));
@@ -1084,17 +1125,108 @@ function convergenceFigures(series) {
     series.forEach((s, i) => {
       // Exact zeros, as the final work and loss are, are left out of a log axis
       const y = semilogy ? s.data[field].map((v) => (v === null || v === 0 ? null : Math.abs(v)))
-        : s.data[field];
+        : s.data[field].map((v) => (v === null ? null : 100 * v));
       errors.push({
         x: s.data.step, y, mode: "lines", name: s.name, xaxis: `x${n}`, yaxis: `y${n}`,
         legendgroup: s.name, showlegend: !one && k === 0,
         line: { color: one ? COLOURS[0] : s.colour, width: 1.6 },
-        hovertemplate: `${s.name}<br>step %{x}<br>%{y:.3g}%<extra></extra>`,
+        hovertemplate: `${s.name}<br>step %{x}<br>%{y:.3g}${semilogy ? "" : "%"}<extra></extra>`,
       });
     });
   });
   layout.showlegend = !one;
   return [{ traces: resid, layout: first }, { traces: errors, layout, wide: true }];
+}
+
+// Below tolerance in blues, darker the further inside it; above in reds,
+// darker the further out; a hard step at one, since crossing it is what
+// converged means. Grey, the plot's background, is no data: a knob with no
+// tolerance, or one not measured that iteration.
+const TOLERANCE_SCALE = [[0, "#2166ac"], [0.5, "#d1e5f0"], [0.5, "#fddbc7"], [1, "#b2182b"]];
+const NO_DATA = "#efefef";
+const ROW = 16;          // px, the height of a knob's row
+const CELL_ASPECT = 3;   // the widest a cell is, in row heights
+const RIGHT = 230;       // px, for the brackets, the iterators' names and the colour bar
+
+// One run's loop at a glance: a row per knob, grouped by iterator, a column
+// per iteration, shaded by |error| / tolerance on a log scale from 0.01 to
+// 100, with a dot where the step taken from that iteration was clipped
+function iterationHeatmap(s, one) {
+  const rows = [];
+  const groups = [];
+  for (const group of s.data.groups) {
+    const first = rows.length;
+    for (const page of group.pages) {
+      for (const knob of page.knobs) rows.push({ ...knob, tolerance: page.tolerance });
+    }
+    if (rows.length > first) groups.push({ name: group.iterator, first, last: rows.length - 1 });
+  }
+  const n = s.data.n;
+  const iterations = Array.from({ length: n }, (_, i) => i);
+  const z = [], text = [];
+  for (const row of rows) {
+    z.push(iterations.map((i) => {
+      const e = row.error[i];
+      if (e === null || e === undefined || !row.tolerance) return null;
+      return Math.min(Math.max(Math.log10(Math.max(Math.abs(e) / row.tolerance, 1e-12)), -2), 2);
+    }));
+    text.push(iterations.map((i) => {
+      const e = row.error[i];
+      const head = `${row.name}<br>iteration ${i}`;
+      if (e === null || e === undefined) return `${head}<br>not measured`;
+      if (!row.tolerance) return `${head}<br>${EPSILON} = ${e.toPrecision(3)}, no tolerance`;
+      return `${head}<br>${EPSILON} = ${e.toPrecision(3)}, tolerance ${row.tolerance.toPrecision(3)}`
+        + `<br>|${EPSILON}| / tolerance = ${(Math.abs(e) / row.tolerance).toPrecision(3)}`
+        + (row.clipped[i] ? "<br>step clipped" : "");
+    }));
+  }
+
+  const traces = [{
+    type: "heatmap", x: iterations, y: rows.map((_, k) => k), z, text,
+    zmin: -2, zmax: 2, colorscale: TOLERANCE_SCALE, xgap: 1, ygap: 1,
+    hovertemplate: "%{text}<extra></extra>", hoverongaps: false,
+    // At the figure's right edge, beyond the iterators' names
+    colorbar: { title: { text: `|${EPSILON}| / tolerance`, side: "right" },
+      tickvals: [-2, -1, 0, 1, 2], ticktext: ["0.01", "0.1", "1", "10", "100"],
+      xref: "container", x: 1, xanchor: "right", y: 1, yanchor: "top",
+      lenmode: "pixels", len: Math.min(250, ROW * rows.length), thickness: 10, outlinewidth: 0 },
+  }];
+  const clipped = rows.flatMap((row, k) => iterations.filter((i) => row.clipped[i]).map((i) => [i, k]));
+  if (clipped.length) {
+    traces.push({ type: "scatter", mode: "markers", x: clipped.map((c) => c[0]),
+      y: clipped.map((c) => c[1]), name: "step clipped", hoverinfo: "skip",
+      marker: { color: "black", size: 5 } });
+  }
+
+  const layout = baseLayout(one ? "" : s.name, "Iteration", "");
+  Object.assign(layout.xaxis, { dtick: Math.max(1, Math.ceil(n / 10)), range: [-0.5, n - 0.5],
+    ticks: "", showline: false, mirror: false });
+  Object.assign(layout.yaxis, { tickvals: rows.map((_, k) => k), ticktext: rows.map((r) => r.name),
+    range: [rows.length - 0.5, -0.5], ticks: "", showline: false, mirror: false,
+    tickfont: { size: 11 } });
+  layout.plot_bgcolor = NO_DATA;
+  layout.margin = { l: 60, r: RIGHT, t: one ? 30 : 50, b: 50 };
+  layout.legend = { orientation: "h", x: 0, y: 1.0, yanchor: "bottom" };
+  layout.showlegend = clipped.length > 0;
+  // The iterators: a white rule between them, and a bracket in the right
+  // margin spanning each one's rows, named beside it
+  const inset = 0.15;
+  layout.shapes = [
+    ...groups.slice(1).map((g) => ({ type: "line", xref: "paper", x0: 0, x1: 1,
+      y0: g.first - 0.5, y1: g.first - 0.5, line: { color: "white", width: 3 } })),
+    ...groups.map((g) => ({ type: "path", xref: "paper", yref: "y",
+      path: `M 1.006,${g.first - 0.5 + inset} H 1.014 V ${g.last + 0.5 - inset} H 1.006`,
+      line: { color: "black", width: 1 } })),
+  ];
+  layout.annotations = groups.map((g) => ({ text: g.name, xref: "paper", x: 1.02, xanchor: "left",
+    y: (g.first + g.last) / 2, yref: "y", showarrow: false }));
+  // Cells no wider than CELL_ASPECT times their height: a short run is a
+  // compact block, not a few long smears across the page. The knob names
+  // set the left margin, measured as the axis will draw them.
+  const left = widest(rows.map((r) => r.name), "body") + 20;
+  layout.margin.l = left;
+  const width = left + RIGHT + n * CELL_ASPECT * ROW;
+  return { traces, layout, wide: true, width, height: 90 + (one ? 0 : 20) + ROW * rows.length };
 }
 
 // THE PAGE'S PLOTS
@@ -1107,6 +1239,7 @@ const FIGURES = {
   thickness: thicknessFigures,
   camber: camberFigures,
   convergence: convergenceFigures,
+  iteration: (series) => series.map((s) => iterationHeatmap(s, alone(series))),
 };
 
 // In page order: the machine at the top, then the flow, the blades and the
@@ -1116,6 +1249,7 @@ const GROUPS = [
   { heading: "Flow", types: ["surface", "yplus"] },
   { heading: "Blades", types: ["thickness", "camber"] },
   { heading: "Convergence", types: ["convergence"] },
+  { heading: "Design iterations", types: ["iteration"] },
 ];
 
 // A run's saved plot of one type, {settings, data}, kept until a rescan
@@ -1179,33 +1313,53 @@ async function drawPlots(container, runs) {
   // until the rest arrive
   const pending = [];
   for (const group of GROUPS) {
-    const specs = group.types.flatMap((type) =>
-      loaded[type] ? FIGURES[type](loaded[type].filter(Boolean)) : []);
-    if (!specs.length) continue;
+    // A grid per type, so each type starts a line of its own, except the
+    // hero, whose annulus and sections sit side by side
+    const types = group.types.filter((type) => loaded[type]);
+    const lines = (group.hero ? [types] : types.map((type) => [type]))
+      .map((line) => line.flatMap((type) => FIGURES[type](loaded[type].filter(Boolean))))
+      .filter((specs) => specs.length);
+    if (!lines.length) continue;
     if (group.heading) container.append(el("h3", {}, group.heading));
-    const grid = el("div", { class: group.hero ? "panels hero" : "panels" });
-    container.append(grid);
-    if (group.hero) container.append(bar);
-    for (const spec of specs) {
-      const div = el("div", { class: spec.wide ? "panel wide" : "panel" });
-      grid.append(div);
-      pending.push({ div, spec, hero: group.hero });
+    for (const specs of lines) {
+      const grid = el("div", { class: group.hero ? "panels hero" : "panels" });
+      container.append(grid);
+      for (const spec of specs) {
+        const div = el("div", { class: spec.wide ? "panel wide" : "panel",
+          style: [spec.height ? `height: ${spec.height}px` : "",
+          spec.width ? `width: ${spec.width}px; max-width: 100%; justify-self: start` : ""].join(";") });
+        grid.append(div);
+        pending.push({ div, spec, hero: group.hero });
+      }
     }
   }
   for (const { div, spec, hero } of pending) {
     for (const trace of spec.traces) trace.visible = traceVisible(trace);
-    Plotly.newPlot(div, spec.traces, spec.layout,
+    Plotly.newPlot(div, spec.traces, house(spec.layout),
       { displaylogo: false, displayModeBar: hero ? false : "hover" });
     followSize(div, spec.equal);
     divs.push(div);
   }
   const drawn = pending.length;
-  if (!bar.isConnected && spfs.size) container.prepend(bar);
+  if (spfs.size) container.prepend(bar);
   if (!drawn) container.append(el("p", {}, "No plots saved that the page can draw."));
 }
 
 // ---------------------------------------------------------------------------
 // ONE RUN
+
+// One of the run's files, folded, fetched the first time it is opened
+function filePanel(id, name) {
+  const text = el("pre", {}, "Loading...");
+  const panel = el("details", { class: "log" }, el("summary", {}, name), text);
+  panel.addEventListener("toggle", async () => {
+    if (!panel.open || panel.dataset.loaded) return;
+    panel.dataset.loaded = "1";
+    const response = await fetch(`/api/file?run=${encodeURIComponent(id)}&name=${name}`);
+    text.textContent = response.ok ? await response.text() : `No ${name} found.`;
+  });
+  return panel;
+}
 
 async function renderRun(id) {
   const run = state.byId.get(id);
@@ -1213,13 +1367,11 @@ async function renderRun(id) {
     main.replaceChildren(el("p", { class: "error" }, `No run ${id}`));
     return;
   }
-  const file = (name) => el("a", {
-    href: `/api/file?run=${encodeURIComponent(id)}&name=${name}`, target: "_blank",
-  }, name);
-  const children = state.runs.filter((r) => r.parent === id);
 
-  const params = el("dl", {},
-    ...state.columns.flatMap((c) => [el("dt", {}, c), el("dd", {}, fmt(run.params[c]))]));
+  // The run's row of the table, with the columns the table shows: those
+  // that vary over its filter, and any where this run differs from them
+  sortable = false;
+  state.uniform = uniformColumns([...visibleRuns(), run]);
   const plotsBox = el("div", {}, "Loading plots...");
 
   main.replaceChildren(
@@ -1229,16 +1381,13 @@ async function renderRun(id) {
       run.parent !== null ? el("span", {}, "Part of ", runLink(run.parent), ". ") : "",
       run.answered_by && run.answered_by !== run.id
         ? el("span", {}, "Answer from ", runLink(run.answered_by), ". ") : "",
-      run.post ? "" : "No post.npz stamped as this design. ",
-      file("post.pdf"), " ", file("log_turbigen.txt"), " ",
-      file("input.yaml"), " ", file("output.yaml")),
-    children.length
-      ? el("p", {}, "Contains: ", ...children.flatMap((c) => [runLink(c.id), " "]))
-      : "",
+      run.post ? "" : "No post.npz stamped as this design."),
+    pinned(runTable([run], selectBox)),
     plotsBox,
-    el("h3", {}, "Parameters"),
-    params,
+    filePanel(id, "output.yaml"),
+    filePanel(id, "log_turbigen.txt"),
   );
+  applyFolds();
 
   try {
     await drawPlots(plotsBox, [{ id, name: id || "(root)", colour: COLOURS[0] }]);
@@ -1250,21 +1399,45 @@ async function renderRun(id) {
 // ---------------------------------------------------------------------------
 // COMPARING RUNS
 
+// The rows of a run's page or a comparison, kept at the top of the window
+// while the plots scroll under them, with the span fraction bar held just
+// below. The row's height
+// changes as groups fold, so the bar follows it.
+let pinObserver = null;
+
+function pinned(table) {
+  const box = el("div", { class: "pinned" }, table);
+  if (pinObserver) pinObserver.disconnect();
+  pinObserver = new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--pinned-height", `${box.offsetHeight}px`);
+  });
+  pinObserver.observe(box);
+  return box;
+}
+
+// Nothing pinned: the bar goes back to the top of the window
+function unpin() {
+  if (pinObserver) pinObserver.disconnect();
+  pinObserver = null;
+  document.documentElement.style.setProperty("--pinned-height", "0px");
+}
+
 async function renderCompare(ids) {
   const runs = ids.map((id) => state.byId.get(id)).filter(Boolean);
-  const columns = differing(runs);
   const box = el("div", {}, "Loading...");
   const colourOf = (i) => COLOURS[i % COLOURS.length];
+  const colours = new Map(runs.map((run, i) => [run.id, colourOf(i)]));
+  // The key to the plots: the runs' rows, with only the columns where they
+  // differ, each led by a stroke of its colour
+  sortable = false;
+  state.uniform = uniformColumns(runs);
   main.replaceChildren(
     el("h2", {}, `Comparing ${runs.length} runs`),
-    el("p", {}, ...runs.flatMap((run, i) => [
-      el("span", { style: `color:${colourOf(i)}` }, "--- "),
-      runLink(run.id), ` ${label(run, columns)}; `,
-    ])),
+    pinned(runTable(runs, (run) => el("span", { class: "swatch", style: `border-color: ${colours.get(run.id)}` }))),
     box,
   );
-  // Named by id: what they differ in is listed above, and too long for a
-  // legend once a sweep moves more than a knob or two
+  applyFolds();
+  // Named by id in the plots' legends: what they differ in is in the table
   await drawPlots(box, runs.map((run, i) => ({
     id: run.id, name: run.id || "(root)", colour: colourOf(i),
   })));

@@ -173,6 +173,17 @@ def _owned(found):
     return owned
 
 
+def _type(processor):
+    """The name the page asks for `processor`'s plot by.
+
+    A post-processor's own `type`; a chain plot has none, so its class name
+    without "Plot", as `iteration` for :class:`~turbigen.post.IterationPlot`.
+    """
+    return getattr(processor, "type", None) or type(
+        processor
+    ).__name__.lower().removesuffix("plot")
+
+
 def _entries(run):
     """The plot entries saved beside `run`, ``{key: (processor, data)}``.
 
@@ -257,7 +268,7 @@ class Handler(BaseHTTPRequestHandler):
             [
                 {
                     "key": key,
-                    "type": getattr(processor, "type", type(processor).__name__),
+                    "type": _type(processor),
                     "settings": _plain(
                         processor.to_dict() if hasattr(processor, "to_dict") else {}
                     ),
@@ -270,7 +281,7 @@ class Handler(BaseHTTPRequestHandler):
         run = self.catalogue.run(query["run"])
         wanted = query["type"]
         for key, (processor, data) in _entries(run).items():
-            if getattr(processor, "type", None) == wanted:
+            if _type(processor) == wanted:
                 # The settings too: some change how the data is drawn, as the
                 # annulus plot's show_blades or the camber plot's normalised
                 settings = processor.to_dict() if hasattr(processor, "to_dict") else {}

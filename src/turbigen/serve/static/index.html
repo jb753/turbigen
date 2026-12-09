@@ -37,14 +37,19 @@
   .status-NONE { color: #888; }
   .panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr));
             gap: 1em; }
-  .panel { height: 460px; border: 1px solid #eee; }
+  .panels + .panels { margin-top: 1em; }
+  .panel { height: 460px; }
   .panel.wide { grid-column: 1 / -1; height: 340px; }
   .panels.hero { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
-  .panels.hero .panel { height: 380px; border: none; }
-  .plotbar { position: sticky; top: 0; z-index: 10; }
+  .panels.hero .panel { height: 380px; }
+  .plotbar { position: sticky; top: var(--pinned-height, 0px); z-index: 10; }
+  .pinned { position: sticky; top: 0; z-index: 11; background: #fff;
+            overflow-x: auto; padding-bottom: 0.2em; }
+  details.log summary { cursor: pointer; font-weight: bold; margin: 1em 0 0.5em; }
+  details.log pre { max-height: 40em; overflow: auto; background: #f6f8fa;
+                    padding: 0.5em; font-size: 1rem; }
   .error { color: #cf222e; }
-  dl { display: grid; grid-template-columns: max-content auto; gap: 0.2em 1em; }
-  dt { color: #555; }
+  .swatch { display: inline-block; width: 2em; border-top: 3px solid; vertical-align: middle; }
   button { font-size: 0.95em; }
 </style>
 </head>
