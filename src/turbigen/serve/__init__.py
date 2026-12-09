@@ -246,8 +246,8 @@ class Handler(BaseHTTPRequestHandler):
                 routes[url.path](query)
             elif url.path in ("/", "/index.html"):
                 self._static("index.html")
-            elif url.path == "/app.js":
-                self._static("app.js")
+            elif url.path in ("/app.js", "/turbigen-logo.svg"):
+                self._static(url.path[1:])
             else:
                 self._json({"error": f"nothing at {url.path}"}, 404)
         except KeyError as err:
@@ -303,7 +303,11 @@ class Handler(BaseHTTPRequestHandler):
         self._send(path.read_bytes(), mimetypes.guess_type(name)[0] or "text/plain")
 
     def _static(self, name):
-        kinds = {".html": "text/html", ".js": "text/javascript"}
+        kinds = {
+            ".html": "text/html",
+            ".js": "text/javascript",
+            ".svg": "image/svg+xml",
+        }
         path = STATIC / name
         self._send(path.read_bytes(), f"{kinds[path.suffix]}; charset=utf-8")
 

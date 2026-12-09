@@ -2,39 +2,70 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>turbigen runs</title>
+<link rel="icon" href="turbigen-logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/cosmo/bootstrap.min.css">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 1em 2em; color: #222; }
-  header { display: flex; gap: 1em; align-items: baseline; }
-  header h1 { font-size: 1.3em; margin: 0; }
-  header a { color: inherit; }
+  /* One size for every piece of text but the headings, the plots' included.
+     In rem, so it follows the text size set in the browser: 14px at the
+     default 16px. app.js reads the size the body text comes out at for the
+     plots, which need pixels */
+  :root {
+    --text-size: 0.875rem;
+    --logo-blue: #279ee3;
+    --logo-slate: #22313a;
+    --bs-body-font-size: var(--text-size);
+    --bs-link-color: var(--logo-blue);
+    --bs-link-color-rgb: 39, 158, 227;
+    --bs-link-hover-color: #1d7ab0;
+    --bs-primary: var(--logo-blue);
+  }
+  body { font-size: var(--text-size); }
+  h2 { font-size: 1.6rem; }
+  h3 { font-size: 1.25rem; margin-top: 1.5rem; }
+  main { padding: 1rem 2rem 3rem; }
+  .btn, .form-control, .form-select, pre, code, table { font-size: var(--text-size); }
+
+  /* White, as the logo is drawn in slate and blue to sit on white */
+  .navbar { background: #fff; border-bottom: 3px solid var(--logo-blue); }
+  .navbar img { height: 64px; }
+  .navbar .navbar-brand { font-size: 1.5rem; color: var(--logo-slate); }
+  .navbar #summary { color: var(--bs-secondary-color); }
+
   .filters { display: flex; flex-wrap: wrap; gap: 1.2em; align-items: center;
-             margin: 1em 0; padding: 0.6em; background: #f4f4f4; }
+             margin: 1em 0; padding: 0.6em 0.9em; background: var(--bs-light);
+             border-radius: var(--bs-border-radius); }
   .filters label { white-space: nowrap; }
-  table { border-collapse: collapse; font-size: 0.9em; table-layout: fixed; }
-  th, td { padding: 0.25em 0.6em; border-bottom: 1px solid #ddd;
+  .filters .form-control, .filters .form-select { display: inline-block; width: auto; }
+  .filters input[type=number] { width: 6em; }
+  .filters input[type=search] { width: 14em; }
+
+  table.runs { border-collapse: collapse; table-layout: fixed; margin-bottom: 0; }
+  table.runs th, table.runs td { padding: 0.25em 0.6em;
            text-align: right; white-space: nowrap;
            overflow: hidden; text-overflow: ellipsis;
            font-variant-numeric: tabular-nums; }
-  th { cursor: pointer; position: sticky; top: 0; background: #fff; }
-  td.id, th.id { text-align: left; }
-  td.child { padding-left: 2em; color: #555; }
-  th.group { text-align: center; border-left: 1px solid #ddd; font-weight: 600; }
-  th.owned { color: #777; font-weight: normal; }
-  th.strip { text-align: left; }
-  td.strip { text-align: left; line-height: 0; }
+  table.runs th { cursor: pointer; position: sticky; top: 0; background: #fff; }
+  table.runs thead th { vertical-align: bottom; }
+  td.id, th.id { text-align: left !important; }
+  td.child { padding-left: 2em !important; color: var(--bs-secondary-color); }
+  th.group { text-align: center !important; border-left: 1px solid var(--bs-border-color); font-weight: 600; }
+  th.owned { color: var(--bs-secondary-color); font-weight: normal; }
+  th.strip { text-align: left !important; }
+  td.strip { text-align: left !important; line-height: 0; }
   td.strip .bar { display: inline-block; height: 14px; vertical-align: middle; }
-  thead th { font-size: 0.85em; vertical-align: bottom; }
   th .label { display: inline-block; text-align: left; vertical-align: bottom; }
   th .label .cont { display: block; padding-left: 1em; }
   th .fold { display: inline-block; width: 1em; height: 1em; line-height: 1em;
-             margin-right: 0.4em; border: 1px solid #888; border-radius: 2px;
+             margin-right: 0.4em; border: 1px solid var(--bs-secondary-color); border-radius: 2px;
              text-align: center; font-weight: normal; vertical-align: bottom; }
-  .status-SETTLED { color: #1a7f37; }
-  .status-UNSETTLED { color: #9a6700; }
-  .status-DIVERGED { color: #cf222e; }
-  .status-NONE { color: #888; }
+  .status-SETTLED { color: var(--bs-success) !important; }
+  .status-UNSETTLED { color: #b86e00 !important; }
+  .status-DIVERGED { color: var(--bs-danger) !important; }
+  .status-NONE { color: var(--bs-secondary-color) !important; }
+
   .panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr));
             gap: 1em; }
   .panels + .panels { margin-top: 1em; }
@@ -45,20 +76,22 @@
   .plotbar { position: sticky; top: var(--pinned-height, 0px); z-index: 10; }
   .pinned { position: sticky; top: 0; z-index: 11; background: #fff;
             overflow-x: auto; padding-bottom: 0.2em; }
-  details.log summary { cursor: pointer; font-weight: bold; margin: 1em 0 0.5em; }
-  details.log pre { max-height: 40em; overflow: auto; background: #f6f8fa;
-                    padding: 0.5em; font-size: 1rem; }
-  .error { color: #cf222e; }
+  details.log summary { cursor: pointer; font-weight: 600; margin: 1em 0 0.5em; }
+  details.log pre { max-height: 40em; overflow: auto; background: var(--bs-light);
+                    padding: 0.75em; border-radius: var(--bs-border-radius); }
+  .error { color: var(--bs-danger); }
   .swatch { display: inline-block; width: 2em; border-top: 3px solid; vertical-align: middle; }
-  button { font-size: 0.95em; }
 </style>
 </head>
 <body>
-<header>
-  <h1><a href="#">turbigen runs</a></h1>
-  <span id="summary"></span>
-  <button id="rescan">Rescan</button>
-</header>
+<nav class="navbar">
+  <div class="container-fluid justify-content-start gap-3 px-4">
+    <a class="navbar-brand d-flex align-items-center gap-2 m-0" href="#">
+      <img src="turbigen-logo.svg" alt="turbigen">runs</a>
+    <span id="summary"></span>
+    <button id="rescan" class="btn btn-sm btn-outline-primary ms-auto">Rescan</button>
+  </div>
+</nav>
 <main id="main">Loading...</main>
 <script src="app.js"></script>
 </body>

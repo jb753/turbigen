@@ -283,7 +283,7 @@ let metrics = null;
 function cellMetrics() {
   if (!metrics) {
     const td = el("td", {}, "0"), th = el("th", { class: "group" }, "0");
-    const sample = el("table", { style: "position: absolute; visibility: hidden" },
+    const sample = el("table", { class: "runs table table-sm", style: "position: absolute; visibility: hidden" },
       el("thead", {}, el("tr", {}, th)), el("tbody", {}, el("tr", {}, td)));
     document.body.append(sample);
     const read = (cell) => {
@@ -381,8 +381,19 @@ function fmt(value) {
   return String(value);
 }
 
+// The Bootstrap class a control takes when it is given none of its own
+function controlClass(tag, type) {
+  if (tag === "button") return "btn btn-sm btn-outline-primary";
+  if (tag === "select") return "form-select form-select-sm";
+  if (tag !== "input") return null;
+  if (type === "checkbox") return "form-check-input mt-0 me-1";
+  return "form-control form-control-sm";
+}
+
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
+  const control = attrs.class === undefined && controlClass(tag, attrs.type);
+  if (control) node.className = control;
   for (const [key, value] of Object.entries(attrs)) {
     if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
     else if (value !== undefined && value !== null) node.setAttribute(key, value);
@@ -639,7 +650,7 @@ let focusSearch = false;
 // The rows given under the column tree; applyFolds draws its header once
 // it is on the page
 function runTable(rows, lead) {
-  return el("table", { onmousemove: stripTooltip },
+  return el("table", { class: "runs table table-sm table-hover", onmousemove: stripTooltip },
     el("colgroup"), el("thead"), tableBody(rows, lead));
 }
 
@@ -731,6 +742,10 @@ function alone(series) {
 // titles alike, a black frame on all four sides with ticks out on the bottom
 // and left only, no grid, a framed legend in smaller text. Sizes are scaled
 // from the 3.4 inch figure the style is for to a panel on screen.
+// The page's one text size, which the plots take too: as the body text comes
+// out, in pixels, since the page sets it in rem and Plotly wants a number
+const TEXT = parseFloat(getComputedStyle(document.body).fontSize) || 14;
+
 const HOUSE_FONT = "FreeSans, 'Nimbus Sans', Helvetica, Arial, sans-serif";
 const HOUSE_AXIS = {
   showgrid: false, zeroline: false,
@@ -741,14 +756,14 @@ const HOUSE_AXIS = {
 // Put the house style under whatever `layout` already sets, on every axis it
 // shows
 function house(layout) {
-  layout.font = { family: HOUSE_FONT, size: 13, color: "black", ...(layout.font || {}) };
+  layout.font = { family: HOUSE_FONT, size: TEXT, color: "black", ...(layout.font || {}) };
   layout.paper_bgcolor = "white";
   layout.plot_bgcolor = layout.plot_bgcolor || "white";
   if (layout.title && layout.title.text) {
-    layout.title.font = { size: 13, ...(layout.title.font || {}) };
+    layout.title.font = { size: TEXT, ...(layout.title.font || {}) };
   }
   layout.legend = {
-    font: { size: 12 }, bgcolor: "rgba(255,255,255,0.8)", bordercolor: "#cccccc",
+    font: { size: TEXT }, bgcolor: "rgba(255,255,255,0.8)", bordercolor: "#cccccc",
     borderwidth: 1, ...(layout.legend || {}),
   };
   for (const key of Object.keys(layout)) {
@@ -757,7 +772,7 @@ function house(layout) {
     }
   }
   for (const note of layout.annotations || []) {
-    if (!note.showarrow) note.font = { size: 13, ...(note.font || {}) };
+    if (!note.showarrow) note.font = { size: TEXT, ...(note.font || {}) };
   }
   return layout;
 }
@@ -1121,7 +1136,7 @@ function convergenceFigures(series) {
       layout[`yaxis${n}`] = { anchor: `x${n}`, range: [-extent, extent], zeroline: false };
     }
     layout.annotations.push({ text: title, x: (lo + hi) / 2, y: 1.02, xref: "paper",
-      yref: "paper", xanchor: "center", yanchor: "bottom", showarrow: false, font: { size: 13 } });
+      yref: "paper", xanchor: "center", yanchor: "bottom", showarrow: false, font: { size: TEXT } });
     series.forEach((s, i) => {
       // Exact zeros, as the final work and loss are, are left out of a log axis
       const y = semilogy ? s.data[field].map((v) => (v === null || v === 0 ? null : Math.abs(v)))
@@ -1144,9 +1159,9 @@ function convergenceFigures(series) {
 // tolerance, or one not measured that iteration.
 const TOLERANCE_SCALE = [[0, "#2166ac"], [0.5, "#d1e5f0"], [0.5, "#fddbc7"], [1, "#b2182b"]];
 const NO_DATA = "#efefef";
-const ROW = 16;          // px, the height of a knob's row
+const ROW = Math.round(1.4 * TEXT);  // px, the height of a knob's row, room for its name
 const CELL_ASPECT = 3;   // the widest a cell is, in row heights
-const RIGHT = 230;       // px, for the brackets, the iterators' names and the colour bar
+const RIGHT = Math.round(16.5 * TEXT);  // px, for the brackets, the iterators' names and the colour bar
 
 // One run's loop at a glance: a row per knob, grouped by iterator, a column
 // per iteration, shaded by |error| / tolerance on a log scale from 0.01 to
@@ -1203,7 +1218,7 @@ function iterationHeatmap(s, one) {
     ticks: "", showline: false, mirror: false });
   Object.assign(layout.yaxis, { tickvals: rows.map((_, k) => k), ticktext: rows.map((r) => r.name),
     range: [rows.length - 0.5, -0.5], ticks: "", showline: false, mirror: false,
-    tickfont: { size: 11 } });
+    tickfont: { size: TEXT } });
   layout.plot_bgcolor = NO_DATA;
   layout.margin = { l: 60, r: RIGHT, t: one ? 30 : 50, b: 50 };
   layout.legend = { orientation: "h", x: 0, y: 1.0, yanchor: "bottom" };
