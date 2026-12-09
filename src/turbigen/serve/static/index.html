@@ -15,7 +15,8 @@
   table { border-collapse: collapse; font-size: 0.9em; table-layout: fixed; }
   th, td { padding: 0.25em 0.6em; border-bottom: 1px solid #ddd;
            text-align: right; white-space: nowrap;
-           overflow: hidden; text-overflow: ellipsis; }
+           overflow: hidden; text-overflow: ellipsis;
+           font-variant-numeric: tabular-nums; }
   th { cursor: pointer; position: sticky; top: 0; background: #fff; }
   td.id, th.id { text-align: left; }
   td.child { padding-left: 2em; color: #555; }
@@ -24,14 +25,23 @@
   th.strip { text-align: left; }
   td.strip { text-align: left; line-height: 0; }
   td.strip .bar { display: inline-block; height: 14px; vertical-align: middle; }
-  thead th { font-size: 0.85em; }
+  thead th { font-size: 0.85em; vertical-align: bottom; }
+  th .label { display: inline-block; text-align: left; vertical-align: bottom; }
+  th .label .cont { display: block; padding-left: 1em; }
+  th .fold { display: inline-block; width: 1em; height: 1em; line-height: 1em;
+             margin-right: 0.4em; border: 1px solid #888; border-radius: 2px;
+             text-align: center; font-weight: normal; vertical-align: bottom; }
   .status-SETTLED { color: #1a7f37; }
   .status-UNSETTLED { color: #9a6700; }
   .status-DIVERGED { color: #cf222e; }
   .status-NONE { color: #888; }
-  .panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  .panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr));
             gap: 1em; }
-  .panel { height: 340px; border: 1px solid #eee; }
+  .panel { height: 460px; border: 1px solid #eee; }
+  .panel.wide { grid-column: 1 / -1; height: 340px; }
+  .panels.hero { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+  .panels.hero .panel { height: 380px; border: none; }
+  .plotbar { position: sticky; top: 0; z-index: 10; }
   .error { color: #cf222e; }
   dl { display: grid; grid-template-columns: max-content auto; gap: 0.2em 1em; }
   dt { color: #555; }

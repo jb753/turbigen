@@ -73,13 +73,14 @@ class Catalogue:
         achieved = {self._id(run.directory): _achieved(run) for run in found}
         outputs = sorted({path for leaves in achieved.values() for path in leaves})
         # Folded to start with: what an iterator moves, an outcome rather than
-        # a choice, and the design's diagnostics, which are many
-        fold = _owned(found) | {p for p in outputs if p.startswith(DIAGNOSTICS)}
+        # a choice
+        fold = _owned(found)
         by_id = {self._id(run.directory): run for run in found}
 
         with self.lock:
             self.by_id = by_id
-            self.columns = list(inputs) + outputs
+            # What each run achieved first, then the inputs it differs in
+            self.columns = outputs + list(inputs)
             self.fold = fold
             self.rows = [
                 self._row(run, inputs, achieved[self._id(run.directory)])
@@ -126,33 +127,26 @@ class Catalogue:
             return {"columns": columns, "runs": self.rows}
 
 
-DIAGNOSTICS = "actual.diagnostics."
-"""Where the design's diagnostics go among the columns, apart from its
-design variables, which sit directly under `actual` as under `mean_line`."""
+ACHIEVED = "result.actual."
+"""The columns of what each run achieved, under their path in output.yaml."""
 
 
 def _achieved(run):
     """The run's `result.actual` as columns, one per number.
 
-    A design variable, a field of the run's mean-line design, under `actual.`
-    and its name, as the config has it under `mean_line.`; anything else the
-    design reports under :data:`DIAGNOSTICS`. A quantity per row gives one
-    column per row.
+    Each under :data:`ACHIEVED` and its name, as output.yaml has it, with no
+    grouping of its own. A quantity per row gives one column per row.
     """
     if run.result is None or not run.result.actual:
         return {}
-    fields = set()
-    if run.config is not None:
-        fields = {f.name for f in dataclasses.fields(run.config.mean_line)}
     leaves = {}
     for name, value in run.result.actual.items():
-        prefix = "actual." if name in fields else DIAGNOSTICS
         array = np.asarray(value, dtype=float)
         if array.ndim == 0:
-            leaves[prefix + name] = float(array)
+            leaves[ACHIEVED + name] = float(array)
             continue
         for index in np.ndindex(array.shape):
-            leaves[prefix + name + "".join(f"[{i}]" for i in index)] = float(
+            leaves[ACHIEVED + name + "".join(f"[{i}]" for i in index)] = float(
                 array[index]
             )
     return leaves
@@ -277,7 +271,12 @@ class Handler(BaseHTTPRequestHandler):
         wanted = query["type"]
         for key, (processor, data) in _entries(run).items():
             if getattr(processor, "type", None) == wanted:
-                self._json({"key": key, "data": _plain(data)})
+                # The settings too: some change how the data is drawn, as the
+                # annulus plot's show_blades or the camber plot's normalised
+                settings = processor.to_dict() if hasattr(processor, "to_dict") else {}
+                self._json(
+                    {"key": key, "settings": _plain(settings), "data": _plain(data)}
+                )
                 return
         raise KeyError(f"no {wanted} plot for {query['run']!r}")
 

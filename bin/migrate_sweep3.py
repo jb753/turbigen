@@ -18,7 +18,16 @@ writes it.
 
     uv run python bin/migrate_sweep3.py --refresh DST
 
-does the same in place to a copy already migrated, writing only under DST.
+does the same in place to a copy already migrated, writing only under DST:
+every config is migrated again by the current rules, and the results filled
+in. Then
+
+    uv run python bin/migrate_sweep3.py --reports DST [--jobs N]
+
+draws the report of every run under DST that kept its field, `restart.npz`,
+replacing its `post.npz`. The report is drawn into a scratch directory and only
+`post.npz` is moved in, so the copied `post.pdf` stays the one the original
+solve drew.
 
 A datum config, `datum.yaml`, is migrated under its own name. One with an
 answer beside it (the old `datum_run`) also gets an `input.yaml`, which is
@@ -47,6 +56,9 @@ COPIED = ("conv.cnv", "log_turbigen.txt", "post.pdf")
 
 SKIPPED_DIRS = ("backup_", "__pycache__", "figures")
 """Directory name prefixes not walked."""
+
+SPAN_PLOTS = ("surface", "sections", "camber", "thickness")
+"""Plots that chose their own span fractions until the cuts chose them all."""
 
 REMOVED_PLOT_SETTINGS = {
     "surface": ("offset",),
@@ -139,6 +151,18 @@ def migrate(data):
 
     # 3822bf0: the `metrics:` key and every metric are gone
     data.pop("metrics", None)
+
+    # Plots no longer choose their own span fractions: what the plots of a row
+    # asked for becomes the cuts', the one choice every plot and section reads
+    spans = []
+    for processor in data.get("post_process") or []:
+        if processor.get("type") in SPAN_PLOTS and "spf" in processor:
+            spans += [float(s) for s in processor.pop("spf") or ()]
+    if spans:
+        cuts = data.get("cuts") or {}
+        if not cuts.get("spf"):
+            cuts["spf"] = sorted(set(spans))
+        data["cuts"] = cuts
 
     # 9581e34: plots draw the saved cuts rather than choosing their own
     for processor in data.get("post_process") or []:
@@ -267,39 +291,120 @@ def _short(err):
     return f"{type(err).__name__}: {str(err).splitlines()[0][:200]}"
 
 
-def refresh(dst, src):
-    """Bring the results of a copy already migrated into `dst` up to date in
-    place, by the result rules of `migrate` and `add_actual`. Only `dst` is
-    written; one inside `src` is refused."""
+def _check_dst(dst, src):
+    """Refuse to write under the original `src`."""
     dst = dst.resolve()
     if src is not None and dst.is_relative_to(src.resolve()):
-        sys.exit("--refresh rewrites files, so must not be given the original.")
-    done = failed = 0
-    for path in sorted(dst.rglob("output.yaml")):
-        data = ember.yaml_util.read_yaml(path)
-        migrated = migrate(data)
-        if migrated != data:
-            ember.yaml_util.write_yaml(migrated, path)
-        try:
-            done += add_actual(path)
-        except Exception as err:
-            failed += 1
-            print(f"  {path}: {_short(err)}")
-    print(f"Filled in result.actual in {done} files under {dst}; {failed} failed.")
+        sys.exit("This rewrites files, so must not be given the original.")
+    return dst
+
+
+def refresh(dst, src):
+    """Bring a copy already migrated into `dst` up to date in place: every
+    config by the rules of `migrate`, read back strictly, and the results by
+    `add_actual`. Only `dst` is written; one inside `src` is refused."""
+    dst = _check_dst(dst, src)
+    changed = filled = failed = 0
+    for name in CONFIGS:
+        for path in sorted(dst.rglob(name)):
+            if any(part.startswith(SKIPPED_DIRS) for part in path.parts):
+                continue
+            try:
+                data = ember.yaml_util.read_yaml(path)
+                migrated = migrate(copy.deepcopy(data))
+                if migrated != data:
+                    ember.yaml_util.write_yaml(migrated, path)
+                    changed += 1
+                if name == "output.yaml":
+                    filled += add_actual(path)
+                check(path)
+            except Exception as err:
+                failed += 1
+                print(f"  {path}: {_short(err)}")
+    print(
+        f"Migrated {changed} configs under {dst}, filled in result.actual in "
+        f"{filled}; {failed} failed."
+    )
+
+
+def _report(directory):
+    """Draw the report of the run in `directory` into a scratch directory and
+    move its `post.npz` in. Returns None, or why it failed."""
+    import subprocess
+    import tempfile
+
+    config = directory / "output.yaml"
+    if not config.is_file():
+        config = directory / "input.yaml"
+    with tempfile.TemporaryDirectory() as scratch:
+        out = Path(scratch) / "report"
+        done = subprocess.run(
+            [
+                Path(sys.executable).parent / "turbigen",
+                "report",
+                str(config),
+                "-o",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        drawn = out / "post.npz"
+        if done.returncode or not drawn.is_file():
+            lines = (done.stderr or done.stdout).strip().splitlines()
+            return lines[-1][:200] if lines else f"exit {done.returncode}"
+        shutil.move(drawn, directory / "post.npz")
+    return None
+
+
+def reports(dst, src, jobs):
+    """Redraw the report of every run under `dst` that kept its field."""
+    import concurrent.futures
+
+    dst = _check_dst(dst, src)
+    directories = sorted(
+        path.parent
+        for path in dst.rglob("restart.npz")
+        if not any(part.startswith(SKIPPED_DIRS) for part in path.parts)
+    )
+    # An old post.npz is of plots that no longer read, so none is left behind
+    for directory in directories:
+        (directory / "post.npz").unlink(missing_ok=True)
+    failures = collections.defaultdict(list)
+    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        for i, (directory, why) in enumerate(
+            zip(directories, pool.map(_report, directories))
+        ):
+            if why:
+                failures[why].append(directory)
+            if (i + 1) % 50 == 0:
+                print(f"{i + 1}/{len(directories)} reports")
+    n_failed = sum(len(paths) for paths in failures.values())
+    print(
+        f"Drew {len(directories) - n_failed} of {len(directories)} reports under {dst}."
+    )
+    for why, paths in sorted(failures.items(), key=lambda item: -len(item[1])):
+        print(f"  {len(paths)} x {why}\n      e.g. {paths[0]}")
 
 
 def main():
-    if "--refresh" in sys.argv:
+    if "--refresh" in sys.argv or "--reports" in sys.argv:
         parser = argparse.ArgumentParser(
-            description="Refresh a migrated copy in place."
+            description="Refresh a migrated copy in place, or redraw its reports."
         )
-        parser.add_argument("--refresh", type=Path, required=True)
+        group = parser.add_mutually_exclusive_group(required=True)
+        group.add_argument("--refresh", type=Path)
+        group.add_argument("--reports", type=Path)
         parser.add_argument(
             "--original", type=Path, default=Path("../ember-paper/sweep3")
         )
+        parser.add_argument("--jobs", type=int, default=8)
         args = parser.parse_args()
         logging.disable(logging.WARNING)
-        refresh(args.refresh, args.original)
+        if args.refresh:
+            refresh(args.refresh, args.original)
+        else:
+            reports(args.reports, args.original, args.jobs)
         return
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
