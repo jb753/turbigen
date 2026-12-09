@@ -1729,6 +1729,84 @@ def test_a_report_hands_the_chain_the_whole_trajectory(tmp_path, monkeypatch):
     assert seen["post"][1] is trajectory[-1][1]
 
 
+def _iterations_drawn(directory):
+    """The iteration plot's data in the report saved in `directory`, or None."""
+    from turbigen import post
+
+    entries = post.read_report_data(directory / post.POST_DATA_NAME)
+    found = entries.get(post.data_key(post.IterationPlot()))
+    return None if found is None else found[1]
+
+
+def test_reporting_a_finished_loop_again_draws_its_iterations(iterate_case, tmp_path):
+    """The iterations recorded under the run are read back, so plotting a
+    finished run again keeps the history its own report drew."""
+    out = tmp_path / "run"
+    assert cli.main(["iterate", str(iterate_case), "-o", str(out)]) == 0
+    live = _iterations_drawn(out)
+    assert live is not None and live.n >= 2
+
+    from turbigen import batch
+
+    assert cli.main(["report", str(out / batch.INPUT_NAME)]) == 0
+    again = _iterations_drawn(out)
+
+    assert again.n == live.n
+    for group_live, group_again in zip(live.groups, again.groups, strict=True):
+        for page_live, page_again in zip(group_live.pages, group_again.pages, strict=True):
+            for knob_live, knob_again in zip(page_live.knobs, page_again.knobs, strict=True):
+                assert knob_again.name == knob_live.name
+                assert list(knob_again.error) == list(knob_live.error)
+                assert list(knob_again.clipped) == list(knob_live.clipped)
+
+
+def test_a_report_that_cannot_reproduce_the_answer_still_draws_the_loop(
+    iterate_case, tmp_path
+):
+    """The history is a record, kept as the recorded answer is, not
+    something only a reproduced answer earns."""
+    out = tmp_path / "run"
+    assert cli.main(["iterate", str(iterate_case), "-o", str(out)]) == 0
+    n = _iterations_drawn(out).n
+    (out / restart.RESTART_NAME).unlink()
+
+    from turbigen import batch
+
+    assert cli.main(["report", str(out / batch.INPUT_NAME)]) == 0
+
+    assert _iterations_drawn(out).n == n
+
+
+def test_a_record_that_will_not_read_costs_only_the_loop(iterate_case, tmp_path, caplog):
+    """An iteration recorded under an older schema is no reason for the rest of
+    the report to fail; the loop is left out, with a warning."""
+    out = tmp_path / "run"
+    assert cli.main(["iterate", str(iterate_case), "-o", str(out)]) == 0
+    record = out / "iter_0000" / cli.OUTPUT_NAME
+    record.write_text("not_a_key: 1\n" + record.read_text())
+
+    from turbigen import batch
+
+    with caplog.at_level(logging.WARNING, logger="turbigen"):
+        assert cli.main(["report", str(out / batch.INPUT_NAME)]) == 0
+
+    assert _iterations_drawn(out) is None
+    assert any("design loop is not drawn" in r.getMessage() for r in caplog.records)
+
+
+def test_reporting_one_iteration_draws_the_iterations_before_it(iterate_case, tmp_path):
+    """An iteration's report is drawn as the loop drew it then: from the
+    first iteration up to that one."""
+    out = tmp_path / "run"
+    cli.main(["iterate", str(iterate_case), "-o", str(out), "-s", "iterate.max_iter=2"])
+
+    from turbigen import batch
+
+    assert cli.main(["report", str(out / "iter_0001" / batch.INPUT_NAME)]) == 0
+
+    assert _iterations_drawn(out / "iter_0001").n == 2
+
+
 SETTLED_CASE = ITERATE_CASE.replace(
     "    - type: deviation\n", "    - type: deviation\n      tolerance: 20.0\n"
 ).replace("    - type: incidence\n", "")

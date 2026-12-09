@@ -1244,9 +1244,10 @@ class ThicknessPlot(RowPlot):
     with: a :class:`~turbigen.thickness.Taylor` hangs its `t_max` off each
     side of the camber line, so it peaks here at twice that, while its `t_TE`
     is already the total. A distribution that differs between the surfaces
-    draws each one's half as well, doubled to the same scale. Taken from the distribution
-    itself, so a round trailing edge, which the blade puts on afterwards,
-    does not appear.
+    draws each one's half instead, doubled to the same scale, as two lines in
+    the span's style and no total: their sum sits between them and says
+    nothing more. Taken from the distribution itself, so a round trailing
+    edge, which the blade puts on afterwards, does not appear.
     """
 
     type: ClassVar[str] = "thickness"
@@ -1272,10 +1273,12 @@ class ThicknessPlot(RowPlot):
 
     def _draw_span(self, ax, span, i_spf):
         s, t_s, t_p = span.s, span.t_s, span.t_p
-        ax.plot(s, t_s + t_p, color=f"C{i_spf}", label=f"spf={span.spf:.2f}")
-        if not np.allclose(t_s, t_p):
-            ax.plot(s, 2.0 * t_s, color=f"C{i_spf}", ls="--")
-            ax.plot(s, 2.0 * t_p, color=f"C{i_spf}", ls=":")
+        label = f"spf={span.spf:.2f}"
+        if np.allclose(t_s, t_p):
+            ax.plot(s, t_s + t_p, color=f"C{i_spf}", label=label)
+        else:
+            ax.plot(s, 2.0 * t_s, color=f"C{i_spf}", label=label)
+            ax.plot(s, 2.0 * t_p, color=f"C{i_spf}")
 
     def _finish(self, ax, data, spans):
         _plot_reference(ax, data.reference)
@@ -1432,13 +1435,13 @@ class ConvergenceData(PlotData):
     """Residual of each conserved variable, record by conserved variable."""
 
     err_mass: np.ndarray
-    """Mass flow error as a percentage of the mean through-flow, signed."""
+    """Mass flow error as a fraction of the mean through-flow, signed."""
 
     err_work: np.ndarray
-    """Work coefficient as a percentage error on its final value, signed."""
+    """Work coefficient as a fractional error on its final value, signed."""
 
     err_loss: np.ndarray
-    """Loss coefficient as a percentage error on its final value, signed."""
+    """Loss coefficient as a fractional error on its final value, signed."""
 
 
 class ConvergencePlot(DataPost):
@@ -1449,9 +1452,10 @@ class ConvergencePlot(DataPost):
     cosmetic_fields: ClassVar[tuple[str, ...]] = ("semilogy",)
 
     semilogy: bool = True
-    """Draw the size of each integral error on a log scale, from 0.01% to
-    100%, rather than its signed value on a linear one. Steady convergence
-    is then a straight line, and the floor it settles on reads directly."""
+    """Draw the size of each integral error, as a fraction, on a log scale
+    from 1e-4 to 1, rather than its signed value in percent on a linear one.
+    Steady convergence is then a straight line, and the floor it settles on
+    reads directly."""
 
     def extract(self, config, result):
         history = result.history
@@ -1462,12 +1466,13 @@ class ConvergencePlot(DataPost):
             logger.info("The march logged no records, skipping the convergence plot.")
             return None
 
-        # All three errors as a percentage, so they read on one scale against
-        # one question: how far is each integral quantity from where the march
-        # left it? The mass error is already a fraction of the mean
-        # through-flow; work and loss are referred to their own final value,
-        # (x / x[-1] - 1), so a settled march sits on zero. The residuals carry
-        # the absolute story; these say how close to done it is.
+        # All three errors as a fraction, so they read on one scale against one
+        # question: how far is each integral quantity from where the march left
+        # it? The mass error is already a fraction of the mean through-flow;
+        # work and loss are referred to their own final value, (x / x[-1] - 1),
+        # so a settled march sits on zero. The residuals carry the absolute
+        # story; these say how close to done it is. Shown in percent or not is
+        # the drawing's business.
         final_psi = history.psi[-1] or 1.0
         final_zeta = history.zeta[-1] or 1.0
 
@@ -1476,9 +1481,9 @@ class ConvergencePlot(DataPost):
         return ConvergenceData(
             step=history.i_step,
             residual=history.residual,
-            err_mass=100.0 * history.err_mdot,
-            err_work=100.0 * (history.psi / final_psi - 1.0),
-            err_loss=100.0 * (history.zeta / final_zeta - 1.0),
+            err_mass=history.err_mdot,
+            err_work=history.psi / final_psi - 1.0,
+            err_loss=history.zeta / final_zeta - 1.0,
         )
 
     def draw(self, data):
@@ -1502,8 +1507,8 @@ class ConvergencePlot(DataPost):
             (data.err_loss, r"Loss, $\zeta$"),
         )
 
-        # No axis labels: the title names the quantity and the ticks are plain
-        # integer percentages, so a unit on the axis would only repeat them.
+        # No axis labels: the title names the quantity, and the ticks are plain
+        # fractions on the log scale or integer percentages on the linear one.
         fig_error, axs = plt.subplots(1, 3, layout="constrained")
         for axi, (y, title) in zip(axs, panels):
             axi.set_title(title)
@@ -1514,12 +1519,14 @@ class ConvergencePlot(DataPost):
             if self.semilogy:
                 size = np.abs(y)
                 axi.semilogy(steps, np.where(size > 0.0, size, np.nan))
-                axi.set_ylim(1e-2, 1e2)
+                axi.set_ylim(1e-4, 1.0)
                 axi.yaxis.set_minor_locator(mticker.NullLocator())
                 if steps[-1] > steps[0]:
                     axi.set_xlim(steps[0], steps[-1])
                 continue
 
+            # In percent, signed
+            y = 100.0 * y
             axi.plot(steps, y)
 
             # Symmetric about zero so the approach reads by eye, autoscaled to
@@ -2902,6 +2909,7 @@ STANDARD = (
     AnnulusPlot(),
     SectionsPlot(),
     ThicknessPlot(),
+    CamberPlot(),
     ConvergencePlot(),
     SurfacePlot(),
 )
@@ -3024,7 +3032,7 @@ def read_report_data(path):
     return entries
 
 
-def write_report(trajectory, out_dir, svg=False):
+def write_report(trajectory, out_dir, svg=False, history=None):
     """Run the post-processors and collect their figures into one PDF.
 
     `trajectory` is the sequence of ``(config, result)`` pairs the run has been
@@ -3034,6 +3042,10 @@ def write_report(trajectory, out_dir, svg=False):
     them. Passing the sequence rather than a pair is what lets the loop be
     drawn without a `Result` carrying anything about designs other than its
     own.
+
+    `history`, if given, is the sequence the chain plots draw in its place:
+    what a finished run recorded, read back by a report drawn after it, whose
+    `trajectory` is only the design it rebuilt.
 
     Nothing is produced without an output directory, so the figures are only
     made when there is somewhere to put them. With one, a report is always
@@ -3099,7 +3111,9 @@ def write_report(trajectory, out_dir, svg=False):
             name = type(processor).__name__.lower()
             stem = out_dir / f"chain_{i_processor:02d}_{name}"
             n_page += _save_figures(
-                pdf, figures(processor, trajectory), stem if svg else None
+                pdf,
+                figures(processor, trajectory if history is None else history),
+                stem if svg else None,
             )
 
     if entries:

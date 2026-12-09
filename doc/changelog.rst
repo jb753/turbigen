@@ -4,6 +4,18 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* The thickness plot draws a distribution that differs between the
+  surfaces as its two halves, doubled, in the same style, without the total
+* The camber plot is one of the standard plots, drawn in every report as
+  the thickness plot is
+* ``turbigen report`` draws a finished design loop's iteration pages again,
+  from the ``output.yaml`` each ``iter_NNNN`` recorded, where before a
+  report drawn after the run left them out. A record that will not read
+  leaves them out with a warning
+* The convergence plot draws the size of each integral error as a fraction,
+  from 1e-4 to 1, on its default log scale, rather than in percent; the
+  linear scale still reads in percent. ``post.npz`` keeps the errors as
+  fractions
 * ``cuts.spf`` is the one choice of span fractions for a run: the sections,
   camber, thickness and surface plots lose their own ``spf`` and draw at the
   cuts' like every other plot of a row, so all of a report's plots show the

@@ -14,6 +14,7 @@ where `out_dir` is and hands it over.
 import dataclasses
 import logging
 import itertools
+import re
 from pathlib import Path
 
 import ember.yaml_util
@@ -453,8 +454,9 @@ The config it solved, the answer it reached, and the march that got there ---
 kilobytes apiece, and the only record of how the design moved. What goes is the
 flow field and the report drawn from it, which are the megabytes and which
 nothing reads again: `database` filters an unsettled iteration out by
-definition, `chic` reads only the config it was given, and no code globs
-`iter_*` at all. Both are recoverable by re-running that iteration's
+definition, `chic` reads only the config it was given, and `report` reads
+only each iteration's answer, to draw the loop again: see
+:func:`recorded_trajectory`. Both are recoverable by re-running that iteration's
 `input.yaml`, which is what makes deleting them a tidy-up rather than a loss.
 """
 
@@ -576,6 +578,61 @@ def _forget_pruned_start(path):
         f"Cleared the restart: of {path}, whose field {start} was pruned; "
         "re-solving it alone starts from the guess."
     )
+
+
+ITERATION_DIR = re.compile(r"iter_(\d+)")
+"""The name of one iteration's directory, numbered as `_Chain` numbers it."""
+
+
+def recorded_trajectory(directory):
+    """Return what the design loop recorded up to the design in `directory`,
+    as ``(config, result)`` pairs, oldest first.
+
+    The trajectory `_Chain` kept in memory, read back off disk, so that a
+    report drawn after the run draws the loop as the run's own did. Without it
+    the iteration pages vanish whenever a finished run is plotted again.
+
+    `directory` holds the config being reported. A loop's root has its
+    iterations under it, and its own `output.yaml` is the settled one's,
+    moved up; an iteration has the ones numbered before it beside it. Each is
+    read from its `output.yaml`, and one with no answer recorded is skipped,
+    as the loop never added it either. A run that did not iterate records one
+    design, which is no history.
+
+    A record that will not read, such as one written under an older schema,
+    gives no history at all, with a warning: a loop drawn with a pass missing
+    would misstate it, and the report has its other pages to draw.
+    """
+    directory = Path(directory)
+    own = ITERATION_DIR.fullmatch(directory.name)
+    parent = directory.parent if own else directory
+
+    numbered = []
+    for iter_dir in parent.glob("iter_*"):
+        match = ITERATION_DIR.fullmatch(iter_dir.name)
+        if match and iter_dir.is_dir():
+            numbered.append((int(match[1]), iter_dir))
+    earlier = [
+        iter_dir
+        for number, iter_dir in sorted(numbered)
+        if not own or number < int(own[1])
+    ]
+
+    trajectory = []
+    for where in [*earlier, directory]:
+        output = where / OUTPUT_NAME
+        if not output.is_file():
+            continue
+        try:
+            config, result = case.read(output, design=False)
+        except Exception as err:
+            logger.warning(
+                f"{output} did not read, so the design loop is not drawn: {err}"
+            )
+            return []
+        if result is not None:
+            trajectory.append((config, result))
+    return trajectory
 
 
 def _prune_iterations(out_dir):

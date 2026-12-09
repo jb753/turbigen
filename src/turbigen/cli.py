@@ -1092,7 +1092,15 @@ def _report_one(args, config_path):
 
         result = answer or Result(machine=machine, cuts=cut, history=history)
 
-        post.write_report([(config, result)], out_dir, svg=args.svg)
+        # The loop is drawn from what the run recorded, as its answer is kept
+        # when it cannot be reproduced: the history of how the design got here
+        # is a record, not something drawing again could recompute
+        post.write_report(
+            [(config, result)],
+            out_dir,
+            svg=args.svg,
+            history=loop.recorded_trajectory(source.parent),
+        )
         _write_report_output(config, answer, out_dir, ran=source.parent / OUTPUT_NAME)
 
     return 0

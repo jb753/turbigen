@@ -435,13 +435,19 @@ def test_convergence_plot_draws_residuals_and_errors(bladed, solved):
 def test_convergence_errors_are_on_a_log_scale_by_default(bladed, solved):
     """Their size over four decades, the final work and loss being exactly
     zero and so left out, not drawn on the axis."""
-    _, errors = ConvergencePlot().report(bladed, solved)
+    plot = ConvergencePlot()
+    data = plot.extract(bladed, solved)
+    _, errors = plot.draw(data)
 
-    for ax in errors.axes:
+    saved = (data.err_mass, data.err_work, data.err_loss)
+    for ax, error in zip(errors.axes, saved):
         assert ax.get_yscale() == "log"
-        assert ax.get_ylim() == pytest.approx((1e-2, 1e2))
+        assert ax.get_ylim() == pytest.approx((1e-4, 1.0))
         y = ax.lines[0].get_ydata()
         assert np.all(y[np.isfinite(y)] > 0.0)
+        # The fraction as saved, with no factor between them
+        drawn = np.isfinite(y)
+        assert y[drawn] == pytest.approx(np.abs(error)[drawn])
     for ax in errors.axes[1:]:
         assert np.isnan(ax.lines[0].get_ydata()[-1])
 
@@ -1225,6 +1231,28 @@ def test_thickness_plot_draws_the_total_thickness_of_each_row(bladed, meshed):
     t_s, t_p = thickness.thick_both(line.get_xdata())
     assert line.get_ydata() == pytest.approx(t_s + t_p)
     assert line.get_ydata().max() == pytest.approx(2.0 * thickness.t_max, rel=0.01)
+
+
+def test_a_two_sided_thickness_draws_each_half_and_no_total():
+    """Each surface's half, doubled to the total's scale, in the span's one
+    style; the sum between them is left out."""
+    from turbigen.post import ThicknessData, ThicknessSpan
+
+    s = np.linspace(0.0, 1.0, 11)
+    t_s, t_p = 0.06 * np.sin(np.pi * s), 0.04 * np.sin(np.pi * s)
+    data = ThicknessData(
+        spans=[ThicknessSpan(i_row=0, spf=0.5, s=s, t_s=t_s, t_p=t_p)], reference=[]
+    )
+
+    (figure,) = ThicknessPlot().draw(data)
+
+    (ax,) = figure.axes
+    assert [line.get_ydata() for line in ax.lines] == [
+        pytest.approx(2.0 * t_s),
+        pytest.approx(2.0 * t_p),
+    ]
+    assert len({(line.get_color(), line.get_linestyle()) for line in ax.lines}) == 1
+    assert [text.get_text() for text in ax.get_legend().get_texts()] == ["spf=0.50"]
 
 
 def test_thickness_plot_draws_at_the_span_fractions_of_the_cuts(bladed, meshed):
