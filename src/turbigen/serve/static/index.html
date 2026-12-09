@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>turbigen runs</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 1em 2em; color: #222; }
+  header { display: flex; gap: 1em; align-items: baseline; }
+  header h1 { font-size: 1.3em; margin: 0; }
+  header a { color: inherit; }
+  .filters { display: flex; flex-wrap: wrap; gap: 1.2em; align-items: center;
+             margin: 1em 0; padding: 0.6em; background: #f4f4f4; }
+  .filters label { white-space: nowrap; }
+  table { border-collapse: collapse; font-size: 0.9em; table-layout: fixed; }
+  th, td { padding: 0.25em 0.6em; border-bottom: 1px solid #ddd;
+           text-align: right; white-space: nowrap;
+           overflow: hidden; text-overflow: ellipsis; }
+  th { cursor: pointer; position: sticky; top: 0; background: #fff; }
+  td.id, th.id { text-align: left; }
+  td.child { padding-left: 2em; color: #555; }
+  th.group { text-align: center; border-left: 1px solid #ddd; font-weight: 600; }
+  th.owned { color: #777; font-weight: normal; }
+  th.strip { text-align: left; }
+  td.strip { text-align: left; line-height: 0; }
+  td.strip .bar { display: inline-block; height: 14px; vertical-align: middle; }
+  thead th { font-size: 0.85em; }
+  .status-SETTLED { color: #1a7f37; }
+  .status-UNSETTLED { color: #9a6700; }
+  .status-DIVERGED { color: #cf222e; }
+  .status-NONE { color: #888; }
+  .panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+            gap: 1em; }
+  .panel { height: 340px; border: 1px solid #eee; }
+  .error { color: #cf222e; }
+  dl { display: grid; grid-template-columns: max-content auto; gap: 0.2em 1em; }
+  dt { color: #555; }
+  button { font-size: 0.95em; }
+</style>
+</head>
+<body>
+<header>
+  <h1><a href="#">turbigen runs</a></h1>
+  <span id="summary"></span>
+  <button id="rescan">Rescan</button>
+</header>
+<main id="main">Loading...</main>
+<script src="app.js"></script>
+</body>
+</html>
