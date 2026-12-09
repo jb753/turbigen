@@ -706,7 +706,7 @@ class EntropyGeneration(Metric):
 
     type: ClassVar[str] = "entropy_generation"
 
-    delta: float = 0.03
+    delta: float = 0.05
     """Thickness of the endwall and blade regions, as a fraction of the row's
     meridional chord at midspan [--]."""
 
