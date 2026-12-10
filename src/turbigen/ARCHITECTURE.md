@@ -780,7 +780,7 @@ mixed-out mean line's state, from which anything about the answer can be
 worked out again. `actual` is the design's `backward()` of it --- its design
 variables and diagnostics, under the names `mean_line:` uses --- written once,
 when the run writes its answer, and read back as plain numbers. The split is
-the one `cuts.npz` and `post.npz` make: the state is complete and the extract is
+the one `cuts.npz` and `post.json.gz` make: the state is complete and the extract is
 convenient, so a reader of an archive of runs needs neither the design's code,
 which may be someone's plugin, nor a designed machine to know how each did,
 and anything the extract lacks is still in the state. An extract written under

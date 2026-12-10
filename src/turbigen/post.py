@@ -24,6 +24,7 @@ from inside a plot.
 
 import contextlib
 import dataclasses
+import gzip
 import hashlib
 import importlib.resources
 import itertools
@@ -43,7 +44,7 @@ import turbigen.blade
 import turbigen.cuts
 import turbigen.util
 from turbigen.node import Node
-from turbigen.plotdata import PlotData, flatten, unflatten
+from turbigen.plotdata import PlotData, from_plain, plain, to_plain
 
 logger = logging.getLogger("turbigen")
 
@@ -54,12 +55,18 @@ same logger, named here because this module cannot import that one."""
 _STYLE = importlib.resources.files("turbigen") / "turbigen.mplstyle"
 """Shipped plotting style, applied by :func:`styled`."""
 
-N_CHORD_PLOT = 501
-"""Chordwise points to draw a curve along a blade with."""
+N_CHORD_PLOT = 201
+"""Chordwise points to draw a curve along a blade with, clustered towards both
+edges as the blade's own are."""
 
 PLOT_STRIDE = (turbigen.blade.N_CHORD - 1) // (N_CHORD_PLOT - 1)
 """Every how many of a section's points to draw it with: the section is
 evaluated at a resolution for geometry, not for a line on a page."""
+
+PLOT_FRACTION = turbigen.blade.CHORD_FRACTION[::PLOT_STRIDE]
+"""Chord fractions a curve along a blade is drawn at: every
+:data:`PLOT_STRIDE`-th of the blade's own, so a camber or thickness line is
+sampled where its section is, close together at the edges where it bends."""
 
 MAS_STEP = 0.1
 """Step the isentropic Mach axis is rounded up to on a surface distribution.
@@ -483,19 +490,31 @@ def _blade_annulus_lines(blade):
 
 
 class Polyline(PlotData):
-    """One line on a meridional view, as `(x, r)` pairs along the last axis."""
+    """One line on a meridional view.
 
-    xr: np.ndarray
+    Its coordinates apart rather than as `(x, r)` pairs, as a plot takes them,
+    and so that each point is not a bracketed pair of its own when written out.
+    """
+
+    x: np.ndarray
+    """Axial coordinate of each point [m]."""
+
+    r: np.ndarray
+    """Radius of each point [m]."""
+
+    @classmethod
+    def of(cls, xr):
+        """Return the line through `xr`, `(x, r)` along the last axis."""
+        xr = np.asarray(xr)
+        return cls(x=xr[..., 0], r=xr[..., 1])
 
 
 class AnnulusData(PlotData):
     """What :class:`AnnulusPlot` draws."""
 
-    hub: np.ndarray
-    """Hub line, `(x, r)` along the last axis."""
+    hub: Polyline
 
-    casing: np.ndarray
-    """Casing line, `(x, r)` along the last axis."""
+    casing: Polyline
 
     cuts: tuple[Polyline, ...]
     """Hub-to-casing line at each of the plot's `m_cut`."""
@@ -537,19 +556,19 @@ class AnnulusPlot(DataPost):
 
         # A cut plane is the hub-to-casing line at one meridional position
         return AnnulusData(
-            hub=annulus.evaluate_xr(m, 0.0),
-            casing=annulus.evaluate_xr(m, 1.0),
+            hub=Polyline.of(annulus.evaluate_xr(m, 0.0)),
+            casing=Polyline.of(annulus.evaluate_xr(m, 1.0)),
             cuts=[
-                Polyline(xr=annulus.evaluate_xr(m_cut, [0.0, 1.0]))
+                Polyline.of(annulus.evaluate_xr(m_cut, [0.0, 1.0]))
                 for m_cut in self.m_cut
             ],
             blades=[
-                Polyline(xr=xr)
+                Polyline.of(xr)
                 for row in result.machine.rows
                 for xr in _blade_annulus_lines(row.blade)
             ],
             ends=[
-                Polyline(xr=annulus.evaluate_xr(m_end, [0.0, 1.0]))
+                Polyline.of(annulus.evaluate_xr(m_end, [0.0, 1.0]))
                 for m_end in (0.0, annulus.m_max)
             ],
         )
@@ -564,22 +583,22 @@ class AnnulusPlot(DataPost):
         ax.axis("equal")
 
         for cut in data.cuts:
-            ax.plot(cut.xr[..., 0], cut.xr[..., 1], "-", color="C0")
+            ax.plot(cut.x, cut.r, "-", color="C0")
 
         # Blade rows, drawn before the hub and casing so those stay on top.
         if self.show_blades:
             for line in data.blades:
-                ax.plot(line.xr[:, 0], line.xr[:, 1], "-", color="0.4")
+                ax.plot(line.x, line.r, "-", color="0.4")
 
-        ax.plot(data.hub[:, 0], data.hub[:, 1], "k-")
-        ax.plot(data.casing[:, 0], data.casing[:, 1], "k-")
+        ax.plot(data.hub.x, data.hub.r, "k-")
+        ax.plot(data.casing.x, data.casing.r, "k-")
 
         # Dotted hub-to-casing lines closing the annulus at inlet and exit.
         for end in data.ends:
-            ax.plot(end.xr[..., 0], end.xr[..., 1], "k:")
+            ax.plot(end.x, end.r, "k:")
 
         if self.show_axis:
-            ax.plot(data.hub[(0, -1), 0], np.zeros(2), "k-.")
+            ax.plot(data.hub.x[[0, -1]], np.zeros(2), "k-.")
 
         ax.set_title("Annulus")
         return [fig]
@@ -1196,7 +1215,7 @@ class CamberPlot(RowPlot):
             ax.set_ylabel(r"Metal Angle, $\chi$ / deg")
 
     def _extract_span(self, config, result, ctx, i_row, spf):
-        m = np.linspace(0.0, 1.0, N_CHORD_PLOT)
+        m = PLOT_FRACTION
         camber, _ = result.machine.rows[i_row].blade._get_cam_thick(spf)
         return CamberSpan(i_row=i_row, spf=spf, m=m, chi=camber.chi(m))
 
@@ -1263,7 +1282,7 @@ class ThicknessPlot(RowPlot):
     directory. Empty for none."""
 
     def _extract_span(self, config, result, ctx, i_row, spf):
-        s = np.linspace(0.0, 1.0, N_CHORD_PLOT)
+        s = PLOT_FRACTION
         _, thickness = result.machine.rows[i_row].blade._get_cam_thick(spf)
         t_s, t_p = thickness.thick_both(s)
         return ThicknessSpan(i_row=i_row, spf=spf, s=s, t_s=t_s, t_p=t_p)
@@ -2939,13 +2958,31 @@ def processors(config):
     return standard + list(config.post_process)
 
 
-POST_DATA_NAME = "post.npz"
-"""The file a report saves what it extracted to, beside `post.pdf`."""
+POST_DATA_NAME = "post.json.gz"
+"""The file a report saves what it extracted to, beside `post.pdf`.
+
+Gzipped JSON lines: a header of :data:`POST_DATA_FORMAT` and the design stamp,
+then one line per plot, ``{key, type, settings, data}``, in the order the
+report drew them. JSON so a browser can draw from it as it is, needing nothing
+of numpy; a line per plot so the stamp is read without the rest."""
 
 POST_DATA_FORMAT = 1
-"""Version of what a post data file holds. Bumped whenever any plot's data
-class changes, so that a reader of an old file refuses it rather than
-misreading it."""
+"""How a post data file is laid out, the header line and a line per plot.
+
+Only the layout: what a plot's data holds is checked by reading it back into
+its class, which fails naming the field when a file is older than the code.
+Such a file is drawn again by running ``turbigen report``."""
+
+
+def plot_type(processor):
+    """Return the name a post data file gives `processor`'s plot.
+
+    A post-processor's own `type`; a chain plot has none, so its class name
+    without "Plot", as `iteration` for :class:`IterationPlot`.
+    """
+    return getattr(processor, "type", None) or type(
+        processor
+    ).__name__.lower().removesuffix("plot")
 
 
 def data_key(processor):
@@ -2969,34 +3006,51 @@ def data_key(processor):
 def _save_report_data(path, entries, stamp):
     """Write `entries`, ``{key: (processor, data)}``, to `path` with `stamp`.
 
-    Each entry is its data, flattened under ``<key>/data/``, and the processor
-    that extracted it under ``<key>/processor``: its settings as JSON, cosmetic
-    ones included, so it is drawn back as it was, or a chain's class name.
+    Each plot is its key, its type, the processor's settings, cosmetic ones
+    included, so it is drawn back as it was, and its data, rounded as
+    :func:`~turbigen.plotdata.to_plain` rounds it. A chain has no settings.
     """
-    arrays = {
-        "format": np.asarray(POST_DATA_FORMAT),
-        "design_stamp": np.asarray(stamp),
-    }
-    for key, (processor, data) in entries.items():
-        if isinstance(processor, PostChain):
-            spec = type(processor).__name__
-        else:
-            spec = json.dumps(processor.to_dict())
-        arrays[f"{key}/processor"] = np.asarray(spec)
-        arrays.update(flatten(data, f"{key}/data/"))
-    np.savez_compressed(path, **arrays)
+    header = {"format": POST_DATA_FORMAT, "design_stamp": stamp}
+    with gzip.open(path, "wt", encoding="utf-8") as stream:
+        stream.write(json.dumps(header) + "\n")
+        for key, (processor, data) in entries.items():
+            settings = {} if isinstance(processor, PostChain) else processor.to_dict()
+            line = {
+                "key": key,
+                "type": plot_type(processor),
+                "settings": plain(settings),
+                "data": to_plain(data),
+            }
+            stream.write(json.dumps(line, allow_nan=False, separators=(",", ":")))
+            stream.write("\n")
+
+
+def _read_header(stream, path):
+    """Return the header of the post data file open as `stream`, or raise
+    ValueError if it is laid out as this turbigen does not read."""
+    header = json.loads(stream.readline() or "{}")
+    found = header.get("format")
+    if found != POST_DATA_FORMAT:
+        raise ValueError(
+            f"{path} is post data format {found}, and this turbigen reads "
+            f"format {POST_DATA_FORMAT}."
+        )
+    return header
 
 
 def read_report_stamp(path):
     """Return the design stamp a report saved `path` with, or None.
 
-    Only the stamp is read, so asking whether a report is this design's costs
-    nothing of the arrays beside it.
+    Only the header line is read, so asking whether a report is this design's
+    costs nothing of the plots after it. A file laid out otherwise has no
+    stamp this turbigen can vouch for.
     """
-    with np.load(path) as stored:
-        if "design_stamp" not in stored.files:
+    with gzip.open(path, "rt", encoding="utf-8") as stream:
+        try:
+            header = _read_header(stream, path)
+        except ValueError:
             return None
-        return str(stored["design_stamp"])
+    return header.get("design_stamp")
 
 
 def read_report_data(path):
@@ -3004,31 +3058,21 @@ def read_report_data(path):
 
     In the order the report drew them. Each processor is rebuilt from the
     settings saved with it, so ``processor.draw(data)`` draws the figures the
-    report did. A file of another format is refused rather than misread.
+    report did. A file laid out otherwise is refused, and a plot whose data
+    no longer fits its class fails naming the field.
     """
-    with np.load(path) as stored:
-        arrays = {key: stored[key] for key in stored.files}
-
-    found = int(arrays["format"]) if "format" in arrays else None
-    if found != POST_DATA_FORMAT:
-        raise ValueError(
-            f"{path} is post data format {found}, and this turbigen reads "
-            f"format {POST_DATA_FORMAT}."
-        )
-
-    chains = {type(chain).__name__: chain for chain in STANDARD_CHAIN}
+    chains = {plot_type(chain): chain for chain in STANDARD_CHAIN}
     entries = {}
-    for name in arrays:
-        if not name.endswith("/processor"):
-            continue
-        key = name.removesuffix("/processor")
-        spec = str(arrays[name][()])
-        if key.startswith("chain@"):
-            processor = chains[spec]
-        else:
-            processor = Post.from_dict(json.loads(spec))
-        data = unflatten(processor.data_class, arrays, f"{key}/data/")
-        entries[key] = (processor, data)
+    with gzip.open(path, "rt", encoding="utf-8") as stream:
+        _read_header(stream, path)
+        for text in stream:
+            line = json.loads(text)
+            if line["key"].startswith("chain@"):
+                processor = chains[line["type"]]
+            else:
+                processor = Post.from_dict(line["settings"])
+            data = from_plain(processor.data_class, line["data"])
+            entries[line["key"]] = (processor, data)
     return entries
 
 
@@ -3059,7 +3103,7 @@ def write_report(trajectory, out_dir, svg=False, history=None):
     so adding a plot cannot silently rename the images after it.
 
     What each processor with a `data_class` extracted is saved too, as
-    `post.npz`, stamped with the design as the cuts are, so the figures can be
+    `post.json.gz`, stamped with the design as the cuts are, so the figures can be
     drawn again without the run: see :func:`read_report_data`. A processor
     without one, such as :class:`MeshPlot`, is only drawn.
     """

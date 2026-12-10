@@ -86,7 +86,7 @@ class Run:
     """Whether a `cuts.npz` beside it is stamped as this design's."""
 
     post: bool = False
-    """Whether a `post.npz` beside it is stamped as this design's."""
+    """Whether a `post.json.gz` beside it is stamped as this design's."""
 
 
 def classify(path):
@@ -154,8 +154,8 @@ def read(path):
 
 
 def _stamped(directory, config):
-    """Return whether the `cuts.npz` and `post.npz` in `directory` are stamped
-    as the design `config` describes.
+    """Return whether the `cuts.npz` and `post.json.gz` in `directory` are
+    stamped as the design `config` describes.
 
     The design is resolved, and so the machine designed, only if one of the
     files is there to compare it with.

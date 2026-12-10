@@ -1,20 +1,22 @@
-"""A prototype browser for the runs under a directory.
+"""A browser for the runs under a directory.
 
-Serves one page that lists the runs :func:`turbigen.runs.find` finds, opens
-one, and overlays the isentropic Mach number of several, drawn in the browser
-from the data each run's report saved to ``post.npz``. Reached as a Jupyter
-server is: started on the machine the runs are on and forwarded to a laptop
-over ssh.
+One page that lists the runs :func:`turbigen.runs.find` finds, opens one, and
+overlays several, drawn in the browser from the data each run's report saved
+to ``post.json.gz``.
 
-A prototype, to find out what browsing runs should look like, so it is the
-standard library's HTTP server, no tests and no CLI verb yet.
+The page reads only files, laid out as the runs are on disk: ``runs.json``,
+the table, beside it, and each run's :data:`SERVED` files at the run's own
+path below. So it is served two ways by the same page:
+
+* live, by :func:`serve`, as a Jupyter server is: started on the machine the
+  runs are on and forwarded to a laptop over ssh, scanning again on request;
+* as a copy, by :func:`export`, into a directory any static web host serves.
 """
 
-import dataclasses
 import json
 import logging
-import math
 import mimetypes
+import shutil
 import threading
 import time
 import urllib.parse
@@ -23,16 +25,23 @@ from pathlib import Path
 
 import numpy as np
 
-from turbigen import node, runs
-from turbigen.plotdata import PlotData
+from turbigen import node, post, runs
+from turbigen.plotdata import SIGNIFICANT, plain
 
 logger = logging.getLogger("turbigen.serve")
 
 STATIC = Path(__file__).parent / "static"
 """The page and its script."""
 
-FILES = ("post.pdf", "log_turbigen.txt", "input.yaml", "output.yaml")
-"""What `/api/file` will hand out of a run's directory, and nothing else."""
+SERVED = (post.POST_DATA_NAME, "output.yaml", "log_turbigen.txt")
+"""What the page reads of a run's directory, and all that is served or
+exported of one: never a field, a grid or the cuts."""
+
+PAGE = ("index.html", "app.js", "turbigen-logo.svg")
+"""The page's own files, from :data:`STATIC`."""
+
+LISTING = "runs.json"
+"""The table of runs, beside the page."""
 
 
 class _Counter(logging.Handler):
@@ -76,16 +85,23 @@ class Catalogue:
         # a choice
         fold = _owned(found)
         by_id = {self._id(run.directory): run for run in found}
+        # A run's own directory, and the iteration holding its answer
+        directories = set(by_id) | {
+            self._id(run.answered_by) for run in found if run.answered_by is not None
+        }
+
+        # What each run achieved first, then the inputs it differs in
+        columns = outputs + list(inputs)
+        rows = [
+            self._row(run, columns, achieved[self._id(run.directory)]) for run in found
+        ]
 
         with self.lock:
             self.by_id = by_id
-            # What each run achieved first, then the inputs it differs in
-            self.columns = outputs + list(inputs)
+            self.directories = directories
+            self.columns = columns
             self.fold = fold
-            self.rows = [
-                self._row(run, inputs, achieved[self._id(run.directory)])
-                for run in found
-            ]
+            self.rows = rows
 
         logger.warning(
             f"Found {len(found)} runs under {self.root} in {elapsed:.1f} s; "
@@ -98,7 +114,13 @@ class Catalogue:
         return "" if relative == "." else relative
 
     def _row(self, run, columns, achieved):
-        """One run as the table shows it."""
+        """One run as the table shows it.
+
+        Its value in every one of `columns`, in order and None where it has
+        none, rather than keyed by name: thousands of runs each spelling out
+        every column's path was most of the listing. Rounded as a report's
+        data is, for the same reason as there.
+        """
         params = dict(achieved)
         if run.config is not None:
             leaves = node.flatten(run.config)
@@ -111,20 +133,42 @@ class Catalogue:
                 None if run.answered_by is None else self._id(run.answered_by)
             ),
             "post": run.post,
-            "params": _plain(params),
+            "params": plain([params.get(path) for path in columns], SIGNIFICANT),
         }
 
-    def run(self, run_id):
-        """The run with id `run_id`, or raise KeyError."""
-        with self.lock:
-            return self.by_id[run_id]
+    def file(self, relative):
+        """Return the served file at `relative`, a path under the root as the
+        page asks for it, or raise KeyError if it is not one.
 
-    def listing(self):
+        Only a :data:`SERVED` name in a directory the scan found a run or an
+        answer in, so nothing else under the root is reachable.
+        """
+        directory, _, name = relative.rpartition("/")
+        with self.lock:
+            known = directory in self.directories
+        if not known or name not in SERVED:
+            raise KeyError(relative)
+        return self.root / directory / name
+
+    def files(self):
+        """Return the relative path of every served file that exists."""
+        with self.lock:
+            directories = sorted(self.directories)
+        return [
+            f"{directory}/{name}" if directory else name
+            for directory in directories
+            for name in SERVED
+            if (self.root / directory / name).is_file()
+        ]
+
+    def listing(self, live):
+        """The table, as `runs.json` holds it. `live` says whether it was
+        made on request, so that the page offers to scan again."""
         with self.lock:
             columns = [
                 {"path": path, "fold": path in self.fold} for path in self.columns
             ]
-            return {"columns": columns, "runs": self.rows}
+            return {"live": live, "columns": columns, "runs": self.rows}
 
 
 ACHIEVED = "result.actual."
@@ -173,96 +217,6 @@ def _owned(found):
     return owned
 
 
-def _type(processor):
-    """The name the page asks for `processor`'s plot by.
-
-    A post-processor's own `type`; a chain plot has none, so its class name
-    without "Plot", as `iteration` for :class:`~turbigen.post.IterationPlot`.
-    """
-    return getattr(processor, "type", None) or type(
-        processor
-    ).__name__.lower().removesuffix("plot")
-
-
-REPORTS_KEPT = 256
-"""How many runs' encoded reports :func:`_report_json` keeps."""
-
-_reports = {}
-_reports_lock = threading.Lock()
-
-
-def _report_json(run):
-    """Every plot `run`'s report saved, encoded as JSON, ``{type: {key,
-    settings, data}}``, the first entry of each type.
-
-    Read from the directory holding the answer, which for an iterate root
-    still going is its last answered iteration. All at once, so a page costs
-    one read of `post.npz` rather than one per plot. Kept, encoded, until the file changes, so going back to a run
-    reads nothing; the oldest go first once :data:`REPORTS_KEPT` are kept.
-    """
-    from turbigen import post
-
-    path = (run.answered_by or run.directory) / post.POST_DATA_NAME
-    try:
-        status = path.stat()
-    except FileNotFoundError:
-        return b"{}"
-    stamp = (status.st_mtime_ns, status.st_size)
-
-    with _reports_lock:
-        kept = _reports.get(path)
-    if kept is not None and kept[0] == stamp:
-        return kept[1]
-
-    report = {}
-    for key, (processor, data) in post.read_report_data(path).items():
-        report.setdefault(
-            _type(processor),
-            # The settings too: some change how the data is drawn, as the
-            # annulus plot's show_blades or the camber plot's normalised
-            {
-                "key": key,
-                "settings": _plain(
-                    processor.to_dict() if hasattr(processor, "to_dict") else {}
-                ),
-                "data": _plain(data),
-            },
-        )
-    encoded = json.dumps(report, allow_nan=False).encode()
-
-    with _reports_lock:
-        _reports.pop(path, None)
-        _reports[path] = (stamp, encoded)
-        while len(_reports) > REPORTS_KEPT:
-            del _reports[next(iter(_reports))]
-    return encoded
-
-
-def _plain(value):
-    """Return `value` as something `json` writes, NaN and infinity as None."""
-    if isinstance(value, PlotData):
-        return {
-            field.name: _plain(getattr(value, field.name))
-            for field in dataclasses.fields(value)
-        }
-    if isinstance(value, np.ndarray):
-        return _plain(value.tolist())
-    if isinstance(value, dict):
-        return {str(key): _plain(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_plain(item) for item in value]
-    if isinstance(value, (np.floating, float)):
-        value = float(value)
-        return value if math.isfinite(value) else None
-    if isinstance(value, np.integer):
-        return int(value)
-    if isinstance(value, np.bool_):
-        return bool(value)
-    if value is None or isinstance(value, (bool, int, str)):
-        return value
-    return str(value)
-
-
 class Handler(BaseHTTPRequestHandler):
     """Answers the page and its API."""
 
@@ -274,45 +228,31 @@ class Handler(BaseHTTPRequestHandler):
         query = {
             key: values[0] for key, values in urllib.parse.parse_qs(url.query).items()
         }
-        routes = {
-            "/api/runs": self._runs,
-            "/api/report": self._report,
-            "/api/file": self._file,
-        }
+        relative = urllib.parse.unquote(url.path).lstrip("/") or "index.html"
         try:
-            if url.path in routes:
-                routes[url.path](query)
-            elif url.path in ("/", "/index.html"):
-                self._static("index.html")
-            elif url.path in ("/app.js", "/turbigen-logo.svg"):
-                self._static(url.path[1:])
+            if relative == LISTING:
+                if query.get("rescan"):
+                    self.catalogue.scan()
+                self._json(self.catalogue.listing(live=True))
+            elif relative in PAGE:
+                self._static(relative)
             else:
-                self._json({"error": f"nothing at {url.path}"}, 404)
-        except KeyError as err:
-            self._json({"error": f"not found: {err}"}, 404)
+                self._file(self.catalogue.file(relative))
+        except KeyError:
+            self._json({"error": f"nothing at {url.path}"}, 404)
         except Exception as err:
             logger.exception(f"Failed to answer {self.path}")
             self._json({"error": f"{type(err).__name__}: {err}"}, 500)
 
-    def _runs(self, query):
-        if query.get("rescan"):
-            self.catalogue.scan()
-        self._json(self.catalogue.listing())
-
-    def _report(self, query):
-        run = self.catalogue.run(query["run"])
-        self._send(_report_json(run), "application/json")
-
-    def _file(self, query):
-        run = self.catalogue.run(query["run"])
-        name = query["name"]
-        if name not in FILES:
-            raise KeyError(name)
-        directory = run.answered_by or run.directory
-        path = directory / name
+    def _file(self, path):
+        """A run's file as it is on disk; the page unpacks a gzipped one."""
         if not path.is_file():
-            path = run.directory / name
-        self._send(path.read_bytes(), mimetypes.guess_type(name)[0] or "text/plain")
+            raise KeyError(path.name)
+        kind, encoding = mimetypes.guess_type(path.name)
+        # Sent as the gzip file it is, as a static host sends it, not as
+        # compressed JSON for the browser to unpack
+        kind = "application/gzip" if encoding == "gzip" else kind or "text/plain"
+        self._send(path.read_bytes(), kind)
 
     def _static(self, name):
         kinds = {
@@ -324,7 +264,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(path.read_bytes(), f"{kinds[path.suffix]}; charset=utf-8")
 
     def _json(self, value, code=200):
-        body = json.dumps(value, allow_nan=False).encode()
+        body = json.dumps(value, allow_nan=False, separators=(",", ":")).encode()
         self._send(body, "application/json", code)
 
     def _send(self, body, kind, code=200):
@@ -354,3 +294,47 @@ def serve(root, port=8000, host="127.0.0.1"):
         pass
     finally:
         server.server_close()
+
+
+def export(root, out):
+    """Write the page and the runs under `root` into `out`, for a static host.
+
+    The page's files and `runs.json` at the top of `out`, and each run's
+    :data:`SERVED` files at the same path below it as under `root`, so the
+    page reads them as it reads them from :func:`serve`. Into an `out` that
+    has been exported to before, a file is copied only if it changed, keeping
+    its time, so a sync of `out` to the host sends only what changed; a run
+    no longer under `root` is left in `out`. Returns how many run files were
+    copied.
+    """
+    catalogue = Catalogue(root)
+    out = Path(out).resolve()
+    if out == catalogue.root:
+        raise ValueError(f"Cannot export {catalogue.root} onto itself.")
+    out.mkdir(parents=True, exist_ok=True)
+
+    for name in PAGE:
+        _copy(STATIC / name, out / name)
+    listing = catalogue.listing(live=False)
+    (out / LISTING).write_text(
+        json.dumps(listing, allow_nan=False, separators=(",", ":"))
+    )
+
+    copied = 0
+    for relative in catalogue.files():
+        copied += _copy(catalogue.root / relative, out / relative)
+    logger.warning(f"Exported {catalogue.root} to {out}, copying {copied} files.")
+    return copied
+
+
+def _copy(source, target):
+    """Copy `source` to `target` unless it is there already; return 1 if
+    copied, else 0."""
+    status = source.stat()
+    if target.is_file():
+        there = target.stat()
+        if (there.st_size, there.st_mtime_ns) == (status.st_size, status.st_mtime_ns):
+            return 0
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+    return 1

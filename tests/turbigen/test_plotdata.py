@@ -6,10 +6,12 @@ enforced, at class definition for the annotations and at construction for the
 values.
 """
 
+import json
+
 import numpy as np
 import pytest
 
-from turbigen.plotdata import PlotData, flatten, unflatten
+from turbigen.plotdata import PlotData, from_plain, to_plain
 
 
 class Leaf(PlotData):
@@ -149,7 +151,7 @@ def test_plot_data_is_not_hashable():
 
 
 #
-# FLATTENED TO ONE ARRAY PER LEAF, AND READ BACK FROM THE ANNOTATIONS
+# WRITTEN AS JSON, AND READ BACK FROM THE ANNOTATIONS
 #
 
 
@@ -163,13 +165,16 @@ class Outer(PlotData):
     holders: tuple[Holder, ...]
 
 
-def round_trip(data, tmp_path=None, prefix=""):
-    arrays = flatten(data, prefix)
-    if tmp_path is not None:
-        np.savez_compressed(tmp_path / "data.npz", **arrays)
-        with np.load(tmp_path / "data.npz") as stored:
-            arrays = {key: stored[key] for key in stored.files}
-    return unflatten(type(data), arrays, prefix)
+class Pair(PlotData):
+    """A part with parts of its own, held directly rather than in a tuple."""
+
+    first: Leaf
+    second: Leaf
+
+
+def round_trip(data):
+    text = json.dumps(to_plain(data), allow_nan=False)
+    return from_plain(type(data), json.loads(text))
 
 
 @pytest.mark.parametrize(
@@ -177,45 +182,79 @@ def round_trip(data, tmp_path=None, prefix=""):
     [
         {},
         {"x": np.array([0.0, np.nan, 1.0])},
-        {"x": np.arange(6, dtype=np.float32).reshape(2, 3)},
+        {"x": np.arange(6.0).reshape(2, 3)},
         {"x": np.zeros(0)},
         {"x": np.array(2.5)},
         {"x": np.array([True, False])},
+        {"x": np.array([1, 2, 3])},
         {"leaves": ()},
         {"leaves": (Leaf(y=np.ones(2), label="a"), Leaf(y=np.zeros(3), label=""))},
     ],
 )
-def test_a_round_trip_through_a_file_changes_nothing(change, tmp_path):
+def test_a_round_trip_through_json_changes_nothing(change):
     data = tree(**change)
-    assert round_trip(data, tmp_path) == data
+    assert round_trip(data) == data
 
 
-def test_scalars_come_back_as_python_scalars(tmp_path):
-    data = round_trip(tree(), tmp_path)
+def test_scalars_come_back_as_python_scalars():
+    data = round_trip(tree())
     assert type(data.scale) is float
     assert type(data.count) is int
     assert type(data.on) is bool
     assert type(data.leaves[0].label) is str
 
 
-def test_a_member_holding_only_empty_tuples_survives(tmp_path):
+def test_a_member_holding_only_empty_tuples_survives():
     data = Outer(holders=(Holder(trees=()), Holder(trees=(tree(),))))
-    assert round_trip(data, tmp_path) == data
+    assert round_trip(data) == data
 
 
-def test_flat_keys_are_paths_under_the_prefix():
-    keys = set(flatten(tree(), "plot/"))
-    assert keys == {
-        "plot/x",
-        "plot/scale",
-        "plot/count",
-        "plot/on",
-        "plot/leaves",
-        "plot/leaves/0/y",
-        "plot/leaves/0/label",
+def test_a_part_held_directly_survives():
+    data = Pair(first=Leaf(y=np.ones(2), label="a"), second=Leaf(y=np.zeros(1), label="b"))
+    assert round_trip(data) == data
+
+
+def test_plain_data_is_keyed_by_field_name():
+    assert to_plain(tree()) == {
+        "x": [0.0, 0.25, 0.5, 0.75, 1.0],
+        "scale": 2.0,
+        "count": 3,
+        "on": True,
+        "leaves": [{"y": [1.0, 1.0], "label": "a"}],
     }
 
 
-def test_arrays_keep_their_dtype():
-    x = np.arange(4, dtype=np.float32)
-    assert flatten(tree(x=x))["x"].dtype == np.float32
+def test_floats_are_rounded_to_significant_figures():
+    x = np.array([1.0 / 3.0, 2.0e5 / 3.0, -1.0e-9 / 3.0])
+    assert to_plain(tree(x=x))["x"] == [0.333333, 66666.7, -3.33333e-10]
+
+
+def test_floats_come_back_as_float64():
+    """Whatever they were written from: JSON keeps no dtype."""
+    data = round_trip(tree(x=np.arange(4, dtype=np.float32)))
+    assert data.x.dtype == np.float64
+
+
+def test_not_finite_is_written_as_null_and_read_as_nan():
+    data = tree(x=np.array([np.nan, np.inf]), scale=np.nan)
+    plain = to_plain(data)
+    assert plain["x"] == [None, None]
+    assert plain["scale"] is None
+
+    back = round_trip(data)
+    assert np.isnan(back.x).all()
+    assert np.isnan(back.scale)
+
+
+@pytest.mark.parametrize(
+    "edit, name",
+    [
+        (lambda plain: plain.pop("count"), "count"),
+        (lambda plain: plain.update(renamed=1), "renamed"),
+    ],
+)
+def test_a_field_missing_or_unknown_fails_naming_it(edit, name):
+    plain = to_plain(tree())
+    edit(plain)
+    with pytest.raises(TypeError, match=name):
+        from_plain(Tree, plain)

@@ -52,7 +52,7 @@ knows how to redirect it.
 | verb | does | writes | status |
 |---|---|---|---|
 | `design` | mean line, then annulus and blade geometry | **never** | **implemented** |
-| `report` | `design` + grid + any stored field, drawn | `post.pdf`, `post.npz`, `output.yaml` | **implemented** |
+| `report` | `design` + grid + any stored field, drawn | `post.pdf`, `post.json.gz`, `output.yaml` | **implemented** |
 | `run` | `report` + CFD + mix-out | everything | **implemented** |
 | `iterate` | repeated `run`, updating the design between calls | everything | **implemented** |
 | `chic` | `iterate`, then repeated `run` off design to the limit | everything | **implemented** |
@@ -77,7 +77,7 @@ nothing to type:
 
 ```
 hiload/case.yaml -> hiload/{input.yaml, output.yaml, restart.npz, cuts.npz,
-                             conv.cnv, post.pdf, post.npz, log_turbigen.txt}
+                             conv.cnv, post.pdf, post.json.gz, log_turbigen.txt}
 ```
 
 Two rules make that safe, and each removes a check that would otherwise be
@@ -573,7 +573,7 @@ what it now is:
 hiload/case.yaml
 hiload/input.yaml      the design it started from, every default written out
 hiload/output.yaml     the converged answer, restart.npz, cuts.npz, conv.cnv,
-                       post.pdf, post.npz
+                       post.pdf, post.json.gz
 hiload/iter_0000/      input.yaml, output.yaml, conv.cnv
 hiload/iter_0001/      input.yaml
 ```

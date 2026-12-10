@@ -7,13 +7,15 @@ nest, and which config leaves they differ in.
 """
 
 import dataclasses
+import gzip
+import json
 import logging
 
 import numpy as np
 import pytest
 from test_blade import build
 
-from turbigen import Result, case, iterate, node, restart, runs
+from turbigen import Result, case, iterate, node, post, restart, runs
 from turbigen.runs import Status
 
 ITERATORS = (iterate.Deviation(), iterate.Incidence())
@@ -310,23 +312,34 @@ def stamp(config):
     return restart.design_stamp(iterate.resolve(config))
 
 
-@pytest.mark.parametrize("name", ["cuts.npz", "post.npz"])
+def write_stamped(path, design_stamp):
+    """Write a file holding nothing but `design_stamp`, as the cuts or the
+    post data file would hold it."""
+    if path.name == post.POST_DATA_NAME:
+        header = {"format": post.POST_DATA_FORMAT, "design_stamp": design_stamp}
+        with gzip.open(path, "wt") as stream:
+            stream.write(json.dumps(header) + "\n")
+    else:
+        np.savez(path, design_stamp=np.asarray(design_stamp))
+
+
+@pytest.mark.parametrize("name", ["cuts.npz", "post.json.gz"])
 def test_a_file_stamped_as_this_design_is_flagged(tmp_path, name):
     config = make()
     directory = solved(tmp_path / "a", config)
-    np.savez(directory / name, design_stamp=np.asarray(stamp(config)))
+    write_stamped(directory / name, stamp(config))
 
     (run,) = runs.find(anchor=tmp_path)
 
-    flags = {"cuts.npz": run.cuts, "post.npz": run.post}
+    flags = {"cuts.npz": run.cuts, "post.json.gz": run.post}
     assert flags[name] is True
     assert all(flag is False for key, flag in flags.items() if key != name)
 
 
-@pytest.mark.parametrize("name", ["cuts.npz", "post.npz"])
+@pytest.mark.parametrize("name", ["cuts.npz", "post.json.gz"])
 def test_a_file_stamped_as_another_design_is_not(tmp_path, name):
     directory = solved(tmp_path / "a", make(1.6))
-    np.savez(directory / name, design_stamp=np.asarray(stamp(make(1.8))))
+    write_stamped(directory / name, stamp(make(1.8)))
 
     (run,) = runs.find(anchor=tmp_path)
 

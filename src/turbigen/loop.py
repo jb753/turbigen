@@ -436,7 +436,7 @@ PROMOTED = (
     CUTS_NAME,
     HISTORY_NAME,
     "post.pdf",
-    "post.npz",
+    "post.json.gz",
     GRID_NAME,
 )
 """What a settled design leaves at the root of its directory.

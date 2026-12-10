@@ -1943,7 +1943,7 @@ def test_a_settled_design_prunes_its_iterations(tmp_path):
         cli.OUTPUT_NAME,
         cli.HISTORY_NAME,
         "post.pdf",
-        "post.npz",
+        "post.json.gz",
         pipeline.GRID_NAME,
         pipeline.CUTS_NAME,
     )
@@ -3165,16 +3165,13 @@ def test_report_out_dir_numbers_a_new_directory_each_time(run_case, tmp_path):
 
 def test_a_run_saves_its_plot_data_stamped_as_its_cuts(run_case):
     """The extracts beside the cuts they came from, of the same design."""
-    import numpy as np
-
     from turbigen import cuts, post
 
     assert cli.main(["run", str(run_case)]) == 0
 
     out = run_case.parent
     path = out / post.POST_DATA_NAME
-    with np.load(path) as stored:
-        stamp = str(stored["design_stamp"])
+    stamp = post.read_report_stamp(path)
     assert stamp == cuts.Cuts.read_stamp(out / pipeline.CUTS_NAME)
     assert post.read_report_data(path)
 

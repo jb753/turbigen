@@ -10,14 +10,15 @@ is one of:
 * ``np.ndarray`` of booleans or numbers, copied when the instance is built and
   made read-only, so nothing that holds a reference can change it;
 * ``float``, ``int``, ``bool`` or ``str``;
-* ``tuple[X, ...]`` with ``X`` itself a :class:`PlotData`, for whatever repeats
-  --- rows, span fractions, stations.
+* ``X``, itself a :class:`PlotData`, for a part with parts of its own --- a
+  line as its coordinates;
+* ``tuple[X, ...]`` with ``X`` a :class:`PlotData`, for whatever repeats ---
+  rows, span fractions, stations.
 
 No ``None``, no dicts, no lists, no objects: something optional is an empty
 tuple or a zero-length array. Then every instance is a tree whose leaves are
-arrays and scalars, addressed by a path of field names and tuple indices, and
-any of them can be written to a file and read back without knowing which plot
-it belongs to.
+arrays and scalars, and any of them can be written to a file and read back
+without knowing which plot it belongs to.
 
 Both the annotations and the values are checked: a field annotated with any
 other type fails when the class is defined, and a value that does not fit its
@@ -28,13 +29,14 @@ becomes a frozen, keyword-only dataclass with no decorator. Equality compares
 arrays by value, with NaN equal to NaN, so two extracts of the same design
 compare equal.
 
-:func:`flatten` turns an instance into one array per leaf, keyed by its path,
-for an npz file; :func:`unflatten` reads it back. The file needs no index of
-what it holds: the annotations of the class at the top say everything below
-it.
+:func:`to_plain` turns an instance into nested dicts and lists, ready for
+JSON, which a browser reads as it is; :func:`from_plain` reads it back. The
+file needs no index of what it holds: the annotations of the class at the top
+say everything below it.
 """
 
 import dataclasses
+import math
 from typing import dataclass_transform, get_args, get_origin, get_type_hints
 
 import numpy as np
@@ -57,17 +59,22 @@ def _member(annotation):
     return None
 
 
+def _is_data(annotation):
+    """Whether `annotation` is a :class:`PlotData` class."""
+    return isinstance(annotation, type) and issubclass(annotation, PlotData)
+
+
 def _check_annotation(cls, name, annotation):
     """Raise TypeError unless `annotation` is one a field may carry."""
-    if annotation is np.ndarray or annotation in SCALARS:
+    if annotation is np.ndarray or annotation in SCALARS or _is_data(annotation):
         return
     member = _member(annotation)
     if isinstance(member, type) and issubclass(member, PlotData):
         return
     raise TypeError(
         f"{cls.__name__}.{name} is annotated {annotation!r}, but a PlotData "
-        "field must be np.ndarray, float, int, bool, str, or tuple[X, ...] of "
-        "a PlotData X."
+        "field must be np.ndarray, float, int, bool, str, a PlotData X, or "
+        "tuple[X, ...]."
     )
 
 
@@ -105,8 +112,10 @@ def _convert(annotation, value, where):
             return float(value)
     elif annotation is str:
         if isinstance(value, str):
-            # str() for a numpy string read back from a file
             return str(value)
+    elif _is_data(annotation):
+        if isinstance(value, annotation):
+            return value
     else:
         member = _member(annotation)
         if isinstance(value, (tuple, list)):
@@ -134,6 +143,8 @@ def _equal(a, b):
             and a.dtype == b.dtype
             and np.array_equal(a, b, equal_nan=a.dtype.kind == "f")
         )
+    if isinstance(a, PlotData) or isinstance(b, PlotData):
+        return type(a) is type(b) and a == b
     if isinstance(a, tuple) and isinstance(b, tuple):
         return len(a) == len(b) and all(_equal(x, y) for x, y in zip(a, b))
     return type(a) is type(b) and a == b
@@ -169,46 +180,95 @@ class PlotData:
     __hash__ = None
 
 
-def flatten(data, prefix=""):
-    """Return `data` as one array per leaf, keyed by path from `prefix`.
+SIGNIFICANT = 6
+"""Significant figures :func:`to_plain` keeps of a float: one part in a
+million, far finer than any plot can show, and a file a fifth smaller than at
+float32's seven."""
 
-    A field's key is `prefix` and its name. An array goes in as it is, so its
-    dtype and shape are kept exactly; a scalar or a string becomes a 0-d
-    array. A tuple field stores its length under its own key, and each member
-    under the key, its index and a slash, so an empty tuple, or a member whose
-    only fields are empty tuples, reads back as what it was.
+
+def _round(value, significant):
+    """Return `value` as JSON writes it: rounded, None if not finite."""
+    if not math.isfinite(value):
+        return None
+    if significant is None:
+        return value
+    return float(f"{value:.{significant}g}")
+
+
+def plain(value, significant=None):
+    """Return `value` as something :mod:`json` writes, numpy turned to lists.
+
+    A :class:`PlotData` becomes a dict of its fields; an array, a nested list;
+    a float not finite, None, as JSON has no NaN. With `significant`, every
+    float is rounded to that many significant figures, which is most of what
+    makes a file of them small: a float64 otherwise prints with seventeen.
     """
-    arrays = {}
-    for name, annotation in data._hints.items():
-        key = f"{prefix}{name}"
-        value = getattr(data, name)
-        if _member(annotation) is None:
-            arrays[key] = np.asarray(value)
-            continue
-        arrays[key] = np.asarray(len(value))
-        for i, item in enumerate(value):
-            arrays.update(flatten(item, f"{key}/{i}/"))
-    return arrays
+    if isinstance(value, PlotData):
+        return {name: plain(getattr(value, name), significant) for name in value._hints}
+    if isinstance(value, np.ndarray):
+        if value.dtype.kind == "f":
+            flat = [_round(item, significant) for item in value.ravel().tolist()]
+            return np.array(flat, dtype=object).reshape(value.shape).tolist()
+        return value.tolist()
+    if isinstance(value, dict):
+        return {str(key): plain(item, significant) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [plain(item, significant) for item in value]
+    if isinstance(value, (np.bool_, bool)):
+        return bool(value)
+    if isinstance(value, (np.integer, int)):
+        return int(value)
+    if isinstance(value, (np.floating, float)):
+        return _round(float(value), significant)
+    if value is None or isinstance(value, str):
+        return value
+    return str(value)
 
 
-def unflatten(cls, arrays, prefix=""):
-    """Return the `cls` that :func:`flatten` wrote into `arrays` at `prefix`.
+def to_plain(data):
+    """Return `data` as plain JSON-ready Python, rounded to
+    :data:`SIGNIFICANT` figures: a dict per instance, keyed by field name."""
+    return plain(data, SIGNIFICANT)
+
+
+def _nan_for_none(value):
+    """Return nested lists `value` with each None, a NaN written out, put
+    back."""
+    if value is None:
+        return math.nan
+    if isinstance(value, list):
+        return [_nan_for_none(item) for item in value]
+    return value
+
+
+def from_plain(cls, value):
+    """Return the `cls` that :func:`to_plain` made `value` from.
 
     Built through its constructor, so the values are checked and the arrays
-    made read-only, as for an instance made any other way.
+    made read-only, as for an instance made any other way, and a field missing
+    or not of the class fails naming it. What does not come back is what JSON
+    does not keep: floats are float64 and rounded as they were written, an
+    infinity is a NaN, and an empty array is one-dimensional.
     """
+    if not isinstance(value, dict):
+        raise TypeError(f"{cls.__name__} must be read from a dict, got {value!r}.")
+    unknown = set(value) - set(cls._hints)
+    if unknown:
+        raise TypeError(f"{cls.__name__} has no field {sorted(unknown)[0]!r}.")
     fields = {}
     for name, annotation in cls._hints.items():
-        key = f"{prefix}{name}"
+        if name not in value:
+            raise TypeError(f"{cls.__name__} is missing field {name!r}.")
+        item = value[name]
         member = _member(annotation)
-        if member is not None:
-            fields[name] = tuple(
-                unflatten(member, arrays, f"{key}/{i}/")
-                for i in range(int(arrays[key]))
-            )
+        if member is not None and isinstance(item, list):
+            fields[name] = tuple(from_plain(member, one) for one in item)
+        elif _is_data(annotation):
+            fields[name] = from_plain(annotation, item)
         elif annotation is np.ndarray:
-            fields[name] = arrays[key]
+            fields[name] = np.array(_nan_for_none(item))
+        elif annotation is float and item is None:
+            fields[name] = math.nan
         else:
-            # The 0-d array's element, a numpy scalar the constructor converts
-            fields[name] = arrays[key][()]
+            fields[name] = item
     return cls(**fields)

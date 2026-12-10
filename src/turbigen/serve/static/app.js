@@ -341,6 +341,11 @@ function columnWidths(runs, nodes) {
 // ---------------------------------------------------------------------------
 // DATA
 
+// Everything the page reads is a file, laid out as the runs are on disk:
+// runs.json beside the page, and each run's files at its own path below. So
+// the live server and a static host of an export serve the same page, and
+// every address is relative, for a host that puts it below a path of its own
+
 async function api(path) {
   const response = await fetch(path);
   const body = await response.json();
@@ -348,8 +353,38 @@ async function api(path) {
   return body;
 }
 
+// Where a run's file `name` is, in directory `dir` relative to the runs' root
+function fileUrl(dir, name) {
+  return dir ? `${dir.split("/").map(encodeURIComponent).join("/")}/${name}` : name;
+}
+
+// The directories that may hold a run's files, the one holding its answer
+// first: for an iterate still going, the last iteration answered
+function runDirs(id) {
+  const run = state.byId.get(id);
+  const answered = run && run.answered_by !== null ? run.answered_by : id;
+  return answered === id ? [id] : [answered, id];
+}
+
+// The first of a run's copies of file `name` that exists, or null
+async function fetchRunFile(id, name) {
+  for (const dir of runDirs(id)) {
+    const response = await fetch(fileUrl(dir, name));
+    if (response.ok) return response;
+  }
+  return null;
+}
+
 async function loadRuns(rescan) {
-  const listing = await api("/api/runs" + (rescan ? "?rescan=1" : ""));
+  const listing = await api("runs.json" + (rescan ? "?rescan=1" : ""));
+  // Scanning again needs the live server; an export is what it was
+  document.getElementById("rescan").hidden = !listing.live;
+  // Each run's values come in column order, null where it has none, and are
+  // keyed by column here, as the rest of the page reads them
+  const paths = listing.columns.map((c) => c.path);
+  for (const run of listing.runs) {
+    run.params = Object.fromEntries(paths.map((path, i) => [path, run.params[i]]));
+  }
   state.columns = listing.columns.map((c) => c.path);
   state.owned = new Set(listing.columns.filter((c) => c.fold).map((c) => c.path));
   state.runs = listing.runs;
@@ -1002,8 +1037,6 @@ function sectionsFigures(series, { fill = false } = {}) {
 function annulusFigures(series, { fill = false } = {}) {
   const one = alone(series);
   const traces = [];
-  const xs = (points) => points.map((p) => p[0]);
-  const rs = (points) => points.map((p) => p[1]);
   for (const s of series) {
     const { hub, casing, cuts, blades, ends } = s.data;
     const wall = one ? "black" : s.colour;
@@ -1012,43 +1045,43 @@ function annulusFigures(series, { fill = false } = {}) {
       // The passage, then each blade row between its leading and trailing
       // edges, filled under the lines
       traces.push({
-        x: [...xs(casing), ...xs(hub).reverse()], y: [...rs(casing), ...rs(hub).reverse()],
+        x: [...casing.x, ...[...hub.x].reverse()], y: [...casing.r, ...[...hub.r].reverse()],
         mode: "lines", fill: "toself", fillcolor: one ? "#eaf0f7" : rgba(s.colour, 0.06),
         line: { width: 0 }, hoverinfo: "skip", showlegend: false,
       });
       if (settings.show_blades !== false) {
         for (let i = 0; i + 3 < blades.length; i += 4) {
-          const le = blades[i].xr, te = blades[i + 3].xr;
+          const le = blades[i], te = blades[i + 3];
           traces.push({
-            x: [...xs(le), ...xs(te).reverse()], y: [...rs(le), ...rs(te).reverse()],
+            x: [...le.x, ...[...te.x].reverse()], y: [...le.r, ...[...te.r].reverse()],
             mode: "lines", fill: "toself", fillcolor: "rgba(110,110,110,0.28)",
             line: { width: 0 }, hoverinfo: "skip", showlegend: false,
           });
         }
       }
     }
-    const plain = (points, colour, dash, width, extra = {}) => ({
-      x: xs(points), y: rs(points), mode: "lines", hoverinfo: "skip", showlegend: false,
+    const plain = (line, colour, dash, width, extra = {}) => ({
+      x: line.x, y: line.r, mode: "lines", hoverinfo: "skip", showlegend: false,
       legendgroup: s.name, line: { color: colour, dash, width }, ...extra,
     });
-    for (const cut of cuts) traces.push(plain(cut.xr, one ? COLOURS[0] : s.colour, "solid", 1.5));
+    for (const cut of cuts) traces.push(plain(cut, one ? COLOURS[0] : s.colour, "solid", 1.5));
     // Blade rows before the hub and casing, so those stay on top
     if (settings.show_blades !== false) {
-      for (const blade of blades) traces.push(plain(blade.xr, one ? GREY : rgba(s.colour, 0.6), "solid", 1));
+      for (const blade of blades) traces.push(plain(blade, one ? GREY : rgba(s.colour, 0.6), "solid", 1));
     }
     traces.push(plain(hub, wall, "solid", 2, { name: s.name, showlegend: !one }));
     traces.push(plain(casing, wall, "solid", 2));
     // Dotted lines closing the annulus at inlet and exit
-    for (const end of ends) traces.push(plain(end.xr, wall, "dot", 1.2));
+    for (const end of ends) traces.push(plain(end, wall, "dot", 1.2));
     if (settings.show_axis) {
-      traces.push(plain([[hub[0][0], 0], [hub[hub.length - 1][0], 0]], "black", "dashdot", 1));
+      traces.push(plain({ x: [hub.x[0], hub.x[hub.x.length - 1]], r: [0, 0] }, "black", "dashdot", 1));
     }
   }
   // Ranges from the lines drawn, padded: left to autorange, the equal aspect
   // took a sliver at the inlet
-  const points = series.flatMap((s) => [...s.data.hub, ...s.data.casing,
-    ...(s.settings && s.settings.show_axis ? [[s.data.hub[0][0], 0]] : [])]);
-  const px = points.map((q) => q[0]), pr = points.map((q) => q[1]);
+  const px = series.flatMap((s) => [...s.data.hub.x, ...s.data.casing.x]);
+  const pr = series.flatMap((s) => [...s.data.hub.r, ...s.data.casing.r,
+    ...(s.settings && s.settings.show_axis ? [0] : [])]);
   const pad = 0.05 * Math.max(Math.max(...px) - Math.min(...px), Math.max(...pr) - Math.min(...pr));
   const layout = baseLayout("Annulus", "", "");
   layout.xaxis = { visible: false };
@@ -1267,13 +1300,40 @@ const GROUPS = [
   { heading: "Design iterations", types: ["iteration"] },
 ];
 
-// Every plot a run's report saved, {type: {key, settings, data}}, fetched
-// in one request and kept until a rescan
+// How post.json.gz is laid out, as turbigen.post.POST_DATA_FORMAT
+const POST_DATA_FORMAT = 1;
+
+// The text of a fetched file that may be gzipped. Unpacked here when it is,
+// as a static host sends a .gz as it is; a host that marks it as compressed
+// has had the browser unpack it already, which the first two bytes tell
+async function gunzipped(response) {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return new TextDecoder().decode(bytes);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).text();
+}
+
+// Every plot a run's report saved, [{key, type, settings, data}] in the order
+// it drew them, read from its post.json.gz: a header line, then a line a plot.
+// None for a run with no report
+async function readReport(id) {
+  const response = await fetchRunFile(id, "post.json.gz");
+  if (!response) return [];
+  const [header, ...plots] = (await gunzipped(response)).split("\n")
+    .filter((line) => line).map((line) => JSON.parse(line));
+  if (header && header.format !== POST_DATA_FORMAT) {
+    throw new Error(`post data format ${header.format}, where this page reads ` +
+      `${POST_DATA_FORMAT}: run turbigen report on it again`);
+  }
+  return plots;
+}
+
+// Kept until a rescan
 let reportCache = new Map();
 
 function reportOf(id) {
   if (!reportCache.has(id)) {
-    const request = api(`/api/report?run=${encodeURIComponent(id)}`);
+    const request = readReport(id);
     request.catch(() => reportCache.delete(id));
     reportCache.set(id, request);
   }
@@ -1286,6 +1346,14 @@ function reportOf(id) {
 const DRAW_AHEAD = "800px 0px";
 let plotObserver = null;
 
+// The slots of `loaded` holding plots of `type`: the type itself, then
+// "type#1", "type#2" for a second and third plot of it, in order
+function slotsOf(loaded, type) {
+  const slots = [];
+  for (let n = 0; loaded[n ? `${type}#${n}` : type]; n++) slots.push(n ? `${type}#${n}` : type);
+  return slots;
+}
+
 // Draw every plot type `runs` saved into `container`, in GROUPS order, with
 // one bar of tick boxes for span fractions over all of them. `runs` is
 // [{id, name, colour}].
@@ -1295,9 +1363,13 @@ async function drawPlots(container, runs) {
   const missing = [];
   await Promise.all(runs.map(async (run, i) => {
     try {
-      const report = await reportOf(run.id);
-      for (const [type, { settings, data }] of Object.entries(report)) {
-        (loaded[type] = loaded[type] || [])[i] = { ...run, settings, data, compared: runs.length > 1 };
+      const seen = {};
+      for (const { type, settings, data } of await reportOf(run.id)) {
+        // The n-th plot of a type in one run lines up with the n-th of each
+        // other run compared
+        const n = (seen[type] = (seen[type] || 0) + 1) - 1;
+        const slot = n ? `${type}#${n}` : type;
+        (loaded[slot] = loaded[slot] || [])[i] = { ...run, settings, data, compared: runs.length > 1 };
       }
     } catch (err) {
       missing.push(`${run.id}: ${err.message}`);
@@ -1339,9 +1411,10 @@ async function drawPlots(container, runs) {
   for (const group of GROUPS) {
     // A grid per type, so each type starts a line of its own, except the
     // hero, whose annulus and sections sit side by side
-    const types = group.types.filter((type) => loaded[type]);
-    const lines = (group.hero ? [types] : types.map((type) => [type]))
-      .map((line) => line.flatMap((type) => FIGURES[type](loaded[type].filter(Boolean))))
+    const slots = group.types.flatMap((type) => slotsOf(loaded, type));
+    const lines = (group.hero ? [slots] : slots.map((slot) => [slot]))
+      .map((line) => line.flatMap((slot) =>
+        FIGURES[slot.split("#")[0]](loaded[slot].filter(Boolean))))
       .filter((specs) => specs.length);
     if (!lines.length) continue;
     if (group.heading) container.append(el("h3", {}, group.heading));
@@ -1398,8 +1471,8 @@ function filePanel(id, name) {
   panel.addEventListener("toggle", async () => {
     if (!panel.open || panel.dataset.loaded) return;
     panel.dataset.loaded = "1";
-    const response = await fetch(`/api/file?run=${encodeURIComponent(id)}&name=${name}`);
-    text.textContent = response.ok ? await response.text() : `No ${name} found.`;
+    const response = await fetchRunFile(id, name);
+    text.textContent = response ? await response.text() : `No ${name} found.`;
   });
   return panel;
 }
@@ -1424,7 +1497,7 @@ async function renderRun(id) {
       run.parent !== null ? el("span", {}, "Part of ", runLink(run.parent), ". ") : "",
       run.answered_by && run.answered_by !== run.id
         ? el("span", {}, "Answer from ", runLink(run.answered_by), ". ") : "",
-      run.post ? "" : "No post.npz stamped as this design."),
+      run.post ? "" : "No post.json.gz stamped as this design."),
     pinned(runTable([run], selectBox)),
     plotsBox,
     filePanel(id, "output.yaml"),

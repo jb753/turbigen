@@ -6,6 +6,8 @@ asserted on without a PdfPages or a filesystem.
 """
 
 import dataclasses
+import gzip
+import json
 import types
 from typing import ClassVar
 
@@ -45,7 +47,7 @@ from turbigen import (
     post,
 )
 from turbigen.cuts import Cuts, CutSpec
-from turbigen.plotdata import PlotData, flatten, unflatten
+from turbigen.plotdata import PlotData, from_plain, to_plain
 from turbigen.post import IterationPlot, ShapeFactorPlot
 
 FLUID = {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5}
@@ -1437,22 +1439,28 @@ def test_the_iteration_plot_draws_from_its_data_alone(iterating):
     assert len(plot.draw(data)) == len(plot.report(trajectory))
 
 
+def through_json(cls, data):
+    """`data` written as JSON and read back as a `cls`."""
+    return from_plain(cls, json.loads(json.dumps(to_plain(data), allow_nan=False)))
+
+
 @pytest.mark.parametrize(
     "plot, which, cosmetic", SPLIT, ids=lambda x: type(x).__name__
 )
-def test_extracted_data_round_trips_through_flat_arrays(
-    plot, which, cosmetic, bladed, request
-):
+def test_extracted_data_round_trips_through_json(plot, which, cosmetic, bladed, request):
+    """Losing nothing but the rounding to_plain does."""
     data = plot.extract(bladed, request.getfixturevalue(which))
-    assert unflatten(type(plot).data_class, flatten(data)) == data
+    back = through_json(type(plot).data_class, data)
+    assert to_plain(back) == to_plain(data)
 
 
-def test_iteration_data_round_trips_through_flat_arrays(iterating):
+def test_iteration_data_round_trips_through_json(iterating):
     config, names = iterating
     data = IterationPlot().extract(trajectory_of(config, names, 4))
 
     assert isinstance(data, IterationPlot.data_class)
-    assert unflatten(IterationPlot.data_class, flatten(data)) == data
+    back = through_json(IterationPlot.data_class, data)
+    assert to_plain(back) == to_plain(data)
 
 
 def test_every_data_post_names_its_data_class():
@@ -1492,7 +1500,7 @@ def test_a_report_saves_what_it_plotted(bladed, solved, tmp_path):
     for (processor, data), (p, fresh) in zip(entries.values(), extracted):
         # Rebuilt with its cosmetic settings, so drawn as the report drew it
         assert processor == p
-        assert data == fresh
+        assert to_plain(data) == to_plain(fresh)
         n_figure += len(processor.draw(data))
         plt.close("all")
     assert n_figure == sum(len(p.report(config, solved)) for p, _ in extracted)
@@ -1503,8 +1511,8 @@ def test_saved_plot_data_is_stamped_with_the_design(bladed, solved, tmp_path):
 
     post.write_report([(bladed, solved)], tmp_path)
 
-    with np.load(tmp_path / post.POST_DATA_NAME) as stored:
-        assert str(stored["design_stamp"]) == restart.design_stamp(bladed)
+    path = tmp_path / post.POST_DATA_NAME
+    assert post.read_report_stamp(path) == restart.design_stamp(bladed)
 
 
 def test_cosmetic_settings_share_a_key_and_others_do_not():
@@ -1519,9 +1527,43 @@ def test_cosmetic_settings_share_a_key_and_others_do_not():
 
 def test_plot_data_of_another_format_is_refused(tmp_path):
     path = tmp_path / post.POST_DATA_NAME
-    np.savez_compressed(path, format=np.asarray(post.POST_DATA_FORMAT + 1))
+    header = {"format": post.POST_DATA_FORMAT + 1, "design_stamp": "x"}
+    with gzip.open(path, "wt") as stream:
+        stream.write(json.dumps(header) + "\n")
 
     with pytest.raises(ValueError, match="post data format"):
+        post.read_report_data(path)
+    assert post.read_report_stamp(path) is None
+
+
+def test_saved_plot_data_is_one_line_a_plot_after_a_header(bladed, solved, tmp_path):
+    """Read as it is by the browser: each line JSON, no NaN, with the type
+    the page draws it by."""
+    post.write_report([(bladed, solved)], tmp_path)
+
+    with gzip.open(tmp_path / post.POST_DATA_NAME, "rt") as stream:
+        header, *plots = [json.loads(line) for line in stream]
+    assert header["format"] == post.POST_DATA_FORMAT
+    assert plots
+    entries = post.read_report_data(tmp_path / post.POST_DATA_NAME)
+    assert [plot["key"] for plot in plots] == list(entries)
+    for plot, (processor, _) in zip(plots, entries.values()):
+        assert plot["type"] == post.plot_type(processor)
+        assert set(plot) == {"key", "type", "settings", "data"}
+
+
+def test_a_plot_drawn_at_another_turbigen_fails_naming_the_field(
+    bladed, solved, tmp_path
+):
+    post.write_report([(bladed, solved)], tmp_path)
+    path = tmp_path / post.POST_DATA_NAME
+    with gzip.open(path, "rt") as stream:
+        lines = [json.loads(line) for line in stream]
+    lines[1]["data"]["renamed"] = lines[1]["data"].popitem()[1]
+    with gzip.open(path, "wt") as stream:
+        stream.writelines(json.dumps(line) + "\n" for line in lines)
+
+    with pytest.raises(TypeError, match="renamed"):
         post.read_report_data(path)
 
 
@@ -1547,4 +1589,4 @@ def test_the_iteration_history_is_saved_as_a_chain(iterating, tmp_path, monkeypa
 
     processor, data = entries["chain@iterationplot"]
     assert isinstance(processor, IterationPlot)
-    assert data == IterationPlot().extract(trajectory)
+    assert to_plain(data) == to_plain(IterationPlot().extract(trajectory))

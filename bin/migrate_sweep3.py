@@ -25,8 +25,8 @@ in. Then
     uv run python bin/migrate_sweep3.py --reports DST [--jobs N]
 
 draws the report of every run under DST that kept its field, `restart.npz`,
-replacing its `post.npz`. The report is drawn into a scratch directory and only
-`post.npz` is moved in, so the copied `post.pdf` stays the one the original
+replacing its `post.json.gz`. The report is drawn into a scratch directory and only
+`post.json.gz` is moved in, so the copied `post.pdf` stays the one the original
 solve drew.
 
 A datum config, `datum.yaml`, is migrated under its own name. One with an
@@ -329,7 +329,7 @@ def refresh(dst, src):
 
 def _report(directory):
     """Draw the report of the run in `directory` into a scratch directory and
-    move its `post.npz` in. Returns None, or why it failed."""
+    move its `post.json.gz` in. Returns None, or why it failed."""
     import subprocess
     import tempfile
 
@@ -349,11 +349,11 @@ def _report(directory):
             capture_output=True,
             text=True,
         )
-        drawn = out / "post.npz"
+        drawn = out / "post.json.gz"
         if done.returncode or not drawn.is_file():
             lines = (done.stderr or done.stdout).strip().splitlines()
             return lines[-1][:200] if lines else f"exit {done.returncode}"
-        shutil.move(drawn, directory / "post.npz")
+        shutil.move(drawn, directory / "post.json.gz")
     return None
 
 
@@ -367,9 +367,9 @@ def reports(dst, src, jobs):
         for path in dst.rglob("restart.npz")
         if not any(part.startswith(SKIPPED_DIRS) for part in path.parts)
     )
-    # An old post.npz is of plots that no longer read, so none is left behind
+    # An old post.json.gz is of plots that no longer read, so none is left behind
     for directory in directories:
-        (directory / "post.npz").unlink(missing_ok=True)
+        (directory / "post.json.gz").unlink(missing_ok=True)
     failures = collections.defaultdict(list)
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         for i, (directory, why) in enumerate(

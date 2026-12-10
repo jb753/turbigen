@@ -4,6 +4,18 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* A report saves what it drew each figure from as ``post.json.gz`` in place
+  of ``post.npz``: gzipped JSON lines, a header with the design stamp, then
+  one line per plot with its key, type, settings and data, floats to six
+  significant figures. The run browser hands the file to the page as it is,
+  and draws every plot saved rather than the first of each type. An older
+  ``post.npz`` is converted by ``bin/convert_post_npz.py``, or drawn again by
+  ``turbigen report``
+* The sections, camber and thickness plots draw 201 points along the chord
+  rather than 501, clustered towards both edges; camber and thickness were
+  evenly spaced
+* The annulus plot keeps each line's axial and radial coordinates apart,
+  rather than as pairs
 * The thickness plot draws a distribution that differs between the
   surfaces as its two halves, doubled, in the same style, without the total
 * The camber plot is one of the standard plots, drawn in every report as
@@ -14,8 +26,8 @@ v4.0.0
   leaves them out with a warning
 * The convergence plot draws the size of each integral error as a fraction,
   from 1e-4 to 1, on its default log scale, rather than in percent; the
-  linear scale still reads in percent. ``post.npz`` keeps the errors as
-  fractions
+  linear scale still reads in percent. The saved plot data keeps the
+  errors as fractions
 * ``cuts.spf`` is the one choice of span fractions for a run: the sections,
   camber, thickness and surface plots lose their own ``spf`` and draw at the
   cuts' like every other plot of a row, so all of a report's plots show the
