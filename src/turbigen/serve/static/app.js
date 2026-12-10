@@ -1267,34 +1267,42 @@ const GROUPS = [
   { heading: "Design iterations", types: ["iteration"] },
 ];
 
-// A run's saved plot of one type, {settings, data}, kept until a rescan
-let plotCache = new Map();
+// Every plot a run's report saved, {type: {key, settings, data}}, fetched
+// in one request and kept until a rescan
+let reportCache = new Map();
 
-function plotOf(id, type) {
-  const key = `${id}\n${type}`;
-  if (!plotCache.has(key)) {
-    const request = api(`/api/plot?run=${encodeURIComponent(id)}&type=${type}`);
-    request.catch(() => plotCache.delete(key));
-    plotCache.set(key, request);
+function reportOf(id) {
+  if (!reportCache.has(id)) {
+    const request = api(`/api/report?run=${encodeURIComponent(id)}`);
+    request.catch(() => reportCache.delete(id));
+    reportCache.set(id, request);
   }
-  return plotCache.get(key);
+  return reportCache.get(id);
 }
+
+// Panels further than this below the window wait to be drawn until they are
+// scrolled near: Plotly takes tens of milliseconds a figure, and a page can
+// have a dozen or more, most of them out of sight
+const DRAW_AHEAD = "800px 0px";
+let plotObserver = null;
 
 // Draw every plot type `runs` saved into `container`, in GROUPS order, with
 // one bar of tick boxes for span fractions over all of them. `runs` is
 // [{id, name, colour}].
 async function drawPlots(container, runs) {
-  const types = GROUPS.flatMap((g) => g.types);
+  if (plotObserver) plotObserver.disconnect();
   const loaded = {};
   const missing = [];
-  await Promise.all(types.flatMap((type) => runs.map(async (run, i) => {
+  await Promise.all(runs.map(async (run, i) => {
     try {
-      const { settings, data } = await plotOf(run.id, type);
-      (loaded[type] = loaded[type] || [])[i] = { ...run, settings, data, compared: runs.length > 1 };
+      const report = await reportOf(run.id);
+      for (const [type, { settings, data }] of Object.entries(report)) {
+        (loaded[type] = loaded[type] || [])[i] = { ...run, settings, data, compared: runs.length > 1 };
+      }
     } catch (err) {
-      if (!String(err.message).startsWith("not found")) missing.push(`${run.id} ${type}: ${err.message}`);
+      missing.push(`${run.id}: ${err.message}`);
     }
-  })));
+  }));
 
   const divs = [];
   const redraw = () => {
@@ -1322,6 +1330,7 @@ async function drawPlots(container, runs) {
     clark ? box(showClark, (on) => { showClark = on; }, "Clark target and samples") : "");
 
   container.replaceChildren();
+  if (spfs.size) container.append(bar);
   if (missing.length) container.append(el("p", { class: "error" }, missing.join("; ")));
   // Every panel is placed before any is drawn: a figure takes the size of
   // its panel when drawn, and the first panel of a grid is the whole width
@@ -1348,16 +1357,35 @@ async function drawPlots(container, runs) {
       }
     }
   }
-  for (const { div, spec, hero } of pending) {
+  if (!pending.length) {
+    container.append(el("p", {}, "No plots saved that the page can draw."));
+    return;
+  }
+
+  const draw = ({ div, spec, hero }) => {
+    // With the span fractions as they are now, which may have changed since
+    // the page was built
     for (const trace of spec.traces) trace.visible = traceVisible(trace);
     Plotly.newPlot(div, spec.traces, house(spec.layout),
       { displaylogo: false, displayModeBar: hero ? false : "hover" });
     followSize(div, spec.equal);
     divs.push(div);
+  };
+  // The machine at the top at once; the rest as each nears the window
+  const waiting = new Map();
+  for (const item of pending) {
+    if (item.hero) draw(item);
+    else waiting.set(item.div, item);
   }
-  const drawn = pending.length;
-  if (spfs.size) container.prepend(bar);
-  if (!drawn) container.append(el("p", {}, "No plots saved that the page can draw."));
+  plotObserver = new IntersectionObserver((entries, observer) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      observer.unobserve(entry.target);
+      draw(waiting.get(entry.target));
+      waiting.delete(entry.target);
+    }
+  }, { rootMargin: DRAW_AHEAD });
+  for (const div of waiting.keys()) plotObserver.observe(div);
 }
 
 // ---------------------------------------------------------------------------
@@ -1475,7 +1503,7 @@ async function route() {
 document.getElementById("rescan").addEventListener("click", async () => {
   main.replaceChildren("Rescanning...");
   await loadRuns(true);
-  plotCache = new Map();
+  reportCache = new Map();
   route();
 });
 

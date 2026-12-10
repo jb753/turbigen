@@ -184,19 +184,58 @@ def _type(processor):
     ).__name__.lower().removesuffix("plot")
 
 
-def _entries(run):
-    """The plot entries saved beside `run`, ``{key: (processor, data)}``.
+REPORTS_KEPT = 256
+"""How many runs' encoded reports :func:`_report_json` keeps."""
 
-    Read from the directory that holds the answer, which for an iterate root
-    still going is its last answered iteration.
+_reports = {}
+_reports_lock = threading.Lock()
+
+
+def _report_json(run):
+    """Every plot `run`'s report saved, encoded as JSON, ``{type: {key,
+    settings, data}}``, the first entry of each type.
+
+    Read from the directory holding the answer, which for an iterate root
+    still going is its last answered iteration. All at once, so a page costs
+    one read of `post.npz` rather than one per plot. Kept, encoded, until the file changes, so going back to a run
+    reads nothing; the oldest go first once :data:`REPORTS_KEPT` are kept.
     """
     from turbigen import post
 
-    directory = run.answered_by or run.directory
-    path = directory / post.POST_DATA_NAME
-    if not path.is_file():
-        return {}
-    return post.read_report_data(path)
+    path = (run.answered_by or run.directory) / post.POST_DATA_NAME
+    try:
+        status = path.stat()
+    except FileNotFoundError:
+        return b"{}"
+    stamp = (status.st_mtime_ns, status.st_size)
+
+    with _reports_lock:
+        kept = _reports.get(path)
+    if kept is not None and kept[0] == stamp:
+        return kept[1]
+
+    report = {}
+    for key, (processor, data) in post.read_report_data(path).items():
+        report.setdefault(
+            _type(processor),
+            # The settings too: some change how the data is drawn, as the
+            # annulus plot's show_blades or the camber plot's normalised
+            {
+                "key": key,
+                "settings": _plain(
+                    processor.to_dict() if hasattr(processor, "to_dict") else {}
+                ),
+                "data": _plain(data),
+            },
+        )
+    encoded = json.dumps(report, allow_nan=False).encode()
+
+    with _reports_lock:
+        _reports.pop(path, None)
+        _reports[path] = (stamp, encoded)
+        while len(_reports) > REPORTS_KEPT:
+            del _reports[next(iter(_reports))]
+    return encoded
 
 
 def _plain(value):
@@ -237,8 +276,7 @@ class Handler(BaseHTTPRequestHandler):
         }
         routes = {
             "/api/runs": self._runs,
-            "/api/plots": self._plots,
-            "/api/plot": self._plot,
+            "/api/report": self._report,
             "/api/file": self._file,
         }
         try:
@@ -261,35 +299,9 @@ class Handler(BaseHTTPRequestHandler):
             self.catalogue.scan()
         self._json(self.catalogue.listing())
 
-    def _plots(self, query):
+    def _report(self, query):
         run = self.catalogue.run(query["run"])
-        entries = _entries(run)
-        self._json(
-            [
-                {
-                    "key": key,
-                    "type": _type(processor),
-                    "settings": _plain(
-                        processor.to_dict() if hasattr(processor, "to_dict") else {}
-                    ),
-                }
-                for key, (processor, _) in entries.items()
-            ]
-        )
-
-    def _plot(self, query):
-        run = self.catalogue.run(query["run"])
-        wanted = query["type"]
-        for key, (processor, data) in _entries(run).items():
-            if _type(processor) == wanted:
-                # The settings too: some change how the data is drawn, as the
-                # annulus plot's show_blades or the camber plot's normalised
-                settings = processor.to_dict() if hasattr(processor, "to_dict") else {}
-                self._json(
-                    {"key": key, "settings": _plain(settings), "data": _plain(data)}
-                )
-                return
-        raise KeyError(f"no {wanted} plot for {query['run']!r}")
+        self._send(_report_json(run), "application/json")
 
     def _file(self, query):
         run = self.catalogue.run(query["run"])
