@@ -70,8 +70,9 @@ Source = "https://github.com/jb753/turbigen"
 turbigen = "turbigen.cli:main"
 
 [tool.setuptools.package-data]
-# The plotting style turbigen.post.styled applies to its figures.
-turbigen = ["*.mplstyle"]
+# The plotting style turbigen.post.styled applies to its figures, and the run
+# browser's page, which turbigen.serve serves and exports.
+turbigen = ["*.mplstyle", "serve/static/*"]
 
 [tool.ruff.lint]
 # E741/E743: allow ambiguous variable and function names (e.g. I, l, O).
@@ -95,6 +96,7 @@ dev = [
     'sphinx-argparse',
     'sphinxcontrib-programoutput',
     'sphinxcontrib-bibtex',
+    'pydata-sphinx-theme',
     'setuptools<81',  # sphinxcontrib-bibtex needs pkg_resources, removed in setuptools 81+
     'snowballstemmer==2.2.0',
     'autodocsumm',

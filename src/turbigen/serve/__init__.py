@@ -37,7 +37,7 @@ SERVED = (post.POST_DATA_NAME, "output.yaml", "log_turbigen.txt")
 """What the page reads of a run's directory, and all that is served or
 exported of one: never a field, a grid or the cuts."""
 
-PAGE = ("index.html", "app.js", "turbigen-logo.svg")
+PAGE = ("index.html", "app.js", "turbigen-brand.css", "turbigen-logo.svg")
 """The page's own files, from :data:`STATIC`."""
 
 LISTING = "runs.json"
@@ -258,6 +258,7 @@ class Handler(BaseHTTPRequestHandler):
         kinds = {
             ".html": "text/html",
             ".js": "text/javascript",
+            ".css": "text/css",
             ".svg": "image/svg+xml",
         }
         path = STATIC / name

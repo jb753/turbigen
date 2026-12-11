@@ -781,7 +781,11 @@ function alone(series) {
 // out, in pixels, since the page sets it in rem and Plotly wants a number
 const TEXT = parseFloat(getComputedStyle(document.body).fontSize) || 14;
 
-const HOUSE_FONT = "FreeSans, 'Nimbus Sans', Helvetica, Arial, sans-serif";
+// Figures in FreeSans, or the Helvetica clone the system has instead, as
+// turbigen-brand.css lists them for the docs' figures too
+const HOUSE_FONT = getComputedStyle(document.documentElement)
+  .getPropertyValue("--turbigen-font-figure").trim()
+  || "FreeSans, 'Liberation Sans', Arial, Helvetica, sans-serif";
 const HOUSE_AXIS = {
   showgrid: false, zeroline: false,
   showline: true, mirror: true, linecolor: "black", linewidth: 1,

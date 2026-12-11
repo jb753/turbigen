@@ -136,23 +136,31 @@ exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
 # -- Options for HTML output -------------------------------------------------
 
-# The theme to use for HTML and HTML Help pages.  See the documentation for
-# a list of builtin themes.
-#
-# html_theme = "furo"
-html_theme = "alabaster"
+# pydata-sphinx-theme, which is Bootstrap 5 underneath as the run browser is,
+# so the two share a top bar, a font and the colours in turbigen-brand.css.
+html_theme = "pydata_sphinx_theme"
 
-# Add any paths that contain custom static files (such as style sheets) here,
-# relative to this directory. They are copied after the builtin static files,
-# so a file named "default.css" will overwrite the builtin "default.css".
-html_static_path = ["_static"]
+# Static files copied into the build: our own, and the colours and fonts the
+# run browser also uses, taken from the package so there is one copy.
+html_static_path = [
+    "_static",
+    "../src/turbigen/serve/static/turbigen-brand.css",
+]
 
-# Loaded after the theme, so it can override the theme.
-html_css_files = ["custom.css"]
+# Loaded after the theme, so they can override it; the names first.
+html_css_files = ["turbigen-brand.css", "custom.css"]
+
+html_logo = "turbigen-logo.svg"
+html_favicon = "turbigen-logo.svg"
 
 html_theme_options = {
-    "description": f"Version {release}",
-    "fixed_sidebar": True,
+    # The version picker, then the theme's light and dark switch, at the right
+    # of the top bar on every page; the theme's own switcher wants a version
+    # list of another shape, built in at build time
+    "navbar_end": ["versions.html", "theme-switcher"],
+    "show_toc_level": 2,
+    "navigation_with_keys": False,
+    "logo": {"alt_text": "turbigen"},
 }
 
 # Docs are published as one directory per version, so a build has to know the
@@ -160,20 +168,10 @@ html_theme_options = {
 # at the release string. The picker template reads this to mark the current
 # entry.
 html_context = {
-    "turbigen_version_slug": os.environ.get("TURBIGEN_DOCS_VERSION", release)
-}
-
-# Setting html_sidebars replaces alabaster's theme-level default wholesale, so
-# its stock blocks are re-listed here around the version picker.
-html_sidebars = {
-    "**": [
-        "about.html",
-        "searchfield.html",
-        "navigation.html",
-        "versions.html",
-        "relations.html",
-        "donate.html",
-    ]
+    "turbigen_version_slug": os.environ.get("TURBIGEN_DOCS_VERSION", release),
+    # Light to start with, as the run browser is, whatever the reader's system
+    # prefers: figures are drawn for a white page
+    "default_mode": "light",
 }
 
 # html_baseurl is deliberately unset. Without it Sphinx emits only relative

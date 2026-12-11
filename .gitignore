@@ -19,6 +19,7 @@ run*/*
 .python-version
 *.pdf
 *.npz
+post.json.gz
 *.egg-info/
 # setuptools-scm generated version file
 src/turbigen/_version.py

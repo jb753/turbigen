@@ -5,33 +5,49 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>turbigen runs</title>
 <link rel="icon" href="turbigen-logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/cosmo/bootstrap.min.css">
+<!-- Plain Bootstrap, as pydata-sphinx-theme under the docs is, with the
+     colours and fonts the docs use too -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="turbigen-brand.css">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
   /* One size for every piece of text but the headings, the plots' included.
      In rem, so it follows the text size set in the browser: 14px at the
      default 16px. app.js reads the size the body text comes out at for the
-     plots, which need pixels */
+     plots, which need pixels. Colours and fonts from turbigen-brand.css, as
+     the docs take them: links in the blue that reads, slate when pointed at */
   :root {
     --text-size: 0.875rem;
-    --logo-blue: #279ee3;
-    --logo-slate: #22313a;
+    --bs-body-font-family: var(--turbigen-font-text);
     --bs-body-font-size: var(--text-size);
-    --bs-link-color: var(--logo-blue);
-    --bs-link-color-rgb: 39, 158, 227;
-    --bs-link-hover-color: #1d7ab0;
-    --bs-primary: var(--logo-blue);
+    --bs-link-color: var(--turbigen-blue-text);
+    --bs-link-color-rgb: 29, 122, 176;
+    --bs-link-hover-color: var(--turbigen-slate);
+    --bs-link-hover-color-rgb: 34, 49, 58;
+    --bs-primary: var(--turbigen-blue-text);
+    --bs-primary-rgb: 29, 122, 176;
   }
+  .btn-outline-primary { --bs-btn-color: var(--turbigen-blue-text);
+    --bs-btn-border-color: var(--turbigen-blue-text);
+    --bs-btn-hover-bg: var(--turbigen-blue-text);
+    --bs-btn-hover-border-color: var(--turbigen-blue-text);
+    --bs-btn-active-bg: var(--turbigen-slate);
+    --bs-btn-active-border-color: var(--turbigen-slate); }
   body { font-size: var(--text-size); }
+  /* Headings bold, as the docs set every level */
+  h2, h3 { font-weight: 600; }
   h2 { font-size: 1.6rem; }
   h3 { font-size: 1.25rem; margin-top: 1.5rem; }
   main { padding: 1rem 2rem 3rem; }
   .btn, .form-control, .form-select, pre, code, table { font-size: var(--text-size); }
 
-  /* White, as the logo is drawn in slate and blue to sit on white */
-  .navbar { background: #fff; border-bottom: 3px solid var(--logo-blue); }
-  .navbar img { height: 64px; }
-  .navbar .navbar-brand { font-size: 1.5rem; color: var(--logo-slate); }
+  /* As the docs' top bar: white, as the logo is drawn to sit on white, the
+     same height and shadow, and the logo's blue as the rule under it */
+  .navbar { background: #fff; min-height: 3.75rem; padding: 0.25rem 0;
+            box-shadow: 0 0.125rem 0.25rem 0 rgba(0, 0, 0, 0.15);
+            border-bottom: 3px solid var(--turbigen-blue); }
+  .navbar img { height: 2.75rem; }
+  .navbar .navbar-brand { font-size: 1.25rem; color: var(--turbigen-slate); }
   .navbar #summary { color: var(--bs-secondary-color); }
 
   .filters { display: flex; flex-wrap: wrap; gap: 1.2em; align-items: center;

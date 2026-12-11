@@ -4,6 +4,11 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* The documentation uses pydata-sphinx-theme, and shares its colours and
+  fonts with the run browser through ``turbigen-brand.css``: the system's own
+  interface font for text, links in the logo's blue darkened to read on white,
+  and the same top bar. Figures stay in FreeSans, with Helvetica clones as
+  fallbacks, in ``post.pdf`` and in the browser alike
 * A report saves what it drew each figure from as ``post.json.gz`` in place
   of ``post.npz``: gzipped JSON lines, a header with the design stamp, then
   one line per plot with its key, type, settings and data, floats to six
