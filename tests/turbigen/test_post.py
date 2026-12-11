@@ -308,10 +308,13 @@ def test_sections_plot_without_blades_is_empty(config, result):
 
 
 CASCADE = {
-    "type": "turbine_cascade",
-    "span": [0.05, 0.05],
-    "Alpha": [0.0, 70.0],
-    "Ma2": 0.8,
+    "type": "axial_row",
+    "phi": 0.364,
+    "psi": -1.0,
+    "Lam": 0.5,
+    "Ma_blade": 0.6,
+    "htr": 0.95,
+    "rotor": False,
     "Ys": 0.05,
 }
 
@@ -702,7 +705,7 @@ def test_spanwise_velocity_of_a_cascade_falls_back_to_its_own_velocity(bladed, s
 
     # The exit flow angle the cascade was asked for, which is what a velocity
     # divided by its own magnitude has to come back as.
-    Alpha = np.radians(yaml.safe_load(RUN_CASE)["mean_line"]["Alpha"][1])
+    Alpha = np.radians(float(solved.nominal.outlet.Alpha))
     assert np.mean(Vt) == pytest.approx(np.sin(Alpha), rel=0.05)
 
 

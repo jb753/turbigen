@@ -411,12 +411,15 @@ def test_run_without_a_mesh_section_is_a_message_not_a_traceback(run_case, capsy
 RUN_CASE = """
 fluid: {type: perfect, cp: 1005.0, gamma: 1.4, mu: 1.8e-5}
 mean_line:
-  type: turbine_cascade
-  span: [0.01, 0.011]
-  Alpha: [40.0, -65.0]
-  Ma2: 0.6
-  Ys: 0.029
+  type: axial_row
+  rotor: false
+  phi: 0.766
+  psi: -2.285
+  Lam: 0.5
+  Ma_blade: 0.3198
   htr: 0.99
+  r_rms: 0.995
+  Ys: 0.029
 annulus:
   type: fixed_axial_chord
   cx_row: [0.00525]
@@ -425,8 +428,8 @@ blades:
   - count: {type: Co, Co: 0.7}
     sections:
       - spf: 0.5
-        dchi_LE: 10.0
-        dchi_TE: -2.0
+        dchi_LE: -10.0
+        dchi_TE: 2.0
         camber: {type: quadratic}
         thickness:
           type: taylor
@@ -894,7 +897,7 @@ def test_run_writes_its_answer_beside_the_config(run_case):
 
     # What it achieved is written in the design's own vocabulary, under the
     # names the config's mean_line uses, and is what the stored state gives
-    assert 0.0 < float(result.actual["Ma2"]) < 1.0
+    assert 0.0 < float(np.ravel(result.actual["Ma_rel"])[1]) < 1.0
     # To the single precision the stored state is written in, it having been
     # worked out from the state in memory before that was written
     again = config.mean_line.backward(result.mixed_out)
@@ -1447,7 +1450,7 @@ def test_a_failing_target_stops_the_ones_behind_it(run_case, tmp_path, capsys):
     directories = []
     for name, text in (
         ("first", RUN_CASE),
-        ("broken", RUN_CASE.replace("Ma2: 0.6", "Ma2: nonsense")),
+        ("broken", RUN_CASE.replace("Ma_blade: 0.3198", "Ma_blade: nonsense")),
         ("third", RUN_CASE),
     ):
         directory = tmp_path / name
@@ -2218,10 +2221,10 @@ def test_iterate_moves_the_design_and_records_why(iterate_case):
     second, _ = case.read(out / "iter_0001" / cli.OUTPUT_NAME, design=False)
 
     # The case recambers its leading edge 10 degrees off the flow, so the
-    # incidence is measured well below the target and the knob has to come down
-    # to meet it.
+    # incidence is measured well away from the target. Its sign follows the
+    # stator's inlet angle, negative here, so the error comes out positive.
     error = first_result.error["dchi_LE[0][0]"]
-    assert error < -1.0
+    assert error > 1.0
 
     # By the rule the stepper states, from the error this run recorded: the
     # first iteration has no history to improve on the declared gain.
@@ -2760,12 +2763,14 @@ def test_a_zero_nominal_has_no_relative_error():
     cascade = {
         "fluid": {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5},
         "mean_line": {
-            "type": "turbine_cascade",
-            "span": [0.01, 0.011],
-            "Alpha": [0.0, -65.0],
-            "Ma2": 0.6,
-            "Ys": 0.029,
+            "type": "axial_row",
+            "rotor": False,
+            "phi": 0.364,
+            "psi": -1.0,
+            "Lam": 0.5,
+            "Ma_blade": 0.6,
             "htr": 0.99,
+            "Ys": 0.029,
         },
     }
 
@@ -3066,7 +3071,7 @@ def test_chic_does_not_take_an_answer_for_another_design(
     assert cli.main(["iterate", str(chic_iterate_case), "-o", str(out)]) == 0
 
     with caplog.at_level("INFO", logger="turbigen"):
-        cli.main(["chic", str(out / "input.yaml"), "-f", "-s", "mean_line.Ma2=0.55"])
+        cli.main(["chic", str(out / "input.yaml"), "-f", "-s", "mean_line.Ma_blade=0.3"])
 
     assert "is not this design's" in caplog.text
     assert "Converging the design first" in caplog.text

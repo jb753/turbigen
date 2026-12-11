@@ -417,33 +417,9 @@ class H(Mesher):
     def _normalise_spacings(self, machine, spacing):
         """Compute normalised hub/casing spacings and tip_ref."""
         annulus = machine.annulus
-        span_all = np.array(
-            [
-                np.mean(annulus.evaluate_span(np.arange(i_row * 2, i_row * 2 + 2)))
-                for i_row in range(len(machine.rows))
-            ]
-        )
-        tip_all = np.array([row.tip_gap for row in machine.rows])
-        tip_frac = tip_all / span_all
-        tip_ref = np.max(tip_frac)
-
-        # Every row is meshed on one spanwise vector, because a mixing plane
-        # matches its two sides span-for-span and will not join rows of
-        # different spanwise count. A pinch does not mind: it only asks for
-        # clustering near the casing, and where the pinch ends is a meshing
-        # choice. A gridded tip does mind, its blocks meeting at the node that
-        # sits at the top of the blade, so one level has to serve every row
-        # that has a gap.
-        if self.nk_tip:
-            gaps = tip_frac[tip_frac > 0.0]
-            if gaps.size and not np.allclose(gaps, gaps[0], rtol=1e-6):
-                raise ValueError(
-                    f"A gridded tip puts a grid line at the top of the blade, "
-                    f"and every row is meshed on one spanwise grid, so the "
-                    f"rows that have a clearance must have the same one as a "
-                    f"fraction of span. This machine has {tip_frac} -- pinch "
-                    f"it with nk_tip = 0, or give the rows equal clearance."
-                )
+        # One fraction for every row's grid, each row warped to its own gap
+        # in metres by `_warp_casing`
+        tip_ref = self._uniform_tip_fraction(machine)
 
         span_ref = annulus.evaluate_span(1)
         return spacing.hub / span_ref, spacing.casing / span_ref, tip_ref
@@ -798,68 +774,40 @@ class H(Mesher):
     def _warp_casing(self, grids, tip_gap, tip_ref, xr, theta_lim):
         """Move the spanwise nodes so the tip gap is uniform in metres.
 
-        The spanwise grid is one vector of span fractions, which puts the top
-        of the blade at ``1 - tip_ref`` of the local span everywhere: a gap
-        that grows and shrinks with the annulus. Here each streamwise station
-        has the distance of its nodes from the casing, as a fraction of span,
-        multiplied by ``r = tip_gap / span / tip_ref`` near the casing, so the
-        node at the top of the blade lands :attr:`~BladeDesign.tip` metres
-        from it. Below the gap and the pinch the stretch eases off, to a
-        constant that holds the hub where it was; see :func:`_casing_warp`.
-
-        Over the blade ``r`` follows the local span; up- and downstream it
-        eases back to one at the ends of the row, so a mixing plane or the
-        outlet still sees the grid's own span fractions.
+        Each streamwise station's line from hub to casing, its coordinates
+        and both blade angles, is moved along itself by
+        :meth:`~turbigen.mesh.Mesher._warp_tip`, so the node at the top of the
+        blade lands :attr:`~BladeDesign.tip` metres from the casing; over the
+        blade and any cusp, easing back to the grid's own span fractions at
+        the ends of the row, so a mixing plane or the outlet still sees them.
 
         The pinch, applied after this to node indices, then sits at fixed
-        multiples of the gap in metres too. Blade angles and coordinates are
-        interpolated in span fraction onto the moved nodes: the annulus is
-        linear in span fraction, so for `xr` that is exact but for the slight
-        difference in streamwise position between neighbouring nodes.
+        multiples of the gap in metres too.
         """
-        span_frac = grids.span_frac
         stream_frac = grids.stream_frac
-        # Each station's span is the length of its own grid line, hub node to
-        # casing node, which the trailing edge corner warp and the cusp have
-        # moved off the nominal streamwise position
-        d_span = xr[:, -1] - xr[:, 0]
-        span = np.hypot(d_span[:, 0], d_span[:, 1])
-        r_blade = tip_gap / span / tip_ref
-
-        # Weight of the local ratio: one over the blade and any cusp, easing
-        # to zero at the ends of the row
         ends = (-grids.L[0], 1.0 + grids.L[1])
         m_LE = grids.m_edge[:, 0].min()
         m_TE = grids.m_edge[:, 1].max()
         if grids.ni_cusp:
             m_TE = max(m_TE, stream_frac[grids.ite + grids.ni_cusp - 1])
-        x = np.where(
-            stream_frac < m_LE,
-            (stream_frac - ends[0]) / (m_LE - ends[0]),
-            np.where(
-                stream_frac > m_TE, (ends[1] - stream_frac) / (ends[1] - m_TE), 1.0
-            ),
-        )
-        x = np.clip(x, 0.0, 1.0)
-        w = x * x * (3.0 - 2.0 * x)
-        r = 1.0 + w * (r_blade - 1.0)
 
-        band = tip_ref * max(self.pinch_ramp, 1.0)
-        d = 1.0 - span_frac
-        xr_new = np.empty_like(xr)
-        theta_new = np.empty_like(theta_lim)
-        for i in range(len(stream_frac)):
-            spf_i = 1.0 - _casing_warp(d, r[i], band)
-            for c in range(2):
-                xr_new[i, :, c] = np.interp(spf_i, span_frac, xr[i, :, c])
-            for side in range(2):
-                theta_new[side, i] = np.interp(spf_i, span_frac, theta_lim[side, i])
-        # The endwalls are where they were, to the last bit
-        xr_new[:, (0, -1)] = xr[:, (0, -1)]
+        lines = np.concatenate([xr, np.moveaxis(theta_lim, 0, -1)], axis=-1)
+        moved, r = self._warp_tip(
+            lines,
+            grids.span_frac,
+            tip_ref,
+            tip_gap,
+            stream_frac,
+            (m_LE, m_TE),
+            ends,
+            tip_ref * max(self.pinch_ramp, 1.0),
+        )
         logger.debug(
             f"Tip gap {tip_gap:.4g} m: casing band stretched by "
             f"{r.min():.3g} to {r.max():.3g}"
         )
+        xr_new = moved[..., :2].astype(xr.dtype)
+        theta_new = np.moveaxis(moved[..., 2:], -1, 0).astype(theta_lim.dtype)
         return xr_new, theta_new
 
     def _row_block(self, machine, i_row, geom, grids, coords, n_row):
@@ -1680,36 +1628,6 @@ def _pitch_normal_max(blade, pitch_theta, spf=(0.0, 0.5, 1.0)):
             r_mid = 0.5 * (r[1:] + r[:-1])
             out = max(out, float(np.max(pitch_theta * r_mid * cos_chi)))
     return out
-
-
-def _casing_warp(d, r, band):
-    """Return distances from the casing `d`, as fractions of span, stretched.
-
-    Within `band` of the casing every distance is multiplied by `r`. Over the
-    next four `band` of span the factor eases, on a smoothstep, to a constant
-    `c` that carries on to the hub and is chosen so that the hub stays at one.
-    The mapping is the integral of that factor, so its slope -- the ratio of
-    new to old spanwise spacing -- is continuous, and it is monotonic for
-    any positive `c`. Easing over a single `band` raised the worst spanwise
-    expansion ratio of a radial impeller from 1.19 to 1.35, the gap there
-    being stretched threefold at the trailing edge; over four it stays at
-    1.19.
-    """
-    D1, D2 = band, 5.0 * band
-    W = D2 - D1
-    c = (1.0 - r * D1 - 0.5 * r * W) / (0.5 * W + 1.0 - D2)
-    if c <= 0.0:
-        raise ValueError(
-            f"A tip gap stretched by {r:.3g} near the casing leaves no span "
-            f"for the rest of the blade; the gap is too large for its annulus."
-        )
-    d = np.asarray(d, dtype=float)
-    x = np.clip((d - D1) / W, 0.0, 1.0)
-    S_int = W * (x**3 - 0.5 * x**4)  # Integral of the smoothstep from D1
-    inner = r * np.minimum(d, D1)
-    blend = r * (np.minimum(d, D2) - D1).clip(0.0) + (c - r) * S_int
-    outer = c * (d - D2).clip(0.0)
-    return inner + blend + outer
 
 
 def _no_cusp_tip(where):

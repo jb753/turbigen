@@ -4,7 +4,7 @@ Draws stage designs from a scrambled Sobol' sequence over flow coefficient,
 loading, reaction, hub-to-tip ratio, aspect ratio and a loading coefficient
 that sets the pitch-to-chord ratio, separately for compressors and turbines.
 Each design gives two cases, its rotor and its stator, as single rows of the
-`stage_row` mean line under a free vortex. Rotors have a clearance of one
+`axial_row` mean line under a free vortex. Rotors have a clearance of one
 per cent of span; stators none. Every row is held at the same surface
 Reynolds number, :data:`RE_SURF`, by its viscosity, so the wall spacing for
 the y+ asked is the same fraction of the blade throughout.
@@ -71,7 +71,7 @@ MACHINES = {
             "AR": (1.0, 3.0),
             "DFL": (0.35, 0.55),
         },
-        "Mb": 0.5,
+        "Ma_blade": 0.5,
         "thickness": {
             "type": "taylor",
             "R_LE": 0.01,
@@ -91,7 +91,7 @@ MACHINES = {
             "AR": (1.0, 3.0),
             "Co": (0.55, 0.8),
         },
-        "Mb": 0.3,
+        "Ma_blade": 0.3,
         "thickness": {
             "type": "taylor",
             "R_LE": 0.04,
@@ -180,11 +180,11 @@ def config(machine, p, rotor):
     return {
         "fluid": FLUID,
         "mean_line": {
-            "type": "stage_row",
+            "type": "axial_row",
             "phi": p["phi"],
             "psi": p["psi"],
             "Lam": p["Lam"],
-            "Mb": spec["Mb"],
+            "Ma_blade": spec["Ma_blade"],
             "htr": p["htr"],
             "rotor": rotor,
         },

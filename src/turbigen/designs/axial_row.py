@@ -20,8 +20,13 @@ its blades in the relative frame as a real rotor's are. A stator does not, but
 its blade speed is still fixed by the blade Mach number, which is how the stage
 coefficients are recovered from a stator alone.
 
-The axial velocity and mean radius are held constant across the row, so at
-finite Mach number the span changes with density to conserve mass.
+The mean radius is held constant across the row. By default the axial velocity
+is too, so at finite Mach number the span changes with density to conserve
+mass. Setting :attr:`AxialRow.AVDR` instead fixes the axial velocity density
+ratio, and with it the ratio of annulus areas: 1 gives the parallel endwalls of
+a linear cascade, where the axial velocity changes with density. The swirl
+velocities, and so `psi` and `Lam` as they are written above, are the same
+either way; only the exit axial velocity, and so the exit flow angle, moves.
 """
 
 from typing import ClassVar
@@ -31,10 +36,10 @@ import numpy as np
 from turbigen.design import DesignError, MeanLineDesign
 
 
-class StageRow(MeanLineDesign):
+class AxialRow(MeanLineDesign):
     """One rotor or stator row of a repeating axial stage."""
 
-    type: ClassVar[str] = "stage_row"
+    type: ClassVar[str] = "axial_row"
     n_row: ClassVar[int] = 1
 
     phi: float
@@ -47,7 +52,7 @@ class StageRow(MeanLineDesign):
     Lam: float
     """Stage reaction, the rotor's share of the static enthalpy change [--]."""
 
-    Mb: float
+    Ma_blade: float
     """Blade Mach number, mean blade speed over inlet stagnation sound speed
     [--]."""
 
@@ -68,6 +73,14 @@ class StageRow(MeanLineDesign):
 
     To1: float = 300.0
     """Inlet stagnation temperature, absolute frame [K]."""
+
+    AVDR: float | None = None
+    """Axial velocity density ratio, ``rho2 Vx2 / (rho1 Vx1)``, which is the
+    inlet over exit annulus area [--]. None to hold the axial velocity
+    constant instead; 1 for parallel endwalls."""
+
+    MAX_ITER_AVDR: ClassVar[int] = 100
+    """Fixed-point iterations allowed to find the exit density at a set AVDR."""
 
     #
     # SHARED DEFINITIONS
@@ -91,7 +104,7 @@ class StageRow(MeanLineDesign):
         """
         if self.rotor:
             return float(ml.inlet.Omega * ml.inlet.r)
-        return self.Mb * float(ml.inlet.ao)
+        return self.Ma_blade * float(ml.inlet.ao)
 
     #
     # DESIGN
@@ -113,8 +126,8 @@ class StageRow(MeanLineDesign):
         s1 = fluid.get_s(rhoo1, uo1)
         ho1 = fluid.get_h(rhoo1, uo1)
 
-        U = self.Mb * ao1
-        Vx = self.phi * U
+        U = self.Ma_blade * ao1
+        Vx1 = self.phi * U
         Vt_a, Vt_b = self.swirl_ratios(self.psi, self.Lam) * U
         if self.rotor:
             Vt = np.array([Vt_a, Vt_b])
@@ -123,14 +136,26 @@ class StageRow(MeanLineDesign):
             Vt = np.array([Vt_b, Vt_a])
             ho = np.array([ho1, ho1])
         s = s1 + np.array([0.0, self.entropy_rise(self.Ys, ao1, self.To1)])
-        h = ho - 0.5 * (Vx**2 + Vt**2)
-        if np.any(h <= 0.0):
-            raise DesignError(
-                f"Mean-line type {self.type!r}: no static enthalpy left at "
-                f"Mb={self.Mb}; reduce the blade Mach number."
-            )
+        Vx = np.array([Vx1, Vx1])
+        self._set_static(flat, ho, s, Vx, Vt)
 
-        flat.set_h_s(h, s)
+        if self.AVDR is not None:
+            # The exit density depends on the exit axial velocity, which the
+            # AVDR sets from that density: iterate to a fixed point. Subsonic
+            # it converges quickly; one that does not is a row choking.
+            for _ in range(self.MAX_ITER_AVDR):
+                rho = flat.rho
+                Vx2 = self.AVDR * rho[0] * Vx1 / rho[1]
+                if abs(Vx2 - Vx[1]) <= 1e-9 * Vx1:
+                    break
+                Vx = np.array([Vx1, Vx2])
+                self._set_static(flat, ho, s, Vx, Vt)
+            else:
+                raise DesignError(
+                    f"Mean-line type {self.type!r}: no exit state at "
+                    f"AVDR={self.AVDR} and Ma_blade={self.Ma_blade}; the row is choked."
+                )
+
         flat.set_Vx(Vx)
         flat.set_Vr(0.0)
         flat.set_Vt(Vt)
@@ -138,11 +163,21 @@ class StageRow(MeanLineDesign):
 
         # Inlet area from the hub-to-tip ratio, outlet area from mass
         A1 = 2.0 * np.pi * self.r_rms**2 * (1.0 - self.htr**2) / (1.0 + self.htr**2)
-        rho = flat.rho
-        flat.set_Am(A1 * rho[0] / rho)
+        rhoVx = flat.rho * Vx
+        flat.set_Am(A1 * rhoVx[0] / rhoVx)
 
         ml.set_Omega(U / self.r_rms if self.rotor else 0.0)
         return ml
+
+    def _set_static(self, flat, ho, s, Vx, Vt):
+        """Set the static state from stagnation enthalpy and velocities."""
+        h = ho - 0.5 * (Vx**2 + Vt**2)
+        if np.any(h <= 0.0):
+            raise DesignError(
+                f"Mean-line type {self.type!r}: no static enthalpy left at "
+                f"Ma_blade={self.Ma_blade}; reduce the blade Mach number."
+            )
+        flat.set_h_s(h, s)
 
     def backward(self, ml):
         inlet, outlet = ml.inlet, ml.outlet
@@ -156,13 +191,17 @@ class StageRow(MeanLineDesign):
             # Euler's work equation, which a stator's swirl change mirrors
             "psi": (Vt_b - Vt_a) / U,
             "Lam": 1.0 - 0.5 * (Vt_a + Vt_b) / U,
-            "Mb": U / float(inlet.ao),
+            "Ma_blade": U / float(inlet.ao),
             "htr": inlet.htr,
             "rotor": bool(np.any(ml.flat.Omega != 0.0)),
             "r_rms": inlet.r,
             "Ys": (outlet.s - inlet.s) * inlet.To / (0.5 * inlet.ao**2),
             "Po1": inlet.Po,
             "To1": inlet.To,
+            # Not a variable of a design that holds the axial velocity instead
+            "AVDR": None
+            if self.AVDR is None
+            else float(outlet.rho * outlet.Vx / (inlet.rho * inlet.Vx)),
             # Diagnostics, in the frame of the row
             "Alpha_rel": ml.flat.Alpha_rel,
             "Ma_rel": ml.flat.Ma_rel,

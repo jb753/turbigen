@@ -1203,11 +1203,9 @@ class DiffusionFactor(BladeCount):
             )
         s_c = 2.0 * V1 / DVt * excess
 
-        # Stagger, assuming a quadratic camber line, resolves the true chord
-        # onto the meridional chord the blade reports
-        tanAlpha_rel = np.tan(np.radians(ml.Alpha_rel))
-        stagger = np.arctan(0.5 * (tanAlpha_rel[0] + tanAlpha_rel[1]))
-        pitch = s_c / np.cos(stagger) * blade.evaluate_chord(self.spf)
+        # Against the true chord of the blade as built, which carries its
+        # recamber, rather than one inferred from the flow angles
+        pitch = s_c * blade.evaluate_true_chord(self.spf)
 
         r_ref = np.mean(ml.r)
         return int(np.round(2.0 * np.pi * r_ref / pitch).item())
@@ -1844,6 +1842,21 @@ class Blade:
         """Return the meridional length of the camber line at `spf` [m]."""
         xr = np.stack(self.evaluate_section(spf)).mean(axis=0)[:, :2]
         return ember.util.arc_length(xr)
+
+    def evaluate_true_chord(self, spf):
+        """Return the straight distance from leading to trailing edge at `spf` [m].
+
+        Measured in the blade-to-blade surface, meridional distance against
+        tangential, between the ends of the camber line: the chord a cascade
+        is drawn with, and so the one its solidity is written against. The
+        tangential distance is integrated as `r dtheta` along the camber, so
+        it stays a length when the radius changes through the row.
+        """
+        xrt = np.stack(self.evaluate_section(spf)).mean(axis=0)
+        dm = ember.util.arc_length(xrt[:, :2])
+        r = xrt[:, 1]
+        drt = np.sum(0.5 * (r[1:] + r[:-1]) * np.diff(xrt[:, 2]))
+        return float(np.hypot(dm, drt))
 
     def evaluate_arc_length(self, spf):
         """Return arc length along each surface, as a function of `m`, at `spf`.

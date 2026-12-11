@@ -1,4 +1,10 @@
 # Turbine cascade
+#
+# One stator of a repeating axial turbine stage, on an annulus thin enough to
+# stand in for a linear cascade. A turbine is the same design as the compressor
+# cascade with the loading coefficient negative. At 50% reaction the rotor and
+# stator have the same velocity triangles mirrored, so this stationary row also
+# stands for the rotor without the rotating frame.
 
 fluid:
   type: perfect
@@ -7,28 +13,41 @@ fluid:
   mu: 1.8e-5
 
 mean_line:
-  type: turbine_cascade
-  span: [0.1, 0.11]
-  Alpha: [40.0, -65.0]
-  Ma2: 0.6
-  Ys: 0.029
-  htr: 0.95
+  type: axial_row
+  rotor: false
+  # Flow coefficient and loading set to turn the flow from -40 to 65 degrees
+  phi: 0.6062
+  psi: -2.0173
+  Lam: 0.5
+  # Blade Mach number set to give an exit Mach number of 0.6
+  Ma_blade: 0.3481
+  # Hub-to-tip ratio near one, so radius barely varies over the span; the
+  # mean radius makes the span about 5 cm
+  htr: 0.99
+  r_rms: 5.0
+  # About 10% above the loss the CFD settles to, 0.0133, so the iterators
+  # below have something to correct
+  Ys: 0.0148
   Po1: 1.0e5
   To1: 300.0
+  # Parallel endwalls, as in a linear cascade
+  AVDR: 1.0
 
 annulus:
   type: aspect_ratio
-  AR_row: [2.0]
+  AR_row: [1.0]
   AR_gap: [1.0, 1.0]
 
 blades:
   - count:
+      # Pitch to chord from the Zweifel coefficient
       type: Co
       Co: 0.7
     sections:
       - spf: 0.5
-        dchi_LE: 10.0
-        dchi_TE: -2.0
+        dchi_LE: -10.0
+        # Overturned beyond the 0.4 the deviation iterator settles to
+        dchi_TE: 1.2
         camber:
           type: quadratic
           aft_loading: 0.0
@@ -44,19 +63,22 @@ blades:
 mesh:
   type: h
   yplus: 30.0
+  # Quasi-2D: the hub and casing only bound a slab of span, so they are slip
+  # walls with no boundary layer, and the spanwise grid is uniform and coarse
+  inviscid_endwalls: true
+  dspf_mid: 0.1
 
 iterate:
   correct:
+    # Viscosity set to hold the surface Reynolds number
     - type: Re_surf
       target: 4.0e5
     - type: deviation
       tolerance: 0.5
     - type: mean_line
       variables: [Ys]
-      clip: 0.01
+      clip: 0.1
       tolerance: 0.05
-    # To shape the surface Mach distribution as well, add a `clark_profile`
-    # iterator, which needs a `clark` thickness distribution to move.
 
 solver:
   type: ember

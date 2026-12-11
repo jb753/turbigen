@@ -1,0 +1,95 @@
+# Compressor cascade
+#
+# One stator of a repeating axial compressor stage, on an annulus thin enough
+# to stand in for a linear cascade. At 50% reaction the rotor and stator have
+# the same velocity triangles mirrored, so this stationary row also stands for
+# the rotor without the rotating frame.
+
+fluid:
+  type: perfect
+  cp: 1005.0
+  gamma: 1.4
+  mu: 1.8e-5
+
+mean_line:
+  type: axial_row
+  rotor: false
+  phi: 0.5
+  # Loading set to give a de Haller number V2/V1 of 0.75
+  psi: 0.2596
+  Lam: 0.5
+  Ma_blade: 0.6
+  # Hub-to-tip ratio near one, so radius barely varies over the span; the
+  # mean radius makes the span about 5 cm
+  htr: 0.99
+  r_rms: 5.0
+  # About 20% above the loss the CFD settles to, 0.0052, so the iterators
+  # below have something to correct
+  Ys: 0.0062
+  Po1: 1.0e5
+  To1: 300.0
+  # Parallel endwalls, as in a linear cascade
+  AVDR: 1.0
+
+annulus:
+  type: aspect_ratio
+  AR_row: [1.0]
+  AR_gap: [1.0, 1.0]
+
+blades:
+  - count:
+      # Pitch to chord from the Lieblein diffusion factor
+      type: DFL
+      DFL: 0.45
+    sections:
+      - spf: 0.5
+        dchi_LE: 0.0
+        # Overturned against the deviation, but short of the -11.5 the
+        # deviation iterator settles to; each degree of recamber recovers
+        # about two thirds of one at the exit
+        dchi_TE: -10.8
+        camber:
+          type: quadratic
+          aft_loading: 0.0
+        thickness:
+          type: taylor
+          R_LE: 0.02
+          t_max: 0.08
+          s_tmax: 0.4
+          kappa_max: 0.0
+          t_TE: 0.01
+          tanwedge: 0.1
+
+mesh:
+  type: h
+  yplus: 30.0
+  # Quasi-2D: the hub and casing only bound a slab of span, so they are slip
+  # walls with no boundary layer, and the spanwise grid is uniform and coarse
+  inviscid_endwalls: true
+  dspf_mid: 0.1
+
+iterate:
+  correct:
+    # Viscosity set to hold the surface Reynolds number
+    - type: Re_surf
+      target: 4.0e5
+    - type: deviation
+      tolerance: 0.5
+      clip: 2.0
+    - type: mean_line
+      variables: [Ys]
+      clip: 0.1
+      tolerance: 0.05
+
+solver:
+  type: ember
+  n_step: 1000
+  n_step_avg: 250
+  n_step_log: 50
+  cfl: 4
+  n_stage: 4
+  sf_resid: 1
+  fac_mgrid: 0.2
+  n_levels: 3
+  dampin: 25.0
+  expon_mgrid: 2.0

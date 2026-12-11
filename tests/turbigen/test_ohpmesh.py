@@ -15,7 +15,7 @@ does not run downstream.
 import ember.patch
 import numpy as np
 import pytest
-from ohp_cases import MESH, TIP
+from ohp_cases import MESH
 from test_blade import ROUND, blade, build
 
 from turbigen import OHPassage, guess, util
@@ -145,22 +145,16 @@ def test_a_gap_not_matched_all_round_meets_its_upper_side_by_a_nonmatch(
         assert (block.vol > 0.0).all(), block.label
 
 
-def test_the_gap_spans_the_clearance(grid):
+def test_the_gap_spans_the_clearance(machine, grid):
+    # The top of the blade the row's clearance in metres below the casing all
+    # along the chord, measured along each grid line across the gap in the
+    # meridional plane, however the span changes along the row
     row = blocks_of_row(grid, 1)
-    O, tO = row["O"], row["tipO"]
-    jtip = O.shape[1] - tO.shape[1]
-    # The top of the blade the clearance below the casing, as the fraction of
-    # span the blade's clearance was given as. The nodes of one i sit at
-    # different axial positions on each plane, so the hub and casing are
-    # read off at each tip node's own x.
-    x, r = (np.asarray(c[:, :, 0], dtype=float) for c in (O.x, O.r))
-
-    def at_tip(j):
-        order = np.argsort(x[:, j])
-        return np.interp(x[:, jtip], x[order, j], r[order, j])
-
-    hub, casing = at_tip(0), at_tip(-1)
-    assert np.allclose((casing - r[:, jtip]) / (casing - hub), TIP, rtol=1e-2)
+    gap = machine.rows[1].tip_gap
+    for name in ("tipO", "tipH"):
+        x, r = (np.asarray(c, dtype=float) for c in (row[name].x, row[name].r))
+        length = np.hypot(np.diff(x, axis=1), np.diff(r, axis=1)).sum(axis=1)
+        np.testing.assert_allclose(length, gap, rtol=1e-2)
     for block in row.values():
         assert not (block.shape[1] - 1) % 8
 
@@ -200,7 +194,7 @@ def test_the_cells_in_the_gap_are_not_badly_skewed(grid):
         assert worst > 10.0, name
 
 
-def test_rows_with_different_clearances_are_refused():
+def test_rows_with_different_clearances_each_get_their_own():
     config = build(
         blades=[
             blade(section={"thickness": ROUND}, tip=0.01),
@@ -208,8 +202,14 @@ def test_rows_with_different_clearances_are_refused():
         ],
         mesh=MESH,
     )
-    with pytest.raises(ValueError, match="same one as a fraction of span"):
-        config.mesh.mesh(config.design())
+    machine = config.design()
+    grid = config.mesh.mesh(machine)
+    for i_row in range(2):
+        gap = machine.rows[i_row].tip_gap
+        tO = blocks_of_row(grid, i_row)["tipO"]
+        x, r = np.asarray(tO.x, dtype=float), np.asarray(tO.r, dtype=float)
+        length = np.hypot(np.diff(x, axis=1), np.diff(r, axis=1)).sum(axis=1)
+        np.testing.assert_allclose(length, gap, rtol=1e-2)
 
 
 @pytest.mark.parametrize(
@@ -415,8 +415,9 @@ def test_an_impeller_diffuser_hub_stands_still_by_default():
     doc = yaml.safe_load(example.read_text())
     # Swept on fewer planes, since only where the patches go is checked; at
     # the resolution factor of one the patches are placed at, and on no fewer
-    # than eight planes, four leaving this impeller's sweeps to overflow.
-    doc["mesh"]["tune"] = {**doc["mesh"].get("tune", {}), "n_span_smooth": 8}
+    # than twelve planes, ten or fewer leaving this impeller's hub plane to
+    # fold.
+    doc["mesh"]["tune"] = {**doc["mesh"].get("tune", {}), "n_span_smooth": 12}
     config = Config.from_dict(doc)
     machine = config.design()
     grid = config.mesh.mesh(machine)

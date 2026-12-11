@@ -1199,7 +1199,7 @@ class OHPassage(Mesher):
     def _span_grid(self, machine, spacing):
         """Return the spanwise grid every row is meshed on, and the index of
         the node at the top of the blade, None without a tip gap."""
-        tip = self._tip_fraction(machine)
+        tip = self._uniform_tip_fraction(machine)
         span_ref = machine.annulus.evaluate_span(1)
         spf = self.spanwise_grid(spacing.hub / span_ref, spacing.casing / span_ref, tip)
         logger.debug(f"{type(self).__name__} spanwise points: {len(spf)}")
@@ -1213,34 +1213,41 @@ class OHPassage(Mesher):
             assert spf[jtip] == 1.0 - tip, f"spf={spf[jtip]} against {1.0 - tip}"
         return spf, jtip
 
-    def _tip_fraction(self, machine):
-        """Return the tip gap of the rows that have one, as a fraction of span.
+    def _warp_row_tip(self, machine, i_row, layout, blocks, spf, jtip):
+        """Move, in place, the nodes of a row's `blocks` along their grid lines
+        in `j` so the top of the blade is the row's gap from the casing
+        (:meth:`~turbigen.mesh.Mesher._warp_tip`).
 
-        Every row is meshed on one spanwise grid, because a mixing plane
-        matches its two sides span for span, and the blocks in a clearance
-        meet the rest at a node at the top of the blade. So the rows that
-        have a gap must have the same one as a fraction of span, the span of
-        a row being its mean over its leading and trailing edges, as the blade
-        has it when its clearance is given as a fraction of span.
+        The blocks of the gap have lines only from the top of the blade up,
+        their nodes on the planes from `jtip`; the rest run from hub to
+        casing. Each line's position along the row is where its node at the
+        top of the blade is, so the lines two blocks share are placed alike.
         """
-        annulus = machine.annulus
-        frac = np.array(
-            [
-                row.tip_gap / np.mean(annulus.evaluate_span([2 * i + 1, 2 * i + 2]))
-                for i, row in enumerate(machine.rows)
-            ]
-        )
-        gaps = frac[frac > 0.0]
-        if not gaps.size:
-            return 0.0
-        if not np.allclose(gaps, gaps[0], rtol=1e-6):
-            raise ValueError(
-                f"The {type(self).__name__} mesher puts a grid line at the top "
-                f"of the blade, and every row is meshed on one spanwise grid, so "
-                f"the rows that have a clearance must have the same one as a "
-                f"fraction of span. This machine has {frac}."
+        gap = machine.rows[i_row].tip_gap
+        tip = 1.0 - float(spf[jtip])
+        m_blade = self._blade_m(machine, i_row)
+        r_all = []
+        for block in blocks:
+            in_gap = block.shape[1] != len(spf)
+            spf_b = np.asarray(spf[jtip:] if in_gap else spf, dtype=float)
+            # Lines along the second last axis: (ni, nk, nj, 3)
+            lines = np.stack(
+                [np.asarray(a, dtype=float) for a in (block.x, block.r, block.t)], -1
+            ).transpose(0, 2, 1, 3)
+            m, _ = machine.annulus.evaluate_mspf(lines[:, :, 0 if in_gap else jtip, :2])
+            moved, r = self._warp_tip(
+                lines, spf_b, tip, gap, m, m_blade, (layout.m_in, layout.m_out), tip
             )
-        return float(gaps[0])
+            r_all.append(r.ravel())
+            moved = moved.transpose(0, 2, 1, 3)
+            block.set_x(moved[..., 0].astype(block.x.dtype))
+            block.set_r(moved[..., 1].astype(block.r.dtype))
+            block.set_t(moved[..., 2].astype(block.t.dtype))
+        r_all = np.concatenate(r_all)
+        logger.info(
+            f"Row {i_row} tip gap {gap * 1e3:.3g} mm: the span within it of the "
+            f"casing scaled by {r_all.min():.3g} to {r_all.max():.3g}"
+        )
 
     def spanwise_grid(self, dspf_hub, dspf_casing, tip=0.0):
         """Return the spanwise grid vector given hub and casing spacings.
@@ -2677,7 +2684,10 @@ class OHPassage(Mesher):
             f"spf={s_at:.3f}; by block: "
             + ", ".join(f"{n} {v[0]:.1f}" for n, v in worst.items())
         )
-        return self.assemble(machine, i_row, lay, planes, per_plane, jtip)
+        blocks = self.assemble(machine, i_row, lay, planes, per_plane, jtip)
+        if jtip is not None:
+            self._warp_row_tip(machine, i_row, lay, blocks, spf, jtip)
+        return blocks
 
     def _refined_planes(
         self, X_smooth, topo, planes, lay, refine, spf, j_ctrl, j_mid, between

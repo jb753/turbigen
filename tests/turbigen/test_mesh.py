@@ -620,7 +620,7 @@ def test_the_tip_gap_is_the_same_in_metres_along_the_chord(nk_tip):
 
 
 def test_the_casing_warp_stretches_the_gap_and_keeps_the_hub():
-    from turbigen.hmesh import _casing_warp
+    from turbigen.mesh import _casing_warp
 
     d = np.linspace(0.0, 1.0, 2001)
     band = 0.02
@@ -632,6 +632,33 @@ def test_the_casing_warp_stretches_the_gap_and_keeps_the_hub():
         near = d <= band
         np.testing.assert_allclose(dw[near], r * d[near])
     np.testing.assert_allclose(_casing_warp(d, 1.0, band), d, atol=1e-15)
+
+
+def test_the_tip_warp_lands_the_gap_and_keeps_the_endwalls_and_row_ends():
+    from turbigen.mesh import Mesher
+
+    # Radial lines from r = 0.1 to 0.2 at x = 0, a third coordinate linear in
+    # span carried along, the grid's top of the blade at 5% of span
+    tip, gap = 0.05, 0.002
+    spf = np.concatenate((np.linspace(0.0, 1.0 - tip, 21), np.linspace(1.0 - tip, 1.0, 9)[1:]))
+    m = np.array([0.0, 0.5, 1.0, 1.5, 2.0, np.nan])
+    lines = np.zeros((len(m), len(spf), 3))
+    lines[..., 1] = 0.1 + 0.1 * spf
+    lines[..., 2] = 0.3 * spf
+    moved, r = Mesher._warp_tip(lines, spf, tip, gap, m, (0.5, 1.5), (0.0, 2.0), tip)
+
+    jtip = len(spf) - 9
+    # Over the blade, the top of the blade the gap from the casing
+    for i in (1, 2, 3):
+        assert np.isclose(0.2 - moved[i, jtip, 1], gap, rtol=1e-9)
+        np.testing.assert_allclose(moved[i, :, 2], 3.0 * (moved[i, :, 1] - 0.1))
+    np.testing.assert_allclose(r[1:4], gap / (0.1 * tip))
+    # The row's ends, and a line beyond them, unmoved
+    for i in (0, 4, 5):
+        np.testing.assert_allclose(moved[i], lines[i], atol=1e-15)
+    # Hub and casing put, and the nodes still in order along every line
+    np.testing.assert_array_equal(moved[:, (0, -1)], lines[:, (0, -1)])
+    assert (np.diff(moved[..., 1], axis=1) > 0.0).all()
 
 
 #

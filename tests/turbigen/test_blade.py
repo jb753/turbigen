@@ -18,7 +18,6 @@ import scipy.integrate
 import scipy.interpolate
 import turbigen_ref.annulus
 import turbigen_ref.blade
-import turbigen_ref.nblade
 
 import turbigen.blade
 import turbigen.util
@@ -481,20 +480,40 @@ def test_fixed_count_returns_what_it_was_given():
     assert machine.rows[0].n_blade == 37
 
 
-def test_diffusion_factor_count_matches_the_turbigen_implementation():
+def test_diffusion_factor_count_delivers_the_factor_on_the_true_chord():
+    """Lieblein's factor, worked back from the count, is the one asked for.
+
+    The pitch is written against the blade's own true chord, recamber and
+    all, so the only error left is that of rounding to a whole blade: the
+    factor lands within the change one blade more or fewer would make.
+    """
     count = {"type": "DFL", "DFL": 0.45}
     machine = build(
         blades=[blade(count=count), blade(dchi_LE=2.0, count=count)]
     ).design()
 
     for i_row in range(2):
-        dchi_LE = (-8.0, 2.0)[i_row]
-        expected = turbigen_ref.nblade.DFL(DFL=0.45).get_blade_number(
-            OldRow(machine.mean_line[:, i_row]),
-            old_blade(machine, i_row, dchi_LE=dchi_LE),
-        )
+        row = machine.rows[i_row]
+        ml = machine.mean_line[:, i_row]
+        V1, V2 = np.asarray(ml.V_rel, dtype=float).ravel()
+        DVt = abs(float(np.diff(np.asarray(ml.Vt_rel, dtype=float).ravel())[0]))
+        chord = row.blade.evaluate_true_chord(0.5)
+        r_ref = float(np.mean(ml.r))
 
-        assert machine.rows[i_row].n_blade == int(np.round(expected).item())
+        def DF(n_blade, V1=V1, V2=V2, DVt=DVt, chord=chord, r_ref=r_ref):
+            s_c = 2.0 * np.pi * r_ref / n_blade / chord
+            return 1.0 - V2 / V1 + DVt / (2.0 * V1) * s_c
+
+        one_blade = DF(row.n_blade - 1) - DF(row.n_blade)
+        assert abs(DF(row.n_blade) - 0.45) <= one_blade
+
+
+def test_true_chord_lies_between_the_meridional_and_camber_lengths(machine):
+    bld = machine.rows[0].blade
+
+    true = bld.evaluate_true_chord(0.5)
+
+    assert bld.evaluate_chord(0.5) <= true <= bld.evaluate_camber_length(0.5)
 
 
 def test_diffusion_factor_refuses_a_velocity_ratio_it_cannot_meet(machine):

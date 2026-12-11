@@ -35,12 +35,15 @@ from turbigen.config import Config
 CASCADE = {
     "fluid": {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5},
     "mean_line": {
-        "type": "turbine_cascade",
-        "span": [0.01, 0.011],
-        "Alpha": [40.0, -65.0],
-        "Ma2": 0.6,
-        "Ys": 0.029,
+        "type": "axial_row",
+        "rotor": False,
+        "phi": 0.766,
+        "psi": -2.285,
+        "Lam": 0.5,
+        "Ma_blade": 0.3198,
         "htr": 0.99,
+        "r_rms": 0.995,
+        "Ys": 0.029,
     },
     "annulus": {
         "type": "fixed_axial_chord",
@@ -53,8 +56,8 @@ CASCADE = {
             "sections": [
                 {
                     "spf": 0.5,
-                    "dchi_LE": 10.0,
-                    "dchi_TE": -2.0,
+                    "dchi_LE": -10.0,
+                    "dchi_TE": 2.0,
                     "camber": {"type": "quadratic"},
                     "thickness": {
                         "type": "taylor",
