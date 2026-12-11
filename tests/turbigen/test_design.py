@@ -226,6 +226,16 @@ CASES = {
         "Ys": 0.05,
         "AVDR": 1.0,
     },
+    "radial_turbine": {
+        "PR_tt": 1.8,
+        "phi2": 0.5,
+        "Ma2_rel": 0.5,
+        "htr2": 0.4,
+        "DH": 2.5,
+        "Alpha1_rel": -25.0,
+        "mdot": 1.0,
+        "Ys": 0.1,
+    },
     "axial_turbine": {
         "psi": 1.6,
         "phi2": 0.8,

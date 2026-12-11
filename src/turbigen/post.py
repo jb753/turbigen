@@ -829,7 +829,135 @@ def _step_colours(step_ok, step_max):
     return matplotlib.colors.Normalize(1.0, step_max), cmap
 
 
-class MeshPlot(Post):
+CELL_QUANTA = 100
+"""Quanta in the shortest cell edge of a :class:`GridPiece`: each node is
+stored to within half of one, a two-hundredth of the smallest cell."""
+
+
+def _quantum(x, y):
+    """Return the step the nodes `x`, `y` of a piece are stored in: the
+    shortest of its cell edges over :data:`CELL_QUANTA`, rounded to three
+    figures so that it survives the rounding of a data file exactly."""
+    P = np.stack((x, y), axis=-1)
+    edges = np.concatenate(
+        [np.linalg.norm(np.diff(P, axis=a), axis=-1).ravel() for a in (0, 1)]
+    )
+    edges = edges[edges > 0.0]
+    if len(edges):
+        q = edges.min() / CELL_QUANTA
+    else:
+        # A piece of one node, or all of them coincident
+        q = 1e-6 * max(np.abs(P).max(), 1.0)
+    return float(f"{q:.3g}")
+
+
+def _encode(a, q):
+    """Return `a` in whole steps `q`, differenced along both axes."""
+    n = np.round(a / q).astype(np.int64)
+    return np.diff(np.diff(n, axis=0, prepend=0), axis=1, prepend=0)
+
+
+def _decode(n, q):
+    """Undo :func:`_encode`."""
+    return q * np.cumsum(np.cumsum(n, axis=0), axis=1).astype(float)
+
+
+class GridPiece(PlotData):
+    """One block of a cut grid, one passage of it, as drawn.
+
+    Its nodes in whole steps of :attr:`quantum`, a hundredth of its shortest
+    cell edge, each differenced from the node before it along `i` and then
+    along `k`: a file of nearly uniform cells is then mostly small, repeated
+    integers, and every cell keeps its length to a two-hundredth of the
+    smallest wherever in the machine the block is. :meth:`absolute` gives the
+    nodes back."""
+
+    quantum: float
+    """The step :attr:`x` and :attr:`y` count in."""
+
+    x: np.ndarray
+    """Abscissa of each node, encoded, ``(ni, nk)``: axial coordinate [m] or
+    ``m'`` [--]."""
+
+    y: np.ndarray
+    """Ordinate of each node, encoded, ``(ni, nk)``: radius [m] or pitchwise
+    angle [rad]."""
+
+    pitch: float
+    """Pitch of the block's row [rad], zero on a meridional surface."""
+
+    label: str
+    """Name of the block the piece was cut from."""
+
+    @classmethod
+    def of(cls, x, y, pitch=0.0, label=""):
+        x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+        q = _quantum(x, y)
+        return cls(
+            quantum=q,
+            x=_encode(x, q),
+            y=_encode(y, q),
+            pitch=float(pitch),
+            label=str(label),
+        )
+
+    def absolute(self):
+        """Return the nodes `(x, y)` as coordinates."""
+        return _decode(self.x, self.quantum), _decode(self.y, self.quantum)
+
+
+class GridEdge(PlotData):
+    """A leading or trailing edge of a row on a blade-to-blade grid."""
+
+    row: int
+    """Index of the row."""
+
+    name: str
+    """``Leading Edge`` or ``Trailing Edge``."""
+
+    centre: np.ndarray
+    """The edge, ``(m', theta)``, in the passage of the grid drawn."""
+
+    chord: float
+    """The row's chord in ``m'`` at this span, for the size of a close-up."""
+
+
+class MeshSection(PlotData):
+    """One blade-to-blade grid, a section or a tip gap's casing."""
+
+    spf: float
+    """Span fraction it was cut at, one on a casing [--]."""
+
+    casing: bool
+    """Whether it is a tip gap's casing rather than a section."""
+
+    pieces: tuple[GridPiece, ...]
+    """Its blocks, ``(m', theta)``."""
+
+    edges: tuple[GridEdge, ...]
+    """The edges to close in on: of every row on a section, of the gapped row
+    alone on a casing."""
+
+
+class MeshData(PlotData):
+    """What :class:`MeshPlot` draws."""
+
+    title: str
+    """Title of the meridional view, which says what surfaces it is of."""
+
+    meridional: tuple[GridPiece, ...]
+    """The meridional view's surfaces, ``(x, r)``."""
+
+    sections: tuple[MeshSection, ...]
+    """The blade-to-blade sections, then each gapped row's casing."""
+
+
+SNAP_HALF = 0.03
+"""Half-width, as a fraction of chord, of the window round an edge in which
+the grid's nodes say which passage the edge is drawn in."""
+
+
+class MeshPlot(DataPost):
     """Grid lines of an H or OHP mesh, meridional and blade-to-blade.
 
     Drawn from the cuts a run saves, so no grid is needed. The meridional view
@@ -850,14 +978,22 @@ class MeshPlot(Post):
     """
 
     type: ClassVar[str] = "mesh"
+    data_class = MeshData
+    cosmetic_fields: ClassVar[tuple[str, ...]] = (
+        "linewidth",
+        "closeup",
+        "debug",
+        "step_max",
+        "step_ok",
+    )
 
     linewidth: float = 0.05
     """Width of the grid lines [pt]."""
 
     closeup: float = 0.03
     """Half-width of the square round each leading and trailing edge, as a
-    fraction of the row's mid-span chord in conformal coordinates; zero for
-    no close-ups [--]."""
+    fraction of the row's chord in conformal coordinates at the span drawn;
+    zero for no close-ups [--]."""
 
     debug: bool = False
     """On the blade-to-blade views, fill each cell by its spacing step, the
@@ -873,70 +1009,16 @@ class MeshPlot(Post):
     """Spacing step up to which `debug` shades from white to blue, and above
     which in red [--]."""
 
-    wall_line: float = 0.9
-    """With `debug`, the fraction of the way from leading to trailing edge
-    at which the O block's line off the blade, on either side, is marked on
-    the blade-to-blade views, and its arc length from the wall drawn against
-    `k` on a page of its own after each; zero for none [--]."""
-
-    def report(self, config, result):
+    def extract(self, config, result):
         if result.cuts is None:
             logger.info("No cuts of a grid, skipping the mesh plot.")
-            return []
+            return None
         if config.mesh is None or config.mesh.type not in ("h", "ohp"):
             logger.info("Not an H or OHP mesh, skipping the mesh plot.")
-            return []
-
-        import matplotlib.pyplot as plt
-
-        def draw(title, slices, cut=None, marks=()):
-            fig, ax = plt.subplots(layout="constrained")
-            ax.set_aspect("equal")
-            ax.axis("off")
-            ax.set_title(title)
-            style = {"color": "k", "linewidth": self.linewidth}
-            if self.debug and cut is not None:
-                norm, cmap = _step_colours(self.step_ok, self.step_max)
-                steps = _spacing_steps(slices, [block.pitch for block in cut])
-                for (x, y), block, step in zip(slices, cut, steps):
-                    if step is None:
-                        continue
-                    label = block.label
-                    mesh = ax.pcolormesh(
-                        x,
-                        y,
-                        step,
-                        norm=norm,
-                        cmap=cmap,
-                        shading="flat",
-                        rasterized=True,
-                    )
-                    i, k = x.shape[0] // 2, x.shape[1] // 2
-                    ax.text(
-                        x[i, k],
-                        y[i, k],
-                        label.split("_", 1)[-1],
-                        color="k",
-                        fontsize=6,
-                        ha="center",
-                        va="center",
-                        clip_on=True,
-                    )
-                cbar = fig.colorbar(
-                    mesh, ax=ax, shrink=0.6, label="Spacing step", extend="max"
-                )
-                ticks = np.union1d(np.linspace(1.0, self.step_max, 5), [self.step_ok])
-                cbar.set_ticks(ticks, labels=[f"{t:g}" for t in ticks])
-                cbar.minorticks_off()
-            for x, y in slices:
-                # Columns are lines, so this draws both families
-                ax.plot(x, y, **style)
-                ax.plot(x.T, y.T, **style)
-            for mark in marks:
-                ax.plot(*mark["xy"], color="tab:purple", linewidth=1.0)
-            return fig
+            return None
 
         cuts = result.cuts
+        machine = result.machine
         surfaces = [surf for row in cuts.periodic for surf in row]
         title = "Meridional Grid, Periodic Surface"
         if config.mesh.type == "h":
@@ -944,182 +1026,138 @@ class MeshPlot(Post):
             # faces between its edges
             surfaces += [surf for row in cuts.blade if row for surf in row]
             title = "Meridional Grid, Periodic and Blade Surfaces"
-        meridional = draw(title, [(surf.x, surf.r) for surf in surfaces])
+        meridional = [GridPiece.of(surf.x, surf.r) for surf in surfaces]
 
-        annulus = result.machine.annulus
-        figures = [meridional]
-        planes = []
-        for section in cuts.section:
-            spf, xr_curve, slices = self._blade_to_blade(annulus, section)
-            where = f"spf={spf:.2f}"
-            marks = []
-            if self.debug and self.wall_line > 0.0 and config.mesh.type == "ohp":
-                marks = self._wall_lines(
-                    result.machine, section.pieces, spf, xr_curve, slices
+        def section(spf, xr_curve, pieces, rows, casing):
+            slices = [
+                (
+                    ember.util.unwrap_meridional(xr_curve, piece.xrt[..., :2]),
+                    np.asarray(piece.t),
                 )
-            pieces = section.pieces
-            figures.append(draw(f"Blade-to-Blade Grid, {where}", slices, pieces, marks))
-            figures += self._wall_line_figures(plt, marks, spf)
-            planes.append((spf, xr_curve, slices, pieces, marks))
-        if self.closeup <= 0.0:
-            return figures
+                for piece in pieces
+            ]
+            edges = [
+                edge
+                for i_row in rows
+                for edge in self._edges(machine, i_row, spf, xr_curve, slices)
+            ]
+            return MeshSection(
+                spf=float(spf),
+                casing=casing,
+                pieces=[
+                    GridPiece.of(x, y, piece.pitch, piece.label)
+                    for (x, y), piece in zip(slices, pieces)
+                ],
+                edges=edges,
+            )
 
-        def closeups(i_row, row, spf, xr_curve, slices, prefix, cut, marks=()):
-            where = f"spf={spf:.3f}"
-            for name, centre, half in self._edges(
-                result.machine, i_row, row, spf, xr_curve, slices
-            ):
-                title = f"Row {i_row} {prefix}{name}, {where}"
-                fig = draw(title, slices, cut, marks)
-                ax = fig.axes[0]
-                ax.set_xlim(centre[0] - half, centre[0] + half)
-                ax.set_ylim(centre[1] - half, centre[1] + half)
-                figures.append(fig)
-
-        for spf, xr_curve, slices, pieces, marks in planes:
-            for i_row, row in enumerate(result.machine.rows):
-                closeups(i_row, row, spf, xr_curve, slices, "", pieces, marks)
+        annulus = machine.annulus
+        all_rows = range(len(machine.rows))
+        sections = [
+            section(
+                s.spf,
+                turbigen.cuts.span_curve(annulus, s.spf),
+                s.pieces,
+                all_rows,
+                False,
+            )
+            for s in cuts.section
+        ]
         # Each row with a gridded tip gap again, on its casing: the gap's own
         # blocks run straight up to it from the blade tip, so their faces there
         # are their grid, and with the faces of the blocks round them show
         # how the gap's blocks meet the O block over the blade's outline.
         xr_casing = turbigen.cuts.span_curve(annulus, 1.0)
-        for i_row, row in enumerate(result.machine.rows):
-            if not cuts.tip[i_row]:
-                continue
-            pieces = cuts.casing[i_row]
-            slices = [
-                (
-                    ember.util.unwrap_meridional(xr_casing, piece.xrt[..., :2]),
-                    np.asarray(piece.t),
-                )
-                for piece in pieces
-            ]
-            closeups(i_row, row, 1.0, xr_casing, slices, "Tip Gap Casing ", pieces)
+        sections += [
+            section(1.0, xr_casing, cuts.casing[i_row], [i_row], True)
+            for i_row in all_rows
+            if cuts.tip[i_row]
+        ]
+        return MeshData(title=title, meridional=meridional, sections=sections)
+
+    def draw(self, data):
+        import matplotlib.pyplot as plt
+
+        def figure(title, pieces, shade):
+            fig, ax = plt.subplots(layout="constrained")
+            ax.set_aspect("equal")
+            ax.axis("off")
+            ax.set_title(title)
+            slices = [piece.absolute() for piece in pieces]
+            if shade and self.debug:
+                self._shade(fig, ax, slices, pieces)
+            style = {"color": "k", "linewidth": self.linewidth}
+            for x, y in slices:
+                # Columns are lines, so this draws both families
+                ax.plot(x, y, **style)
+                ax.plot(x.T, y.T, **style)
+            return fig
+
+        figures = [figure(data.title, data.meridional, False)]
+        for section in data.sections:
+            if not section.casing:
+                title = f"Blade-to-Blade Grid, spf={section.spf:.2f}"
+                figures.append(figure(title, section.pieces, True))
+        if self.closeup <= 0.0:
+            return figures
+        # Close-ups after the whole views, the sections then the casings
+        for section in data.sections:
+            prefix = "Tip Gap Casing " if section.casing else ""
+            for edge in section.edges:
+                title = f"Row {edge.row} {prefix}{edge.name}, spf={section.spf:.3f}"
+                fig = figure(title, section.pieces, True)
+                ax = fig.axes[0]
+                half = self.closeup * edge.chord
+                (x, y) = edge.centre
+                ax.set_xlim(x - half, x + half)
+                ax.set_ylim(y - half, y + half)
+                figures.append(fig)
         return figures
 
-    def _wall_lines(self, machine, pieces, spf, xr_curve, slices):
-        """Return the O block's lines off the blade at `wall_line` of the way
-        from each row's leading to trailing edge, either side, on the
-        section `pieces` at span fraction `spf`.
-
-        Each a dict of its row, its side, the one further to +theta of the
-        line from edge to edge than the other or not, its `i`, its nodes as drawn, `xy` (2, nk), and its
-        arc length from the wall in metres at each node, `s`. Where the
-        blade's wall nodes cross that fraction of the line from edge to edge,
-        the nearer node of each crossing.
-        """
-        # The piece wrapping each blade, which is the O block cut at this span
-        wrapping = {}
-        for n, piece in enumerate(pieces):
-            xrt = np.asarray(piece.xrt, dtype=float)
-            if np.allclose(xrt[0], xrt[-1]):
-                i_row = turbigen.util._piece_row(
-                    machine.annulus, xrt[:, 0, :2].mean(axis=0)
-                )
-                if i_row is not None:
-                    wrapping[i_row] = n
-
-        out = []
-        for i_row, row in enumerate(machine.rows):
-            if i_row not in wrapping:
+    def _shade(self, fig, ax, slices, pieces):
+        """Fill each cell of `slices` by its spacing step and label each
+        piece, with a colour bar."""
+        norm, cmap = _step_colours(self.step_ok, self.step_max)
+        steps = _spacing_steps(slices, [piece.pitch for piece in pieces])
+        mesh = None
+        for (x, y), piece, step in zip(slices, pieces, steps):
+            if step is None:
                 continue
-            n = wrapping[i_row]
-            piece, (x, y) = pieces[n], slices[n]
-            (_, LE, _), (_, TE, _) = self._edges(
-                machine, i_row, row, spf, xr_curve, slices
+            mesh = ax.pcolormesh(
+                x, y, step, norm=norm, cmap=cmap, shading="flat", rasterized=True
             )
-            LE, TE = np.asarray(LE), np.asarray(TE)
-            chord = TE - LE
-            wall = np.stack((x[:, 0], y[:, 0]), axis=1).astype(float) - LE
-            f = wall @ chord / (chord @ chord) - self.wall_line
-            xrt = np.asarray(piece.xrt, dtype=float)
-            xyz = np.stack(
-                (
-                    xrt[..., 0],
-                    xrt[..., 1] * np.cos(xrt[..., 2]),
-                    xrt[..., 1] * np.sin(xrt[..., 2]),
-                ),
-                axis=-1,
+            i, k = x.shape[0] // 2, x.shape[1] // 2
+            ax.text(
+                x[i, k],
+                y[i, k],
+                piece.label.split("_", 1)[-1],
+                color="k",
+                fontsize=6,
+                ha="center",
+                va="center",
+                clip_on=True,
             )
-            found = []
-            for i in np.nonzero(np.sign(f[:-1]) != np.sign(f[1:]))[0]:
-                i = int(i if abs(f[i]) <= abs(f[i + 1]) else i + 1)
-                d = np.linalg.norm(np.diff(xyz[i], axis=0), axis=-1)
-                found.append(
-                    {
-                        "row": i_row,
-                        "i": i,
-                        "xy": (x[i], y[i]),
-                        "s": np.concatenate(([0.0], np.cumsum(d))),
-                        # How far to +theta of the line from edge to edge
-                        "above": chord[0] * wall[i, 1] - chord[1] * wall[i, 0],
-                    }
-                )
-            # A cambered blade can lie wholly to one side of the line from
-            # edge to edge, so each side named against the other
-            top = max((line["above"] for line in found), default=0.0)
-            for line in found:
-                line["side"] = "+theta" if line["above"] == top else "-theta"
-            out += found
-        return out
-
-    def _wall_line_figures(self, plt, marks, spf):
-        """Return a page for each row of the lines `marks` off the blade:
-        arc length from the wall against `k`, and each cell's length."""
-        figures = []
-        for i_row in sorted({mark["row"] for mark in marks}):
-            fig, (ax0, ax1) = plt.subplots(1, 2, layout="constrained")
-            fig.suptitle(
-                f"Row {i_row} O Block Lines at {self.wall_line:.0%} Chord, "
-                f"spf={spf:.2f}"
-            )
-            for mark in marks:
-                if mark["row"] != i_row:
-                    continue
-                s = mark["s"]
-                k = np.arange(len(s))
-                name = f"{mark['side']} side, i={mark['i']}"
-                ax0.plot(k, 1e3 * s, ".-", label=name)
-                ax1.semilogy(k[1:] - 0.5, 1e3 * np.diff(s), ".-", label=name)
-            ax0.set_xlabel("k")
-            ax0.set_ylabel("Arc length from wall [mm]")
-            ax1.set_xlabel("k")
-            ax1.set_ylabel("Cell length [mm]")
-            ax0.legend()
-            figures.append(fig)
-        return figures
+        if mesh is None:
+            return
+        cbar = fig.colorbar(mesh, ax=ax, shrink=0.6, label="Spacing step", extend="max")
+        ticks = np.union1d(np.linspace(1.0, self.step_max, 5), [self.step_ok])
+        cbar.set_ticks(ticks, labels=[f"{t:g}" for t in ticks])
+        cbar.minorticks_off()
 
     @staticmethod
-    def _blade_to_blade(annulus, section):
-        """Return the span fraction, annulus line and `(m', theta)` slices of
-        each piece of `section`.
-
-        The conformal coordinate is measured along the annulus line the
-        section was cut on, through the whole machine as the contour maps do.
-        """
-        xr_curve = turbigen.cuts.span_curve(annulus, section.spf)
-        slices = [
-            (
-                ember.util.unwrap_meridional(xr_curve, piece.xrt[..., :2]),
-                np.asarray(piece.t),
-            )
-            for piece in section.pieces
-        ]
-        return section.spf, xr_curve, slices
-
-    def _edges(self, machine, i_row, row, spf, xr_curve, slices):
-        """Return the name, centre `(m', theta)` and half-width of the square
-        round each edge of `row` at span fraction `spf`, on the slices drawn.
-        On the blade's span, `spf` held to 0 to 1: a plane on an endwall can
-        measure a hair beyond it."""
+    def _edges(machine, i_row, spf, xr_curve, slices):
+        """Return a :class:`GridEdge` for each edge of row `i_row` at span
+        fraction `spf`, on the slices drawn. On the blade's span, `spf` held
+        to 0 to 1: a plane on an endwall can measure a hair beyond it."""
         spf = float(np.clip(spf, 0.0, 1.0))
+        row = machine.rows[i_row]
         blade = row.blade
         m_edges = 2.0 * i_row + 1.0 + blade.evaluate_swept_m([0.0, 1.0], spf)
         xr = machine.annulus.evaluate_xr(m_edges, spf)
         mp = ember.util.unwrap_meridional(xr_curve, xr)
         theta = blade._surface_theta(np.array([[spf, 0.0], [spf, 1.0]])).mean(axis=-1)
-        half = self.closeup * abs(float(mp[1] - mp[0]))
+        chord = abs(float(mp[1] - mp[0]))
+        half = SNAP_HALF * chord
         out = []
         for name, mp_e, theta_e in zip(("Leading Edge", "Trailing Edge"), mp, theta):
             # The blade's own angle is one pitch or another from the passage
@@ -1128,7 +1166,14 @@ class MeshPlot(Post):
             near = np.concatenate([t.ravel() for t in near]) if near else []
             if len(near):
                 theta_e += row.pitch * np.round((np.median(near) - theta_e) / row.pitch)
-            out.append((name, (float(mp_e), float(theta_e)), half))
+            out.append(
+                GridEdge(
+                    row=i_row,
+                    name=name,
+                    centre=np.array([float(mp_e), float(theta_e)]),
+                    chord=chord,
+                )
+            )
         return out
 
 
@@ -3104,8 +3149,8 @@ def write_report(trajectory, out_dir, svg=False, history=None):
 
     What each processor with a `data_class` extracted is saved too, as
     `post.json.gz`, stamped with the design as the cuts are, so the figures can be
-    drawn again without the run: see :func:`read_report_data`. A processor
-    without one, such as :class:`MeshPlot`, is only drawn.
+    drawn again without the run: see :func:`read_report_data`. A plain
+    :class:`Post`, without one, is only drawn.
     """
     import turbigen.restart
 

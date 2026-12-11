@@ -367,11 +367,6 @@ def test_an_impeller_nozzle_contracts_from_the_trailing_edge():
     np.testing.assert_allclose(A[-1] / A[0], 0.8, rtol=1e-6)
 
 
-def test_only_an_impeller_outlet_hub_stands_still_by_default():
-    assert radial().annulus.stationary_hub_out
-    assert not radial(AspectRatio).annulus.stationary_hub_out
-
-
 def test_an_impeller_annulus_refuses_a_merge_weight():
     with pytest.raises(ValueError, match="merge_weight"):
         ImpellerAnnulus(AR_row=[0.3], AR_gap=[1.0, 0.3], merge_weight=0.5)
@@ -399,6 +394,29 @@ def test_an_impeller_annulus_refuses_an_axial_exit():
     annulus = ImpellerAnnulus(AR_row=[1.6], AR_gap=[1.0, 0.8])
     with pytest.raises(ValueError, match="radial exit"):
         annulus._check_mean_line(np.array([0.0, 0.0]), 1)
+
+
+def test_an_impeller_annulus_takes_a_radial_inlet_and_axial_exit():
+    """A radial turbine rotor: the inlet duct runs radially outward from the
+    leading edge, and the exhaust straight on axially."""
+    from test_radial_turbine import DATUM
+
+    machine = Config.from_dict(
+        {
+            "fluid": FLUID,
+            "mean_line": {"type": "radial_turbine", **DATUM},
+            "annulus": {"type": "impeller", "AR_row": [0.3], "AR_gap": [0.5, 1.0]},
+        }
+    ).design()
+    annulus = machine.annulus
+    xr_in = annulus.evaluate_xr(np.array([0.0, 1.0]), 0.5)
+    xr_out = annulus.evaluate_xr(np.array([2.0, annulus.m_max]), 0.5)
+    # Inlet duct radial: radius falls towards the leading edge, axial fixed
+    assert xr_in[0, 1] > xr_in[1, 1]
+    np.testing.assert_allclose(xr_in[0, 0], xr_in[1, 0], atol=1e-9)
+    # Exhaust axial: radius fixed, axial grows towards the outlet
+    assert xr_out[1, 0] > xr_out[0, 0]
+    np.testing.assert_allclose(xr_out[0, 1], xr_out[1, 1], rtol=1e-6)
 
 
 def test_annulus_defaults_are_written_out():

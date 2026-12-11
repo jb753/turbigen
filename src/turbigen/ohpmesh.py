@@ -2183,7 +2183,10 @@ class OHPassage(Mesher):
         # Node i sits between gap i - 1 (before it) and gap i (after it)
         limit = np.maximum(self.tune.slide_ER, ratios(g0))
         held = np.broadcast_to(np.asarray(w, dtype=float), (n + 1,))[:n] >= 1.0 - 1e-9
-        r_in = float(np.max(ratios(g) / limit))
+        # Logged only: a slide can leave two nodes on one another, a gap of
+        # nothing and an infinite ratio, which is the pile-up spread next
+        with np.errstate(divide="ignore", invalid="ignore"):
+            r_in = float(np.max(ratios(g) / limit))
         g = _ratio_spread(g, limit, held)
         r_out = float(np.max(ratios(g) / limit))
         logger.debug(

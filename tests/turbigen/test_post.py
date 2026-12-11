@@ -46,7 +46,7 @@ from turbigen import (
     pipeline,
     post,
 )
-from turbigen.cuts import Cuts, CutSpec
+from turbigen.cuts import Cuts, CutSpec, span_curve
 from turbigen.plotdata import PlotData, from_plain, to_plain
 from turbigen.post import IterationPlot, ShapeFactorPlot
 
@@ -1145,17 +1145,21 @@ def test_mesh_plot_draws_every_grid_line_of_both_slices(bladed, meshed):
 
 def test_mesh_plot_draws_the_cut_surfaces(bladed, meshed):
     meridional, blade_to_blade, *_ = MeshPlot().report(bladed, meshed)
+    # Each piece is drawn as saved, to within half of the step it is stored in
+    data = MeshPlot().extract(bladed, meshed)
+    half_meridional = 0.5 * data.meridional[0].quantum * (1.0 + 1e-6)
+    half_section = 0.5 * data.sections[0].pieces[0].quantum * (1.0 + 1e-6)
 
     cuts = meshed.cuts
     # The first line of each is the first column of the first surface drawn
     periodic = cuts.periodic[0][0]
     x, r = meridional.axes[0].lines[0].get_data()
-    np.testing.assert_allclose(r, periodic.r[:, 0])
+    np.testing.assert_allclose(r, periodic.r[:, 0], rtol=0, atol=half_meridional)
     # The blade-to-blade view in conformal coordinates, as the contour maps:
     # theta as it is, and m' increasing downstream along the first column
     piece = cuts.section[0].pieces[0]
     mp, t = blade_to_blade.axes[0].lines[0].get_data()
-    np.testing.assert_allclose(t, piece.t[:, 0])
+    np.testing.assert_allclose(t, piece.t[:, 0], rtol=0, atol=half_section)
     assert np.all(np.diff(mp) > 0.0)
     # dm' = dm / r: a step along the column is its meridional length over r
     x, r = piece.x[:, 0], piece.r[:, 0]
@@ -1194,6 +1198,31 @@ def test_mesh_plot_closes_in_on_each_edge_of_each_row(bladed, meshed):
         assert x1 - x0 < 0.2 * np.ptp(whole.dataLim.intervalx)
 
     assert len(MeshPlot(closeup=0.0).report(bladed, meshed)) == 2
+
+
+def test_mesh_plot_data_keeps_the_smallest_cells_through_a_file(bladed, meshed):
+    """Each piece is stored in whole steps of a hundredth of its shortest
+    cell edge, so after the rounding of a data file every node is within half
+    a step of where it was, however far into the machine the piece is."""
+    plot = MeshPlot()
+    data = plot.extract(bladed, meshed)
+    back = from_plain(post.MeshData, json.loads(json.dumps(to_plain(data))))
+
+    for section, cut in zip(back.sections, meshed.cuts.section):
+        xr_curve = span_curve(meshed.machine.annulus, section.spf)
+        for piece, block in zip(section.pieces, cut.pieces):
+            mp, t = piece.absolute()
+            exact = ember.util.unwrap_meridional(xr_curve, block.xrt[..., :2])
+            half = 0.5 * piece.quantum * (1.0 + 1e-6)
+            np.testing.assert_allclose(mp, exact, rtol=0, atol=half)
+            np.testing.assert_allclose(t, block.t, rtol=0, atol=half)
+            cell = np.hypot(np.diff(exact, axis=0), np.diff(block.t, axis=0)).min()
+            assert piece.quantum <= 0.0101 * cell
+
+    # Drawn from the file as from the run, close-ups included
+    figures = plot.draw(back)
+    assert len(figures) == len(plot.report(bladed, meshed))
+    plt.close("all")
 
 
 def test_mesh_plot_without_a_grid_is_empty(config, result):
@@ -1492,9 +1521,8 @@ def test_a_report_saves_what_it_plotted(bladed, solved, tmp_path):
     post.write_report([(config, solved)], tmp_path)
     entries = post.read_report_data(tmp_path / post.POST_DATA_NAME)
 
-    # Every plot that extracted something, in the order drawn; the mesh plot,
-    # having no data class, is only drawn
-    running = [p for p in post.processors(config) if p.type != "mesh"]
+    # Every plot that extracted something, in the order drawn
+    running = post.processors(config)
     extracted = [(p, p.extract(config, solved)) for p in running]
     extracted = [(p, data) for p, data in extracted if data is not None]
     assert list(entries) == [post.data_key(p) for p, _ in extracted]

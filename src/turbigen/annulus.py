@@ -36,8 +36,9 @@ include the inlet and outlet ducts.
   the pitch angle, so this method works for radial machines.
 
 * :class:`ImpellerAnnulus` is an aspect-ratio annulus for a single radial
-  impeller: the area through the row is linear in radius, the outlet duct's
-  hub is straight and stands still, and the casing makes the nozzle.
+  rotor, a compressor impeller or a radial-inflow turbine: the area through
+  the row is linear in radius, the outlet duct's hub is straight, and the
+  casing makes the nozzle.
 
 Two more parameters are configurable:
 
@@ -180,7 +181,8 @@ through it. The inlet duct, straight and of constant area, is split as
 finely, so that the row's added points do not bow its hub and casing."""
 
 BETA_RADIAL = 45.0
-"""Least pitch angle at the exit of an :class:`ImpellerAnnulus` [deg]."""
+"""Least pitch angle at the radial end of an :class:`ImpellerAnnulus`, the
+exit of a compressor impeller or the inlet of a radial turbine rotor [deg]."""
 
 
 def _row_area_points(plain, xhub, rhub, xcas, rcas, Ds, m_knot, span, r_mid):
@@ -507,12 +509,6 @@ class Annulus:
 
     n_row: int
     """Number of blade rows."""
-
-    stationary_hub_out: bool = dataclasses.field(default=False, repr=False)
-    """Whether the outlet duct's hub stands still unless the mesh says
-    otherwise, as a vaneless diffuser's behind an impeller does. A mesher
-    reads it when :attr:`turbigen.mesh.Mesher.endwalls` gives the outlet hub
-    no stretch of its own."""
 
     #
     # STRUCTURE
@@ -1012,11 +1008,7 @@ class PchipAnnulus(AnnulusDesign):
             curves_merged,
             self.merge_weight,
             n_row,
-            self._stationary_hub_out,
         )
-
-    _stationary_hub_out: ClassVar[bool] = False
-    """What the designed :attr:`Annulus.stationary_hub_out` is."""
 
     def _check_mean_line(self, Beta, n_row):
         """Refuse a mean line this design cannot make an annulus round, given
@@ -1097,29 +1089,30 @@ class AspectRatio(PchipAnnulus):
 
 
 class ImpellerAnnulus(AspectRatio):
-    """Annulus of a single radial impeller and the vaneless diffuser behind it.
+    """Annulus of a single radial rotor: a compressor impeller and the vaneless
+    diffuser behind it, or a radial-inflow turbine rotor and the vaneless
+    space ahead of it.
 
     Lengths are set by aspect ratio, as :class:`AspectRatio`'s. Two things are
     fixed rather than left to the fit:
 
-    * Through the impeller the area is linear in the mid-line radius, from
+    * Through the rotor the area is linear in the mid-line radius, from
       the leading edge's to the trailing edge's: it changes only as the
-      passage moves out, as the relative flow's capacity does. Fitted through
+      passage moves out or in, as the relative flow's capacity does. Fitted through
       the stations alone, an impeller holds its area through the inducer and
       takes the whole change in a short stretch round the bend.
     * The outlet duct's hub runs straight on from the trailing edge at the
-      exit pitch angle, a flat diffuser wall for a radial exit, and the
-      casing makes the whole of the nozzle's change of area.
+      exit pitch angle, a flat diffuser wall for a radial exit or a straight
+      exhaust for an axial one, and the casing makes the whole of the
+      nozzle's change of area.
 
-    The outlet duct's hub also stands still unless the mesh says otherwise;
-    see :attr:`Annulus.stationary_hub_out`. The nozzle contracts from the
-    trailing edge unless :attr:`nozzle_start` says otherwise. There is no
-    merge blend, since it would move the points that set the area.
+    The nozzle contracts from the trailing edge unless :attr:`nozzle_start`
+    says otherwise. There is no merge blend, since it would move the points
+    that set the area. A vaneless diffuser's hub standing still is a choice
+    of the mesh, under :attr:`turbigen.mesh.Mesher.endwalls`.
     """
 
     type: ClassVar[str] = "impeller"
-
-    _stationary_hub_out: ClassVar[bool] = True
 
     nozzle_start: float = 0.0
     """Fraction of the outlet duct's length at constant area [--]."""
@@ -1141,10 +1134,11 @@ class ImpellerAnnulus(AspectRatio):
             raise ValueError(
                 f"An impeller annulus has one row, but the mean line has {n_row}."
             )
-        if not abs(Beta[-1]) > BETA_RADIAL:
+        if not (abs(Beta[0]) > BETA_RADIAL or abs(Beta[-1]) > BETA_RADIAL):
             raise ValueError(
-                f"An impeller annulus needs a radial exit, but the exit pitch "
-                f"angle is {Beta[-1]:.3g} degrees, not over {BETA_RADIAL:g}."
+                f"An impeller annulus needs a radial inlet or a radial exit, but the "
+                f"pitch angles are {Beta[0]:.3g} and {Beta[-1]:.3g} degrees, "
+                f"neither over {BETA_RADIAL:g}."
             )
 
     def _row_points(self, plain, xhub, rhub, xcas, rcas, Ds, m_knot, span, r_mid):

@@ -398,8 +398,8 @@ def _wall_pieces(block, const_dim, at_end):
 
     A `RotatingPatch` covers a rectangle of the face and the block's own speed
     the rest, so a face can turn at more than one speed: the hub of a duct
-    block behind an impeller turns with the rotor for a cell and stands still
-    after it. A cut is a block with one angular velocity, so such a face is
+    block with a stationary stretch turns with the rotor for a cell and
+    stands still after it. A cut is a block with one angular velocity, so such a face is
     returned as several cuts rather than refused, as :func:`_wall_Omega`
     refuses it for a blade surface that must be one.
 

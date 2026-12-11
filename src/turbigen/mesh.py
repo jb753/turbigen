@@ -62,7 +62,8 @@ class EndwallStretch(Node):
     The member names what it is treated as; :attr:`m` where it ends, in the
     annulus's normalised meridional coordinate: from the inlet to `m` in the
     inlet duct, from `m` to the outlet in the outlet duct. Each mesher puts it
-    at the grid line nearest `m`, which must lie in the duct.
+    at the grid line nearest `m`, which must lie in the duct or at the edge of
+    the row it meets, which means the duct's grid line nearest the row.
     """
 
     m: float
@@ -88,7 +89,8 @@ class InviscidStretch(EndwallStretch):
 
 class StationaryStretch(EndwallStretch):
     """A wall standing still in the absolute frame, as a vaneless diffuser's
-    walls do behind an impeller whose hub turns."""
+    hub does behind an impeller whose hub turns, or the hub of the vaneless
+    space ahead of a radial turbine's rotor."""
 
     type: ClassVar[str] = "stationary"
 
@@ -304,13 +306,12 @@ class Mesher(Node):
         of block `up`, ahead of the first row, and `dn`, behind the last: from
         the inlet to the grid line nearest each inlet stretch's `m`, and from
         that nearest each outlet stretch's to the outlet. The lines must lie
-        inside the blocks, and no further in than `i_le` and `i_te`.
-
-        An annulus whose outlet hub stands still by default
-        (:attr:`~turbigen.annulus.Annulus.stationary_hub_out`) gets a
-        stationary stretch there, from the grid line nearest the row that the
-        block allows, unless :attr:`endwalls` sets that wall itself or
-        :attr:`inviscid_endwalls` makes it a slip wall.
+        inside the blocks, and no further in than `i_le` and `i_te`. A
+        stretch whose `m` is at the row's edge, or between it and the
+        nearest line the block allows, goes to that line: an inlet stretch to
+        the leading edge, or an outlet stretch from the trailing edge, covers
+        all of its duct the block allows. One whose `m` is inside the row is
+        refused.
 
         Returns the range of `i` the casing of each block, by `id`, has no
         stretch over, for the patch a tip gap's casing takes.
@@ -318,22 +319,24 @@ class Mesher(Node):
         annulus = machine.annulus
         last = len(machine.rows) - 1
         rest = {}
-        stretches = [(*st, False) for st in self.endwalls.stretches()]
-        if (
-            getattr(annulus, "stationary_hub_out", False)
-            and not self.inviscid_endwalls
-            and not any(not inlet and j == 0 for inlet, j, *_ in stretches)
-        ):
-            stretches.append((False, 0, "hub", StationaryStretch(m=1.0), True))
-        for inlet, j, wall, stretch, nearest in stretches:
+        for inlet, j, wall, stretch in self.endwalls.stretches():
             if not (i_row == 0 if inlet else i_row == last):
                 continue
             blk = up if inlet else dn
             ni = blk.shape[0]
             lo = 1 if inlet or i_te is None else i_te
             hi = ni - 2 if not inlet or i_le is None else i_le
-            i = lo if nearest else _i_at_m(blk, annulus, j, stretch.m)
             duct = "inlet" if inlet else "outlet"
+            # The row's edge the duct meets, in normalised `m`
+            m_edge = 2.0 * i_row + (1.0 if inlet else 2.0)
+            if (stretch.m > m_edge) if inlet else (stretch.m < m_edge):
+                raise ValueError(
+                    f"mesh.endwalls.{duct}.{wall}.m={stretch.m:g} is inside "
+                    f"the row, whose {'leading' if inlet else 'trailing'} "
+                    f"edge is at m={m_edge:g}."
+                )
+            i = _i_at_m(blk, annulus, j, stretch.m)
+            i = min(i, hi) if inlet else max(i, lo)
             if not lo <= i <= hi:
                 raise ValueError(
                     f"mesh.endwalls.{duct}.{wall}.m={stretch.m:g} is not inside "

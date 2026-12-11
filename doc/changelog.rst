@@ -4,6 +4,19 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* A ``radial_turbine`` mean line: a radial-inflow turbine rotor alone, its
+  inlet swirl set by the inlet boundary condition, from pressure ratio, exit
+  flow coefficient, exit relative Mach number, exit hub-to-tip ratio,
+  relative velocity ratio, inlet relative flow angle and exit swirl, the
+  radial compressor's variables with the ends exchanged, so no radius ratio
+  is asked for. An ``impeller`` annulus takes a radial inlet and an axial
+  exit as well as the reverse, and ``examples/radial_turbine.yaml`` runs one
+* An impeller annulus no longer makes its outlet duct's hub stand still by
+  default. A vaneless diffuser's stationary hub is set in the mesh, as
+  ``mesh.endwalls.outlet.hub: {type: stationary, m: 2.0}``, as the radial
+  compressor example now does; an older impeller input file needs that line
+  to mesh as before. An endwall stretch whose ``m`` is at the edge of the row
+  its duct meets covers all of that duct, and one inside the row is refused
 * The documentation uses pydata-sphinx-theme, and shares its colours and
   fonts with the run browser through ``turbigen-brand.css``: the system's own
   interface font for text, links in the logo's blue darkened to read on white,

@@ -401,10 +401,33 @@ def test_the_periodic_surface_runs_unbroken_from_inlet_to_outlet(grid):
         np.testing.assert_allclose(surface.xrt[-1], blocks["dn"][-1, :, 0].xrt)
 
 
-def test_an_impeller_diffuser_hub_stands_still_by_default():
-    """Behind an impeller annulus the outlet duct's hub stands still from the
-    first grid line of the outlet block to the outlet, with no
-    `mesh.endwalls` to say so, and a stretch the mesh does set replaces it."""
+def test_the_radial_turbine_example_meshes_with_a_stationary_inlet_hub():
+    """The radial turbine example meshes with positive volumes, its inlet
+    duct's hub standing still from the inlet to the grid line nearest the
+    leading edge the inlet block allows."""
+    from pathlib import Path
+
+    import yaml
+
+    from turbigen.config import Config
+
+    example = Path(__file__).resolve().parents[2] / "examples/radial_turbine.yaml"
+    config = Config.from_dict(yaml.safe_load(example.read_text()))
+    grid = config.mesh.mesh(config.design())
+    for block in grid:
+        assert (block.vol > 0.0).all(), block.label
+    up = grid["row0_up"]
+    rotating = {p.label: p for p in up.patches if type(p).__name__ == "RotatingPatch"}
+    hub = rotating["stationary_hub_in"]
+    assert (hub.jst, hub.jen) == (0, 0)
+    assert hub.ist == 0
+    assert hub.ien == up.shape[0] - 2
+
+
+def test_the_radial_example_diffuser_hub_stands_still_from_the_trailing_edge():
+    """The radial compressor example's stationary stretch, from the trailing
+    edge, covers the outlet duct's hub from the first grid line of the outlet
+    block to the outlet."""
     from pathlib import Path
 
     import yaml
@@ -419,25 +442,13 @@ def test_an_impeller_diffuser_hub_stands_still_by_default():
     # fold.
     doc["mesh"]["tune"] = {**doc["mesh"].get("tune", {}), "n_span_smooth": 12}
     config = Config.from_dict(doc)
-    machine = config.design()
-    grid = config.mesh.mesh(machine)
+    grid = config.mesh.mesh(config.design())
     dn = grid["row0_dn"]
     rotating = {p.label: p for p in dn.patches if type(p).__name__ == "RotatingPatch"}
     hub = rotating["stationary_hub_out"]
     assert (hub.jst, hub.jen) == (0, 0)
     assert hub.ist == 1
     assert hub.ien in (-1, dn.shape[0] - 1)
-
-    # The duct stretches are placed on the duct blocks alone, so the other
-    # setting is put on clean copies of them rather than meshed again
-    mesh = config.mesh.to_dict()
-    mesh["endwalls"] = {"outlet": {"hub": {"type": "inviscid", "m": 2.9}}}
-    up = grid["row0_up"].copy(keep_patches=False)
-    dn = grid["row0_dn"].copy(keep_patches=False)
-    OHPassage.from_dict(mesh)._duct_endwalls(machine, 0, up, dn)
-    labels = {p.label for p in dn.patches}
-    assert "stationary_hub_out" not in labels
-    assert "inviscid_hub_out" in labels
 
 
 @pytest.mark.parametrize("factor, mult", [(1.5, 8), (0.5, 4)])

@@ -1283,6 +1283,99 @@ function iterationHeatmap(s, one) {
 
 // THE PAGE'S PLOTS
 
+// MESH: the grid lines of each run, as MeshPlot saved them; never overlaid,
+// as two grids on one axis cannot be read
+
+// A piece's nodes as coordinates, [ni][nk]: stored as whole steps of its
+// quantum, differenced along i and then k, as turbigen.post.GridPiece
+function decoded(n, q) {
+  const out = n.map((row) => row.slice());
+  for (const row of out) for (let k = 1; k < row.length; k++) row[k] += row[k - 1];
+  for (let i = 1; i < out.length; i++) {
+    for (let k = 0; k < out[i].length; k++) out[i][k] += out[i - 1][k];
+  }
+  return out.map((row) => row.map((v) => q * v));
+}
+
+// Every grid line of `pieces`, both families, as one trace's x and y with a
+// null between lines
+function gridLines(pieces) {
+  const x = [], y = [];
+  for (const piece of pieces) {
+    const px = decoded(piece.x, piece.quantum), py = decoded(piece.y, piece.quantum);
+    const ni = px.length, nk = ni ? px[0].length : 0;
+    for (let i = 0; i < ni; i++) {
+      for (let k = 0; k < nk; k++) { x.push(px[i][k]); y.push(py[i][k]); }
+      x.push(null); y.push(null);
+    }
+    for (let k = 0; k < nk; k++) {
+      for (let i = 0; i < ni; i++) { x.push(px[i][k]); y.push(py[i][k]); }
+      x.push(null); y.push(null);
+    }
+  }
+  return { x, y };
+}
+
+// The box round `x` and `y`, padded, nulls skipped
+function paddedBox(x, y, pad = 0.03) {
+  const fx = x.filter((v) => v !== null), fy = y.filter((v) => v !== null);
+  const box = { x: [Math.min(...fx), Math.max(...fx)], y: [Math.min(...fy), Math.max(...fy)] };
+  const p = pad * Math.max(box.x[1] - box.x[0], box.y[1] - box.y[0]);
+  return { x: [box.x[0] - p, box.x[1] + p], y: [box.y[0] - p, box.y[1] + p] };
+}
+
+// One figure of grid lines to scale, with a button per edge that closes in
+// on it at `closeup` of its chord, and one back to the whole view
+function gridFigure(title, pieces, edges, closeup) {
+  const { x, y } = gridLines(pieces);
+  const equal = paddedBox(x, y);
+  const layout = baseLayout(title, "", "");
+  layout.xaxis = { visible: false };
+  // Held to one scale as it is zoomed, the cells keep their shape
+  layout.yaxis = { visible: false, scaleanchor: "x", scaleratio: 1 };
+  layout.margin = { l: 10, r: 10, t: 40, b: 10 };
+  layout.showlegend = false;
+  layout.dragmode = "zoom";
+  if (edges.length && closeup > 0) {
+    const view = (label, box) => ({
+      label, method: "relayout", args: [{ "xaxis.range": box.x, "yaxis.range": box.y }],
+    });
+    const prefix = new Set(edges.map((e) => e.row)).size > 1;
+    const short = (e) => `${prefix ? `Row ${e.row} ` : ""}${e.name === "Leading Edge" ? "LE" : "TE"}`;
+    layout.updatemenus = [{
+      type: "buttons", direction: "right", showactive: false,
+      x: 0, y: 1, xanchor: "left", yanchor: "top", pad: { t: 2, l: 2 },
+      font: { size: 0.8 * TEXT },
+      buttons: [view("All", equal), ...edges.map((e) => {
+        const half = closeup * e.chord, [cx, cy] = e.centre;
+        return view(short(e), { x: [cx - half, cx + half], y: [cy - half, cy + half] });
+      })],
+    }];
+  }
+  const traces = [{
+    type: "scattergl", mode: "lines", x, y, hoverinfo: "skip", connectgaps: false,
+    line: { color: "black", width: 0.5 },
+  }];
+  return { traces, layout, equal, wide: true, height: 560 };
+}
+
+function meshFigures(series) {
+  const one = alone(series);
+  return series.flatMap((s) => {
+    const name = one ? "" : `${s.name}: `;
+    const closeup = s.settings && s.settings.closeup !== undefined ? s.settings.closeup : 0.03;
+    const { title, meridional, sections } = s.data;
+    return [
+      gridFigure(`${name}${title}`, meridional, [], 0),
+      ...sections.map((section) => gridFigure(
+        section.casing
+          ? `${name}Row ${section.edges[0].row} Tip Gap Casing`
+          : `${name}Blade-to-Blade Grid, ${spfLabel(section.spf)}`,
+        section.pieces, section.edges, closeup)),
+    ];
+  });
+}
+
 const FIGURES = {
   annulus: (series) => annulusFigures(series, { fill: true }),
   sections: (series) => sectionsFigures(series, { fill: true }),
@@ -1292,6 +1385,7 @@ const FIGURES = {
   camber: camberFigures,
   convergence: convergenceFigures,
   iteration: (series) => series.map((s) => iterationHeatmap(s, alone(series))),
+  mesh: meshFigures,
 };
 
 // In page order: the machine at the top, then the flow, the blades and the
@@ -1301,6 +1395,7 @@ const GROUPS = [
   { heading: "Flow", types: ["surface", "yplus"] },
   { heading: "Blades", types: ["thickness", "camber"] },
   { heading: "Convergence", types: ["convergence"] },
+  { heading: "Mesh", types: ["mesh"] },
   { heading: "Design iterations", types: ["iteration"] },
 ];
 

@@ -940,6 +940,24 @@ def test_a_stationary_stretch_stands_still_where_its_row_turns():
     assert hub.Omega == 0.0
 
 
+def test_stretches_at_the_row_edges_cover_their_whole_ducts():
+    """A stationary stretch to the first row's leading edge, and one from the
+    last row's trailing edge, run as far as their ducts go."""
+    machine = build(blades=TIP, mesh=MESH).design()
+    endwalls = {
+        "inlet": {"hub": {"type": "stationary", "m": 1.0}},
+        "outlet": {"hub": {"type": "stationary", "m": 4.0}},
+    }
+    grid = H.from_dict({**MESH, "endwalls": endwalls}).mesh(machine)
+    up, dn = grid["row0"], grid["row1"]
+    inlet = _patches(up, "RotatingPatch")["stationary_hub_in"]
+    outlet = _patches(dn, "RotatingPatch")["stationary_hub_out"]
+    assert inlet.ist == 0
+    assert _at_m(machine, up, inlet, 0, 1.0)
+    assert outlet.ien in (-1, dn.shape[0] - 1)
+    assert _at_m(machine, dn, outlet, 0, 4.0)
+
+
 @pytest.mark.parametrize(
     "endwalls, mesh",
     [

@@ -318,7 +318,9 @@ def test_options_lists_the_family():
     A subset check, not equality: the registry is deliberately open, so any
     plugin or test that defines a design adds to it.
     """
-    assert {"axial_turbine", "axial_row"} <= set(MeanLineDesign.options())
+    assert {"axial_turbine", "axial_row", "radial_turbine"} <= set(
+        MeanLineDesign.options()
+    )
     assert {"perfect", "real"} <= set(Fluid.options())
 
 
