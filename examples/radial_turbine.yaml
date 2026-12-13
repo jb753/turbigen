@@ -31,9 +31,9 @@ mean_line:
   DH: 2.5
   Alpha1_rel: -25.0
   Alpha2: 0.0
-  # Loss guessed; the mean_line iterator below keeps it in step with the
-  # solution
-  Ys: 0.1
+  # Loss the CFD settled on; the mean_line iterator below keeps it in step
+  # with the solution
+  Ys: 0.03
 
 annulus:
   # Area through the rotor linear in mid-line radius; a short radial inlet
@@ -62,7 +62,9 @@ blades:
         # Radial fibres at the inlet: the metal angle zero, the relative flow
         # arriving at Alpha1_rel
         dchi_LE: 25.0
-        dchi_TE: 0.0
+        # Exit metal angle a degree and a half off the flow, from where the
+        # deviation iterator below settled
+        dchi_TE: -1.6
         camber: &camber
           type: quadratic
           aft_loading: 0.0
@@ -75,12 +77,12 @@ blades:
           round_TE: true
       - spf: 0.5
         dchi_LE: 25.0
-        dchi_TE: 0.0
+        dchi_TE: -1.6
         camber: *camber
         thickness: *thickness
       - spf: 0.9
         dchi_LE: 25.0
-        dchi_TE: 0.0
+        dchi_TE: -1.6
         camber: *camber
         thickness: *thickness
 

@@ -207,6 +207,21 @@ class H(Mesher):
     the trailing edge cell.
     """
 
+    AR_cusp_max: float = 3.0
+    """Longest a trailing edge cusp may be, in trailing edge thicknesses.
+
+    A cusp runs on from the trailing edge to where the tangents of the two
+    surfaces meet, unless that is further than this: then its tip is put this
+    far along, midway between the tangent lines, and each side's cubic bends
+    to close on it. The length is along the cusp and the thickness across it,
+    both on the blade-to-blade surface.
+
+    A narrow trailing edge wedge puts the tangents' meeting a long way
+    downstream, and the cusp takes the same streamwise nodes at every span, so
+    a cusp much longer at one span than another shears every grid line behind
+    it. Ignored without a cusp.
+    """
+
     dspf_mid: float = 0.03
     """Spanwise grid spacing at midspan, as a fraction of span."""
 
@@ -321,6 +336,11 @@ class H(Mesher):
             raise ValueError(
                 f"ni_cusp={self.ni_cusp} must be a positive multiple of eight "
                 f"to keep the multigrid alignment."
+            )
+        if not self.AR_cusp_max > 0.0:
+            raise ValueError(
+                f"AR_cusp_max={self.AR_cusp_max} must be positive: it is the "
+                f"longest a cusp may be, in trailing edge thicknesses."
             )
         if self.ni_down_extra % 8:
             raise ValueError(
@@ -589,11 +609,18 @@ class H(Mesher):
             if blade.swept:
                 m_edge_mid = np.asarray(blade.evaluate_swept_m([0.0, 1.0], 0.5))
             args = (blade, machine.annulus, geom.ist, L[1])
+            AR_max = self.AR_cusp_max
             mid = _cusp_section(
-                *args, 0.5, m_edge_mid, m_edge_mid[0] + tte * np.ptp(m_edge_mid)
+                *args,
+                0.5,
+                m_edge_mid,
+                m_edge_mid[0] + tte * np.ptp(m_edge_mid),
+                AR_max=AR_max,
             )
             cusps = [
-                _cusp_section(*args, span_frac[j], m_edge[j], m_corner[j], mid.k)
+                _cusp_section(
+                    *args, span_frac[j], m_edge[j], m_corner[j], mid.k, AR_max
+                )
                 for j in range(nj)
             ]
             L_span = [c.L_cusp for c in cusps]
@@ -1610,6 +1637,14 @@ def _theta_limits(
 # located only to sub-sample accuracy on its own 500-point search.
 _DM_TE_SLOPE = 2e-3
 
+CUSP_SAMPLES = 64
+"""Tip positions, evenly along the cusp as it would be uncapped, that a cusp
+capped by :attr:`H.AR_cusp_max` searches for its shortest."""
+
+CUSP_BISECT = 40
+"""Halvings a cusp capped by :attr:`H.AR_cusp_max` finds its tip in, to a
+2^40th of the length it would have uncapped."""
+
 
 def _pitch_normal_max(blade, pitch_theta, spf=(0.0, 0.5, 1.0)):
     """Return the largest pitch times the cosine of the surface angle [m].
@@ -1676,12 +1711,18 @@ class _CuspSection:
         )
 
 
-def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, k=None):
+def _cusp_section(
+    blade, annulus, ist, L_dn, spf, m_edge, m_corner, k=None, AR_max=np.inf
+):
     """Return the :class:`_CuspSection` of `blade` at span fraction `spf`.
 
     `m_edge` and `m_corner` are row `m` of the edges and of the TE corner, and
     `L_dn` the length of the downstream gap. The corner side `k` is the one
     whose slope turns most between the corner and the TE, unless given.
+
+    The tip is where the two sides' tangent lines meet, or `AR_max` trailing
+    edge thicknesses along the cusp if that is nearer: see
+    :attr:`H.AR_cusp_max`.
 
     Each side's value, slope and second derivative are those of a quadratic
     through three points of the section upstream of where it leaves the
@@ -1721,8 +1762,55 @@ def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, k=None):
     if not np.isfinite(x_tip) or x_tip <= 0.0:
         raise _no_cusp_tip(f"spf={spf:g}")
     th_tip = th0[0] + s[0] * (x_tip - x0[0])
-    X = x_tip - x0
-    c = (th_tip - th0 - s * X - 0.5 * kap * X**2) / X**3
+
+    def closed_on(x):
+        """Tip angle, cubic coefficients and trailing edges long of the cusp
+        with its tip at `x`, midway between the tangent lines there.
+
+        Its length is the chord from the middle of the TE to the tip, and the
+        width the TE's pitchwise width turned across that chord: in the
+        conformal plane a length `dx` in m' at slope `q` is dx sqrt(1 + q^2)
+        long, and a pitchwise width w is w / sqrt(1 + q^2) across it. The
+        width is the cubic's own, the corner side being carried over the
+        closure on it, so it narrows as a nearer tip bends the cubic harder.
+        """
+        th = np.mean(th0 + s * (x - x0))
+        X = x - x0
+        cx = (th - th0 - s * X - 0.5 * kap * X**2) / X**3
+        Xt = x_t - x0
+        th_te = th0 + s * Xt + 0.5 * kap * Xt**2 + cx * Xt**3
+        dx = x - x_t
+        q = (th - np.mean(th_te)) / dx
+        width = abs(th_te[1] - th_te[0])
+        with np.errstate(divide="ignore"):
+            AR = dx * (1.0 + q**2) / width
+        return th, cx, AR
+
+    # Unless that is more than `AR_max` trailing edges along the cusp: then
+    # the tip is put where it is exactly that long. Brought in from where the
+    # tangents meet, the cusp first shortens, but only so far: the cubic
+    # narrows the TE as it bends harder, and the tip, midway between the
+    # tangent lines, ends up off to one side of the TE's middle. So the
+    # shortest is found on samples, and the tip halved for between it and
+    # where the tangents meet.
+    th_tip, c, AR = closed_on(x_tip)
+    if AR > AR_max:
+        xs = x_t + (x_tip - x_t) * np.arange(1, CUSP_SAMPLES + 1) / CUSP_SAMPLES
+        AR_xs = np.array([closed_on(x)[2] for x in xs])
+        i_min = int(np.argmin(AR_xs))
+        if AR_xs[i_min] > AR_max:
+            raise ValueError(
+                f"The trailing edge cusp at spf={spf:g} is at least "
+                f"{AR_xs[i_min]:.3g} trailing edges long however near its tip, "
+                f"so cannot be closed within AR_cusp_max={AR_max:g}; raise it, "
+                f"or mesh it square with cusp: false."
+            )
+        lo, hi = xs[i_min], x_tip
+        for _ in range(CUSP_BISECT):
+            mid = 0.5 * (lo + hi)
+            lo, hi = (mid, hi) if closed_on(mid)[2] <= AR_max else (lo, mid)
+        x_tip = lo
+        th_tip, c, _ = closed_on(x_tip)
 
     u_tip = np.interp(x_tip, mp, u)
     frac = (u_tip - m_edge[1]) / (1.0 + L_dn - m_edge[1])

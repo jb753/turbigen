@@ -812,6 +812,119 @@ def test_a_narrow_trailing_edge_wedge_cusps_without_crossing():
         assert 1.0 / ER <= step <= ER
 
 
+RADIAL_OUTLET = Path(__file__).parents[1] / "data" / "cusp_radial_outlet.yaml"
+
+
+def _cusp_aspect_ratios(block):
+    """Return the length of the cusp over the width of the trailing edge at
+    each span of `block`, and the span indices where the blade has a width.
+
+    Worked in the conformal plane, `m'` against theta, where the cusp's
+    shape is what it is on the blade-to-blade surface. The length is the chord
+    from the middle of the trailing edge to the tip, and the width is the
+    trailing edge's pitchwise width there, turned normal to that chord. Spans
+    the tip gap pinches to nothing have no width, so are left out.
+    """
+    cusp = next(p for p in block.patches if isinstance(p, ember.patch.CuspPatch))
+    ite, itip = cusp.ist, cusp.ien
+    pitch = 2.0 * np.pi / block.Nb
+    x, r, t = block.x[..., 0], block.r[..., 0], block.t
+    dmp = np.hypot(np.diff(x, axis=0), np.diff(r, axis=0)) / (0.5 * (r[1:] + r[:-1]))
+    dm_cusp = dmp[ite:itip].sum(axis=0)
+
+    def centre(i):
+        return 0.5 * (t[i, :, 0] + t[i, :, -1] - pitch)
+
+    width = np.abs(pitch - (t[ite, :, -1] - t[ite, :, 0]))
+    length = np.hypot(dm_cusp, centre(itip) - centre(ite))
+    has_width = width > 0.5 * width[block.shape[1] // 2]
+    with np.errstate(divide="ignore"):
+        return length**2 / (width * dm_cusp), has_width
+
+
+def test_ar_cusp_max_defaults_to_three():
+    assert H().AR_cusp_max == 3.0
+
+
+@pytest.mark.parametrize("AR_cusp_max", [0.0, -1.0])
+def test_ar_cusp_max_must_be_positive(AR_cusp_max):
+    with pytest.raises(ValueError, match=r"AR_cusp_max=\S+ must be positive"):
+        H.from_dict({"type": "h", "AR_cusp_max": AR_cusp_max})
+
+
+def test_the_cusp_is_at_most_ar_cusp_max_trailing_edges_long():
+    """Where the tangents of the two surfaces meet further away than that,
+    the cusp is closed short of it.
+
+    These blades' cusps are between 2.2 and 2.8 trailing edges long when run
+    on to where the tangents meet, so a cap below that has to act on all of
+    them.
+    """
+    AR_cusp_max = 1.5
+    config = build(mesh={**CUSP, "AR_cusp_max": AR_cusp_max})
+    grid = config.mesh.mesh(config.design())
+
+    for block in grid:
+        AR, has_width = _cusp_aspect_ratios(block)
+        assert AR[has_width].max() <= 1.1 * AR_cusp_max
+
+
+def test_a_cusp_short_of_the_cap_is_left_where_the_tangents_meet():
+    """The cap does nothing to a cusp that already fits under it."""
+    machine = build(mesh=CUSP).design()
+    capped = build(mesh={**CUSP, "AR_cusp_max": 10.0}).mesh.mesh(machine)
+    default = build(mesh=CUSP).mesh.mesh(machine)
+
+    for a, b in zip(capped, default):
+        np.testing.assert_array_equal(a.xrt, b.xrt)
+
+
+def test_a_narrow_radial_trailing_edge_wedge_is_capped_by_default():
+    """Towards the casing of this impeller the trailing-edge wedge closes up,
+    and a cusp run on to where the tangents meet is up to 49 trailing edges
+    long at mid-span."""
+    config = Config.from_file(RADIAL_OUTLET)
+    grid = config.mesh.mesh(config.design())
+
+    for block in grid:
+        AR, has_width = _cusp_aspect_ratios(block)
+        assert AR[has_width].max() <= 1.1 * config.mesh.AR_cusp_max
+
+
+def test_a_radial_outlet_behind_a_cusp_is_not_sheared():
+    """The grid lines from the trailing edge to the outlet stay square to the
+    endwalls, and evenly spaced along them.
+
+    The cusp takes the same streamwise nodes at every span, so one that is
+    much longer at the casing than at the hub shears every line behind it.
+    On this impeller's vaneless diffuser that left corner angles under a
+    degree, and the twenty-odd cells behind the casing's cusp squeezed into
+    the last 9% of the duct, the march diverging there at step 12.
+    """
+    config = Config.from_file(RADIAL_OUTLET)
+    grid = config.mesh.mesh(config.design())
+
+    for block in grid:
+        ite = next(
+            p.ist for p in block.patches if isinstance(p, ember.patch.CuspPatch)
+        )
+        xr = np.stack((block.x[ite:, :, 0], block.r[ite:, :, 0]), axis=-1)
+
+        # Corner angles of the meridional cells
+        di = np.diff(xr, axis=0)
+        dj = np.diff(xr, axis=1)
+        a, b = di[:, :-1], dj[:-1]
+        cos = np.abs((a * b).sum(-1)) / (
+            np.linalg.norm(a, axis=-1) * np.linalg.norm(b, axis=-1)
+        )
+        assert np.degrees(np.arccos(cos)).min() >= 30.0
+
+        # Step from one streamwise cell to the next along every span
+        ds = np.linalg.norm(di, axis=-1)
+        ratio = ds[1:] / ds[:-1]
+        assert np.all(ratio <= 2.0) and np.all(1.0 / ratio <= 2.0)
+
+
 def test_a_round_trailing_edge_is_refused():
     from test_blade import ROUND
 

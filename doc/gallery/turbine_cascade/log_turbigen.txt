@@ -1,0 +1,570 @@
+*** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
+Starting at 2026-12-11T22:46:06
+Output directory: /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade
+Iteration 0 in /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0000
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.990
+To/K            300.00  300.00
+Ma               0.278   0.600
+Ma_rel           0.278   0.600
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         5.0000  5.0000
+r_hub/m         4.9748  4.9748
+r_tip/m         5.0251  5.0251
+Am/m2           1.5786  1.5786
+htr             0.9900  0.9900
+cx/m               0.0503
+AR                 1.0000
+Blades:          Row 0
+N_blade            650
+Gap/m           0.0000
+s/cm             0.995
+Re_s/1e5          4.00
+Mesh: n_block=1, n_cell/1e6=0.11
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/300.0 K  Po=100.000/98.977 kPa
+  m ho s:  ε=-0.0002  ψ=0.0003  ζ=0.0104
+  Rows  :  row0 ε=-0.0002
+  Resid :  4.44e-06  7.78e-06  1.86e-07  8.94e-06  2.53e-06
+Step   50:
+  Timing:  tpnps=0.376 µs  Elapsed/Remaining=0.0/0.6 min
+  In/Out:  To=299.1/300.3 K  Po=98.969/98.739 kPa
+  m ho s:  ε=0.0303  ψ=0.0548  ζ=0.0164
+  Rows  :  row0 ε=+0.0303
+  Resid :  6.21e-06  1.15e-05  1.91e-07  1.14e-05  1.10e-05
+Step  100:
+  Timing:  tpnps=0.376 µs  Elapsed/Remaining=0.1/0.6 min
+  In/Out:  To=300.1/298.6 K  Po=100.093/97.472 kPa
+  m ho s:  ε=-0.0127  ψ=-0.0659  ζ=0.0097
+  Rows  :  row0 ε=-0.0127
+  Resid :  4.37e-06  8.86e-06  1.78e-07  9.24e-06  8.54e-06
+Step  150:
+  Timing:  tpnps=0.377 µs  Elapsed/Remaining=0.1/0.6 min
+  In/Out:  To=299.9/299.3 K  Po=99.858/97.897 kPa
+  m ho s:  ε=0.0150  ψ=-0.0263  ζ=0.0131
+  Rows  :  row0 ε=+0.0150
+  Resid :  2.55e-06  5.66e-06  1.42e-07  6.09e-06  6.24e-06
+Step  200:
+  Timing:  tpnps=0.377 µs  Elapsed/Remaining=0.1/0.5 min
+  In/Out:  To=300.1/300.0 K  Po=100.091/99.236 kPa
+  m ho s:  ε=-0.0009  ψ=-0.0058  ζ=0.0071
+  Rows  :  row0 ε=-0.0009
+  Resid :  1.72e-06  4.22e-06  1.21e-07  4.32e-06  4.96e-06
+Step  250:
+  Timing:  tpnps=0.378 µs  Elapsed/Remaining=0.2/0.5 min
+  In/Out:  To=300.0/299.6 K  Po=99.965/98.813 kPa
+  m ho s:  ε=-0.0049  ψ=-0.0158  ζ=0.0076
+  Rows  :  row0 ε=-0.0049
+  Resid :  1.15e-06  2.94e-06  7.88e-08  2.89e-06  3.40e-06
+Step  300:
+  Timing:  tpnps=0.376 µs  Elapsed/Remaining=0.2/0.5 min
+  In/Out:  To=300.0/299.9 K  Po=99.988/99.148 kPa
+  m ho s:  ε=-0.0011  ψ=-0.0026  ζ=0.0078
+  Rows  :  row0 ε=-0.0011
+  Resid :  8.55e-07  1.97e-06  6.10e-08  2.14e-06  2.53e-06
+Step  350:
+  Timing:  tpnps=0.377 µs  Elapsed/Remaining=0.2/0.4 min
+  In/Out:  To=300.0/300.0 K  Po=100.021/99.104 kPa
+  m ho s:  ε=0.0010  ψ=-0.0021  ζ=0.0087
+  Rows  :  row0 ε=+0.0010
+  Resid :  5.97e-07  1.43e-06  4.78e-08  1.69e-06  2.08e-06
+Step  400:
+  Timing:  tpnps=0.377 µs  Elapsed/Remaining=0.3/0.4 min
+  In/Out:  To=300.0/300.0 K  Po=99.995/99.112 kPa
+  m ho s:  ε=0.0000  ψ=0.0011  ζ=0.0092
+  Rows  :  row0 ε=+0.0000
+  Resid :  5.25e-07  1.12e-06  4.64e-08  1.35e-06  1.69e-06
+Step  450:
+  Timing:  tpnps=0.376 µs  Elapsed/Remaining=0.3/0.4 min
+  In/Out:  To=300.0/300.0 K  Po=99.990/99.074 kPa
+  m ho s:  ε=-0.0012  ψ=0.0001  ζ=0.0092
+  Rows  :  row0 ε=-0.0012
+  Resid :  4.46e-07  9.33e-07  4.44e-08  1.15e-06  1.51e-06
+Step  500:
+  Timing:  tpnps=0.376 µs  Elapsed/Remaining=0.3/0.3 min
+  In/Out:  To=300.0/300.0 K  Po=100.009/99.033 kPa
+  m ho s:  ε=-0.0012  ψ=-0.0014  ζ=0.0095
+  Rows  :  row0 ε=-0.0012
+  Resid :  3.52e-07  7.97e-07  3.97e-08  9.92e-07  1.28e-06
+Step  550:
+  Timing:  tpnps=0.376 µs  Elapsed/Remaining=0.4/0.3 min
+  In/Out:  To=300.0/300.0 K  Po=100.013/99.048 kPa
+  m ho s:  ε=-0.0005  ψ=-0.0007  ζ=0.0095
+  Rows  :  row0 ε=-0.0005
+  Resid :  3.15e-07  6.58e-07  3.33e-08  8.46e-07  1.11e-06
+Step  600:
+  Timing:  tpnps=0.376 µs  Elapsed/Remaining=0.4/0.3 min
+  In/Out:  To=300.0/300.0 K  Po=99.987/99.048 kPa
+  m ho s:  ε=-0.0012  ψ=0.0004  ζ=0.0095
+  Rows  :  row0 ε=-0.0012
+  Resid :  2.55e-07  6.12e-07  2.74e-08  8.13e-07  1.06e-06
+Step  650:
+  Timing:  tpnps=0.375 µs  Elapsed/Remaining=0.4/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=99.996/99.058 kPa
+  m ho s:  ε=-0.0002  ψ=0.0004  ζ=0.0095
+  Rows  :  row0 ε=-0.0002
+  Resid :  2.24e-07  5.19e-07  2.67e-08  7.24e-07  9.66e-07
+Step  700:
+  Timing:  tpnps=0.375 µs  Elapsed/Remaining=0.5/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.010/99.041 kPa
+  m ho s:  ε=-0.0005  ψ=-0.0012  ζ=0.0094
+  Rows  :  row0 ε=-0.0005
+  Resid :  1.85e-07  4.49e-07  2.41e-08  6.83e-07  8.39e-07
+Step  750:
+  Timing:  tpnps=0.375 µs  Elapsed/Remaining=0.5/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=99.998/99.036 kPa
+  m ho s:  ε=-0.0012  ψ=-0.0008  ζ=0.0095
+  Rows  :  row0 ε=-0.0012
+  Resid :  1.68e-07  3.98e-07  2.18e-08  6.44e-07  7.23e-07
+Step  800:
+  Timing:  tpnps=0.380 µs  Elapsed/Remaining=0.5/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.003/99.047 kPa
+  m ho s:  ε=-0.0008  ψ=-0.0005  ζ=0.0095
+  Rows  :  row0 ε=-0.0008
+  Resid :  1.49e-07  3.59e-07  2.01e-08  6.08e-07  6.52e-07
+Step  850:
+  Timing:  tpnps=0.379 µs  Elapsed/Remaining=0.6/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.001/99.049 kPa
+  m ho s:  ε=-0.0008  ψ=-0.0004  ζ=0.0095
+  Rows  :  row0 ε=-0.0008
+  Resid :  1.46e-07  3.90e-07  2.23e-08  6.51e-07  6.72e-07
+Step  900:
+  Timing:  tpnps=0.379 µs  Elapsed/Remaining=0.6/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=99.996/99.050 kPa
+  m ho s:  ε=-0.0008  ψ=-0.0002  ζ=0.0095
+  Rows  :  row0 ε=-0.0008
+  Resid :  1.42e-07  3.69e-07  2.08e-08  7.10e-07  7.53e-07
+Step  950:
+  Timing:  tpnps=0.380 µs  Elapsed/Remaining=0.6/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.001/99.046 kPa
+  m ho s:  ε=-0.0009  ψ=-0.0005  ζ=0.0095
+  Rows  :  row0 ε=-0.0009
+  Resid :  1.41e-07  3.94e-07  2.02e-08  7.24e-07  7.70e-07
+Wrote the flow field to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0000/restart.npz
+Outlet: area-averaged Ma_m=0.2429
+Wrote the cuts to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0000/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.991
+To/K            300.00  300.00
+Ma               0.267   0.598
+Ma_rel           0.267   0.598
+Alpha/deg        -40.0    66.0
+Alpha_rel/deg    -40.0    66.0
+Design variables:
+name             nominal      actual         err     err/%
+----------------------------------------------------------
+phi               0.6062      0.5824      0.0238      3.92
+psi               -2.017      -2.005      -0.012      0.59
+Lam                  0.5      0.4859      0.0141      2.82
+Ma_blade          0.3481      0.3481           0      0.00
+htr                 0.99        0.99           0      0.00
+rotor                  0           0           0        --
+r_rms                  5           5           0      0.00
+Ys                0.0148     0.01332     0.00148     10.01
+Po1                1e+05       1e+05        3.69      0.00
+To1                  300         300   -0.000427     -0.00
+AVDR                   1      0.9991    0.000857      0.09
+----------------------------------------------------------
+Alpha_rel[0]         -40      -39.99     -0.0085      0.02
+Alpha_rel[1]       65.07       66.04      -0.974     -1.50
+Ma_rel[0]         0.2776      0.2665      0.0111      3.99
+Ma_rel[1]         0.5996      0.5981     0.00152      0.25
+DH                 2.102       2.183     -0.0808     -3.85
+htr2                0.99        0.99           0      0.00
+Wrote resolved configuration to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0000/output.yaml
+Fewer than two iterations, so there is no history to draw.
+Wrote what the report plotted to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0000/post.json.gz
+Wrote report to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0000/post.pdf
+Iteration 0:
+name               value       error        tol  ok
+dchi_TE[0]           1.2      0.9736        0.5  n
+mean_line.Ys      0.0148    0.001482    0.00074  n
+Iteration 1 in /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0001
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.990
+To/K            300.00  300.00
+Ma               0.278   0.600
+Ma_rel           0.278   0.600
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         5.0000  5.0000
+r_hub/m         4.9748  4.9748
+r_tip/m         5.0251  5.0251
+Am/m2           1.5786  1.5786
+htr             0.9900  0.9900
+cx/m               0.0503
+AR                 1.0000
+Blades:          Row 0
+N_blade            656
+Gap/m           0.0000
+s/cm             0.986
+Re_s/1e5          4.00
+Mesh: n_block=1, n_cell/1e6=0.10
+Started from the restart field in /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0000/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.048 kPa
+  m ho s:  ε=-0.0009  ψ=-0.0004  ζ=0.0095
+  Rows  :  row0 ε=-0.0009
+  Resid :  1.06e-06  1.21e-06  7.25e-09  1.08e-06  1.21e-07
+Step   50:
+  Timing:  tpnps=0.367 µs  Elapsed/Remaining=0.0/0.6 min
+  In/Out:  To=299.9/300.0 K  Po=99.865/99.058 kPa
+  m ho s:  ε=-0.0085  ψ=0.0057  ζ=0.0096
+  Rows  :  row0 ε=-0.0085
+  Resid :  1.10e-06  2.27e-06  2.64e-08  1.95e-06  1.65e-06
+Step  100:
+  Timing:  tpnps=0.364 µs  Elapsed/Remaining=0.1/0.6 min
+  In/Out:  To=300.0/299.5 K  Po=100.010/98.637 kPa
+  m ho s:  ε=0.0054  ψ=-0.0212  ζ=0.0084
+  Rows  :  row0 ε=+0.0054
+  Resid :  8.24e-07  1.76e-06  1.91e-08  1.56e-06  1.16e-06
+Step  150:
+  Timing:  tpnps=0.365 µs  Elapsed/Remaining=0.1/0.5 min
+  In/Out:  To=300.0/299.9 K  Po=99.978/98.948 kPa
+  m ho s:  ε=-0.0001  ψ=-0.0041  ζ=0.0093
+  Rows  :  row0 ε=-0.0001
+  Resid :  6.10e-07  1.19e-06  1.86e-08  1.07e-06  9.14e-07
+Step  200:
+  Timing:  tpnps=0.365 µs  Elapsed/Remaining=0.1/0.5 min
+  In/Out:  To=300.0/299.9 K  Po=100.007/98.965 kPa
+  m ho s:  ε=-0.0005  ψ=-0.0048  ζ=0.0093
+  Rows  :  row0 ε=-0.0005
+  Resid :  5.96e-07  1.24e-06  1.91e-08  1.01e-06  8.58e-07
+Step  250:
+  Timing:  tpnps=0.367 µs  Elapsed/Remaining=0.2/0.5 min
+  In/Out:  To=300.0/300.0 K  Po=99.997/99.018 kPa
+  m ho s:  ε=-0.0006  ψ=-0.0020  ζ=0.0093
+  Rows  :  row0 ε=-0.0006
+  Resid :  4.16e-07  7.44e-07  1.34e-08  6.95e-07  5.74e-07
+Step  300:
+  Timing:  tpnps=0.368 µs  Elapsed/Remaining=0.2/0.4 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.037 kPa
+  m ho s:  ε=-0.0009  ψ=-0.0013  ζ=0.0093
+  Rows  :  row0 ε=-0.0009
+  Resid :  3.13e-07  5.90e-07  1.10e-08  5.42e-07  4.45e-07
+Step  350:
+  Timing:  tpnps=0.365 µs  Elapsed/Remaining=0.2/0.4 min
+  In/Out:  To=300.0/300.0 K  Po=100.007/99.037 kPa
+  m ho s:  ε=-0.0009  ψ=-0.0015  ζ=0.0094
+  Rows  :  row0 ε=-0.0009
+  Resid :  2.85e-07  5.38e-07  9.90e-09  4.97e-07  3.66e-07
+Step  400:
+  Timing:  tpnps=0.365 µs  Elapsed/Remaining=0.2/0.4 min
+  In/Out:  To=300.0/300.0 K  Po=99.998/99.060 kPa
+  m ho s:  ε=-0.0007  ψ=-0.0003  ζ=0.0094
+  Rows  :  row0 ε=-0.0007
+  Resid :  2.26e-07  4.28e-07  9.69e-09  4.04e-07  2.98e-07
+Step  450:
+  Timing:  tpnps=0.365 µs  Elapsed/Remaining=0.3/0.3 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.060 kPa
+  m ho s:  ε=-0.0008  ψ=-0.0003  ζ=0.0094
+  Rows  :  row0 ε=-0.0008
+  Resid :  2.12e-07  3.94e-07  8.73e-09  3.54e-07  2.56e-07
+Step  500:
+  Timing:  tpnps=0.365 µs  Elapsed/Remaining=0.3/0.3 min
+  In/Out:  To=300.0/300.0 K  Po=100.006/99.052 kPa
+  m ho s:  ε=-0.0009  ψ=-0.0008  ζ=0.0094
+  Rows  :  row0 ε=-0.0009
+  Resid :  1.67e-07  3.26e-07  8.39e-09  3.01e-07  2.11e-07
+Step  550:
+  Timing:  tpnps=0.367 µs  Elapsed/Remaining=0.3/0.3 min
+  In/Out:  To=300.0/300.0 K  Po=99.997/99.054 kPa
+  m ho s:  ε=-0.0012  ψ=-0.0004  ζ=0.0094
+  Rows  :  row0 ε=-0.0012
+  Resid :  1.40e-07  2.75e-07  7.19e-09  2.69e-07  2.18e-07
+Step  600:
+  Timing:  tpnps=0.368 µs  Elapsed/Remaining=0.4/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=99.998/99.054 kPa
+  m ho s:  ε=-0.0011  ψ=-0.0004  ζ=0.0094
+  Rows  :  row0 ε=-0.0011
+  Resid :  1.28e-07  2.46e-07  6.48e-09  2.57e-07  2.69e-07
+Step  650:
+  Timing:  tpnps=0.368 µs  Elapsed/Remaining=0.4/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.053 kPa
+  m ho s:  ε=-0.0011  ψ=-0.0004  ζ=0.0094
+  Rows  :  row0 ε=-0.0011
+  Resid :  1.17e-07  2.30e-07  6.46e-09  2.62e-07  3.20e-07
+Step  700:
+  Timing:  tpnps=0.368 µs  Elapsed/Remaining=0.4/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.050 kPa
+  m ho s:  ε=-0.0012  ψ=-0.0005  ζ=0.0094
+  Rows  :  row0 ε=-0.0012
+  Resid :  1.15e-07  2.16e-07  6.34e-09  2.64e-07  3.68e-07
+Step  750:
+  Timing:  tpnps=0.369 µs  Elapsed/Remaining=0.5/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.051 kPa
+  m ho s:  ε=-0.0011  ψ=-0.0005  ζ=0.0094
+  Rows  :  row0 ε=-0.0011
+  Resid :  1.13e-07  2.07e-07  5.79e-09  2.69e-07  3.89e-07
+Step  800:
+  Timing:  tpnps=0.372 µs  Elapsed/Remaining=0.5/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.048 kPa
+  m ho s:  ε=-0.0012  ψ=-0.0005  ζ=0.0094
+  Rows  :  row0 ε=-0.0012
+  Resid :  1.08e-07  2.16e-07  5.85e-09  2.81e-07  3.69e-07
+Step  850:
+  Timing:  tpnps=0.375 µs  Elapsed/Remaining=0.5/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.001/99.049 kPa
+  m ho s:  ε=-0.0012  ψ=-0.0005  ζ=0.0094
+  Rows  :  row0 ε=-0.0012
+  Resid :  1.13e-07  2.26e-07  6.19e-09  3.28e-07  3.99e-07
+Step  900:
+  Timing:  tpnps=0.372 µs  Elapsed/Remaining=0.6/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=99.998/99.044 kPa
+  m ho s:  ε=-0.0014  ψ=-0.0005  ζ=0.0095
+  Rows  :  row0 ε=-0.0014
+  Resid :  1.15e-07  2.38e-07  5.70e-09  3.51e-07  4.54e-07
+Step  950:
+  Timing:  tpnps=0.372 µs  Elapsed/Remaining=0.6/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.056 kPa
+  m ho s:  ε=-0.0010  ψ=-0.0001  ζ=0.0095
+  Rows  :  row0 ε=-0.0010
+  Resid :  1.16e-07  2.43e-07  5.46e-09  3.72e-07  4.44e-07
+Wrote the flow field to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0001/restart.npz
+Outlet: area-averaged Ma_m=0.2483
+Wrote the cuts to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0001/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.991
+To/K            300.00  300.00
+Ma               0.273   0.597
+Ma_rel           0.273   0.597
+Alpha/deg        -40.0    65.4
+Alpha_rel/deg    -40.0    65.4
+Design variables:
+name             nominal      actual         err     err/%
+----------------------------------------------------------
+phi               0.6062       0.597     0.00925      1.53
+psi               -2.017      -2.009    -0.00852      0.42
+Lam                  0.5      0.4965     0.00355      0.71
+Ma_blade          0.3481      0.3481           0      0.00
+htr                 0.99        0.99           0      0.00
+rotor                  0           0           0        --
+r_rms                  5           5           0      0.00
+Ys               0.01406     0.01333    0.000733      5.22
+Po1                1e+05       1e+05        3.99      0.00
+To1                  300         300   -3.05e-05     -0.00
+AVDR                   1      0.9988     0.00118      0.12
+----------------------------------------------------------
+Alpha_rel[0]         -40         -40    -0.00266      0.01
+Alpha_rel[1]       65.08       65.44      -0.363     -0.56
+Ma_rel[0]         0.2776      0.2733     0.00431      1.55
+Ma_rel[1]         0.5995      0.5973     0.00218      0.36
+DH                 2.102       2.128     -0.0254     -1.21
+htr2                0.99        0.99           0      0.00
+Wrote resolved configuration to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0001/output.yaml
+Wrote what the report plotted to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0001/post.json.gz
+Wrote report to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0001/post.pdf
+Iteration 1:
+name               value       error        tol  ok
+dchi_TE[0]        0.7132      0.3628        0.5  y
+mean_line.Ys     0.01406   0.0007333   0.000703  n
+Iteration 2 in /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0002
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.990
+To/K            300.00  300.00
+Ma               0.278   0.599
+Ma_rel           0.278   0.599
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         5.0000  5.0000
+r_hub/m         4.9748  4.9748
+r_tip/m         5.0251  5.0251
+Am/m2           1.5786  1.5786
+htr             0.9900  0.9900
+cx/m               0.0503
+AR                 1.0000
+Blades:          Row 0
+N_blade            659
+Gap/m           0.0000
+s/cm             0.982
+Re_s/1e5          4.00
+Mesh: n_block=1, n_cell/1e6=0.10
+Started from the restart field in /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0001/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.051 kPa
+  m ho s:  ε=-0.0012  ψ=-0.0004  ζ=0.0094
+  Rows  :  row0 ε=-0.0012
+  Resid :  1.37e-06  1.43e-06  7.56e-09  1.13e-06  1.53e-07
+Step   50:
+  Timing:  tpnps=0.369 µs  Elapsed/Remaining=0.0/0.6 min
+  In/Out:  To=300.1/300.3 K  Po=100.126/99.434 kPa
+  m ho s:  ε=0.0131  ψ=0.0104  ζ=0.0096
+  Rows  :  row0 ε=+0.0131
+  Resid :  1.58e-06  3.18e-06  4.19e-08  2.87e-06  2.41e-06
+Step  100:
+  Timing:  tpnps=0.370 µs  Elapsed/Remaining=0.1/0.6 min
+  In/Out:  To=299.9/299.8 K  Po=99.912/98.785 kPa
+  m ho s:  ε=-0.0061  ψ=-0.0069  ζ=0.0096
+  Rows  :  row0 ε=-0.0061
+  Resid :  1.21e-06  2.47e-06  2.71e-08  2.30e-06  1.69e-06
+Step  150:
+  Timing:  tpnps=0.369 µs  Elapsed/Remaining=0.1/0.5 min
+  In/Out:  To=300.0/299.9 K  Po=100.028/98.993 kPa
+  m ho s:  ε=-0.0011  ψ=-0.0036  ζ=0.0095
+  Rows  :  row0 ε=-0.0011
+  Resid :  8.78e-07  1.64e-06  2.61e-08  1.60e-06  1.35e-06
+Step  200:
+  Timing:  tpnps=0.366 µs  Elapsed/Remaining=0.1/0.5 min
+  In/Out:  To=300.0/300.0 K  Po=99.972/99.044 kPa
+  m ho s:  ε=-0.0010  ψ=0.0003  ζ=0.0094
+  Rows  :  row0 ε=-0.0010
+  Resid :  8.41e-07  1.80e-06  2.67e-08  1.45e-06  1.29e-06
+Step  250:
+  Timing:  tpnps=0.367 µs  Elapsed/Remaining=0.2/0.5 min
+  In/Out:  To=300.0/300.0 K  Po=99.987/99.043 kPa
+  m ho s:  ε=-0.0014  ψ=0.0002  ζ=0.0095
+  Rows  :  row0 ε=-0.0014
+  Resid :  6.78e-07  1.21e-06  2.01e-08  1.10e-06  8.96e-07
+Step  300:
+  Timing:  tpnps=0.366 µs  Elapsed/Remaining=0.2/0.4 min
+  In/Out:  To=300.0/300.0 K  Po=99.993/99.058 kPa
+  m ho s:  ε=-0.0008  ψ=0.0003  ζ=0.0095
+  Rows  :  row0 ε=-0.0008
+  Resid :  4.29e-07  8.21e-07  1.70e-08  8.22e-07  6.20e-07
+Step  350:
+  Timing:  tpnps=0.366 µs  Elapsed/Remaining=0.2/0.4 min
+  In/Out:  To=300.0/300.0 K  Po=99.983/99.092 kPa
+  m ho s:  ε=-0.0005  ψ=0.0017  ζ=0.0094
+  Rows  :  row0 ε=-0.0005
+  Resid :  3.59e-07  6.90e-07  1.66e-08  6.03e-07  5.25e-07
+Step  400:
+  Timing:  tpnps=0.367 µs  Elapsed/Remaining=0.2/0.4 min
+  In/Out:  To=300.0/300.0 K  Po=99.997/99.071 kPa
+  m ho s:  ε=-0.0006  ψ=0.0002  ζ=0.0094
+  Rows  :  row0 ε=-0.0006
+  Resid :  2.89e-07  5.35e-07  1.28e-08  5.14e-07  3.78e-07
+Step  450:
+  Timing:  tpnps=0.366 µs  Elapsed/Remaining=0.3/0.3 min
+  In/Out:  To=300.0/300.0 K  Po=100.004/99.047 kPa
+  m ho s:  ε=-0.0011  ψ=-0.0011  ζ=0.0093
+  Rows  :  row0 ε=-0.0011
+  Resid :  2.44e-07  4.74e-07  1.20e-08  4.54e-07  3.57e-07
+Step  500:
+  Timing:  tpnps=0.366 µs  Elapsed/Remaining=0.3/0.3 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.060 kPa
+  m ho s:  ε=-0.0009  ψ=-0.0004  ζ=0.0093
+  Rows  :  row0 ε=-0.0009
+  Resid :  2.27e-07  4.27e-07  1.15e-08  4.00e-07  3.15e-07
+Step  550:
+  Timing:  tpnps=0.366 µs  Elapsed/Remaining=0.3/0.3 min
+  In/Out:  To=300.0/300.0 K  Po=99.994/99.063 kPa
+  m ho s:  ε=-0.0010  ψ=-0.0001  ζ=0.0093
+  Rows  :  row0 ε=-0.0010
+  Resid :  1.84e-07  3.69e-07  9.39e-09  3.51e-07  2.76e-07
+Step  600:
+  Timing:  tpnps=0.368 µs  Elapsed/Remaining=0.4/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.003/99.059 kPa
+  m ho s:  ε=-0.0008  ψ=-0.0006  ζ=0.0093
+  Rows  :  row0 ε=-0.0008
+  Resid :  1.67e-07  3.12e-07  8.36e-09  3.15e-07  2.83e-07
+Step  650:
+  Timing:  tpnps=0.370 µs  Elapsed/Remaining=0.4/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.004/99.057 kPa
+  m ho s:  ε=-0.0009  ψ=-0.0007  ζ=0.0093
+  Rows  :  row0 ε=-0.0009
+  Resid :  1.42e-07  2.72e-07  7.61e-09  2.86e-07  2.93e-07
+Step  700:
+  Timing:  tpnps=0.370 µs  Elapsed/Remaining=0.4/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.056 kPa
+  m ho s:  ε=-0.0012  ψ=-0.0005  ζ=0.0093
+  Rows  :  row0 ε=-0.0012
+  Resid :  1.24e-07  2.43e-07  7.13e-09  2.74e-07  3.04e-07
+Step  750:
+  Timing:  tpnps=0.369 µs  Elapsed/Remaining=0.5/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.055 kPa
+  m ho s:  ε=-0.0012  ψ=-0.0005  ζ=0.0093
+  Rows  :  row0 ε=-0.0012
+  Resid :  1.18e-07  2.32e-07  7.00e-09  2.74e-07  3.51e-07
+Step  800:
+  Timing:  tpnps=0.373 µs  Elapsed/Remaining=0.5/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.058 kPa
+  m ho s:  ε=-0.0011  ψ=-0.0004  ζ=0.0094
+  Rows  :  row0 ε=-0.0011
+  Resid :  1.16e-07  2.22e-07  6.65e-09  2.95e-07  3.99e-07
+Step  850:
+  Timing:  tpnps=0.373 µs  Elapsed/Remaining=0.5/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=99.998/99.056 kPa
+  m ho s:  ε=-0.0012  ψ=-0.0003  ζ=0.0094
+  Rows  :  row0 ε=-0.0012
+  Resid :  1.15e-07  2.23e-07  6.95e-09  3.14e-07  4.35e-07
+Step  900:
+  Timing:  tpnps=0.372 µs  Elapsed/Remaining=0.6/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.055 kPa
+  m ho s:  ε=-0.0011  ψ=-0.0005  ζ=0.0094
+  Rows  :  row0 ε=-0.0011
+  Resid :  1.14e-07  2.14e-07  6.85e-09  3.21e-07  4.64e-07
+Step  950:
+  Timing:  tpnps=0.369 µs  Elapsed/Remaining=0.6/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.055 kPa
+  m ho s:  ε=-0.0012  ψ=-0.0004  ζ=0.0094
+  Rows  :  row0 ε=-0.0012
+  Resid :  1.13e-07  2.23e-07  6.66e-09  3.46e-07  4.50e-07
+Wrote the flow field to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0002/restart.npz
+Outlet: area-averaged Ma_m=0.2501
+Wrote the cuts to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0002/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.991
+To/K            300.00  300.00
+Ma               0.276   0.597
+Ma_rel           0.276   0.597
+Alpha/deg        -40.0    65.2
+Alpha_rel/deg    -40.0    65.2
+Design variables:
+name             nominal      actual         err     err/%
+----------------------------------------------------------
+phi               0.6062      0.6018     0.00443      0.73
+psi               -2.017       -2.01    -0.00759      0.38
+Lam                  0.5         0.5   -2.74e-05     -0.01
+Ma_blade          0.3481      0.3481           0      0.00
+htr                 0.99        0.99           0      0.00
+rotor                  0           0           0        --
+r_rms                  5           5           0      0.00
+Ys               0.01369     0.01323    0.000459      3.36
+Po1                1e+05       1e+05        4.68      0.00
+To1                  300         300   -0.000122     -0.00
+AVDR                   1      0.9989     0.00114      0.11
+----------------------------------------------------------
+Alpha_rel[0]         -40         -40    -0.00264      0.01
+Alpha_rel[1]       65.09       65.24      -0.154     -0.24
+Ma_rel[0]         0.2776      0.2755     0.00207      0.75
+Ma_rel[1]         0.5995      0.5971     0.00243      0.40
+DH                 2.102        2.11    -0.00756     -0.36
+htr2                0.99        0.99           0      0.00
+Wrote resolved configuration to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0002/output.yaml
+Wrote what the report plotted to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0002/post.json.gz
+Wrote report to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/iter_0002/post.pdf
+Iteration 2:
+name               value       error        tol  ok
+dchi_TE[0]        0.5318      0.1544        0.5  y
+mean_line.Ys     0.01369   0.0004593   0.000685  y
+Converged after 3 iteration(s).
+Wrote the settled design's config over /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade/input.yaml
+Moved the settled design's artefacts to /tmp/claude-1000/s/267242520645/scratchpad/gallery_work/turbine_cascade
+Removed 8 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.991
+To/K            300.00  300.00
+Ma               0.276   0.597
+Ma_rel           0.276   0.597
+Alpha/deg        -40.0    65.2
+Alpha_rel/deg    -40.0    65.2

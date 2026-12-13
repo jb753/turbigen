@@ -67,6 +67,30 @@ def _render_tutorial_figures():
 
 _render_tutorial_figures()
 
+# -- Example gallery ----------------------------------------------------------
+# The examples page embeds the run browser, `turbigen serve` exported into the
+# built site. The runs it reads are committed under doc/gallery, kept there by
+# bin/gallery_runs.py: each example's configs and the files the browser reads,
+# never a field. Exported once the HTML is written, into GALLERY_OUT beside the
+# pages, so the page and its script come from the package, as the live browser
+# serves them.
+
+GALLERY = Path(__file__).parent / "gallery"
+GALLERY_OUT = "runs"
+
+
+def _export_gallery(app, exception):
+    if exception is not None or app.builder.format != "html":
+        return
+    from turbigen import serve
+
+    serve.export(GALLERY, Path(app.outdir) / GALLERY_OUT)
+
+
+def setup(app):
+    app.connect("build-finished", _export_gallery)
+
+
 # -- Project information -----------------------------------------------------
 
 
@@ -132,7 +156,7 @@ templates_path = ["_templates"]
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path.
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "gallery"]
 
 # -- Options for HTML output -------------------------------------------------
 

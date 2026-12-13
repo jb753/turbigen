@@ -69,3 +69,12 @@ p.config-choices a {
     font-family: var(--pst-font-family-monospace, monospace);
     font-size: 0.9em;
 }
+
+/* The run browser embedded on the examples page: the full width of the
+ * article, tall enough for the table and a run's first plots */
+iframe.turbigen-runs {
+    width: 100%;
+    height: 75vh;
+    border: 1px solid var(--pst-color-border);
+    border-radius: 0.25rem;
+}

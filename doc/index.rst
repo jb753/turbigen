@@ -31,6 +31,7 @@ User manual
 
    tutorial
    config
+   examples
 
 .. toctree::
    :maxdepth: 2

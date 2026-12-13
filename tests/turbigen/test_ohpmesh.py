@@ -27,6 +27,7 @@ from turbigen.ohpmesh import (
     _log_quadratic_many,
     _ratio_limited,
     _ratio_spread,
+    _wall_arc,
 )
 
 @pytest.fixture(scope="module")
@@ -575,3 +576,24 @@ def test_lipschitz_within_scales_least_inside_the_band():
     np.testing.assert_array_equal(
         _lipschitz_within(0.5 * tol * np.tanh(g), tol, L_k, L_j), 0.0
     )
+
+
+def test_nodes_just_before_the_seam_of_a_blade_outline_stay_there():
+    # A closed outline, its last sample its first again, and nodes on it
+    # within a sample of the seam, either side: the nearest sample can be
+    # the first, across the seam, and each must still read where it is
+    n = 400
+    a = np.linspace(0.0, 2.0 * np.pi, n + 1)
+    wall = np.stack((np.cos(a), 0.01 * np.sin(a)), axis=-1)
+    wall[-1] = wall[0]
+    s_wall = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(wall, axis=0), axis=-1))))
+    S = s_wall[-1]
+    ds = s_wall[1]
+    s = np.array([0.3 * ds, 0.5 * S, S - 0.3 * ds, S - 0.1 * ds])
+    k = np.searchsorted(s_wall, s) - 1
+    t = (s - s_wall[k]) / (s_wall[k + 1] - s_wall[k])
+    nodes = wall[k] + t[:, None] * (wall[k + 1] - wall[k])
+    nodes = np.concatenate((nodes, nodes[:1]))
+    got = _wall_arc({"wall": wall}, nodes)
+    assert np.allclose(got[:-1], s, atol=1e-9 * S)
+    assert np.all(np.diff(got) > 0.0)

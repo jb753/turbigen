@@ -1,8 +1,10 @@
 # Radial compressor
 #
 # A radial compressor rotor with axial inflow and a radial exit, at the datum
-# design of Brind (2024), J. Turbomach. 147(2). The mean line covers the rotor
-# alone; the annulus outlet duct is a vaneless diffuser with a nozzle.
+# design of Brind (2024), J. Turbomach. 147(2): its mean-line variables, nine
+# blades, stacked on the trailing edge. The mean line covers the rotor alone,
+# so the pressure ratio is taken to the rotor exit rather than the diffuser's;
+# the annulus outlet duct is a vaneless diffuser with a nozzle.
 #
 # Meshed with the OH passage mesher, with a tip gap, a thin blade with a round
 # trailing edge, and the solver settings that run it through from the guess.
@@ -19,20 +21,16 @@ mean_line:
   mdot: 5.0
   Po1: 1.0e5
   To1: 300.0
-  # Pressure ratio dropped with the inlet Mach number to hold the radius
-  # ratio r2/r1 at 2.167
-  PR_tt: 1.2244
+  PR_tt: 2.0
   # Aerodynamics
   phi1: 0.6
-  # Well below the datum's 0.55, which choked the inducer short of the design
-  # mass flow and left the leading edge near sonic at the tip
-  Ma1_rel: 0.3
+  Ma1_rel: 0.6
   htr1: 0.5
   DH: 1.0
   Alpha2_rel: -60.0
-  # Loss the CFD produced at this design; the mean_line iterator below keeps
-  # it in step with the solution
-  Ys: 0.015
+  # A first guess; the mean_line iterator below keeps it in step with the
+  # solution
+  Ys: 0.05
 
 annulus:
   # Area through the impeller linear in mid-line radius, rather than held
@@ -40,15 +38,19 @@ annulus:
   # stationary diffuser hub, and the casing making the nozzle from the
   # trailing edge
   type: impeller
-  AR_row: [0.3]
+  # Least squared curvature over hub and casing; above about 0.3 the
+  # casing dips inward behind the leading edge, and folds back by 0.4
+  AR_row: [0.25]
   # Ducts two thirds of the datum's length
   AR_gap: [0.71565, 0.3]
   nozzle_ratio: 0.9
 
 blades:
   - count:
-      type: Co
-      Co: 0.7
+      type: Nb
+      Nb: 9
+    # Stacked on the trailing edge
+    m_stack: 1.0
     # Tip clearance 1% of exit span, uniform in metres along the chord
     tip: 0.01
     reference_length:
@@ -56,35 +58,35 @@ blades:
       tip: span_out
     sections:
       - spf: 0.1
-        # Leading edge a couple of degrees more tangential than the mean
-        # line's, from the incidence a run measured. Trailing edge 30 degrees
-        # less backswept, against the slip of six blades: each degree of
-        # recamber recovers only about a quarter of one at the exit, and at 20
-        # the exit was still 5 degrees too far back. The deviation iterator
-        # below takes it on from here
-        dchi_LE: -2.0
-        dchi_TE: 30.0
+        # Leading edge on the mean line's angle, trailing edge 15 degrees less
+        # backswept against the slip of nine blades, which solved with
+        # multigrid off leaves the exit about 2 degrees too far back. The
+        # incidence and deviation iterators below take both on from here
+        dchi_LE: 0.0
+        dchi_TE: 15.0
+        # Turning brought forward a little, to unload the blade towards the
+        # trailing edge at high radius
         camber: &camber
           type: quadratic
-          aft_loading: 0.0
+          aft_loading: -0.5
         # Brind (2024): a 4:1 elliptic nose, constant thickness, then a
         # parabolic taper from 60% chord to 35% of the maximum at a round
-        # trailing edge; maximum thickness 5% of inlet span
+        # trailing edge; maximum thickness 4% of inlet span
         thickness: &thickness
           type: impeller
-          t_max: 0.05
+          t_max: 0.04
           ellipse_ratio: 4.0
           s_taper: 0.6
           TE_ratio: 0.35
           round_TE: true
       - spf: 0.5
-        dchi_LE: -2.0
-        dchi_TE: 30.0
+        dchi_LE: 0.0
+        dchi_TE: 15.0
         camber: *camber
         thickness: *thickness
       - spf: 0.9
-        dchi_LE: -1.0
-        dchi_TE: 30.0
+        dchi_LE: 0.0
+        dchi_TE: 15.0
         camber: *camber
         thickness: *thickness
 
@@ -101,6 +103,8 @@ operating_point:
 
 iterate:
   correct:
+    # Leading-edge recamber onto the stagnation point
+    - type: incidence
     # Up to 5 degrees of recamber per iteration, since each recovers only a
     # quarter of a degree of exit angle
     - type: deviation
@@ -121,7 +125,9 @@ solver:
   n_stage: 4
   sf_resid: 1
   fac_mgrid: 0.2
-  n_levels: 3
+  # With three levels the march diverges in the tip gap over the inducer
+  # leading edge
+  n_levels: 2
   # The change limiter clips all five conserved variables of a cell by one
   # factor, so it cannot keep a node's momentum change and cut its energy's
   dampin: 10.0

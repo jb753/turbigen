@@ -1,0 +1,225 @@
+---
+annulus:
+  AR_gap:
+  - 1.0
+  - 1.0
+  AR_row:
+  - 1.0
+  merge_weight: 0.0
+  nozzle_ratio: 1.0
+  nozzle_start: 0.5
+  type: aspect_ratio
+batch: null
+blades:
+- count:
+    Co: 0.7
+    spf: 0.5
+    type: Co
+  extrapolate_section: const
+  extrapolate_sweep: null
+  m_stack: 0.5
+  reference_length:
+    thickness: chord_mid
+    tip: span_avg
+  sections:
+  - camber:
+      aft_loading: 0.0
+      type: quadratic
+    dchi_LE: -10.0
+    dchi_TE: 0.7131988525390625
+    dm_LE: 0.0
+    dm_TE: 0.0
+    dtheta: 0.0
+    spf: 0.5
+    thickness:
+      R_LE: 0.05
+      blend_circum: false
+      fac_nose: 1.0
+      kappa_max: 0.0
+      round_TE: false
+      s_tmax: 0.3
+      t_TE: 0.03
+      t_max: 0.12
+      tanwedge: 0.18
+      type: taylor
+  tip: 0.0
+chic: null
+cuts:
+  offset: 0.05
+  spf: []
+database: null
+fluid:
+  Pr: 0.7
+  cp: 1005.0
+  gamma: 1.4
+  mu: 4.028925268833153e-05
+  type: perfect
+inlet_profile: null
+iterate:
+  correct:
+  - clip: 0.0
+    gain: -1.0
+    i_row: 0
+    target: 400000.0
+    tolerance: 0.01
+    type: Re_surf
+  - clip: 1.0
+    gain: 0.5
+    tolerance: 0.5
+    type: deviation
+  - clip: 0.1
+    gain: 0.5
+    tolerance: 0.05
+    type: mean_line
+    variables:
+    - Ys
+  max_iter: 10
+job: null
+mean_line:
+  AVDR: 1.0
+  Lam: 0.5
+  Ma_blade: 0.3481
+  Po1: 100000.0
+  To1: 300.0
+  Ys: 0.01405890658274293
+  htr: 0.99
+  phi: 0.6062
+  psi: -2.0173
+  r_rms: 5.0
+  rotor: false
+  type: axial_row
+mesh:
+  AR_LE: 1.5
+  AR_merid: 1.0
+  AR_mix: 2.0
+  AR_passage: 1.0
+  AR_stream: 2.0
+  ER_pitch: 1.2
+  ER_span: 1.2
+  ER_stream: 1.2
+  cusp: true
+  deswirl: false
+  dm_LE: 0.0
+  dspf_mid: 0.1
+  endwalls:
+    inlet: null
+    outlet: null
+  frac_TE: 0.1
+  frac_relax_out: 0.0
+  gap_contraction: 0.6
+  half_span: false
+  inviscid_endwalls: true
+  m_relax_out: 0.0
+  nchord_relax: 1.0
+  ni_cusp: 8
+  ni_down_extra: 0
+  njtip_min: 9
+  nk_min: 37
+  nk_tip: 0
+  pinch_ramp: 2.0
+  resolution_factor: 1.0
+  skew_max: 45.0
+  type: h
+  yplus: 30.0
+notes: {}
+operating_point: null
+post_process: []
+restart: ../iter_0000/restart.npz
+result:
+  Ds_mix:
+  - - 0.00616455078125
+  - - 0.199737548828125
+  actual:
+    AVDR: 0.9988158345222473
+    Alpha_rel:
+    - -39.99665832519531
+    - 65.4437484741211
+    DH: 2.127603530883789
+    Lam: 0.49645233154296875
+    Ma_blade: 0.3481
+    Ma_rel:
+    - 0.27326738834381104
+    - 0.5973467230796814
+    Po1: 99995.9609375
+    To1: 299.9999694824219
+    Ys: 0.013325557112693787
+    htr: 0.9900000095367432
+    htr2: 0.9900000095367432
+    phi: 0.5969526335060568
+    psi: -2.008782148361206
+    r_rms: 5.0
+    rotor: 0.0
+  converged: true
+  error:
+    dchi_TE[0]: 0.362823486328125
+    fluid.log_mu: 1.3224991293546277e-07
+    mean_line.Ys: 0.0007333494700491432
+  mixed_out:
+    Am:
+    - 1.5786499977111816
+    - 1.5786499977111816
+    Omega:
+    - 0.0
+    - 0.0
+    P:
+    - 94939.9140625
+    - 77832.5625
+    T:
+    - 295.5854187011719
+    - 280.01861572265625
+    Vr:
+    - 0.0
+    - 0.0
+    Vt:
+    - -60.54518127441406
+    - 182.2893524169922
+    Vx:
+    - 72.16348266601562
+    - 83.29026794433594
+    r:
+    - 5.0
+    - 5.0
+  run:
+    commit: null
+    elapsed: 38.4
+    ember: 0.4.11.dev41+g354e283fa.d20261129
+    finished: '2026-12-11T22:47:28+00:00'
+    host: gp-111
+    started: '2026-12-11T22:46:50+00:00'
+    turbigen: 3.0.1.dev304+g8cee48625.d20261125
+solver:
+  adaptive_smoothing: false
+  cfl: 4.0
+  damp_shared: false
+  dampin: 25.0
+  delta_filt: 1.0
+  expon_mgrid: 2.0
+  fac_mgrid: 0.2
+  fac_visc: 1.0
+  gain_filt: 0.0
+  inviscid: false
+  mix_endwall_rf: 0.1
+  mix_endwall_span: 0.0
+  mix_reflective: false
+  n_levels: 3
+  n_stage: 4
+  n_step: 1000
+  n_step_avg: 250
+  n_step_dt: 5
+  n_step_log: 50
+  n_step_retry: 0
+  n_step_soft: 0
+  rf_exchange: 0.01
+  rf_inlet: 0.05
+  rf_mix: 0.01
+  rf_outlet: 0.05
+  sf2: 0.002
+  sf2_T: null
+  sf4: 0.008
+  sf_resid: 1.0
+  type: ember
+  wall_law: fit
+spanwise:
+  n: -1.0
+  type: vortex_expon
+...

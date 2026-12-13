@@ -2183,10 +2183,7 @@ class OHPassage(Mesher):
         # Node i sits between gap i - 1 (before it) and gap i (after it)
         limit = np.maximum(self.tune.slide_ER, ratios(g0))
         held = np.broadcast_to(np.asarray(w, dtype=float), (n + 1,))[:n] >= 1.0 - 1e-9
-        # Logged only: a slide can leave two nodes on one another, a gap of
-        # nothing and an infinite ratio, which is the pile-up spread next
-        with np.errstate(divide="ignore", invalid="ignore"):
-            r_in = float(np.max(ratios(g) / limit))
+        r_in = float(np.max(ratios(g) / limit))
         g = _ratio_spread(g, limit, held)
         r_out = float(np.max(ratios(g) / limit))
         logger.debug(
@@ -2359,7 +2356,7 @@ class OHPassage(Mesher):
         find their places along the blade.
         """
         S = s_line[-1]
-        sigma = _project(line, s_line, tree, np.asarray(w0, dtype=float)) / S
+        sigma = _project(line, s_line, tree, np.asarray(w0, dtype=float), True) / S
         a = plane["sigma_LE"]
         # From the middle of the trailing edge (0) to the leading edge (1).
         t = np.where(sigma <= a, sigma / a, (1.0 - sigma) / (1.0 - a))
@@ -4683,17 +4680,26 @@ def _plane_topology(xy, pitch, stencils=True):
     )
 
 
-def _project(wall, s_wall, tree, pts):
+def _project(wall, s_wall, tree, pts, closed=False):
     """Return `s_wall`, sampled along `wall` (n, 2), at the point of `wall`
     nearest each of `pts` (m, 2).
 
     On the segment either side of the nearest sample, so between samples
-    rather than snapped to one.
+    rather than snapped to one. A `closed` line, its last sample its first
+    again, has segments either side of its seam too: a point just before
+    the seam, whose nearest sample may be the first, is on the last segment.
     """
-    k = np.clip(tree.query(np.asarray(pts, dtype=DTYPE))[1], 1, len(wall) - 2)
+    k = tree.query(np.asarray(pts, dtype=DTYPE))[1]
+    if closed:
+        n = len(wall) - 1
+        k = k % n
+        pairs = ((np.where(k == 0, n - 1, k - 1), np.where(k == 0, n, k)), (k, k + 1))
+    else:
+        k = np.clip(k, 1, len(wall) - 2)
+        pairs = ((k - 1, k), (k, k + 1))
     best_d = np.full(len(pts), np.inf)
     best_s = np.zeros(len(pts))
-    for a, b in ((k - 1, k), (k, k + 1)):
+    for a, b in pairs:
         A, B = wall[a], wall[b]
         AB = B - A
         t = np.clip(np.sum((pts - A) * AB, axis=1) / np.sum(AB * AB, axis=1), 0, 1)
@@ -4714,7 +4720,7 @@ def _wall_arc(plane, nodes):
         plane["wall_tree"] = KDTree(np.asarray(wall, dtype=DTYPE))
     s_wall = plane["wall_s"]
     S = s_wall[-1]
-    s_c = _unwrap(_project(wall, s_wall, plane["wall_tree"], nodes), S)
+    s_c = _unwrap(_project(wall, s_wall, plane["wall_tree"], nodes, True), S)
     s_c[-1] = s_c[0] + S
     return s_c
 
