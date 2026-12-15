@@ -115,7 +115,8 @@ def settled_design(config_path, config, quiet=False):
     if not iterate.converged(config, result):
         say(
             "Converging the design first: the stored run finished, but its "
-            "design errors are outside their tolerances."
+            "design errors, or its throttle's mass flow, are outside their "
+            "tolerances."
         )
         return None
 
@@ -160,7 +161,8 @@ def restarted_design(config, field):
     if not result.converged or not iterate.converged(config, result):
         raise ValueError(
             f"chic.solve_datum is off, but the run in {output} did not converge, or "
-            "its design errors are outside their tolerances."
+            "its design errors, or its throttle's mass flow, are outside their "
+            "tolerances."
         )
     logger.info(f"Sweeping straight away from the datum in {output}.")
     return datum, result
@@ -284,8 +286,9 @@ class _Chain:
         )
         self.previous = iter_dir / RESTART_NAME
 
-        # A throttle that missed its target recorded no pressure, and a march
-        # that diverged is not somewhere to start from.
+        # A throttle records where it got to, arrived or not, which is nearer
+        # the answer than anywhere else to start; a march that diverged is not
+        # somewhere to start from.
         if result.converged and result.operating_point is not None:
             self.DP_adjust = result.operating_point.DP_adjust
 
@@ -371,9 +374,10 @@ def converge_design(
             config, runner, config.iterate.max_iter
         )
     else:
-        # Nothing to correct, so the loop is one pass of it.
+        # Nothing to correct, so the loop is one pass of it, settled only if
+        # its throttle, if any, is too.
         result = runner(config, 0)
-        converged = result.converged
+        converged = result.converged and iterate.converged(config, result)
 
     field = promote_final(out_dir, runner.previous.parent, converged, promote_input)
 

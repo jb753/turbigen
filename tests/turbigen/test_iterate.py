@@ -44,7 +44,7 @@ from test_blade import FLUID, MEAN_LINE, blade, build
 
 import turbigen.loading
 import turbigen.util
-from turbigen import Config, DesignError, Result, iterate, node, shapespace
+from turbigen import Config, DesignError, Result, bconds, iterate, node, shapespace
 from turbigen.cuts import CutSpec
 
 NO_BLADES = types.SimpleNamespace(blade=[None, None])
@@ -243,8 +243,10 @@ def test_paths_match_what_is_moved(config):
                 # The hardest case for this: its knob is log(mu) while its leaf
                 # is mu, so the two namings are not even in the same units.
                 iterate.SurfaceReynolds(target=4e5),
+                iterate.Throttle(),
             ),
         ),
+        operating_point=bconds.OperatingPoint(mdot_adjust=0.0),
     )
 
     for iterator in config.iterate.correct:
@@ -304,6 +306,83 @@ def test_unmeasured_knobs_are_not_converged(config):
     # The tolerant reading still describes the run rather than raising, which
     # is what a report of a diverged march needs.
     assert iterate.errors(config, Result(), strict=False) == {}
+
+
+#
+# THE THROTTLE
+#
+# Implicit whenever the exit is throttled: the controller moves the exit
+# pressure inside each run, and the iterator only measures and judges.
+#
+
+
+@pytest.fixture(scope="module")
+def designed():
+    """A config, and a result that achieved exactly its design."""
+    config = build()
+    machine = config.design()
+    return config, Result(machine=machine, mixed_out=machine.mean_line)
+
+
+def throttled(config, mdot_adjust=0.0, DP_adjust=0.0, **kwargs):
+    """`config` with its exit throttled to `mdot_adjust`."""
+    point = bconds.OperatingPoint(
+        mdot_adjust=mdot_adjust, DP_adjust=DP_adjust, **kwargs
+    )
+    return dataclasses.replace(config, operating_point=point)
+
+
+def test_a_throttled_exit_brings_its_own_iterator(designed):
+    """Only to the iteration: `iterate.correct` is as written, so a throttled
+    config with nothing else to correct is still a single run."""
+    config, _ = designed
+
+    assert iterate.iterators(config) == ()
+    assert iterate.iterators(throttled(config)) == (iterate.Throttle(),)
+    assert throttled(config).iterate.correct == ()
+
+    # Named, it is not added twice
+    named = dataclasses.replace(
+        throttled(config), iterate=iterate.Iteration(correct=(iterate.Throttle(),))
+    )
+    assert iterate.iterators(named) == (iterate.Throttle(),)
+    assert set(iterate.unknowns(named)) == {"operating_point.DP_adjust"}
+
+
+def test_a_throttle_short_of_its_mass_flow_is_not_converged(designed):
+    """A design is settled at an operating point, and a throttled run whose
+    mass flow is still off is at none in particular, design errors or not."""
+    config, result = designed
+
+    assert iterate.converged(throttled(config, 0.0), result)
+    assert not iterate.converged(throttled(config, 0.05), result)
+    assert iterate.converged(throttled(config, 0.05, throttle_tol=0.1), result)
+
+
+def test_the_stepper_leaves_the_exit_pressure_to_the_throttle(designed):
+    """The controller moved it inside the run; the carry, not the stepper, says
+    where the next pass starts."""
+    config, result = designed
+    config = throttled(config, 0.05, DP_adjust=0.1)
+
+    assert iterate.step(config, result).operating_point.DP_adjust == 0.1
+
+
+def test_the_table_shows_the_pressure_the_throttle_reached(designed):
+    """Beside an error measured there, not the one the pass started from."""
+    config, result = designed
+    config = throttled(config, 0.05)
+    result = dataclasses.replace(
+        result, operating_point=dataclasses.replace(config.operating_point, DP_adjust=0.148)
+    )
+
+    (line,) = iterate.format_table(config, result).splitlines()[1:]
+    name, value, error, tol, ok = line.split()
+    assert name == "operating_point.DP_adjust"
+    assert float(value) == pytest.approx(0.148)
+    assert float(error) == pytest.approx(1.0 / 1.05 - 1.0, rel=1e-3)
+    assert float(tol) == pytest.approx(0.01)
+    assert ok == "n"
 
 
 class Blows(Fixed):

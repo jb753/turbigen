@@ -47,7 +47,8 @@ Test cases:
 - test_the_pressure_a_throttle_settled_at_comes_back_as_DP_adjust: the inverse
 - test_the_datum_is_the_nominal_pressure_change: one scale, the design's
 - test_a_starting_guess_does_not_bias_what_is_read_back: in is not out
-- test_a_throttle_that_has_not_arrived_is_not_read_back: and says why
+- test_a_throttle_that_has_not_arrived_is_read_back_all_the_same: nearer
+- test_the_mass_flow_error_is_rebuilt_from_the_result: no field of its own
 """
 
 import dataclasses
@@ -595,8 +596,7 @@ def settle(grid, machine, level, ratio=1.0):
     `level` and the target set to the mass flow the face carries, divided by
     `ratio`; one controller step then measures that flow, so with `ratio` one
     the error is exactly zero, nothing moves, and the throttle reads as arrived
-    at `level` --- which is what `achieved` requires before it will read
-    anything back. The guess gives the face a flow to measure.
+    at `level`. The guess gives the face a flow to measure.
     """
     guess.apply(grid, machine)
     (patch,) = grid.patches.outlet
@@ -677,18 +677,54 @@ def test_a_starting_guess_does_not_bias_what_is_read_back(shrouded):
     assert seen[0] == pytest.approx(seen[1], rel=1e-6)
 
 
-def test_a_throttle_that_has_not_arrived_is_not_read_back(shrouded, caplog):
-    """A controller still moving has not chosen a pressure, and recording where
-    it happened to be would archive a point the run was never at."""
+def test_a_throttle_that_has_not_arrived_is_read_back_all_the_same(shrouded):
+    """Where a controller still moving got to is nearer the answer than the
+    guess it started from, the only other value to record; whether it arrived
+    is judged apart, on the result."""
     machine, grid = shrouded
     point = bconds.OperatingPoint(mdot_adjust=0.0)
     bconds.apply(grid, machine, point)
 
     settle(grid, machine, bconds.exit_pressure(machine, point) - 1000.0, ratio=1.05)
+    (patch,) = grid.patches.outlet
 
-    with caplog.at_level("WARNING", logger="turbigen"):
-        assert bconds.achieved(grid, machine, point) is None
-    assert "not recorded" in caplog.text
+    now = bconds.achieved(grid, machine, point)
+
+    assert now.DP_adjust == pytest.approx(
+        bconds.DP_adjust_at(machine, float(patch.P_throttle))
+    )
+    assert now.DP_adjust != 0.0
+
+
+def test_the_mass_flow_error_is_rebuilt_from_the_result(shrouded):
+    """The mixed-out flow against the target, so a stored result, read back
+    without its machine, is judged as the run that wrote it was."""
+    from turbigen import Result
+
+    machine, _ = shrouded
+    config = build(mesh=MESH)
+
+    def error(point, **result):
+        return bconds.mdot_error(
+            dataclasses.replace(config, operating_point=point), Result(**result)
+        )
+
+    # A design run at its own mass flow is on target, and one asking for 5%
+    # more is short of it by 1/1.05, with or without a machine to hand.
+    designed = dict(machine=machine, mixed_out=machine.mean_line)
+    assert error(bconds.OperatingPoint(mdot_adjust=0.0), **designed) == pytest.approx(
+        0.0, abs=1e-6
+    )
+    more = bconds.OperatingPoint(mdot_adjust=0.05)
+    assert error(more, **designed) == pytest.approx(1.0 / 1.05 - 1.0, rel=1e-5)
+    assert error(more, mixed_out=machine.mean_line) == pytest.approx(
+        1.0 / 1.05 - 1.0, rel=1e-5
+    )
+
+    # Nothing to say without a throttle or without an answer
+    assert error(None, **designed) is None
+    assert error(bconds.OperatingPoint(DP_adjust=0.1), **designed) is None
+    assert error(more, machine=machine) is None
 
 
 #

@@ -35,6 +35,7 @@ from typing import ClassVar
 import ember.average
 import numpy as np
 
+import turbigen.bconds
 import turbigen.clark
 import turbigen.cuts
 import turbigen.loading
@@ -216,6 +217,15 @@ class Iterator(Node):
         targets it was given. Does nothing by default.
         """
 
+    def reached(self, config, result):
+        """Return the value of each unknown that `result` ran at, by name.
+
+        The config's own, unless the run moved a knob itself, as a throttle
+        moves the exit pressure: then the value the error was measured at,
+        which is what a table setting the two side by side should show.
+        """
+        return self.unknowns(config)
+
     def tolerances(self, config):
         """Return the tolerance on each unknown, by name."""
         return {name: self.tolerance for name in self.unknowns(config)}
@@ -353,6 +363,23 @@ class Iteration(Node):
 #
 
 
+def iterators(config):
+    """Return the iterators acting on `config`: its own, and a
+    :class:`Throttle` if its exit is throttled and it does not name one.
+
+    Implicit because a throttled design is always meant to settle at its mass
+    flow, and an entry every throttled config needed would be one some forgot.
+    Only the iteration sees it: `iterate.correct` itself is as written, so a
+    throttled config with nothing else to correct is still a single run.
+    """
+    correct = tuple(config.iterate.correct)
+    point = config.operating_point
+    throttled = point is not None and point.mdot_adjust is not None
+    if throttled and not any(isinstance(it, Throttle) for it in correct):
+        correct += (Throttle(),)
+    return correct
+
+
 def selected(config, from_solution):
     """Return `config` carrying only the iterators of one speed.
 
@@ -367,7 +394,7 @@ def selected(config, from_solution):
             config.iterate,
             correct=tuple(
                 iterator
-                for iterator in config.iterate.correct
+                for iterator in iterators(config)
                 if iterator.from_solution == from_solution
             ),
         ),
@@ -381,7 +408,7 @@ def unknowns(config):
     result depend on the order they happen to appear in.
     """
     merged = {}
-    for iterator in config.iterate.correct:
+    for iterator in iterators(config):
         for name, value in iterator.unknowns(config).items():
             if name in merged:
                 raise ValueError(
@@ -409,7 +436,7 @@ def errors(config, result, strict=True):
     knows nothing of iterators, and the report it takes away is the same.
     """
     merged = {}
-    for iterator in config.iterate.correct:
+    for iterator in iterators(config):
         try:
             merged.update(iterator.error(config, result))
         except Exception as err:
@@ -426,11 +453,13 @@ def converged(config, result):
     """Return whether every measured error is within its tolerance.
 
     An unknown whose error was not measured counts as unconverged: the run had
-    nothing to say about it, which is not the same as it being right.
+    nothing to say about it, which is not the same as it being right. A
+    throttled exit counts too, through the :class:`Throttle` that
+    :func:`iterators` adds.
     """
     measured = measured_errors(config, result)
 
-    for iterator in config.iterate.correct:
+    for iterator in iterators(config):
         for name, tolerance in iterator.tolerances(config).items():
             if name not in measured or not np.abs(measured[name]) <= tolerance:
                 return False
@@ -454,7 +483,7 @@ def properties(config):
     """Return the gain, clip and tolerance of every unknown, by name."""
     gain, clip, tolerance = {}, {}, {}
 
-    for iterator in config.iterate.correct:
+    for iterator in iterators(config):
         gains = iterator.gains(config)
         clips = iterator.clips(config)
         tolerances = iterator.tolerances(config)
@@ -519,7 +548,7 @@ def step(config, result):
         logger.debug("Nothing measured to correct towards, so nothing moves.")
         return config
 
-    for iterator in config.iterate.correct:
+    for iterator in iterators(config):
         mine = {
             name: moved[name] for name in iterator.unknowns(config) if name in moved
         }
@@ -537,10 +566,10 @@ def format_table(config, result):
     take the log line away from exactly the run someone needs to read.
     """
     measured = measured_errors(config, result, strict=False)
-    values = unknowns(config)
 
-    tolerances = {}
-    for iterator in config.iterate.correct:
+    values, tolerances = {}, {}
+    for iterator in iterators(config):
+        values.update(iterator.reached(config, result))
         tolerances.update(iterator.tolerances(config))
 
     width = max(len(name) for name in values) if values else 0
@@ -2194,6 +2223,67 @@ class MeanLine(Iterator):
         if count == 1:
             return [f"mean_line.{name}"]
         return [f"mean_line.{name}[{i}]" for i in range(count)]
+
+
+NAME_DP_ADJUST = "operating_point.DP_adjust"
+"""Table key of the exit pressure knob. See :class:`Throttle`."""
+
+
+class Throttle(Iterator):
+    """Settle a throttled exit at its mass flow.
+
+    Not a correction: the throttle's controller moves the exit pressure inside
+    each run, and the next pass starts from where it got to
+    (:class:`turbigen.loop._Chain`). This only measures and judges, so the
+    gain is zero and the stepper leaves the knob alone --- as it leaves a
+    design-only knob, which :func:`resolve` also moves inside the run. What it
+    adds is that a design is settled only at its operating point, and the
+    iteration table shows how far off that is.
+
+    Added by :func:`iterators` whenever the exit is throttled, so it need not
+    be named. Its tolerance is the operating point's
+    :attr:`~turbigen.bconds.OperatingPoint.throttle_tol`, and its error
+    :func:`turbigen.bconds.mdot_error`, a fraction of the target mass flow.
+    """
+
+    type: ClassVar[str] = "throttle"
+
+    gain: float = 0.0
+
+    def unknowns(self, config):
+        point = config.operating_point
+        if point is None or point.mdot_adjust is None:
+            return {}
+        return {NAME_DP_ADJUST: float(point.DP_adjust)}
+
+    def with_unknowns(self, config, values):
+        if NAME_DP_ADJUST not in values:
+            return config
+        point = dataclasses.replace(
+            config.operating_point, DP_adjust=float(values[NAME_DP_ADJUST])
+        )
+        return dataclasses.replace(config, operating_point=point)
+
+    def paths(self, config):
+        return set(self.unknowns(config))
+
+    def tolerances(self, config):
+        return {
+            name: float(config.operating_point.throttle_tol)
+            for name in self.unknowns(config)
+        }
+
+    def reached(self, config, result):
+        point = result.operating_point
+        if not self.unknowns(config) or point is None:
+            return self.unknowns(config)
+        return {NAME_DP_ADJUST: float(point.DP_adjust)}
+
+    def error(self, config, result):
+        error = turbigen.bconds.mdot_error(config, result)
+        if error is None:
+            return {}
+        return {NAME_DP_ADJUST: error}
 
 
 NAME_LOG_MU = "fluid.log_mu"

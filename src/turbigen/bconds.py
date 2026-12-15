@@ -548,7 +548,7 @@ class OperatingPoint(Node):
     # mdot = mdot_design * (1 + mdot_adjust), and let a controller on the
     # outlet patch move the exit pressure until it is reached. It starts from
     # DP_adjust, or in `iterate` from where the last pass or the run beside
-    # restart: settled, and achieved() records where it settled. None (not
+    # restart: got to, and achieved() records where it got to. None (not
     # 0.0) means no throttle: asking for a mass flow and accepting one are
     # different requests. Use it when the design's variables include mdot;
     # ember allows one throttled outlet patch, and the target must be positive.
@@ -564,10 +564,14 @@ class OperatingPoint(Node):
     """Integral gain of the throttle [--]."""
 
     throttle_tol: float = 1.0e-2
-    """Mass-flow error the throttle must finish inside, as a fraction of its
-    target, for the pressure it reached to be recorded as the operating point
-    [--]. ember's controller reaches parts in ten thousand on a converged
-    march; a solver whose throttle closes more slowly may want it looser."""
+    """Mass-flow error a throttled run must finish inside, as a fraction of its
+    target, for its design to count as settled [--]: the tolerance of the
+    :class:`~turbigen.iterate.Throttle` iterator. Measured on the mixed-out
+    mean line, :func:`mdot_error`, so that it can be judged again from a
+    stored result. The pressure the throttle reached is recorded either way,
+    being nearer the answer than the guess it started from. ember's controller
+    reaches parts in ten thousand on a converged march; a solver whose throttle
+    closes more slowly may want it looser."""
 
     # A third way: squeeze the exit duct into a choked nozzle, morphing the
     # mesh (see turbigen.nozzle), so the throat fixes mdot sqrt(To)/Po and the
@@ -915,13 +919,18 @@ def apply_throttle(patches_out, machine, operating_point=None):
 
 
 def achieved(grid, machine, operating_point=None):
-    """Return `operating_point` with the pressure a throttle settled at, or None.
+    """Return `operating_point` with the pressure a throttle reached, or None.
 
     The inverse of :func:`exit_pressure` composed with :func:`apply_throttle`:
     the throttle moved the exit pressure, and this says where to, in the units
     the config states a pressure in. ``None`` whenever there is nothing to say
-    --- no throttle, or one that has not arrived --- which leaves the caller's
-    operating point as the caller wrote it.
+    --- no throttle --- which leaves the caller's operating point as the caller
+    wrote it.
+
+    Recorded whether or not the throttle arrived: where it got to is nearer the
+    pressure that passes the target than the guess it started from, which is
+    the only other value there is to record. Whether it arrived is judged
+    apart, by :func:`mdot_error` against :attr:`OperatingPoint.throttle_tol`.
 
     **The boundary level, not the mixed-out mean line.** They are different
     numbers: the mean line is cut at the design stations, 2% of a chord behind
@@ -959,32 +968,56 @@ def achieved(grid, machine, operating_point=None):
 
     (patch,) = patches_out
 
-    # A controller still moving has not chosen a pressure yet, and recording
-    # where it happened to be would archive an operating point the run was
-    # never at. Said out loud, because the alternative is a config that
-    # silently keeps the guess it started from.
     stats = patch.get_throttle_stats()
     if not stats["mdot_target"]:
-        return None
-
-    error = stats["mdot_throttle"] / stats["mdot_target"] - 1.0
-    tol = operating_point.throttle_tol
-    if abs(error) > tol:
-        logger.warning(
-            f"The throttle finished {error:+.2%} from its target, outside "
-            f"{tol:.2%}, so the exit pressure it reached is not "
-            f"recorded as an operating point."
-        )
         return None
 
     DP_adjust = DP_adjust_at(machine, float(patch.P_throttle))
 
     logger.info(
-        f"Throttle settled at exit P={float(patch.P_throttle):.5g} Pa, which "
+        f"Throttle finished at exit P={float(patch.P_throttle):.5g} Pa, which "
         f"is DP_adjust={DP_adjust:.5g}."
     )
 
     return dataclasses.replace(operating_point, DP_adjust=DP_adjust)
+
+
+def mdot_error(config, result):
+    """Return how far a throttled run's mass flow finished from its target, or
+    None.
+
+    A fraction of the target [--], positive for too much flow. ``None`` with
+    no throttle, or without a mixed-out mean line.
+
+    **Rebuilt from the result, not read off the controller.** The mixed-out
+    flow at the machine outlet against :func:`exit_mdot`'s target, so that a
+    stored result is judged the same way as the run that wrote it, and with
+    nothing recorded beside it. The controller's own measure, at the exit
+    patch a duct further on, agrees once the march has converged; before then
+    the two differ, and this one is the flow the design is judged on.
+
+    Parameters
+    ----------
+    config : Config
+        What was run.
+    result : Result
+        What it achieved. A result read back without its machine has the
+        machine designed again from `config`.
+
+    Returns
+    -------
+    float or None
+
+    """
+    point = config.operating_point
+    if point is None or point.mdot_adjust is None:
+        return None
+    if result is None or result.mixed_out is None:
+        return None
+
+    machine = result.machine if result.machine is not None else config.design()
+    target = float(machine.mean_line.outlet.mdot) * (1.0 + point.mdot_adjust)
+    return float(result.mixed_out.outlet.mdot) / target - 1.0
 
 
 def apply_rotation(grid, Omega):

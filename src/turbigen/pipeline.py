@@ -560,6 +560,17 @@ def _measure(config, machine, grid, history, out_dir):
         config = dataclasses.replace(config, operating_point=achieved)
         result = dataclasses.replace(result, operating_point=achieved)
 
+    # Recorded either way; said out loud when it had not arrived, because the
+    # record alone does not show it.
+    mdot_error = bconds.mdot_error(config, result)
+    if mdot_error is not None and abs(mdot_error) > config.operating_point.throttle_tol:
+        logger.warning(
+            f"The mass flow finished {mdot_error:+.2%} from the throttle's "
+            f"target, outside {config.operating_point.throttle_tol:.2%}: the "
+            "exit pressure it reached is recorded, but the run is not at its "
+            "operating point."
+        )
+
     return config, result
 
 

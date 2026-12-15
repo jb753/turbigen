@@ -262,7 +262,7 @@ def warm_start(config, anchor, exclude=(), samples=None):
         + _format_table(iterate.unknowns(config), predicted)
     )
 
-    for iterator in config.iterate.correct:
+    for iterator in iterate.iterators(config):
         mine = {
             name: predicted[name]
             for name in iterator.unknowns(config)
