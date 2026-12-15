@@ -26,7 +26,7 @@ blades:
       aft_loading: 0.0
       type: quadratic
     dchi_LE: -10.0
-    dchi_TE: 1.0
+    dchi_TE: 0.5
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -52,7 +52,7 @@ fluid:
   Pr: 0.7
   cp: 1005.0
   gamma: 1.4
-  mu: 1.6214965644190434e-05
+  mu: 1.607158717740856e-05
   type: perfect
 inlet_profile: null
 iterate:
@@ -81,7 +81,7 @@ mean_line:
   Ma_blade: 0.3481
   Po1: 100000.0
   To1: 300.0
-  Ys: 0.0135
+  Ys: 0.0126
   htr: 0.99
   phi: 0.6062
   psi: -2.0173
@@ -125,42 +125,38 @@ mesh:
 notes: {}
 operating_point: null
 post_process:
-- closeup: 0.03
-  debug: false
-  linewidth: 0.05
-  step_max: 1.4
-  step_ok: 1.25
-  type: mesh
+- type: span_contour
+- type: mesh
 restart: null
 result:
   Ds_mix:
-  - - 0.01007080078125
-  - - 0.25048828125
+  - - 0.001434326171875
+  - - 0.2474365234375
   actual:
-    AVDR: 0.999300479888916
+    AVDR: 1.0032869577407837
     Alpha_rel:
-    - -40.0513916015625
-    - 65.54674530029297
-    DH: 2.1370112895965576
-    Lam: 0.497001051902771
+    - -40.18986129760742
+    - 64.83366394042969
+    DH: 2.080080032348633
+    Lam: 0.5098196268081665
     Ma_blade: 0.3481
     Ma_rel:
-    - 0.27096110582351685
-    - 0.5950881242752075
-    Po1: 99960.3359375
-    To1: 299.9696960449219
-    Ys: 0.012484424747526646
+    - 0.2779332101345062
+    - 0.5939816832542419
+    Po1: 100015.296875
+    To1: 300.0098876953125
+    Ys: 0.011486454866826534
     htr: 0.9900000095367432
     htr2: 0.9900000095367432
-    phi: 0.5915131147764099
-    psi: -2.0004842281341553
+    phi: 0.6052707140052956
+    psi: -2.0029807090759277
     r_rms: 5.0
     rotor: 0.0
   converged: true
   error:
-    dchi_TE[0]: 0.45667266845703125
-    fluid.log_mu: -8.02895819864791e-08
-    mean_line.Ys: 0.0010155752524733542
+    dchi_TE[0]: -0.2711334228515625
+    fluid.log_mu: 3.483148064821068e-08
+    mean_line.Ys: 0.0011135451331734658
   mixed_out:
     Am:
     - 1.5786499977111816
@@ -169,35 +165,35 @@ result:
     - 0.0
     - 0.0
     P:
-    - 94988.265625
-    - 77768.28125
+    - 94790.0078125
+    - 77804.21875
     T:
-    - 295.62872314453125
-    - 279.90570068359375
+    - 295.4454650878906
+    - 279.8802795410156
     Vr:
     - 0.0
     - 0.0
     Vt:
-    - -60.10694122314453
-    - 181.71231079101562
+    - -61.81145477294922
+    - 180.32574462890625
     Vx:
-    - 71.50231170654297
-    - 82.63208770751953
+    - 73.17023468017578
+    - 84.72547912597656
     r:
     - 5.0
     - 5.0
   run:
     commit: null
-    elapsed: 16.1
+    elapsed: 18.9
     ember: 0.4.11.dev41+g354e283fa.d20261129
-    finished: '2026-12-15T18:44:10+00:00'
+    finished: '2026-12-15T20:37:44+00:00'
     host: gp-111
-    started: '2026-12-15T18:43:54+00:00'
+    started: '2026-12-15T20:37:25+00:00'
     turbigen: 3.0.1.dev304+g8cee48625.d20261125
 solver:
-  adaptive_smoothing: false
+  adaptive_smoothing: true
   cfl: 4.0
-  damp_shared: false
+  damp_shared: true
   dampin: 25.0
   delta_filt: 1.0
   expon_mgrid: 2.0
@@ -217,15 +213,15 @@ solver:
   n_step_log: 50
   n_step_retry: 0
   n_step_soft: 0
-  rf_exchange: 0.01
+  rf_exchange: 0.02
   rf_inlet: 0.05
-  rf_mix: 0.01
+  rf_mix: 0.05
   rf_outlet: 0.05
   sensor_mgrid: 0.002
-  sf2: 0.002
+  sf2: 0.5
   sf2_T: null
-  sf2_max: .inf
-  sf4: 0.008
+  sf2_max: 0.3
+  sf4: 0.005
   sf_resid: 1.0
   type: ember
   wall_law: fit

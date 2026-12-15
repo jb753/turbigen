@@ -16,3 +16,12 @@ def test_mixing_planes_relax_faster_than_embers_own():
 
     # A config still has the last word
     assert Ember(n_step=1, rf_mix=0.01).rf_mix == 0.01
+
+
+def test_smoothing_follows_the_pressure_sensor():
+    """The sensor and its factors go together: at ember's own second-order
+    factor, meant as a constant, the sensor would smooth next to nothing."""
+    default = Ember(n_step=1)
+    assert default.adaptive_smoothing
+    assert default.damp_shared
+    assert (default.sf2, default.sf2_max, default.sf4) == (0.5, 0.3, 0.005)

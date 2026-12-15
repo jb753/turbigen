@@ -12,6 +12,7 @@ const state = {
   byId: new Map(),
   // Filters and selection survive moving between pages
   statuses: new Set(STATUSES),
+  kind: "",
   text: "",
   rangeColumn: "",
   rangeMin: "",
@@ -22,6 +23,13 @@ const state = {
   showChildren: false,
   selected: new Set(),
 };
+
+// What any run has, whatever its machine: always shown, beside its status
+const GENERAL = [
+  { key: "iterations", label: "iters", format: (n) => fmt(n) },
+  { key: "elapsed", label: "solve time", format: fmtDuration },
+  { key: "finished", label: "finished", format: fmtTime },
+];
 
 const main = document.getElementById("main");
 
@@ -103,6 +111,18 @@ function uniformColumns(rows) {
     }
     return true;
   }));
+}
+
+// Whether the rows are of more than one type of mean line. Their design
+// variables and results are then different quantities, so no column of them
+// is shown: each would be empty for most of the rows
+function mixedKinds(rows) {
+  return new Set(rows.map((run) => run.mean_line).filter((kind) => kind !== null)).size > 1;
+}
+
+// The columns not shown for these rows
+function hiddenColumns(rows) {
+  return mixedKinds(rows) ? new Set(state.columns) : uniformColumns(rows);
 }
 
 // Whether any column under a node varies among the rows shown
@@ -302,12 +322,14 @@ function cellMetrics() {
 }
 
 // The widest of some strings in a cell's font, measuring each distinct one
-// once, plus the cell's padding
+// once, plus the cell's padding. Every digit, hyphen and colon as a 0: the
+// table's figures are all of one width, which the canvas does not know
 function widest(texts, kind) {
   const { canvas, [kind]: cell } = cellMetrics();
   canvas.font = cell.font;
   let width = 0;
-  for (const text of new Set(texts)) width = Math.max(width, canvas.measureText(text).width);
+  const zeros = texts.map((text) => String(text).replace(/[-:\d]/g, "0"));
+  for (const text of new Set(zeros)) width = Math.max(width, canvas.measureText(text).width);
   return Math.ceil(width + cell.pad);
 }
 
@@ -335,6 +357,10 @@ function columnWidths(runs, nodes) {
     widest(["run ^"], "head"));
   widths.status = Math.max(widest(STATUSES.map((s) => s.toLowerCase()), "body"),
     widest(["status ^"], "head"));
+  for (const { key, label, format } of GENERAL) {
+    widths[key] = Math.max(widest(runs.map((run) => format(run[key])), "body"),
+      widest([`${label} ^`], "head"));
+  }
   return widths;
 }
 
@@ -416,6 +442,22 @@ function fmt(value) {
   return String(value);
 }
 
+// Seconds as 45 s, 12.3 min or 2.1 h
+function fmtDuration(seconds) {
+  if (seconds === null || seconds === undefined) return "";
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  return seconds < 3600 ? `${(seconds / 60).toFixed(1)} min` : `${(seconds / 3600).toFixed(1)} h`;
+}
+
+// An ISO time as 2026-12-15 19:35, where the reader is
+function fmtTime(iso) {
+  if (!iso) return "";
+  const time = new Date(iso);
+  const two = (n) => String(n).padStart(2, "0");
+  return `${time.getFullYear()}-${two(time.getMonth() + 1)}-${two(time.getDate())} `
+    + `${two(time.getHours())}:${two(time.getMinutes())}`;
+}
+
 // The Bootstrap class a control takes when it is given none of its own
 function controlClass(tag, type) {
   if (tag === "button") return "btn btn-sm btn-outline-primary";
@@ -453,6 +495,7 @@ function visibleRuns() {
   const rows = state.runs.filter((run) => {
     if (!state.showChildren && run.parent !== null) return false;
     if (!state.statuses.has(run.status)) return false;
+    if (state.kind && run.mean_line !== state.kind) return false;
     if (text && !run.id.toLowerCase().includes(text)) return false;
     if (state.rangeColumn) {
       const value = run.params[state.rangeColumn];
@@ -463,6 +506,7 @@ function visibleRuns() {
   const key = (run) =>
     state.sortKey === "id" ? run.id
       : state.sortKey === "status" ? STATUSES.indexOf(run.status)
+      : GENERAL.some((column) => column.key === state.sortKey) ? run[state.sortKey]
       : run.params[state.sortKey];
   rows.sort((a, b) => {
     const x = key(a), y = key(b);
@@ -490,6 +534,15 @@ function filters() {
     )
   );
 
+  // Only where there is a choice: the columns of one type show once the rows
+  // are all of it
+  const kinds = [...new Set(state.runs.map((run) => run.mean_line).filter(Boolean))].sort();
+  const kindSelect = kinds.length < 2 ? [] : [el("label", {}, "mean line ", el("select", {
+    onchange: (e) => { state.kind = e.target.value; renderTable(); },
+  }, el("option", { value: "" }, "(any)"),
+    ...kinds.map((kind) =>
+      el("option", { value: kind, ...(kind === state.kind ? { selected: "" } : {}) }, kind))))];
+
   const columnSelect = el("select", {
     onchange: (e) => { state.rangeColumn = e.target.value; renderTable(); },
   }, el("option", { value: "" }, "(column)"),
@@ -512,6 +565,7 @@ function filters() {
 
   return el("div", { class: "filters" },
     ...statusBoxes,
+    ...kindSelect,
     el("label", {}, "id contains ",
       el("input", {
         type: "search", value: state.text,
@@ -626,6 +680,7 @@ function tableBody(rows, lead) {
     el("td", {}, lead(run)),
     el("td", { class: run.parent !== null ? "id child" : "id" }, runLink(run.id)),
     el("td", { class: `status-${run.status}` }, run.status.toLowerCase()),
+    ...GENERAL.map(({ key, format }) => el("td", {}, format(run[key]))),
     ...state.nodes.map((node) => node.path === null
       ? el("td", { class: `strip c${node.col}` }, strip(run, node))
       : el("td", { class: `c${node.col}` }, fmtIn(node.path, run.params[node.path]))),
@@ -665,6 +720,7 @@ function applyFolds() {
   }
 
   const widths = [state.widths.select, state.widths.id, state.widths.status,
+    ...GENERAL.map(({ key }) => state.widths[key]),
     ...columns.map((c) => state.widths[c.node.col])];
   const colgroup = el("colgroup", {}, ...widths.map((w) => el("col", { style: `width: ${w}px` })));
   table.style.width = `${widths.reduce((a, b) => a + b, 0)}px`;
@@ -673,7 +729,8 @@ function applyFolds() {
   const nRows = headRows.length;
   const head = el("thead", {}, ...headRows.map((cells, i) => el("tr", {},
     ...(i === 0 ? [el("th", { rowspan: nRows }), header("id", "run", nRows),
-      header("status", "status", nRows)] : []),
+      header("status", "status", nRows),
+      ...GENERAL.map(({ key, label }) => header(key, label, nRows))] : []),
     ...cells.map(treeHeader))));
 
   table.querySelector("colgroup").replaceWith(colgroup);
@@ -694,10 +751,13 @@ function renderTable(keepFocus) {
   sortable = true;
   focusSearch = Boolean(keepFocus);
   const rows = visibleRuns();
-  state.uniform = uniformColumns(rows);
-  const same = state.columns.filter((c) => state.uniform.has(c)).length;
+  state.uniform = hiddenColumns(rows);
+  const same = state.uniform.size;
+  const hidden = mixedKinds(rows)
+    ? ", of different mean lines: choose one to see its design and results"
+    : same ? `, hiding ${same} column${same === 1 ? "" : "s"} the same in all` : "";
   main.replaceChildren(filters(),
-    el("p", {}, `${rows.length} shown` + (same ? `, hiding ${same} column${same === 1 ? "" : "s"} the same in all` : "")),
+    el("p", {}, `${rows.length} shown${hidden}`),
     runTable(rows, selectBox));
   applyFolds();
   if (focusSearch) {
@@ -1376,6 +1436,120 @@ function meshFigures(series) {
   });
 }
 
+// CONTOURS: filled bands of a nodal value, on blade-to-blade sections and on
+// cuts across the flow, as SpanContourPlot and TraverseContourPlot draw them
+
+// A value's name on the colour bar; one not here goes by its own
+const CONTOUR_LABELS = {
+  Ma_rel: "Relative Mach Number, <i>Ma</i><sup>rel</sup>",
+  Ma: "Mach Number, <i>Ma</i>",
+  Ys: "Entropy Loss Coefficient, <i>Y</i><sub>s</sub>",
+};
+
+// The colour maps of turbigen.post, sampled evenly: reversed cubehelix from
+// just above white, and any other drawn in viridis
+const CUBEHELIX_R = ["#e3f6f0", "#c6e0f1", "#c4bcf1", "#d297d2", "#d07e93", "#a97951",
+  "#697b30", "#2f7137", "#16554b", "#182f49", "#181027", "#000000"];
+
+function colourScale(cmap) {
+  if (cmap !== "cubehelix_r") return "Viridis";
+  return CUBEHELIX_R.map((colour, i) => [i / (CUBEHELIX_R.length - 1), colour]);
+}
+
+// Band edges for `fields`, as turbigen.post._levels takes them: the range
+// between percentiles, out to whole steps of 1, 2 or 5 times a power of ten,
+// the smallest that takes at most `nLevel` bands
+function bandEdges(fields, nLevel, clip) {
+  const all = Float64Array.from(fields.flat(2)).sort();
+  const at = (percent) => {
+    const x = (percent / 100) * (all.length - 1), i = Math.floor(x);
+    return all[i] + (x - i) * (all[Math.min(i + 1, all.length - 1)] - all[i]);
+  };
+  const lo = at(clip), hi = at(100 - clip);
+  if (!(hi > lo)) return { start: lo, end: lo + 1, size: 1 };
+  let power = 10 ** Math.floor(Math.log10((hi - lo) / nLevel));
+  for (;; power *= 10) {
+    for (const digit of [1, 2, 5]) {
+      const size = digit * power;
+      const start = Math.floor(lo / size + 1e-9), end = Math.ceil(hi / size - 1e-9);
+      if (end - start <= nLevel) return { start: start * size, end: end * size, size };
+    }
+  }
+}
+
+// One figure of `tiles`, each {x, y, z} of [ni][nk] on its own curved grid,
+// to scale and on one set of bands
+function contourFigure(title, tiles, variable, settings) {
+  const bands = bandEdges(tiles.map((tile) => tile.z), settings.n_level, settings.clip_percentile);
+  const layout = baseLayout(title, "", "");
+  layout.xaxis = { visible: false };
+  layout.yaxis = { visible: false, scaleanchor: "x", scaleratio: 1 };
+  layout.margin = { l: 10, r: 10, t: 40, b: 10 };
+  layout.showlegend = false;
+  layout.coloraxis = {
+    colorscale: colourScale(settings.cmap), cmin: bands.start, cmax: bands.end,
+    colorbar: { title: { text: CONTOUR_LABELS[variable] || variable, side: "right" }, thickness: 15, len: 0.8 },
+  };
+  // A carpet is an axis a curved grid wide, and draws nothing itself
+  const hidden = { showgrid: false, showline: false, showticklabels: "none", smoothing: 0,
+    startline: false, endline: false, title: { text: "" } };
+  const traces = tiles.flatMap(({ x, y, z }, n) => {
+    const a = x[0].map((_, k) => k), b = x.map((_, i) => i);
+    const clamped = z.map((row) => row.map((v) => Math.min(Math.max(v, bands.start), bands.end)));
+    return [
+      { type: "carpet", carpet: `c${n}`, a, b, x, y, aaxis: hidden, baxis: hidden },
+      { type: "contourcarpet", carpet: `c${n}`, a, b, z: clamped, coloraxis: "coloraxis",
+        autocontour: false, contours: { ...bands, coloring: "fill", showlines: false },
+        line: { width: 0, smoothing: 0 }, hoverinfo: "skip" },
+    ];
+  });
+  const equal = paddedBox(tiles.flatMap((t) => t.x).flat(), tiles.flatMap((t) => t.y).flat());
+  return { traces, layout, equal, wide: true, height: 560 };
+}
+
+const range = (n) => Array.from({ length: n }, (_, i) => i);
+
+function spanContourFigures(series) {
+  const one = alone(series);
+  return series.flatMap((s) => s.data.sections.map((section) => {
+    const tiles = section.blocks.flatMap(({ piece, field }) => {
+      const x = decoded(piece.x, piece.quantum), y = decoded(piece.y, piece.quantum);
+      const z = decoded(field.values, field.quantum);
+      return range(s.settings.n_passage).map((n) => (
+        { x, y: y.map((row) => row.map((v) => v + n * piece.pitch)), z }));
+    });
+    return contourFigure(`${one ? "" : `${s.name}: `}${spfLabel(section.spf)}`,
+      tiles, s.data.variable, s.settings);
+  }));
+}
+
+function traverseContourFigures(series) {
+  const one = alone(series);
+  const extent = (v) => Math.max(...v) - Math.min(...v);
+  return series.flatMap((s) => s.data.stations.map((station) => {
+    const t = decoded(station.t.values, station.t.quantum);
+    let z = decoded(station.field.values, station.field.quantum);
+    // A loss is a rise over the inlet: under zero is round-off
+    if (s.data.variable === "Ys") z = z.map((row) => row.map((v) => Math.max(v, 0)));
+    const n = s.settings.n_passage, ends = t.flatMap((row) => [row[0], row[row.length - 1]]);
+    const middle = 0.5 * (Math.min(...ends) + Math.max(...ends) + (n - 1) * station.pitch);
+    // Looking along the axis, or for a cut facing out across a radial exit,
+    // from outside it, unrolled
+    const radial = extent(station.r) < extent(station.x);
+    const tiles = range(n).map((p) => {
+      const angle = (v) => v + p * station.pitch - middle;
+      return {
+        x: t.map((row, i) => row.map((v) => station.r[i] * (radial ? angle(v) : Math.sin(angle(v))))),
+        y: t.map((row, i) => row.map((v) => (radial ? station.x[i] : station.r[i] * Math.cos(angle(v))))),
+        z,
+      };
+    });
+    return contourFigure(
+      `${one ? "" : `${s.name}: `}Row ${station.i_row} ${station.k % 2 ? "Outlet" : "Inlet"}`,
+      tiles, s.data.variable, s.settings);
+  }));
+}
+
 const FIGURES = {
   annulus: (series) => annulusFigures(series, { fill: true }),
   sections: (series) => sectionsFigures(series, { fill: true }),
@@ -1386,13 +1560,15 @@ const FIGURES = {
   convergence: convergenceFigures,
   iteration: (series) => series.map((s) => iterationHeatmap(s, alone(series))),
   mesh: meshFigures,
+  span_contour: spanContourFigures,
+  traverse_contour: traverseContourFigures,
 };
 
 // In page order: the machine at the top, then the flow, the blades and the
 // march, each under its heading
 const GROUPS = [
   { heading: null, types: ["annulus", "sections"], hero: true },
-  { heading: "Flow", types: ["surface", "yplus"] },
+  { heading: "Flow", types: ["surface", "yplus", "span_contour", "traverse_contour"] },
   { heading: "Blades", types: ["thickness", "camber"] },
   { heading: "Convergence", types: ["convergence"] },
   { heading: "Mesh", types: ["mesh"] },
@@ -1412,6 +1588,22 @@ async function gunzipped(response) {
   return new Response(stream).text();
 }
 
+// Each grid's nodes are in the file once, a plot on the same ones saying
+// which they are; put back in each, as turbigen.post._restore_nodes does
+function restoreNodes(data, seen) {
+  if (Array.isArray(data)) {
+    // An array of numbers, which is most of a file, holds none
+    if (data.length && typeof data[0] === "object" && !Array.isArray(data[0])) {
+      for (const item of data) restoreNodes(item, seen);
+    }
+  } else if (data && typeof data === "object") {
+    if ("same" in data) Object.assign(data, seen[data.same]);
+    else if ("quantum" in data && "x" in data) {
+      seen.push({ quantum: data.quantum, x: data.x, y: data.y });
+    } else for (const item of Object.values(data)) restoreNodes(item, seen);
+  }
+}
+
 // Every plot a run's report saved, [{key, type, settings, data}] in the order
 // it drew them, read from its post.json.gz: a header line, then a line a plot.
 // None for a run with no report
@@ -1420,6 +1612,8 @@ async function readReport(id) {
   if (!response) return [];
   const [header, ...plots] = (await gunzipped(response)).split("\n")
     .filter((line) => line).map((line) => JSON.parse(line));
+  const seen = [];
+  for (const plot of plots) restoreNodes(plot.data, seen);
   if (header && header.format !== POST_DATA_FORMAT) {
     throw new Error(`post data format ${header.format}, where this page reads ` +
       `${POST_DATA_FORMAT}: run turbigen report on it again`);
@@ -1529,6 +1723,12 @@ async function drawPlots(container, runs) {
       }
     }
   }
+  // Said rather than left out without a word
+  const undrawn = [...new Set(Object.keys(loaded).map((slot) => slot.split("#")[0]))]
+    .filter((type) => !FIGURES[type]);
+  if (undrawn.length) {
+    container.append(el("p", {}, `In post.pdf only, not drawn here: ${undrawn.join(", ")}.`));
+  }
   if (!pending.length) {
     container.append(el("p", {}, "No plots saved that the page can draw."));
     return;
@@ -1584,9 +1784,13 @@ async function renderRun(id) {
   }
 
   // The run's row of the table, with the columns the table shows: those
-  // that vary over its filter, and any where this run differs from them
+  // that vary over its filter, and any where this run differs from them; or
+  // all that this run has a value in, if those are of different mean lines
   sortable = false;
-  state.uniform = uniformColumns([...visibleRuns(), run]);
+  const around = [...visibleRuns(), run];
+  state.uniform = mixedKinds(around)
+    ? new Set(state.columns.filter((c) => run.params[c] === null || run.params[c] === undefined))
+    : uniformColumns(around);
   const plotsBox = el("div", {}, "Loading plots...");
 
   main.replaceChildren(
@@ -1645,7 +1849,7 @@ async function renderCompare(ids) {
   // The key to the plots: the runs' rows, with only the columns where they
   // differ, each led by a stroke of its colour
   sortable = false;
-  state.uniform = uniformColumns(runs);
+  state.uniform = hiddenColumns(runs);
   main.replaceChildren(
     el("h2", {}, `Comparing ${runs.length} runs`),
     pinned(runTable(runs, (run) => el("span", { class: "swatch", style: `border-color: ${colours.get(run.id)}` }))),

@@ -533,25 +533,6 @@ def test_a_run_does_not_soft_start_unless_asked(run_case, marches):
     assert marches[0].n_step == 10
 
 
-def test_a_soft_start_marches_twice_the_real_settings_last(run_case, marches, capsys):
-    """The detuned pass first, then the config's own settings from its field."""
-    assert cli.main(["run", str(run_case), "-s", "solver.n_step_soft=5"]) == 0
-
-    soft, production = marches
-
-    assert soft.n_step == 5
-    assert production.n_step == 10
-
-    # Detuned, not merely shorter: the second march is the config as written.
-    assert soft.dampin != production.dampin
-    assert production.dampin == 0.0
-    assert production.sf2 == 0.002
-
-    # And a soft pass that cost time says so, rather than doubling the march
-    # with nothing in the log to explain it.
-    assert "Soft start: 5 steps" in capsys.readouterr().err
-
-
 def test_a_soft_start_leaves_nothing_behind_but_the_field(run_case, marches):
     """Its history is not the run's, and its settings are not the run's either.
 

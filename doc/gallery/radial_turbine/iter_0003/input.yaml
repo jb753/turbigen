@@ -25,7 +25,7 @@ blades:
       aft_loading: 0.0
       type: quadratic
     dchi_LE: 25.0
-    dchi_TE: -2.101012420654297
+    dchi_TE: -2.1465850830078126
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -42,7 +42,7 @@ blades:
       aft_loading: 0.0
       type: quadratic
     dchi_LE: 25.0
-    dchi_TE: -2.101012420654297
+    dchi_TE: -2.1465850830078126
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -59,7 +59,7 @@ blades:
       aft_loading: 0.0
       type: quadratic
     dchi_LE: 25.0
-    dchi_TE: -2.101012420654297
+    dchi_TE: -2.1465850830078126
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -99,7 +99,7 @@ iterate:
     type: deviation
   - clip: 0.2
     gain: 0.5
-    tolerance: 0.02
+    tolerance: 0.05
     type: mean_line
     variables:
     - Ys
@@ -113,7 +113,7 @@ mean_line:
   PR_tt: 1.8
   Po1: 200000.0
   To1: 400.0
-  Ys: 0.051709999701380724
+  Ys: 0.058408246118575334
   htr2: 0.4
   mdot: 1.0
   phi2: 0.6
@@ -140,28 +140,14 @@ mesh:
   n_width: 15.0
   njtip_min: 9
   resolution_factor: 1.0
-  tune:
-    warm_span: false
   type: ohp
   yplus: 30.0
 notes: {}
-operating_point:
-  DP_adjust: 0.006299803726375508
-  mdot_adjust: 0.0
-  nozzle_Ma: 1.1
-  nozzle_area: null
-  nozzle_spans: 1.0
-  speed: 1.0
-  throttle_Ki: 0.005
-  throttle_Kp: 0.25
-  throttle_tol: 0.01
+operating_point: null
 post_process:
-- closeup: 0.03
-  debug: false
-  linewidth: 0.05
-  step_max: 1.4
-  step_ok: 1.25
-  type: mesh
+- type: span_contour
+- type: traverse_contour
+- type: mesh
 restart: null
 solver:
   adaptive_smoothing: true
@@ -181,15 +167,15 @@ solver:
   n_levels: 2
   n_stage: 4
   n_step: 1000
-  n_step_avg: 500
+  n_step_avg: 250
   n_step_dt: 5
   n_step_log: 100
   n_step_retry: 500
   n_step_soft: 500
   rf_exchange: 0.02
-  rf_inlet: 0.1
+  rf_inlet: 0.05
   rf_mix: 0.05
-  rf_outlet: 0.1
+  rf_outlet: 0.05
   sensor_mgrid: 0.002
   sf2: 0.5
   sf2_T: null

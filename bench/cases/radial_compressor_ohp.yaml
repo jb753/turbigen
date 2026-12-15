@@ -96,7 +96,7 @@ blades:
 # Loss over the cut at the rotor exit, the station the deviation iterator
 # measures, as well as the standard plots
 post_process:
-  - type: station_contour
+  - type: traverse_contour
 
 # Throttle the outlet to the design mass flow. A small integral gain: the
 # flow answers a change in exit pressure slowly, so a larger one overshoots

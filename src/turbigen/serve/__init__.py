@@ -78,7 +78,14 @@ class Catalogue:
             turbigen_logger.handlers, turbigen_logger.propagate = saved
         elapsed = time.perf_counter() - start
 
-        inputs = runs.varying(found)
+        # What runs of each mean line differ in, as well as what all do: runs
+        # of different ones share few inputs, and the page shows the columns
+        # of one kind at a time
+        kinds = {}
+        for run in found:
+            kinds.setdefault(_mean_line(run), []).append(run)
+        groups = [found, *kinds.values()]
+        inputs = sorted({path for group in groups for path in runs.varying(group)})
         achieved = {self._id(run.directory): _achieved(run) for run in found}
         outputs = sorted({path for leaves in achieved.values() for path in leaves})
         # Folded to start with: what an iterator moves, an outcome rather than
@@ -91,9 +98,16 @@ class Catalogue:
         }
 
         # What each run achieved first, then the inputs it differs in
-        columns = outputs + list(inputs)
+        columns = outputs + inputs
+        iterations = _iterations(found)
         rows = [
-            self._row(run, columns, achieved[self._id(run.directory)]) for run in found
+            self._row(
+                run,
+                columns,
+                achieved[self._id(run.directory)],
+                iterations.get(run.directory, []),
+            )
+            for run in found
         ]
 
         with self.lock:
@@ -113,13 +127,15 @@ class Catalogue:
         relative = Path(directory).relative_to(self.root).as_posix()
         return "" if relative == "." else relative
 
-    def _row(self, run, columns, achieved):
+    def _row(self, run, columns, achieved, iterations):
         """One run as the table shows it.
 
         Its value in every one of `columns`, in order and None where it has
         none, rather than keyed by name: thousands of runs each spelling out
         every column's path was most of the listing. Rounded as a report's
-        data is, for the same reason as there.
+        data is, for the same reason as there. Beside them, what any run has
+        whatever its machine: how many `iterations` it took, the time spent
+        solving over them all, and when it finished.
         """
         params = dict(achieved)
         if run.config is not None:
@@ -134,6 +150,10 @@ class Catalogue:
                 None if run.answered_by is None else self._id(run.answered_by)
             ),
             "post": run.post,
+            "mean_line": _mean_line(run),
+            "iterations": len(iterations) or None,
+            "elapsed": _elapsed([run, *iterations]),
+            "finished": _record(run).get("finished"),
             "params": plain([params.get(path) for path in columns], SIGNIFICANT),
         }
 
@@ -174,6 +194,42 @@ class Catalogue:
 
 ACHIEVED = "result.actual."
 """The columns of what each run achieved, under their path in output.yaml."""
+
+
+def _mean_line(run):
+    """The type of a run's mean line, None for a config that would not read."""
+    if run.config is None or run.config.mean_line is None:
+        return None
+    return run.config.mean_line.type
+
+
+def _iterations(found):
+    """The iterations of each design loop among `found`, by its directory."""
+    iterations = {}
+    for run in found:
+        if run.parent is not None and run.directory.name.startswith("iter_"):
+            iterations.setdefault(run.parent, []).append(run)
+    return iterations
+
+
+def _record(run):
+    """What a run's answer says of its running: when, where and how long."""
+    return {} if run.result is None else run.result.run
+
+
+def _elapsed(parts):
+    """Seconds the answers of `parts` took together, None if none says.
+
+    Each answer once: a loop's last iteration moves its answer up to the loop
+    when it settles, and a loop still going stands on its last iteration's.
+    """
+    answers = {
+        run.answered_by: _record(run).get("elapsed")
+        for run in parts
+        if run.answered_by is not None
+    }
+    times = [seconds for seconds in answers.values() if seconds is not None]
+    return sum(times) if times else None
 
 
 def _achieved(run):

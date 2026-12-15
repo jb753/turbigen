@@ -28,14 +28,14 @@ from turbigen import (
     AnnulusPlot,
     CamberPlot,
     Config,
-    ContourPlot,
+    SpanContourPlot,
     ConvergencePlot,
     MeshPlot,
     Post,
     Result,
     SectionsPlot,
     SpanwisePlot,
-    StationContourPlot,
+    TraverseContourPlot,
     SurfacePlot,
     ThicknessPlot,
     VelocityTrianglePlot,
@@ -552,14 +552,14 @@ def test_surface_plot_skips_a_diverged_march(bladed, solved):
 
 def test_contour_plot_draws_a_blade_to_blade_view(bladed, solved):
     """One figure per saved section, holding every row that was cut."""
-    figures = ContourPlot().report(bladed, solved)
+    figures = SpanContourPlot().report(bladed, solved)
 
     assert len(figures) == len(solved.cuts.section) == 1
     ax = figures[0].axes[0]
 
     # One filled set per block per passage, all on one colour scale.
-    assert len(ax.collections) % ContourPlot().n_passage == 0
-    assert len(ax.collections) >= ContourPlot().n_passage
+    assert len(ax.collections) % SpanContourPlot().n_passage == 0
+    assert len(ax.collections) >= SpanContourPlot().n_passage
     # The conformal plane is only conformal if both axes are scaled alike.
     assert ax.get_aspect() == 1.0
 
@@ -580,14 +580,14 @@ def test_contour_plot_draws_the_designed_sections(bladed, solved):
     an endwall held just off it."""
     designed = {float(s) for row in solved.machine.rows for s in row.blade.spf}
 
-    figures = ContourPlot().report(bladed, solved)
+    figures = SpanContourPlot().report(bladed, solved)
 
     assert len(figures) == len(designed)
 
 
 def test_contour_plot_frames_the_whole_machine(bladed, solved):
     """Nothing is clipped meridionally: the ducts and every row are in frame."""
-    figures = ContourPlot().report(bladed, solved)
+    figures = SpanContourPlot().report(bladed, solved)
     lo, hi = figures[0].axes[0].get_xlim()
 
     annulus = solved.machine.annulus
@@ -603,7 +603,7 @@ def test_contour_plot_frames_the_whole_machine(bladed, solved):
 
 def test_contour_plot_repeats_passages(bladed, solved):
     spans = [
-        np.ptp(ContourPlot(n_passage=n).report(bladed, solved)[0].axes[0].get_ylim())
+        np.ptp(SpanContourPlot(n_passage=n).report(bladed, solved)[0].axes[0].get_ylim())
         for n in (1, 2, 3)
     ]
 
@@ -614,12 +614,12 @@ def test_contour_plot_repeats_passages(bladed, solved):
 
 
 def test_contour_plot_without_a_grid_is_empty(config, result):
-    assert ContourPlot().report(config, result) == []
+    assert SpanContourPlot().report(config, result) == []
 
 
 def test_contour_plot_rejects_a_variable_no_block_carries(bladed, solved):
     with pytest.raises(ValueError, match="no property 'Wobble'"):
-        ContourPlot(variable="Wobble").report(bladed, solved)
+        SpanContourPlot(variable="Wobble").report(bladed, solved)
 
 
 #
@@ -1080,18 +1080,18 @@ def test_yplus_plot_draws_the_saved_sections(bladed, solved):
 
 
 def test_station_contour_plot_draws_one_figure_per_station(bladed, solved):
-    figures = StationContourPlot(station=(0, 1)).report(bladed, solved)
+    figures = TraverseContourPlot(station=(0, 1)).report(bladed, solved)
     assert len(figures) == 2
 
 
 def test_station_contour_plot_without_a_mean_line_skips_ys(bladed, solved):
     unmixed = Result(machine=solved.machine, cuts=solved.cuts, history=solved.history)
-    assert StationContourPlot().report(bladed, unmixed) == []
-    assert len(StationContourPlot(variable="Ma_rel").report(bladed, unmixed)) == 1
+    assert TraverseContourPlot().report(bladed, unmixed) == []
+    assert len(TraverseContourPlot(variable="Ma_rel").report(bladed, unmixed)) == 1
 
 
 def test_station_contour_plot_without_a_grid_is_empty(config, result):
-    assert StationContourPlot().report(config, result) == []
+    assert TraverseContourPlot().report(config, result) == []
 
 
 def test_shape_factor_on_an_h_mesh_matches_the_blade_surface(solved_grid):
@@ -1361,13 +1361,13 @@ SPLIT = [
     (YplusPlot(), "solved", {}),
     (ShapeFactorPlot(), "solved", {"line": True}),
     (
-        ContourPlot(),
+        SpanContourPlot(),
         "solved",
         {"n_passage": 3, "n_level": 11, "clip_percentile": 5.0, "cmap": "magma"},
     ),
     (SpanwisePlot(station=(0, 1)), "solved", {}),
     (
-        StationContourPlot(station=(0, 1)),
+        TraverseContourPlot(station=(0, 1)),
         "solved",
         {
             "n_passage": 3,
@@ -1515,7 +1515,7 @@ def test_every_data_post_names_its_data_class():
 
 
 def test_a_report_saves_what_it_plotted(bladed, solved, tmp_path):
-    plots = (SurfacePlot(), ContourPlot(cmap="magma"), MeshPlot())
+    plots = (SurfacePlot(), SpanContourPlot(cmap="magma"), MeshPlot())
     config = dataclasses.replace(bladed, post_process=plots)
 
     post.write_report([(config, solved)], tmp_path)
@@ -1546,13 +1546,45 @@ def test_saved_plot_data_is_stamped_with_the_design(bladed, solved, tmp_path):
     assert post.read_report_stamp(path) == restart.design_stamp(bladed)
 
 
-def test_cosmetic_settings_share_a_key_and_others_do_not():
-    key = post.data_key(ContourPlot())
+def test_plots_on_one_grid_share_its_nodes_in_the_file(bladed, solved, tmp_path):
+    """The contours between the blades are on the nodes the mesh plot draws, so
+    a file of both has those once, and reads back whole."""
+    plots = (MeshPlot(), SpanContourPlot(), TraverseContourPlot())
+    entries = {post.data_key(p): (p, p.extract(bladed, solved)) for p in plots}
+    path = tmp_path / post.POST_DATA_NAME
+    post._save_report_data(path, entries, "stamp")
 
-    assert post.data_key(ContourPlot(cmap="magma", n_passage=3)) == key
-    assert post.data_key(ContourPlot(variable="P")) != key
+    with gzip.open(path, "rt") as stream:
+        lines = {line["type"]: line["data"] for line in map(json.loads, list(stream)[1:])}
+    for section in lines["span_contour"]["sections"]:
+        for block in section["blocks"]:
+            assert "same" in block["piece"] and "x" not in block["piece"]
+
+    back = post.read_report_data(path)
+    (_, saved), (_, read) = (d[post.data_key(SpanContourPlot())] for d in (entries, back))
+    for a, b in zip(saved.sections, read.sections, strict=True):
+        for p, q in zip(a.blocks, b.blocks, strict=True):
+            np.testing.assert_array_equal(p.piece.x, q.piece.x)
+            np.testing.assert_array_equal(p.piece.y, q.piece.y)
+            np.testing.assert_array_equal(p.field.values, q.field.values)
+
+
+def test_contoured_values_keep_to_a_fraction_of_a_band(solved):
+    """Stored in steps of the field's range, far finer than it is drawn in."""
+    values = np.asarray(solved.cuts.section[0].pieces[0].Ma_rel, dtype=float)
+    field = post.NodeField.of(values)
+
+    error = np.abs(field.absolute() - values).max()
+    assert error <= np.ptp(values) / post.FIELD_STEPS
+
+
+def test_cosmetic_settings_share_a_key_and_others_do_not():
+    key = post.data_key(SpanContourPlot())
+
+    assert post.data_key(SpanContourPlot(cmap="magma", n_passage=3)) == key
+    assert post.data_key(SpanContourPlot(variable="P")) != key
     assert post.data_key(SurfacePlot()) != key
-    assert key.startswith("contour@")
+    assert key.startswith("span_contour@")
     assert post.data_key(IterationPlot()) == "chain@iterationplot"
 
 

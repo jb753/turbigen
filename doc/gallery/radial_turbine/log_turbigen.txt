@@ -1,872 +1,11 @@
 *** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
-Starting at 2026-12-15T19:37:28
-Output directory: /home/jb753/python/turbigen/runs/gallery/v2/rt5
-Iteration 0 in /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0000
+Starting at 2026-12-15T20:37:25
+Output directory: /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine
+Iteration 0 in /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0000
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           2.000   1.111
-To/K            400.00  340.20
-Ma               0.622   0.206
-Ma_rel           0.212   0.400
-Alpha/deg         72.0     0.0
-Alpha_rel/deg    -25.0   -59.0
-Annulus:            Row 0
-                 Inlet  Outlet
-r_rms/m         0.1063  0.0510
-r_hub/m         0.1063  0.0268
-r_tip/m         0.1063  0.0670
-Am/m2           0.0093  0.0118
-htr             1.0000  0.4000
-cx/m               0.0865
-AR                 0.3131
-Blades:          Row 0
-N_blade             10
-Gap/m           0.0001
-s/cm             0.572
-Re_s/1e5         10.00
-Row 0 tip gap: pairing drift 0.003 of the camber within 0.08, so matched node for node all round
-Row 0 worst cell corner 30.0 deg, in O at spf=0.904; by block: O 30.0, P 30.4, LE 53.7, Pin 51.5, TE 30.3, Pout 34.5, up 83.3, dn 79.4
-Row 0 tip gap 0.14 mm: the span within it of the casing scaled by 0.298 to 1
-Mesh: n_block=10, n_cell/1e6=1.21
-Operating point: throttling to mdot=1 kg/s against a design 1 kg/s.
-Soft start: 500 steps
-Step    0:
-  Timing: insufficient data
-  In/Out:  To=400.0/340.2 K  Po=200.000/111.111 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+0.0/+0.0/+0.0
-  m ho s:  ε=0.0000  ψ=-2.4076  ζ=0.0210
-  Rows  :  row0 ε=+0.0000
-  Resid :  3.72e-08  8.19e-08  1.19e-07  1.87e-07  2.24e-07
-Step  100:
-  Timing:  tpnps=0.247 µs  Elapsed/Remaining=0.5/2.0 min
-  In/Out:  To=399.9/340.2 K  Po=199.859/111.109 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=-0.000  dP=-0.6/-1.0/+0.0
-  m ho s:  ε=-0.0104  ψ=-2.4043  ζ=0.0210
-  Rows  :  row0 ε=-0.0104
-  Resid :  9.54e-08  1.58e-07  1.49e-07  1.69e-07  1.42e-07
-Step  200:
-  Timing:  tpnps=0.234 µs  Elapsed/Remaining=1.0/1.4 min
-  In/Out:  To=400.0/340.2 K  Po=199.917/111.126 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+6.7/+0.4/+0.0
-  m ho s:  ε=-0.0388  ψ=-2.4049  ζ=0.0211
-  Rows  :  row0 ε=-0.0388
-  Resid :  8.91e-08  1.22e-07  1.44e-07  1.84e-07  2.04e-07
-Step  300:
-  Timing:  tpnps=0.255 µs  Elapsed/Remaining=1.5/1.0 min
-  In/Out:  To=400.3/340.3 K  Po=200.482/111.189 kPa
-  Throt :  mdot=0.1002/0.1000 kg/s  err=+0.002  dP=+19.0/+37.7/+0.0
-  m ho s:  ε=0.0185  ψ=-2.4155  ζ=0.0211
-  Rows  :  row0 ε=+0.0185
-  Resid :  8.96e-08  1.19e-07  1.31e-07  1.83e-07  1.81e-07
-Step  400:
-  Timing:  tpnps=0.247 µs  Elapsed/Remaining=2.0/0.5 min
-  In/Out:  To=399.9/341.2 K  Po=199.851/112.274 kPa
-  Throt :  mdot=0.1044/0.1000 kg/s  err=+0.044  dP=+355.3/+551.1/+0.0
-  m ho s:  ε=0.0795  ψ=-2.3626  ζ=0.0212
-  Rows  :  row0 ε=+0.0795
-  Resid :  8.59e-08  1.26e-07  1.02e-07  1.73e-07  1.40e-07
-Solver: converged
-Step    0:
-  Timing: insufficient data
-  In/Out:  To=400.1/340.7 K  Po=200.222/111.607 kPa
-  Throt :  mdot=0.0971/0.1000 kg/s  err=-0.029  dP=-235.1/+989.7/+0.0
-  m ho s:  ε=-0.0105  ψ=-2.3942  ζ=0.0213
-  Rows  :  row0 ε=-0.0105
-  Resid :  7.76e-08  1.03e-07  1.06e-07  1.76e-07  1.48e-07
-MG sensor: 7.37% of multigrid cells weighted below 0.5
-Step  100:
-  Timing:  tpnps=0.266 µs  Elapsed/Remaining=0.5/4.8 min
-  In/Out:  To=400.2/340.3 K  Po=200.438/111.186 kPa
-  Throt :  mdot=0.1022/0.1000 kg/s  err=+0.022  dP=+178.9/-500.6/+0.0
-  m ho s:  ε=0.0595  ψ=-2.4134  ζ=0.0214
-  Rows  :  row0 ε=+0.0595
-  Resid :  6.36e-08  9.33e-08  9.77e-08  1.41e-07  1.34e-07
-MG sensor: 28.12% of multigrid cells weighted below 0.5
-Step  200:
-  Timing:  tpnps=0.264 µs  Elapsed/Remaining=1.1/4.3 min
-  In/Out:  To=399.7/341.1 K  Po=199.389/112.195 kPa
-  Throt :  mdot=0.1010/0.1000 kg/s  err=+0.010  dP=+82.7/+1083.3/+0.0
-  m ho s:  ε=-0.0097  ψ=-2.3552  ζ=0.0211
-  Rows  :  row0 ε=-0.0097
-  Resid :  4.24e-08  8.51e-08  7.75e-08  9.62e-08  8.52e-08
-MG sensor: 24.74% of multigrid cells weighted below 0.5
-Step  300:
-  Timing:  tpnps=0.263 µs  Elapsed/Remaining=1.6/3.7 min
-  In/Out:  To=400.1/340.7 K  Po=200.245/111.934 kPa
-  Throt :  mdot=0.0996/0.1000 kg/s  err=-0.004  dP=-33.7/+584.4/+0.0
-  m ho s:  ε=0.0019  ψ=-2.3922  ζ=0.0190
-  Rows  :  row0 ε=+0.0019
-  Resid :  3.13e-08  5.73e-08  4.95e-08  6.96e-08  5.81e-08
-MG sensor: 21.25% of multigrid cells weighted below 0.5
-Step  400:
-  Timing:  tpnps=0.260 µs  Elapsed/Remaining=2.1/3.2 min
-  In/Out:  To=399.9/340.7 K  Po=199.900/112.059 kPa
-  Throt :  mdot=0.0999/0.1000 kg/s  err=-0.001  dP=-9.4/+368.4/+0.0
-  m ho s:  ε=0.0076  ψ=-2.3844  ζ=0.0178
-  Rows  :  row0 ε=+0.0076
-  Resid :  2.07e-08  4.29e-08  3.80e-08  4.93e-08  4.27e-08
-MG sensor: 17.44% of multigrid cells weighted below 0.5
-Step  500:
-  Timing:  tpnps=0.260 µs  Elapsed/Remaining=2.7/2.6 min
-  In/Out:  To=400.0/340.4 K  Po=200.038/111.559 kPa
-  Throt :  mdot=0.0990/0.1000 kg/s  err=-0.010  dP=-80.9/+1.8/+0.0
-  m ho s:  ε=-0.0015  ψ=-2.4007  ζ=0.0190
-  Rows  :  row0 ε=-0.0015
-  Resid :  1.41e-08  3.18e-08  2.89e-08  3.90e-08  3.37e-08
-MG sensor: 15.05% of multigrid cells weighted below 0.5
-Step  600:
-  Timing:  tpnps=0.265 µs  Elapsed/Remaining=3.2/2.1 min
-  In/Out:  To=400.0/340.8 K  Po=199.981/111.875 kPa
-  Throt :  mdot=0.1008/0.1000 kg/s  err=+0.008  dP=+61.4/+176.4/+0.0
-  m ho s:  ε=0.0155  ψ=-2.3824  ζ=0.0205
-  Rows  :  row0 ε=+0.0155
-  Resid :  1.02e-08  2.42e-08  2.39e-08  3.03e-08  2.96e-08
-MG sensor: 13.25% of multigrid cells weighted below 0.5
-Step  700:
-  Timing:  tpnps=0.264 µs  Elapsed/Remaining=3.7/1.6 min
-  In/Out:  To=400.0/341.0 K  Po=199.971/111.747 kPa
-  Throt :  mdot=0.0997/0.1000 kg/s  err=-0.003  dP=-22.0/+293.7/+0.0
-  m ho s:  ε=-0.0007  ψ=-2.3761  ζ=0.0232
-  Rows  :  row0 ε=-0.0007
-  Resid :  7.44e-09  2.03e-08  2.01e-08  2.56e-08  2.64e-08
-MG sensor: 11.66% of multigrid cells weighted below 0.5
-Step  800:
-  Timing:  tpnps=0.264 µs  Elapsed/Remaining=4.3/1.1 min
-  In/Out:  To=400.0/341.4 K  Po=200.039/111.736 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+5.6/+245.9/+0.0
-  m ho s:  ε=0.0060  ψ=-2.3610  ζ=0.0275
-  Rows  :  row0 ε=+0.0060
-  Resid :  5.49e-09  1.68e-08  1.75e-08  2.07e-08  2.45e-08
-MG sensor: 10.16% of multigrid cells weighted below 0.5
-Step  900:
-  Timing:  tpnps=0.281 µs  Elapsed/Remaining=4.8/0.6 min
-  In/Out:  To=400.0/341.3 K  Po=199.976/111.673 kPa
-  Throt :  mdot=0.0994/0.1000 kg/s  err=-0.006  dP=-45.8/+58.1/+0.0
-  m ho s:  ε=-0.0021  ψ=-2.3617  ζ=0.0275
-  Rows  :  row0 ε=-0.0021
-  Resid :  4.71e-09  1.48e-08  1.45e-08  1.82e-08  2.26e-08
-MG sensor: 9.13% of multigrid cells weighted below 0.5
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0000/restart.npz
-Outlet: area-averaged Ma_m=0.2058
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0000/cuts.npz
-Throttle finished at exit P=1.0771e+05 Pa, which is DP_adjust=0.001845.
-Solver: converged
-Mean line:          Row 0
-                 Inlet  Outlet
-Po/bar           1.995   1.116
-To/K            399.97  341.91
-Ma               0.611   0.205
-Ma_rel           0.215   0.393
-Alpha/deg         71.9     1.9
-Alpha_rel/deg    -27.6   -58.6
-Design variables:
-name           nominal      actual         err     err/%
---------------------------------------------------------
-PR_tt              1.8       1.788      0.0122      0.68
-phi2               0.6      0.5978     0.00216      0.36
-Ma2_rel            0.4      0.3929     0.00707      1.77
-htr2               0.4         0.4           0      0.00
-DH                 1.8       1.748       0.052      2.89
-Alpha1_rel         -25      -27.61        2.61    -10.42
-mdot                 1      0.9954     0.00464      0.46
-Ys                0.03     0.04572     -0.0157    -52.38
-Alpha2               0       1.856       -1.86        --
-Po1              2e+05   1.995e+05         488      0.24
-To1                400         400      0.0332      0.01
---------------------------------------------------------
-psi             0.8685      0.8432      0.0253      2.91
-Alpha1           72.02       71.87       0.146      0.20
-Ma1             0.6218       0.611      0.0108      1.73
-Ma1_rel         0.2118      0.2146    -0.00274     -1.29
-Ma2             0.2058      0.2046     0.00116      0.56
-Omega             2475        2475           0      0.00
-RR               2.083       2.083           0      0.00
-r1              0.1063      0.1063           0      0.00
-b1             0.01397     0.01397           0      0.00
-r2             0.05103     0.05103           0      0.00
-r2h             0.0268      0.0268           0      0.00
-r2s              0.067       0.067           0      0.00
-r2s_r1          0.6305      0.6305           0      0.00
-span2           0.0402      0.0402           0      0.00
-PR_ts            1.854       1.841      0.0132      0.71
-U1_C0           0.7296      0.7335    -0.00393     -0.54
-Ma_U1            0.656       0.656   -2.73e-05     -0.00
-eta_tt          0.9671      0.9491       0.018      1.86
-eta_ts          0.9246      0.9074      0.0172      1.86
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0000/output.yaml
-Fewer than two iterations, so there is no history to draw.
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0000/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0000/post.pdf
-Iteration 0:
-name                            value       error        tol  ok
-dchi_TE[0]                       -1.7      0.4047        0.5  y
-mean_line.Ys                     0.03    -0.01572     0.0006  n
-operating_point.DP_adjust    0.001845   -0.004003       0.01  y
-Iteration 1 in /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0001
-Mean line:          Row 0
-                 Inlet  Outlet
-Po/bar           2.000   1.111
-To/K            400.00  340.61
-Ma               0.620   0.206
-Ma_rel           0.212   0.400
-Alpha/deg         71.9     0.0
-Alpha_rel/deg    -25.0   -59.0
-Annulus:            Row 0
-                 Inlet  Outlet
-r_rms/m         0.1059  0.0510
-r_hub/m         0.1059  0.0268
-r_tip/m         0.1059  0.0670
-Am/m2           0.0093  0.0119
-htr             1.0000  0.4000
-cx/m               0.0862
-AR                 0.3143
-Blades:          Row 0
-N_blade             10
-Gap/m           0.0001
-s/cm             0.572
-Re_s/1e5         10.00
-Row 0 tip gap: pairing drift 0.003 of the camber within 0.08, so matched node for node all round
-Row 0 worst cell corner 30.1 deg, in TE at spf=0.778; by block: O 31.0, P 31.0, LE 53.4, Pin 51.5, TE 30.1, Pout 33.7, up 83.2, dn 79.4
-Row 0 tip gap 0.14 mm: the span within it of the casing scaled by 0.285 to 1
-Mesh: n_block=10, n_cell/1e6=1.21
-Operating point: DP=92291 Pa against a design 92121 Pa, so exit P=1.0771e+05 Pa against a design 1.0788e+05 Pa.
-Operating point: throttling to mdot=1 kg/s against a design 1 kg/s.
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0000/restart.npz
-Step    0:
-  Timing: insufficient data
-  In/Out:  To=400.0/341.1 K  Po=199.995/111.559 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+0.3/+0.0/+0.0
-  m ho s:  ε=0.0066  ψ=-2.3833  ζ=0.0260
-  Rows  :  row0 ε=+0.0066
-  Resid :  8.45e-09  9.61e-09  1.04e-08  1.33e-08  1.38e-08
-MG sensor: 6.72% of multigrid cells weighted below 0.5
-Step  100:
-  Timing:  tpnps=0.253 µs  Elapsed/Remaining=0.5/4.6 min
-  In/Out:  To=400.0/341.2 K  Po=199.996/111.476 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=-0.000  dP=-2.9/+180.9/+0.0
-  m ho s:  ε=0.0016  ψ=-2.3780  ζ=0.0281
-  Rows  :  row0 ε=+0.0016
-  Resid :  5.54e-09  1.07e-08  1.02e-08  1.15e-08  1.23e-08
-MG sensor: 7.10% of multigrid cells weighted below 0.5
-Step  200:
-  Timing:  tpnps=0.253 µs  Elapsed/Remaining=1.0/4.1 min
-  In/Out:  To=400.0/341.5 K  Po=199.977/111.572 kPa
-  Throt :  mdot=0.0998/0.1000 kg/s  err=-0.002  dP=-13.3/+263.1/+0.0
-  m ho s:  ε=-0.0011  ψ=-2.3668  ζ=0.0300
-  Rows  :  row0 ε=-0.0011
-  Resid :  4.26e-09  8.93e-09  8.95e-09  1.01e-08  1.09e-08
-MG sensor: 7.34% of multigrid cells weighted below 0.5
-Step  300:
-  Timing:  tpnps=0.253 µs  Elapsed/Remaining=1.5/3.6 min
-  In/Out:  To=400.0/341.6 K  Po=200.024/111.607 kPa
-  Throt :  mdot=0.0998/0.1000 kg/s  err=-0.002  dP=-18.7/+228.3/+0.0
-  m ho s:  ε=-0.0008  ψ=-2.3613  ζ=0.0313
-  Rows  :  row0 ε=-0.0008
-  Resid :  3.29e-09  8.23e-09  8.16e-09  9.45e-09  1.17e-08
-MG sensor: 7.31% of multigrid cells weighted below 0.5
-Step  400:
-  Timing:  tpnps=0.252 µs  Elapsed/Remaining=2.0/3.1 min
-  In/Out:  To=400.0/341.7 K  Po=200.005/111.530 kPa
-  Throt :  mdot=0.0998/0.1000 kg/s  err=-0.002  dP=-16.7/+62.5/+0.0
-  m ho s:  ε=0.0001  ψ=-2.3571  ζ=0.0330
-  Rows  :  row0 ε=+0.0001
-  Resid :  3.01e-09  7.76e-09  8.18e-09  1.01e-08  1.33e-08
-MG sensor: 7.37% of multigrid cells weighted below 0.5
-Step  500:
-  Timing:  tpnps=0.252 µs  Elapsed/Remaining=2.6/2.5 min
-  In/Out:  To=400.0/341.9 K  Po=200.001/111.503 kPa
-  Throt :  mdot=0.0999/0.1000 kg/s  err=-0.001  dP=-4.8/-13.3/+0.0
-  m ho s:  ε=0.0017  ψ=-2.3496  ζ=0.0351
-  Rows  :  row0 ε=+0.0017
-  Resid :  2.87e-09  7.42e-09  8.20e-09  1.01e-08  1.35e-08
-MG sensor: 7.27% of multigrid cells weighted below 0.5
-Step  600:
-  Timing:  tpnps=0.256 µs  Elapsed/Remaining=3.1/2.1 min
-  In/Out:  To=400.0/342.0 K  Po=199.996/111.435 kPa
-  Throt :  mdot=0.0999/0.1000 kg/s  err=-0.001  dP=-7.7/-55.4/+0.0
-  m ho s:  ε=0.0008  ψ=-2.3448  ζ=0.0369
-  Rows  :  row0 ε=+0.0008
-  Resid :  2.82e-09  7.19e-09  8.04e-09  9.81e-09  1.34e-08
-MG sensor: 7.26% of multigrid cells weighted below 0.5
-Step  700:
-  Timing:  tpnps=0.257 µs  Elapsed/Remaining=3.6/1.6 min
-  In/Out:  To=400.0/342.1 K  Po=200.000/111.376 kPa
-  Throt :  mdot=0.0999/0.1000 kg/s  err=-0.001  dP=-9.6/-121.2/+0.0
-  m ho s:  ε=0.0004  ψ=-2.3422  ζ=0.0381
-  Rows  :  row0 ε=+0.0004
-  Resid :  2.77e-09  7.00e-09  7.74e-09  9.45e-09  1.33e-08
-MG sensor: 7.09% of multigrid cells weighted below 0.5
-Step  800:
-  Timing:  tpnps=0.256 µs  Elapsed/Remaining=4.1/1.0 min
-  In/Out:  To=400.0/342.1 K  Po=199.999/111.319 kPa
-  Throt :  mdot=0.0999/0.1000 kg/s  err=-0.001  dP=-10.7/-208.2/+0.0
-  m ho s:  ε=0.0003  ψ=-2.3407  ζ=0.0390
-  Rows  :  row0 ε=+0.0003
-  Resid :  2.68e-09  6.59e-09  7.61e-09  9.10e-09  1.30e-08
-MG sensor: 7.14% of multigrid cells weighted below 0.5
-Step  900:
-  Timing:  tpnps=0.256 µs  Elapsed/Remaining=4.6/0.5 min
-  In/Out:  To=400.0/342.2 K  Po=199.999/111.261 kPa
-  Throt :  mdot=0.0999/0.1000 kg/s  err=-0.001  dP=-8.1/-283.8/+0.0
-  m ho s:  ε=0.0004  ψ=-2.3371  ζ=0.0404
-  Rows  :  row0 ε=+0.0004
-  Resid :  2.66e-09  6.44e-09  7.55e-09  9.16e-09  1.30e-08
-MG sensor: 7.08% of multigrid cells weighted below 0.5
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0001/restart.npz
-Outlet: area-averaged Ma_m=0.2070
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0001/cuts.npz
-Throttle finished at exit P=1.0734e+05 Pa, which is DP_adjust=0.0058385.
-Solver: converged
-Mean line:          Row 0
-                 Inlet  Outlet
-Po/bar           1.996   1.112
-To/K            400.00  342.37
-Ma               0.613   0.205
-Ma_rel           0.214   0.396
-Alpha/deg         71.8     0.8
-Alpha_rel/deg    -26.6   -58.8
-Design variables:
-name           nominal      actual         err     err/%
---------------------------------------------------------
-PR_tt              1.8       1.795     0.00503      0.28
-phi2               0.6      0.6004   -0.000442     -0.07
-Ma2_rel            0.4      0.3964     0.00356      0.89
-htr2               0.4         0.4           0      0.00
-DH                 1.8       1.771      0.0289      1.61
-Alpha1_rel         -25      -26.58        1.58     -6.34
-mdot                 1      0.9984     0.00163      0.16
-Ys               0.036     0.05777     -0.0218    -60.47
-Alpha2               0       0.846      -0.846        --
-Po1              2e+05   1.996e+05         378      0.19
-To1                400         400    -0.00385     -0.00
---------------------------------------------------------
-psi              0.868      0.8423      0.0257      2.96
-Alpha1           71.94       71.82        0.12      0.17
-Ma1             0.6196       0.613     0.00658      1.06
-Ma1_rel         0.2119      0.2138    -0.00194     -0.91
-Ma2             0.2058      0.2054     0.00036      0.17
-Omega             2476        2476           0      0.00
-RR               2.075       2.075           0      0.00
-r1              0.1059      0.1059           0      0.00
-b1             0.01399     0.01399           0      0.00
-r2             0.05104     0.05104           0      0.00
-r2h            0.02681     0.02681           0      0.00
-r2s            0.06702     0.06702           0      0.00
-r2s_r1          0.6328      0.6328           0      0.00
-span2          0.04021     0.04021           0      0.00
-PR_ts            1.854       1.849     0.00537      0.29
-U1_C0           0.7273      0.7289    -0.00156     -0.22
-Ma_U1           0.6539      0.6539    3.16e-06      0.00
-eta_tt          0.9605      0.9361      0.0244      2.54
-eta_ts          0.9183      0.8949      0.0234      2.54
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0001/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0001/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0001/post.pdf
-Iteration 1:
-name                            value       error        tol  ok
-dchi_TE[0]                     -1.902      0.2443        0.5  y
-mean_line.Ys                    0.036    -0.02177    0.00072  n
-operating_point.DP_adjust    0.005838   -0.003442       0.01  y
-Iteration 2 in /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0002
-Mean line:          Row 0
-                 Inlet  Outlet
-Po/bar           2.000   1.111
-To/K            400.00  341.10
-Ma               0.617   0.206
-Ma_rel           0.212   0.400
-Alpha/deg         71.9     0.0
-Alpha_rel/deg    -25.0   -59.0
-Annulus:            Row 0
-                 Inlet  Outlet
-r_rms/m         0.1055  0.0511
-r_hub/m         0.1055  0.0268
-r_tip/m         0.1055  0.0670
-Am/m2           0.0093  0.0119
-htr             1.0000  0.4000
-cx/m               0.0859
-AR                 0.3157
-Blades:          Row 0
-N_blade             10
-Gap/m           0.0001
-s/cm             0.573
-Re_s/1e5         10.00
-Row 0 tip gap: pairing drift 0.003 of the camber within 0.08, so matched node for node all round
-Row 0 worst cell corner 30.1 deg, in TE at spf=0.416; by block: O 32.0, P 30.7, LE 53.3, Pin 51.5, TE 30.1, Pout 32.9, up 83.2, dn 79.6
-Row 0 tip gap 0.14 mm: the span within it of the casing scaled by 0.348 to 1
-Mesh: n_block=10, n_cell/1e6=1.21
-Operating point: DP=92659 Pa against a design 92121 Pa, so exit P=1.0734e+05 Pa against a design 1.0788e+05 Pa.
-Operating point: throttling to mdot=1 kg/s against a design 1 kg/s.
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0001/restart.npz
-Step    0:
-  Timing: insufficient data
-  In/Out:  To=400.0/342.1 K  Po=199.998/111.309 kPa
-  Throt :  mdot=0.0999/0.1000 kg/s  err=-0.001  dP=-4.1/-0.3/+0.0
-  m ho s:  ε=0.0026  ψ=-2.3545  ζ=0.0390
-  Rows  :  row0 ε=+0.0026
-  Resid :  8.58e-09  7.68e-09  8.43e-09  1.18e-08  1.17e-08
-MG sensor: 6.33% of multigrid cells weighted below 0.5
-Step  100:
-  Timing:  tpnps=0.252 µs  Elapsed/Remaining=0.5/4.6 min
-  In/Out:  To=400.0/342.1 K  Po=199.996/111.222 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=-0.000  dP=-1.9/+53.1/+0.0
-  m ho s:  ε=-0.0025  ψ=-2.3541  ζ=0.0398
-  Rows  :  row0 ε=-0.0025
-  Resid :  5.32e-09  9.44e-09  8.68e-09  1.01e-08  1.11e-08
-MG sensor: 6.94% of multigrid cells weighted below 0.5
-Step  200:
-  Timing:  tpnps=0.263 µs  Elapsed/Remaining=1.0/4.3 min
-  In/Out:  To=400.0/342.3 K  Po=199.985/111.347 kPa
-  Throt :  mdot=0.0999/0.1000 kg/s  err=-0.001  dP=-7.5/+180.4/+0.0
-  m ho s:  ε=-0.0036  ψ=-2.3464  ζ=0.0406
-  Rows  :  row0 ε=-0.0036
-  Resid :  4.17e-09  7.72e-09  7.40e-09  8.48e-09  9.44e-09
-MG sensor: 7.18% of multigrid cells weighted below 0.5
-Step  300:
-  Timing:  tpnps=0.262 µs  Elapsed/Remaining=1.6/3.7 min
-  In/Out:  To=400.0/342.4 K  Po=200.017/111.350 kPa
-  Throt :  mdot=0.0999/0.1000 kg/s  err=-0.001  dP=-8.7/+162.1/+0.0
-  m ho s:  ε=-0.0035  ψ=-2.3449  ζ=0.0411
-  Rows  :  row0 ε=-0.0035
-  Resid :  3.18e-09  6.71e-09  6.70e-09  7.62e-09  9.13e-09
-MG sensor: 7.22% of multigrid cells weighted below 0.5
-Step  400:
-  Timing:  tpnps=0.260 µs  Elapsed/Remaining=2.1/3.2 min
-  In/Out:  To=400.0/342.4 K  Po=200.005/111.350 kPa
-  Throt :  mdot=0.0999/0.1000 kg/s  err=-0.001  dP=-4.8/+124.9/+0.0
-  m ho s:  ε=-0.0024  ψ=-2.3441  ζ=0.0412
-  Rows  :  row0 ε=-0.0024
-  Resid :  2.73e-09  6.14e-09  6.28e-09  7.23e-09  9.07e-09
-MG sensor: 7.26% of multigrid cells weighted below 0.5
-Step  500:
-  Timing:  tpnps=0.261 µs  Elapsed/Remaining=2.6/2.6 min
-  In/Out:  To=400.0/342.4 K  Po=200.002/111.349 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=-0.000  dP=-3.7/+79.7/+0.0
-  m ho s:  ε=-0.0021  ψ=-2.3419  ζ=0.0418
-  Rows  :  row0 ε=-0.0021
-  Resid :  2.54e-09  5.77e-09  6.09e-09  7.11e-09  9.26e-09
-MG sensor: 7.13% of multigrid cells weighted below 0.5
-Step  600:
-  Timing:  tpnps=0.266 µs  Elapsed/Remaining=3.2/2.1 min
-  In/Out:  To=400.0/342.5 K  Po=200.000/111.353 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=-0.000  dP=-0.3/+69.3/+0.0
-  m ho s:  ε=-0.0019  ψ=-2.3402  ζ=0.0422
-  Rows  :  row0 ε=-0.0019
-  Resid :  2.45e-09  5.64e-09  6.21e-09  7.30e-09  9.80e-09
-MG sensor: 6.85% of multigrid cells weighted below 0.5
-Step  700:
-  Timing:  tpnps=0.265 µs  Elapsed/Remaining=3.7/1.6 min
-  In/Out:  To=400.0/342.4 K  Po=200.000/111.330 kPa
-  Throt :  mdot=0.0999/0.1000 kg/s  err=-0.001  dP=-4.9/+48.5/+0.0
-  m ho s:  ε=-0.0024  ψ=-2.3417  ζ=0.0420
-  Rows  :  row0 ε=-0.0024
-  Resid :  2.38e-09  5.61e-09  6.09e-09  7.31e-09  9.75e-09
-MG sensor: 6.68% of multigrid cells weighted below 0.5
-Step  800:
-  Timing:  tpnps=0.264 µs  Elapsed/Remaining=4.2/1.1 min
-  In/Out:  To=400.0/342.4 K  Po=200.001/111.316 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=-0.000  dP=-2.6/+19.9/+0.0
-  m ho s:  ε=-0.0020  ψ=-2.3421  ζ=0.0420
-  Rows  :  row0 ε=-0.0020
-  Resid :  2.37e-09  5.50e-09  6.27e-09  7.30e-09  1.02e-08
-MG sensor: 6.61% of multigrid cells weighted below 0.5
-Step  900:
-  Timing:  tpnps=0.265 µs  Elapsed/Remaining=4.8/0.5 min
-  In/Out:  To=400.0/342.4 K  Po=200.000/111.294 kPa
-  Throt :  mdot=0.0999/0.1000 kg/s  err=-0.001  dP=-4.8/-10.5/+0.0
-  m ho s:  ε=-0.0022  ψ=-2.3416  ζ=0.0424
-  Rows  :  row0 ε=-0.0022
-  Resid :  2.38e-09  5.54e-09  6.34e-09  7.58e-09  1.05e-08
-MG sensor: 6.59% of multigrid cells weighted below 0.5
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0002/restart.npz
-Outlet: area-averaged Ma_m=0.2074
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0002/cuts.npz
-Throttle finished at exit P=1.073e+05 Pa, which is DP_adjust=0.0062998.
-Solver: converged
-Mean line:          Row 0
-                 Inlet  Outlet
-Po/bar           1.997   1.111
-To/K            400.01  342.45
-Ma               0.614   0.206
-Ma_rel           0.214   0.399
-Alpha/deg         71.7     0.3
-Alpha_rel/deg    -25.7   -58.9
-Design variables:
-name           nominal      actual         err     err/%
---------------------------------------------------------
-PR_tt              1.8       1.797     0.00332      0.18
-phi2               0.6      0.6016    -0.00163     -0.27
-Ma2_rel            0.4      0.3985     0.00148      0.37
-htr2               0.4         0.4           0      0.00
-DH                 1.8       1.783      0.0167      0.93
-Alpha1_rel         -25      -25.73       0.733     -2.93
-mdot                 1       1.002    -0.00154     -0.15
-Ys              0.0432     0.06022      -0.017    -39.40
-Alpha2               0      0.3164      -0.316        --
-Po1              2e+05   1.997e+05         349      0.17
-To1                400         400     -0.0135     -0.00
---------------------------------------------------------
-psi             0.8674      0.8477      0.0198      2.28
-Alpha1           71.85       71.74       0.118      0.16
-Ma1             0.6169      0.6138     0.00313      0.51
-Ma1_rel          0.212      0.2135    -0.00154     -0.72
-Ma2             0.2058       0.206   -0.000156     -0.08
-Omega             2477        2477           0      0.00
-RR               2.065       2.065           0      0.00
-r1              0.1055      0.1055           0      0.00
-b1             0.01402     0.01402           0      0.00
-r2             0.05106     0.05106           0      0.00
-r2h            0.02682     0.02682           0      0.00
-r2s            0.06705     0.06705           0      0.00
-r2s_r1          0.6357      0.6357           0      0.00
-span2          0.04023     0.04023           0      0.00
-PR_ts            1.854       1.851     0.00333      0.18
-U1_C0           0.7245      0.7255   -0.000956     -0.13
-Ma_U1           0.6515      0.6515     1.1e-05      0.00
-eta_tt          0.9525      0.9335       0.019      2.00
-eta_ts          0.9107      0.8923      0.0184      2.02
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0002/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0002/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0002/post.pdf
-Iteration 2:
-name                            value       error        tol  ok
-dchi_TE[0]                     -2.024       0.153        0.5  y
-mean_line.Ys                   0.0432    -0.01702   0.000864  n
-operating_point.DP_adjust      0.0063   -0.001179       0.01  y
-Iteration 3 in /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0003
-Mean line:          Row 0
-                 Inlet  Outlet
-Po/bar           2.000   1.111
-To/K            400.00  341.68
-Ma               0.614   0.206
-Ma_rel           0.212   0.400
-Alpha/deg         71.7     0.0
-Alpha_rel/deg    -25.0   -59.0
-Annulus:            Row 0
-                 Inlet  Outlet
-r_rms/m         0.1049  0.0511
-r_hub/m         0.1049  0.0268
-r_tip/m         0.1049  0.0671
-Am/m2           0.0093  0.0119
-htr             1.0000  0.4000
-cx/m               0.0855
-AR                 0.3174
-Blades:          Row 0
-N_blade             10
-Gap/m           0.0001
-s/cm             0.574
-Re_s/1e5         10.00
-Row 0 tip gap: pairing drift 0.003 of the camber within 0.08, so matched node for node all round
-Row 0 worst cell corner 30.0 deg, in TE at spf=0.813; by block: O 32.1, P 30.8, LE 53.1, Pin 51.4, TE 30.0, Pout 33.5, up 83.1, dn 79.6
-Row 0 tip gap 0.141 mm: the span within it of the casing scaled by 0.348 to 1
-Mesh: n_block=10, n_cell/1e6=1.21
-Operating point: DP=92702 Pa against a design 92121 Pa, so exit P=1.073e+05 Pa against a design 1.0788e+05 Pa.
-Operating point: throttling to mdot=1 kg/s against a design 1 kg/s.
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0002/restart.npz
-Step    0:
-  Timing: insufficient data
-  In/Out:  To=400.0/342.4 K  Po=200.000/111.311 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+1.8/+0.1/+0.0
-  m ho s:  ε=-0.0002  ψ=-2.3574  ζ=0.0422
-  Rows  :  row0 ε=-0.0002
-  Resid :  8.63e-09  7.43e-09  8.47e-09  1.16e-08  1.15e-08
-MG sensor: 6.27% of multigrid cells weighted below 0.5
-Step  100:
-  Timing:  tpnps=0.261 µs  Elapsed/Remaining=0.5/4.7 min
-  In/Out:  To=400.0/342.4 K  Po=199.999/111.296 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+3.9/+25.8/+0.0
-  m ho s:  ε=-0.0060  ψ=-2.3576  ζ=0.0423
-  Rows  :  row0 ε=-0.0060
-  Resid :  5.71e-09  9.42e-09  8.70e-09  1.00e-08  1.12e-08
-MG sensor: 6.76% of multigrid cells weighted below 0.5
-Step  200:
-  Timing:  tpnps=0.272 µs  Elapsed/Remaining=1.1/4.4 min
-  In/Out:  To=400.0/342.6 K  Po=199.988/111.514 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+3.6/+257.8/+0.0
-  m ho s:  ε=-0.0057  ψ=-2.3490  ζ=0.0425
-  Rows  :  row0 ε=-0.0057
-  Resid :  4.29e-09  7.83e-09  7.50e-09  8.39e-09  9.51e-09
-MG sensor: 6.87% of multigrid cells weighted below 0.5
-Step  300:
-  Timing:  tpnps=0.266 µs  Elapsed/Remaining=1.6/3.8 min
-  In/Out:  To=400.0/342.6 K  Po=200.011/111.528 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=-0.000  dP=-3.8/+268.4/+0.0
-  m ho s:  ε=-0.0063  ψ=-2.3493  ζ=0.0424
-  Rows  :  row0 ε=-0.0063
-  Resid :  3.31e-09  6.91e-09  6.56e-09  7.54e-09  8.76e-09
-MG sensor: 7.10% of multigrid cells weighted below 0.5
-Step  400:
-  Timing:  tpnps=0.285 µs  Elapsed/Remaining=2.2/3.5 min
-  In/Out:  To=400.0/342.7 K  Po=200.009/111.589 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+4.0/+302.7/+0.0
-  m ho s:  ε=-0.0041  ψ=-2.3478  ζ=0.0422
-  Rows  :  row0 ε=-0.0041
-  Resid :  2.82e-09  6.11e-09  6.24e-09  7.11e-09  8.86e-09
-MG sensor: 7.09% of multigrid cells weighted below 0.5
-Step  500:
-  Timing:  tpnps=0.264 µs  Elapsed/Remaining=2.7/2.7 min
-  In/Out:  To=400.0/342.7 K  Po=200.000/111.610 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=-0.000  dP=-0.2/+296.7/+0.0
-  m ho s:  ε=-0.0043  ψ=-2.3453  ζ=0.0426
-  Rows  :  row0 ε=-0.0043
-  Resid :  2.60e-09  5.56e-09  6.01e-09  6.87e-09  8.89e-09
-MG sensor: 7.10% of multigrid cells weighted below 0.5
-Step  600:
-  Timing:  tpnps=0.269 µs  Elapsed/Remaining=3.3/2.2 min
-  In/Out:  To=400.0/342.8 K  Po=200.003/111.657 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+6.1/+330.2/+0.0
-  m ho s:  ε=-0.0033  ψ=-2.3423  ζ=0.0429
-  Rows  :  row0 ε=-0.0033
-  Resid :  2.49e-09  5.40e-09  5.87e-09  6.88e-09  9.00e-09
-MG sensor: 7.00% of multigrid cells weighted below 0.5
-Step  700:
-  Timing:  tpnps=0.269 µs  Elapsed/Remaining=3.8/1.6 min
-  In/Out:  To=400.0/342.8 K  Po=199.999/111.665 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=-0.000  dP=-0.7/+348.3/+0.0
-  m ho s:  ε=-0.0040  ψ=-2.3425  ζ=0.0428
-  Rows  :  row0 ε=-0.0040
-  Resid :  2.45e-09  5.22e-09  5.79e-09  6.80e-09  9.14e-09
-MG sensor: 6.78% of multigrid cells weighted below 0.5
-Step  800:
-  Timing:  tpnps=0.264 µs  Elapsed/Remaining=4.4/1.1 min
-  In/Out:  To=400.0/342.8 K  Po=200.003/111.684 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+2.2/+356.9/+0.0
-  m ho s:  ε=-0.0033  ψ=-2.3421  ζ=0.0427
-  Rows  :  row0 ε=-0.0033
-  Resid :  2.42e-09  5.24e-09  5.77e-09  6.78e-09  9.17e-09
-MG sensor: 6.85% of multigrid cells weighted below 0.5
-Step  900:
-  Timing:  tpnps=0.267 µs  Elapsed/Remaining=4.9/0.5 min
-  In/Out:  To=400.0/342.9 K  Po=199.999/111.698 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=-0.000  dP=-1.3/+360.7/+0.0
-  m ho s:  ε=-0.0035  ψ=-2.3408  ζ=0.0429
-  Rows  :  row0 ε=-0.0035
-  Resid :  2.35e-09  5.08e-09  5.69e-09  6.67e-09  8.71e-09
-MG sensor: 6.74% of multigrid cells weighted below 0.5
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0003/restart.npz
-Outlet: area-averaged Ma_m=0.2070
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0003/cuts.npz
-Throttle finished at exit P=1.0766e+05 Pa, which is DP_adjust=0.0023777.
-Solver: converged
-Mean line:          Row 0
-                 Inlet  Outlet
-Po/bar           1.997   1.115
-To/K            400.02  342.76
-Ma               0.613   0.206
-Ma_rel           0.213   0.399
-Alpha/deg         71.6     0.1
-Alpha_rel/deg    -25.2   -59.0
-Design variables:
-name           nominal      actual         err     err/%
---------------------------------------------------------
-PR_tt              1.8       1.792     0.00837      0.47
-phi2               0.6      0.6004   -0.000429     -0.07
-Ma2_rel            0.4      0.3991    0.000933      0.23
-htr2               0.4         0.4           0      0.00
-DH                 1.8       1.787      0.0126      0.70
-Alpha1_rel         -25       -25.2       0.198     -0.79
-mdot                 1       1.004    -0.00353     -0.35
-Ys             0.05171     0.06058    -0.00887    -17.14
-Alpha2               0      0.1217      -0.122        --
-Po1              2e+05   1.997e+05         323      0.16
-To1                400         400     -0.0216     -0.01
---------------------------------------------------------
-psi             0.8667       0.851      0.0157      1.82
-Alpha1           71.75       71.63       0.115      0.16
-Ma1             0.6137      0.6128     0.00097      0.16
-Ma1_rel         0.2121      0.2134     -0.0013     -0.61
-Ma2             0.2058      0.2056    0.000179      0.09
-Omega             2478        2478           0      0.00
-RR               2.054       2.054           0      0.00
-r1              0.1049      0.1049           0      0.00
-b1             0.01405     0.01405           0      0.00
-r2             0.05108     0.05108           0      0.00
-r2h            0.02683     0.02683           0      0.00
-r2s            0.06708     0.06708           0      0.00
-r2s_r1          0.6392      0.6392           0      0.00
-span2          0.04025     0.04025           0      0.00
-PR_ts            1.854       1.845     0.00872      0.47
-U1_C0           0.7212      0.7238    -0.00251     -0.35
-Ma_U1           0.6485      0.6485    1.75e-05      0.00
-eta_tt          0.9432      0.9328      0.0104      1.10
-eta_ts          0.9017      0.8915      0.0102      1.13
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0003/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0003/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0003/post.pdf
-Iteration 3:
-name                            value       error        tol  ok
-dchi_TE[0]                     -2.101     0.05037        0.5  y
-mean_line.Ys                  0.05171   -0.008866    0.00103  n
-operating_point.DP_adjust    0.002378   0.0006399       0.01  y
-Iteration 4 in /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0004
-Mean line:          Row 0
-                 Inlet  Outlet
-Po/bar           2.000   1.111
-To/K            400.00  341.98
-Ma               0.612   0.206
-Ma_rel           0.212   0.400
-Alpha/deg         71.7     0.0
-Alpha_rel/deg    -25.0   -59.0
-Annulus:            Row 0
-                 Inlet  Outlet
-r_rms/m         0.1047  0.0511
-r_hub/m         0.1047  0.0268
-r_tip/m         0.1047  0.0671
-Am/m2           0.0093  0.0119
-htr             1.0000  0.4000
-cx/m               0.0853
-AR                 0.3183
-Blades:          Row 0
-N_blade             10
-Gap/m           0.0001
-s/cm             0.574
-Re_s/1e5         10.00
-Row 0 tip gap: pairing drift 0.003 of the camber within 0.08, so matched node for node all round
-Row 0 worst cell corner 30.0 deg, in TE at spf=0.473; by block: O 32.0, P 30.8, LE 53.1, Pin 51.4, TE 30.0, Pout 33.6, up 83.1, dn 79.6
-Row 0 tip gap 0.141 mm: the span within it of the casing scaled by 0.348 to 1
-Mesh: n_block=10, n_cell/1e6=1.21
-Operating point: DP=92340 Pa against a design 92121 Pa, so exit P=1.0766e+05 Pa against a design 1.0788e+05 Pa.
-Operating point: throttling to mdot=1 kg/s against a design 1 kg/s.
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0003/restart.npz
-Step    0:
-  Timing: insufficient data
-  In/Out:  To=400.0/342.8 K  Po=200.001/111.673 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+4.0/+0.3/+0.0
-  m ho s:  ε=-0.0027  ψ=-2.3502  ζ=0.0429
-  Rows  :  row0 ε=-0.0027
-  Resid :  4.96e-09  5.33e-09  5.83e-09  7.56e-09  7.56e-09
-MG sensor: 6.13% of multigrid cells weighted below 0.5
-Step  100:
-  Timing:  tpnps=0.286 µs  Elapsed/Remaining=0.6/5.2 min
-  In/Out:  To=400.0/342.8 K  Po=200.002/111.699 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+2.4/+1.6/+0.0
-  m ho s:  ε=-0.0059  ψ=-2.3493  ζ=0.0429
-  Rows  :  row0 ε=-0.0059
-  Resid :  3.61e-09  6.31e-09  6.00e-09  6.67e-09  7.46e-09
-MG sensor: 6.25% of multigrid cells weighted below 0.5
-Step  200:
-  Timing:  tpnps=0.272 µs  Elapsed/Remaining=1.1/4.4 min
-  In/Out:  To=400.0/343.0 K  Po=199.995/111.835 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+4.5/+138.8/+0.0
-  m ho s:  ε=-0.0053  ψ=-2.3440  ζ=0.0429
-  Rows  :  row0 ε=-0.0053
-  Resid :  2.96e-09  5.46e-09  5.51e-09  6.02e-09  6.77e-09
-MG sensor: 6.39% of multigrid cells weighted below 0.5
-Step  300:
-  Timing:  tpnps=0.267 µs  Elapsed/Remaining=1.7/3.8 min
-  In/Out:  To=400.0/343.0 K  Po=200.003/111.853 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=-0.000  dP=-0.9/+150.9/+0.0
-  m ho s:  ε=-0.0056  ψ=-2.3438  ζ=0.0429
-  Rows  :  row0 ε=-0.0056
-  Resid :  2.56e-09  5.01e-09  5.19e-09  5.68e-09  6.44e-09
-MG sensor: 6.55% of multigrid cells weighted below 0.5
-Step  400:
-  Timing:  tpnps=0.274 µs  Elapsed/Remaining=2.2/3.3 min
-  In/Out:  To=400.0/343.0 K  Po=200.006/111.908 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+5.6/+190.5/+0.0
-  m ho s:  ε=-0.0041  ψ=-2.3423  ζ=0.0428
-  Rows  :  row0 ε=-0.0041
-  Resid :  2.36e-09  4.71e-09  5.02e-09  5.52e-09  6.37e-09
-MG sensor: 6.59% of multigrid cells weighted below 0.5
-Step  500:
-  Timing:  tpnps=0.273 µs  Elapsed/Remaining=2.8/2.8 min
-  In/Out:  To=400.0/343.1 K  Po=199.999/111.932 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+1.7/+204.8/+0.0
-  m ho s:  ε=-0.0045  ψ=-2.3409  ζ=0.0429
-  Rows  :  row0 ε=-0.0045
-  Resid :  2.28e-09  4.53e-09  4.87e-09  5.44e-09  6.24e-09
-MG sensor: 6.61% of multigrid cells weighted below 0.5
-Step  600:
-  Timing:  tpnps=0.279 µs  Elapsed/Remaining=3.3/2.2 min
-  In/Out:  To=400.0/343.1 K  Po=200.001/111.970 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+5.3/+240.2/+0.0
-  m ho s:  ε=-0.0039  ψ=-2.3392  ζ=0.0430
-  Rows  :  row0 ε=-0.0039
-  Resid :  2.24e-09  4.45e-09  4.91e-09  5.41e-09  6.40e-09
-MG sensor: 6.45% of multigrid cells weighted below 0.5
-Step  700:
-  Timing:  tpnps=0.277 µs  Elapsed/Remaining=3.9/1.7 min
-  In/Out:  To=400.0/343.1 K  Po=199.999/111.990 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+2.0/+268.8/+0.0
-  m ho s:  ε=-0.0042  ψ=-2.3389  ζ=0.0429
-  Rows  :  row0 ε=-0.0042
-  Resid :  2.21e-09  4.44e-09  5.07e-09  5.62e-09  6.79e-09
-MG sensor: 6.33% of multigrid cells weighted below 0.5
-Step  800:
-  Timing:  tpnps=0.592 µs  Elapsed/Remaining=5.1/2.4 min
-  In/Out:  To=400.0/343.1 K  Po=200.001/112.010 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+4.1/+292.3/+0.0
-  m ho s:  ε=-0.0038  ψ=-2.3387  ζ=0.0428
-  Rows  :  row0 ε=-0.0038
-  Resid :  2.24e-09  4.55e-09  5.11e-09  5.88e-09  7.32e-09
-MG sensor: 6.22% of multigrid cells weighted below 0.5
-Step  900:
-  Timing:  tpnps=0.370 µs  Elapsed/Remaining=5.9/0.7 min
-  In/Out:  To=400.0/343.1 K  Po=200.001/112.031 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+1.9/+316.4/+0.0
-  m ho s:  ε=-0.0040  ψ=-2.3382  ζ=0.0427
-  Rows  :  row0 ε=-0.0040
-  Resid :  2.21e-09  4.56e-09  5.27e-09  6.01e-09  7.62e-09
-MG sensor: 6.19% of multigrid cells weighted below 0.5
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0004/restart.npz
-Outlet: area-averaged Ma_m=0.2064
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0004/cuts.npz
-Throttle finished at exit P=1.08e+05 Pa, which is DP_adjust=-0.0013135.
-Solver: converged
-Mean line:          Row 0
-                 Inlet  Outlet
-Po/bar           1.997   1.118
-To/K            400.02  342.97
-Ma               0.612   0.205
-Ma_rel           0.213   0.399
-Alpha/deg         71.6     0.1
-Alpha_rel/deg    -25.1   -59.1
-Design variables:
-name           nominal      actual         err     err/%
---------------------------------------------------------
-PR_tt              1.8       1.786      0.0136      0.75
-phi2               0.6       0.599     0.00103      0.17
-Ma2_rel            0.4      0.3989     0.00106      0.27
-htr2               0.4         0.4           0      0.00
-DH                 1.8       1.787      0.0133      0.74
-Alpha1_rel         -25      -25.07      0.0736     -0.29
-mdot                 1       1.004    -0.00421     -0.42
-Ys             0.05614     0.05964     -0.0035     -6.23
-Alpha2               0     0.09401      -0.094        --
-Po1              2e+05   1.997e+05         331      0.17
-To1                400         400     -0.0162     -0.00
---------------------------------------------------------
-psi             0.8663      0.8518      0.0146      1.68
-Alpha1           71.69       71.57        0.12      0.17
-Ma1             0.6121      0.6116    0.000471      0.08
-Ma1_rel         0.2121      0.2134    -0.00131     -0.62
-Ma2             0.2058      0.2051    0.000657      0.32
-Omega             2478        2478           0      0.00
-RR               2.049       2.049           0      0.00
-r1              0.1047      0.1047           0      0.00
-b1             0.01407     0.01407           0      0.00
-r2              0.0511      0.0511           0      0.00
-r2h            0.02684     0.02684           0      0.00
-r2s            0.06709     0.06709           0      0.00
-r2s_r1           0.641       0.641           0      0.00
-span2          0.04026     0.04026           0      0.00
-PR_ts            1.854        1.84      0.0143      0.77
-U1_C0           0.7195      0.7237    -0.00415     -0.58
-Ma_U1            0.647       0.647    1.31e-05      0.00
-eta_tt          0.9382      0.9335      0.0048      0.51
-eta_ts           0.897      0.8922     0.00489      0.55
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0004/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0004/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0004/post.pdf
-Iteration 4:
-name                            value       error        tol  ok
-dchi_TE[0]                     -2.126    -0.01862        0.5  y
-mean_line.Ys                  0.05614   -0.003496    0.00112  n
-operating_point.DP_adjust   -0.001313    0.001419       0.01  y
-Iteration 5 in /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0005
-Mean line:          Row 0
-                 Inlet  Outlet
-Po/bar           2.000   1.111
-To/K            400.00  342.10
+To/K            400.00  342.11
 Ma               0.611   0.206
 Ma_rel           0.212   0.400
 Alpha/deg         71.7     0.0
@@ -886,125 +25,143 @@ Gap/m           0.0001
 s/cm             0.574
 Re_s/1e5         10.00
 Row 0 tip gap: pairing drift 0.003 of the camber within 0.08, so matched node for node all round
-Row 0 worst cell corner 30.0 deg, in TE at spf=0.532; by block: O 31.1, P 30.9, LE 53.0, Pin 51.4, TE 30.0, Pout 33.7, up 83.1, dn 79.6
-Row 0 tip gap 0.141 mm: the span within it of the casing scaled by 0.348 to 1
+Row 0 worst cell corner 30.0 deg, in TE at spf=0.531; by block: O 31.2, P 30.9, LE 53.0, Pin 51.4, TE 30.0, Pout 33.7, up 83.1, dn 79.6
+Row 0 tip gap 0.141 mm: the span within it of the casing scaled by 0.347 to 1
 Mesh: n_block=10, n_cell/1e6=1.21
-Operating point: DP=92000 Pa against a design 92121 Pa, so exit P=1.08e+05 Pa against a design 1.0788e+05 Pa.
-Operating point: throttling to mdot=1 kg/s against a design 1 kg/s.
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0004/restart.npz
+Soft start: 500 steps
 Step    0:
   Timing: insufficient data
-  In/Out:  To=400.0/343.1 K  Po=200.000/112.003 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+4.1/+0.3/+0.0
-  m ho s:  ε=-0.0038  ψ=-2.3419  ζ=0.0428
-  Rows  :  row0 ε=-0.0038
-  Resid :  3.59e-09  4.54e-09  4.86e-09  5.41e-09  6.20e-09
-MG sensor: 6.08% of multigrid cells weighted below 0.5
+  In/Out:  To=400.0/342.1 K  Po=200.000/111.111 kPa
+  m ho s:  ε=0.0000  ψ=-2.3833  ζ=0.0406
+  Rows  :  row0 ε=+0.0000
+  Resid :  3.88e-08  9.24e-08  1.31e-07  1.93e-07  2.31e-07
 Step  100:
-  Timing:  tpnps=0.249 µs  Elapsed/Remaining=0.5/4.5 min
-  In/Out:  To=400.0/343.1 K  Po=200.001/112.044 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+2.8/-10.2/+0.0
-  m ho s:  ε=-0.0052  ψ=-2.3409  ζ=0.0427
-  Rows  :  row0 ε=-0.0052
-  Resid :  2.47e-09  4.72e-09  4.80e-09  5.04e-09  5.52e-09
-MG sensor: 6.17% of multigrid cells weighted below 0.5
+  Timing:  tpnps=0.264 µs  Elapsed/Remaining=0.5/2.1 min
+  In/Out:  To=399.8/342.1 K  Po=199.713/111.110 kPa
+  m ho s:  ε=-0.0134  ψ=-2.3765  ζ=0.0406
+  Rows  :  row0 ε=-0.0134
+  Resid :  1.01e-07  1.68e-07  1.60e-07  1.78e-07  1.51e-07
 Step  200:
-  Timing:  tpnps=0.256 µs  Elapsed/Remaining=1.0/4.1 min
-  In/Out:  To=400.0/343.2 K  Po=200.001/112.115 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+5.7/+66.6/+0.0
-  m ho s:  ε=-0.0045  ψ=-2.3387  ζ=0.0426
-  Rows  :  row0 ε=-0.0045
-  Resid :  2.27e-09  4.39e-09  4.67e-09  4.90e-09  5.46e-09
-MG sensor: 6.14% of multigrid cells weighted below 0.5
+  Timing:  tpnps=0.262 µs  Elapsed/Remaining=1.1/1.6 min
+  In/Out:  To=399.8/342.1 K  Po=199.656/111.127 kPa
+  m ho s:  ε=-0.0493  ψ=-2.3743  ζ=0.0407
+  Rows  :  row0 ε=-0.0493
+  Resid :  9.30e-08  1.28e-07  1.50e-07  1.94e-07  2.15e-07
 Step  300:
-  Timing:  tpnps=0.273 µs  Elapsed/Remaining=1.6/3.9 min
-  In/Out:  To=400.0/343.2 K  Po=199.998/112.123 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+1.6/+84.1/+0.0
-  m ho s:  ε=-0.0049  ψ=-2.3390  ζ=0.0425
-  Rows  :  row0 ε=-0.0049
-  Resid :  2.22e-09  4.30e-09  4.64e-09  4.93e-09  5.56e-09
-MG sensor: 6.23% of multigrid cells weighted below 0.5
+  Timing:  tpnps=0.270 µs  Elapsed/Remaining=1.6/1.1 min
+  In/Out:  To=400.5/342.2 K  Po=200.960/111.161 kPa
+  m ho s:  ε=0.0149  ψ=-2.4036  ζ=0.0407
+  Rows  :  row0 ε=+0.0149
+  Resid :  9.19e-08  1.25e-07  1.36e-07  1.93e-07  1.86e-07
 Step  400:
-  Timing:  tpnps=0.260 µs  Elapsed/Remaining=2.1/3.1 min
-  In/Out:  To=400.0/343.2 K  Po=200.002/112.166 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+6.2/+128.7/+0.0
-  m ho s:  ε=-0.0039  ψ=-2.3384  ζ=0.0423
-  Rows  :  row0 ε=-0.0039
-  Resid :  2.17e-09  4.26e-09  4.63e-09  4.94e-09  5.67e-09
-MG sensor: 6.31% of multigrid cells weighted below 0.5
+  Timing:  tpnps=0.248 µs  Elapsed/Remaining=2.1/0.5 min
+  In/Out:  To=399.9/342.8 K  Po=199.796/111.894 kPa
+  m ho s:  ε=0.0942  ψ=-2.3495  ζ=0.0408
+  Rows  :  row0 ε=+0.0942
+  Resid :  8.73e-08  1.35e-07  1.08e-07  1.79e-07  1.45e-07
+Solver: converged
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=400.2/342.0 K  Po=200.293/110.950 kPa
+  m ho s:  ε=0.0348  ψ=-2.3949  ζ=0.0409
+  Rows  :  row0 ε=+0.0348
+  Resid :  8.11e-08  1.06e-07  1.13e-07  1.80e-07  1.50e-07
+MG sensor: 7.74% of multigrid cells weighted below 0.5
+Step  100:
+  Timing:  tpnps=0.292 µs  Elapsed/Remaining=0.6/5.3 min
+  In/Out:  To=400.4/342.8 K  Po=200.694/111.876 kPa
+  m ho s:  ε=0.0529  ψ=-2.3705  ζ=0.0410
+  Rows  :  row0 ε=+0.0529
+  Resid :  6.79e-08  9.80e-08  9.80e-08  1.48e-07  1.36e-07
+MG sensor: 28.42% of multigrid cells weighted below 0.5
+Step  200:
+  Timing:  tpnps=0.280 µs  Elapsed/Remaining=1.2/4.5 min
+  In/Out:  To=399.4/342.2 K  Po=198.934/111.397 kPa
+  m ho s:  ε=-0.0088  ψ=-2.3543  ζ=0.0390
+  Rows  :  row0 ε=-0.0088
+  Resid :  4.38e-08  9.30e-08  7.74e-08  9.92e-08  8.64e-08
+MG sensor: 25.27% of multigrid cells weighted below 0.5
+Step  300:
+  Timing:  tpnps=0.282 µs  Elapsed/Remaining=1.7/4.0 min
+  In/Out:  To=400.3/341.4 K  Po=200.558/111.445 kPa
+  m ho s:  ε=0.0210  ψ=-2.4244  ζ=0.0306
+  Rows  :  row0 ε=+0.0210
+  Resid :  3.18e-08  6.17e-08  5.37e-08  7.14e-08  6.22e-08
+MG sensor: 20.94% of multigrid cells weighted below 0.5
+Step  400:
+  Timing:  tpnps=0.264 µs  Elapsed/Remaining=2.3/3.2 min
+  In/Out:  To=399.9/340.9 K  Po=199.805/111.699 kPa
+  m ho s:  ε=-0.0231  ψ=-2.4279  ζ=0.0231
+  Rows  :  row0 ε=-0.0231
+  Resid :  2.09e-08  4.38e-08  3.95e-08  5.00e-08  4.31e-08
+MG sensor: 17.67% of multigrid cells weighted below 0.5
 Step  500:
-  Timing:  tpnps=0.674 µs  Elapsed/Remaining=3.5/6.8 min
-  In/Out:  To=400.0/343.2 K  Po=199.999/112.180 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+2.9/+154.1/+0.0
-  m ho s:  ε=-0.0043  ψ=-2.3383  ζ=0.0421
-  Rows  :  row0 ε=-0.0043
-  Resid :  2.17e-09  4.24e-09  4.64e-09  5.04e-09  5.84e-09
-MG sensor: 6.25% of multigrid cells weighted below 0.5
+  Timing:  tpnps=0.271 µs  Elapsed/Remaining=2.8/2.7 min
+  In/Out:  To=400.1/340.8 K  Po=200.166/111.724 kPa
+  m ho s:  ε=-0.0131  ψ=-2.4429  ζ=0.0212
+  Rows  :  row0 ε=-0.0131
+  Resid :  1.43e-08  3.15e-08  2.90e-08  3.67e-08  3.29e-08
+MG sensor: 15.30% of multigrid cells weighted below 0.5
 Step  600:
-  Timing:  tpnps=0.264 µs  Elapsed/Remaining=4.0/2.1 min
-  In/Out:  To=400.0/343.2 K  Po=200.002/112.205 kPa
-  Throt :  mdot=0.1001/0.1000 kg/s  err=+0.001  dP=+4.8/+188.4/+0.0
-  m ho s:  ε=-0.0039  ψ=-2.3379  ζ=0.0420
-  Rows  :  row0 ε=-0.0039
-  Resid :  2.14e-09  4.22e-09  4.73e-09  5.06e-09  6.00e-09
-MG sensor: 6.14% of multigrid cells weighted below 0.5
+  Timing:  tpnps=0.269 µs  Elapsed/Remaining=3.4/2.2 min
+  In/Out:  To=400.0/340.9 K  Po=200.028/111.784 kPa
+  m ho s:  ε=0.0061  ψ=-2.4336  ζ=0.0222
+  Rows  :  row0 ε=+0.0061
+  Resid :  9.89e-09  2.35e-08  2.37e-08  2.91e-08  2.89e-08
+MG sensor: 13.31% of multigrid cells weighted below 0.5
 Step  700:
-  Timing:  tpnps=0.269 µs  Elapsed/Remaining=4.5/1.6 min
-  In/Out:  To=400.0/343.2 K  Po=200.000/112.220 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+2.3/+215.7/+0.0
-  m ho s:  ε=-0.0040  ψ=-2.3380  ζ=0.0419
-  Rows  :  row0 ε=-0.0040
-  Resid :  2.15e-09  4.26e-09  4.73e-09  5.20e-09  6.17e-09
-MG sensor: 6.16% of multigrid cells weighted below 0.5
+  Timing:  tpnps=0.283 µs  Elapsed/Remaining=3.9/1.7 min
+  In/Out:  To=400.0/341.1 K  Po=199.958/111.762 kPa
+  m ho s:  ε=0.0050  ψ=-2.4257  ζ=0.0240
+  Rows  :  row0 ε=+0.0050
+  Resid :  7.18e-09  1.91e-08  1.96e-08  2.52e-08  2.63e-08
+MG sensor: 11.69% of multigrid cells weighted below 0.5
 Step  800:
-  Timing:  tpnps=0.260 µs  Elapsed/Remaining=5.1/1.0 min
-  In/Out:  To=400.0/343.2 K  Po=200.001/112.237 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+3.9/+241.8/+0.0
-  m ho s:  ε=-0.0037  ψ=-2.3379  ζ=0.0417
-  Rows  :  row0 ε=-0.0037
-  Resid :  2.16e-09  4.31e-09  4.98e-09  5.39e-09  6.70e-09
-MG sensor: 6.15% of multigrid cells weighted below 0.5
+  Timing:  tpnps=0.312 µs  Elapsed/Remaining=4.6/1.3 min
+  In/Out:  To=400.0/341.5 K  Po=199.999/111.655 kPa
+  m ho s:  ε=0.0090  ψ=-2.4065  ζ=0.0299
+  Rows  :  row0 ε=+0.0090
+  Resid :  5.51e-09  1.65e-08  1.72e-08  2.14e-08  2.48e-08
+MG sensor: 10.19% of multigrid cells weighted below 0.5
 Step  900:
-  Timing:  tpnps=0.268 µs  Elapsed/Remaining=5.6/0.5 min
-  In/Out:  To=400.0/343.2 K  Po=200.000/112.254 kPa
-  Throt :  mdot=0.1000/0.1000 kg/s  err=+0.000  dP=+2.5/+266.7/+0.0
-  m ho s:  ε=-0.0037  ψ=-2.3378  ζ=0.0416
-  Rows  :  row0 ε=-0.0037
-  Resid :  2.17e-09  4.36e-09  4.96e-09  5.52e-09  6.77e-09
-MG sensor: 6.10% of multigrid cells weighted below 0.5
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0005/restart.npz
-Outlet: area-averaged Ma_m=0.2058
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0005/cuts.npz
-Throttle finished at exit P=1.0829e+05 Pa, which is DP_adjust=-0.0044703.
+  Timing:  tpnps=0.264 µs  Elapsed/Remaining=5.1/0.5 min
+  In/Out:  To=400.0/341.5 K  Po=199.964/111.705 kPa
+  m ho s:  ε=-0.0016  ψ=-2.4062  ζ=0.0294
+  Rows  :  row0 ε=-0.0016
+  Resid :  4.73e-09  1.49e-08  1.47e-08  1.91e-08  2.30e-08
+MG sensor: 9.14% of multigrid cells weighted below 0.5
+Wrote the flow field to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0000/restart.npz
+Outlet: area-averaged Ma_m=0.2088
+Wrote the cuts to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0000/cuts.npz
 Solver: converged
 Mean line:          Row 0
                  Inlet  Outlet
-Po/bar           1.997   1.120
-To/K            400.02  343.10
-Ma               0.611   0.205
-Ma_rel           0.213   0.398
-Alpha/deg         71.6     0.2
-Alpha_rel/deg    -25.1   -59.1
+Po/bar           1.995   1.115
+To/K            399.95  342.04
+Ma               0.618   0.208
+Ma_rel           0.214   0.404
+Alpha/deg         71.5    -0.8
+Alpha_rel/deg    -23.4   -59.0
 Design variables:
 name           nominal      actual         err     err/%
 --------------------------------------------------------
-PR_tt              1.8       1.782      0.0175      0.97
-phi2               0.6      0.5975     0.00251      0.42
-Ma2_rel            0.4      0.3983     0.00169      0.42
+PR_tt              1.8        1.79      0.0104      0.58
+phi2               0.6      0.6062    -0.00615     -1.03
+Ma2_rel            0.4      0.4038    -0.00377     -0.94
 htr2               0.4         0.4           0      0.00
-DH                 1.8       1.784      0.0162      0.90
-Alpha1_rel         -25      -25.11       0.115     -0.46
-mdot                 1       1.004    -0.00407     -0.41
-Ys             0.05789     0.05837    -0.00048     -0.83
-Alpha2               0        0.21       -0.21        --
-Po1              2e+05   1.997e+05         331      0.17
-To1                400         400     -0.0164     -0.00
+DH                 1.8       1.805    -0.00462     -0.26
+Alpha1_rel         -25       -23.4        -1.6      6.38
+mdot                 1       1.013     -0.0134     -1.34
+Ys               0.058     0.04937     0.00863     14.88
+Alpha2               0     -0.8393       0.839        --
+Po1              2e+05   1.995e+05         481      0.24
+To1                400       399.9      0.0502      0.01
 --------------------------------------------------------
-psi             0.8662      0.8514      0.0148      1.71
-Alpha1           71.67       71.55       0.121      0.17
-Ma1             0.6114      0.6108    0.000637      0.10
-Ma1_rel         0.2122      0.2135    -0.00133     -0.63
-Ma2             0.2058      0.2046     0.00117      0.57
+psi             0.8662      0.8664   -0.000245     -0.03
+Alpha1           71.67       71.48       0.187      0.26
+Ma1             0.6114      0.6176    -0.00624     -1.02
+Ma1_rel         0.2122      0.2137    -0.00158     -0.74
+Ma2             0.2058       0.208    -0.00217     -1.06
 Omega             2479        2479           0      0.00
 RR               2.046       2.046           0      0.00
 r1              0.1046      0.1046           0      0.00
@@ -1014,28 +171,511 @@ r2h            0.02684     0.02684           0      0.00
 r2s             0.0671      0.0671           0      0.00
 r2s_r1          0.6417      0.6417           0      0.00
 span2          0.04026     0.04026           0      0.00
-PR_ts            1.854       1.835      0.0186      1.01
-U1_C0           0.7188      0.7243    -0.00544     -0.76
-Ma_U1           0.6464      0.6463    1.32e-05      0.00
-eta_tt          0.9363      0.9346     0.00171      0.18
-eta_ts          0.8952      0.8933     0.00191      0.21
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0005/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0005/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery/v2/rt5/iter_0005/post.pdf
-Iteration 5:
-name                            value       error        tol  ok
-dchi_TE[0]                     -2.117    -0.05033        0.5  y
-mean_line.Ys                  0.05789  -0.0004796    0.00116  y
-operating_point.DP_adjust    -0.00447    0.001242       0.01  y
-Converged after 6 iteration(s).
-Wrote the settled design's config over /home/jb753/python/turbigen/runs/gallery/v2/rt5/input.yaml
-Moved the settled design's artefacts to /home/jb753/python/turbigen/runs/gallery/v2/rt5
-Removed 20 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
+PR_ts            1.854       1.844     0.00957      0.52
+U1_C0           0.7188      0.7216    -0.00282     -0.39
+Ma_U1           0.6463      0.6464   -4.06e-05     -0.01
+eta_tt          0.9362      0.9451    -0.00895     -0.96
+eta_ts          0.8951      0.9024    -0.00729     -0.81
+Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0000/output.yaml
+Fewer than two iterations, so there is no history to draw.
+Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0000/post.json.gz
+Wrote report to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0000/post.pdf
+Iteration 0:
+name               value       error        tol  ok
+dchi_TE[0]          -2.1     0.03449        0.5  y
+mean_line.Ys       0.058    0.008629     0.0029  n
+Iteration 1 in /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0001
 Mean line:          Row 0
                  Inlet  Outlet
-Po/bar           1.997   1.120
-To/K            400.02  343.10
-Ma               0.611   0.205
-Ma_rel           0.213   0.398
+Po/bar           2.000   1.111
+To/K            400.00  341.81
+Ma               0.613   0.206
+Ma_rel           0.212   0.400
+Alpha/deg         71.7     0.0
+Alpha_rel/deg    -25.0   -59.0
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         0.1048  0.0511
+r_hub/m         0.1048  0.0268
+r_tip/m         0.1048  0.0671
+Am/m2           0.0093  0.0119
+htr             1.0000  0.4000
+cx/m               0.0854
+AR                 0.3178
+Blades:          Row 0
+N_blade             10
+Gap/m           0.0001
+s/cm             0.574
+Re_s/1e5         10.00
+Row 0 tip gap: pairing drift 0.003 of the camber within 0.08, so matched node for node all round
+Row 0 worst cell corner 30.1 deg, in TE at spf=0.813; by block: O 32.0, P 30.8, LE 53.1, Pin 51.4, TE 30.1, Pout 33.5, up 83.1, dn 79.6
+Row 0 tip gap 0.141 mm: the span within it of the casing scaled by 0.347 to 1
+Mesh: n_block=10, n_cell/1e6=1.21
+Started from the restart field in /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0000/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=400.0/341.6 K  Po=199.981/111.635 kPa
+  m ho s:  ε=0.0004  ψ=-2.3955  ζ=0.0307
+  Rows  :  row0 ε=+0.0004
+  Resid :  5.54e-09  8.82e-09  9.15e-09  1.11e-08  1.15e-08
+MG sensor: 6.77% of multigrid cells weighted below 0.5
+Step  100:
+  Timing:  tpnps=0.257 µs  Elapsed/Remaining=0.5/4.7 min
+  In/Out:  To=400.0/341.7 K  Po=200.019/111.684 kPa
+  m ho s:  ε=-0.0001  ψ=-2.3911  ζ=0.0315
+  Rows  :  row0 ε=-0.0001
+  Resid :  3.59e-09  8.57e-09  8.23e-09  9.17e-09  1.01e-08
+MG sensor: 6.64% of multigrid cells weighted below 0.5
+Step  200:
+  Timing:  tpnps=0.256 µs  Elapsed/Remaining=1.0/4.1 min
+  In/Out:  To=400.0/341.9 K  Po=200.013/111.707 kPa
+  m ho s:  ε=-0.0064  ψ=-2.3848  ζ=0.0329
+  Rows  :  row0 ε=-0.0064
+  Resid :  3.02e-09  7.49e-09  7.31e-09  8.31e-09  9.59e-09
+MG sensor: 6.70% of multigrid cells weighted below 0.5
+Step  300:
+  Timing:  tpnps=0.275 µs  Elapsed/Remaining=1.6/3.9 min
+  In/Out:  To=400.0/342.0 K  Po=200.017/111.748 kPa
+  m ho s:  ε=-0.0038  ψ=-2.3779  ζ=0.0343
+  Rows  :  row0 ε=-0.0038
+  Resid :  2.69e-09  6.83e-09  7.09e-09  8.23e-09  1.02e-08
+MG sensor: 6.56% of multigrid cells weighted below 0.5
+Step  400:
+  Timing:  tpnps=0.260 µs  Elapsed/Remaining=2.1/3.2 min
+  In/Out:  To=400.0/342.2 K  Po=200.009/111.727 kPa
+  m ho s:  ε=-0.0023  ψ=-2.3709  ζ=0.0361
+  Rows  :  row0 ε=-0.0023
+  Resid :  2.58e-09  6.71e-09  7.17e-09  8.42e-09  1.09e-08
+MG sensor: 6.66% of multigrid cells weighted below 0.5
+Step  500:
+  Timing:  tpnps=0.271 µs  Elapsed/Remaining=2.7/2.7 min
+  In/Out:  To=400.0/342.3 K  Po=200.001/111.719 kPa
+  m ho s:  ε=-0.0014  ψ=-2.3665  ζ=0.0373
+  Rows  :  row0 ε=-0.0014
+  Resid :  2.52e-09  6.56e-09  7.17e-09  8.64e-09  1.17e-08
+MG sensor: 6.70% of multigrid cells weighted below 0.5
+Step  600:
+  Timing:  tpnps=0.253 µs  Elapsed/Remaining=3.2/2.0 min
+  In/Out:  To=400.0/342.4 K  Po=200.003/111.730 kPa
+  m ho s:  ε=-0.0022  ψ=-2.3623  ζ=0.0382
+  Rows  :  row0 ε=-0.0022
+  Resid :  2.54e-09  6.63e-09  7.36e-09  8.94e-09  1.25e-08
+MG sensor: 6.56% of multigrid cells weighted below 0.5
+Step  700:
+  Timing:  tpnps=0.677 µs  Elapsed/Remaining=4.6/4.1 min
+  In/Out:  To=400.0/342.5 K  Po=200.002/111.735 kPa
+  m ho s:  ε=-0.0030  ψ=-2.3602  ζ=0.0387
+  Rows  :  row0 ε=-0.0030
+  Resid :  2.51e-09  6.53e-09  7.19e-09  9.07e-09  1.25e-08
+MG sensor: 6.55% of multigrid cells weighted below 0.5
+Step  800:
+  Timing:  tpnps=0.275 µs  Elapsed/Remaining=5.1/1.1 min
+  In/Out:  To=400.0/342.6 K  Po=200.006/111.737 kPa
+  m ho s:  ε=-0.0029  ψ=-2.3556  ζ=0.0399
+  Rows  :  row0 ε=-0.0029
+  Resid :  2.49e-09  6.40e-09  7.17e-09  8.98e-09  1.27e-08
+MG sensor: 6.57% of multigrid cells weighted below 0.5
+Step  900:
+  Timing:  tpnps=0.276 µs  Elapsed/Remaining=5.7/0.6 min
+  In/Out:  To=400.0/342.7 K  Po=200.005/111.728 kPa
+  m ho s:  ε=-0.0030  ψ=-2.3527  ζ=0.0406
+  Rows  :  row0 ε=-0.0030
+  Resid :  2.53e-09  6.44e-09  7.22e-09  9.19e-09  1.32e-08
+MG sensor: 6.55% of multigrid cells weighted below 0.5
+Wrote the flow field to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0001/restart.npz
+Outlet: area-averaged Ma_m=0.2072
+Wrote the cuts to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0001/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.997   1.116
+To/K            400.03  342.71
+Ma               0.615   0.206
+Ma_rel           0.213   0.400
+Alpha/deg         71.6    -0.0
+Alpha_rel/deg    -24.6   -59.0
+Design variables:
+name           nominal      actual         err     err/%
+--------------------------------------------------------
+PR_tt              1.8        1.79      0.0101      0.56
+phi2               0.6      0.6008   -0.000823     -0.14
+Ma2_rel            0.4      0.3997    0.000285      0.07
+htr2               0.4         0.4           0      0.00
+DH                 1.8       1.792      0.0081      0.45
+Alpha1_rel         -25      -24.57       -0.43      1.72
+mdot                 1       1.006    -0.00606     -0.61
+Ys             0.05369     0.05829    -0.00461     -8.58
+Alpha2               0    -0.02998        0.03        --
+Po1              2e+05   1.997e+05         311      0.16
+To1                400         400     -0.0327     -0.01
+--------------------------------------------------------
+psi             0.8666      0.8537      0.0128      1.48
+Alpha1           71.72       71.61       0.117      0.16
+Ma1              0.613      0.6146    -0.00155     -0.25
+Ma1_rel         0.2121      0.2132    -0.00111     -0.53
+Ma2             0.2058      0.2058   -1.32e-05     -0.01
+Omega             2478        2478           0      0.00
+RR               2.052       2.052           0      0.00
+r1              0.1048      0.1048           0      0.00
+b1             0.01406     0.01406           0      0.00
+r2             0.05109     0.05109           0      0.00
+r2h            0.02683     0.02683           0      0.00
+r2s            0.06708     0.06708           0      0.00
+r2s_r1            0.64        0.64           0      0.00
+span2          0.04025     0.04025           0      0.00
+PR_ts            1.854       1.844      0.0104      0.56
+U1_C0           0.7205      0.7235      -0.003     -0.42
+Ma_U1           0.6478      0.6478    2.65e-05      0.00
+eta_tt           0.941      0.9352     0.00577      0.61
+eta_ts          0.8996      0.8937     0.00593      0.66
+Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0001/output.yaml
+Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0001/post.json.gz
+Wrote report to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0001/post.pdf
+Iteration 1:
+name               value       error        tol  ok
+dchi_TE[0]        -2.117      0.0267        0.5  y
+mean_line.Ys     0.05369   -0.004608    0.00268  n
+Iteration 2 in /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0002
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           2.000   1.111
+To/K            400.00  341.97
+Ma               0.612   0.206
+Ma_rel           0.212   0.400
+Alpha/deg         71.7     0.0
+Alpha_rel/deg    -25.0   -59.0
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         0.1047  0.0511
+r_hub/m         0.1047  0.0268
+r_tip/m         0.1047  0.0671
+Am/m2           0.0093  0.0119
+htr             1.0000  0.4000
+cx/m               0.0853
+AR                 0.3183
+Blades:          Row 0
+N_blade             10
+Gap/m           0.0001
+s/cm             0.574
+Re_s/1e5         10.00
+Row 0 tip gap: pairing drift 0.003 of the camber within 0.08, so matched node for node all round
+Row 0 worst cell corner 30.0 deg, in TE at spf=0.777; by block: O 32.0, P 30.8, LE 53.1, Pin 51.4, TE 30.0, Pout 33.6, up 83.1, dn 79.6
+Row 0 tip gap 0.141 mm: the span within it of the casing scaled by 0.346 to 1
+Mesh: n_block=10, n_cell/1e6=1.21
+Started from the restart field in /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0001/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=400.0/342.6 K  Po=200.004/111.731 kPa
+  m ho s:  ε=-0.0025  ψ=-2.3578  ζ=0.0404
+  Rows  :  row0 ε=-0.0025
+  Resid :  3.55e-09  5.52e-09  5.72e-09  7.22e-09  7.88e-09
+MG sensor: 6.19% of multigrid cells weighted below 0.5
+Step  100:
+  Timing:  tpnps=0.257 µs  Elapsed/Remaining=0.5/4.7 min
+  In/Out:  To=400.0/342.7 K  Po=199.996/111.743 kPa
+  m ho s:  ε=-0.0044  ψ=-2.3551  ζ=0.0410
+  Rows  :  row0 ε=-0.0044
+  Resid :  2.78e-09  5.82e-09  5.79e-09  6.78e-09  7.94e-09
+MG sensor: 6.22% of multigrid cells weighted below 0.5
+Step  200:
+  Timing:  tpnps=0.256 µs  Elapsed/Remaining=1.0/4.1 min
+  In/Out:  To=400.0/342.8 K  Po=200.000/111.768 kPa
+  m ho s:  ε=-0.0022  ψ=-2.3527  ζ=0.0413
+  Rows  :  row0 ε=-0.0022
+  Resid :  2.50e-09  5.58e-09  5.55e-09  6.61e-09  7.87e-09
+MG sensor: 6.23% of multigrid cells weighted below 0.5
+Step  300:
+  Timing:  tpnps=0.256 µs  Elapsed/Remaining=1.6/3.6 min
+  In/Out:  To=400.0/342.8 K  Po=200.004/111.776 kPa
+  m ho s:  ε=-0.0029  ψ=-2.3513  ζ=0.0416
+  Rows  :  row0 ε=-0.0029
+  Resid :  2.35e-09  5.53e-09  5.59e-09  6.75e-09  8.23e-09
+MG sensor: 6.37% of multigrid cells weighted below 0.5
+Step  400:
+  Timing:  tpnps=0.254 µs  Elapsed/Remaining=2.1/3.1 min
+  In/Out:  To=400.0/342.8 K  Po=200.003/111.798 kPa
+  m ho s:  ε=-0.0035  ψ=-2.3499  ζ=0.0418
+  Rows  :  row0 ε=-0.0035
+  Resid :  2.32e-09  5.56e-09  5.76e-09  6.95e-09  8.87e-09
+MG sensor: 6.43% of multigrid cells weighted below 0.5
+Step  500:
+  Timing:  tpnps=0.255 µs  Elapsed/Remaining=2.6/2.6 min
+  In/Out:  To=400.0/342.9 K  Po=200.004/111.819 kPa
+  m ho s:  ε=-0.0036  ψ=-2.3480  ζ=0.0421
+  Rows  :  row0 ε=-0.0036
+  Resid :  2.31e-09  5.61e-09  5.92e-09  7.16e-09  9.45e-09
+MG sensor: 6.69% of multigrid cells weighted below 0.5
+Step  600:
+  Timing:  tpnps=0.256 µs  Elapsed/Remaining=3.1/2.1 min
+  In/Out:  To=400.0/342.9 K  Po=200.004/111.839 kPa
+  m ho s:  ε=-0.0039  ψ=-2.3462  ζ=0.0423
+  Rows  :  row0 ε=-0.0039
+  Resid :  2.29e-09  5.48e-09  5.90e-09  7.16e-09  9.51e-09
+MG sensor: 6.57% of multigrid cells weighted below 0.5
+Step  700:
+  Timing:  tpnps=0.420 µs  Elapsed/Remaining=4.0/2.5 min
+  In/Out:  To=400.0/343.0 K  Po=200.004/111.862 kPa
+  m ho s:  ε=-0.0037  ψ=-2.3446  ζ=0.0425
+  Rows  :  row0 ε=-0.0037
+  Resid :  2.30e-09  5.39e-09  5.99e-09  7.15e-09  9.72e-09
+MG sensor: 6.37% of multigrid cells weighted below 0.5
+Step  800:
+  Timing:  tpnps=0.263 µs  Elapsed/Remaining=4.5/1.1 min
+  In/Out:  To=400.0/343.0 K  Po=200.003/111.875 kPa
+  m ho s:  ε=-0.0036  ψ=-2.3435  ζ=0.0427
+  Rows  :  row0 ε=-0.0036
+  Resid :  2.28e-09  5.34e-09  5.83e-09  7.04e-09  9.51e-09
+MG sensor: 6.26% of multigrid cells weighted below 0.5
+Step  900:
+  Timing:  tpnps=0.260 µs  Elapsed/Remaining=5.0/0.5 min
+  In/Out:  To=400.0/343.0 K  Po=200.003/111.889 kPa
+  m ho s:  ε=-0.0036  ψ=-2.3426  ζ=0.0428
+  Rows  :  row0 ε=-0.0036
+  Resid :  2.29e-09  5.35e-09  5.90e-09  7.14e-09  9.79e-09
+MG sensor: 6.25% of multigrid cells weighted below 0.5
+Wrote the flow field to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0002/restart.npz
+Outlet: area-averaged Ma_m=0.2067
+Wrote the cuts to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0002/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.997   1.117
+To/K            400.02  342.97
+Ma               0.613   0.205
+Ma_rel           0.213   0.399
 Alpha/deg         71.6     0.2
-Alpha_rel/deg    -25.1   -59.1
+Alpha_rel/deg    -24.9   -59.0
+Design variables:
+name           nominal      actual         err     err/%
+--------------------------------------------------------
+PR_tt              1.8       1.788      0.0118      0.66
+phi2               0.6      0.5996     0.00036      0.06
+Ma2_rel            0.4      0.3988      0.0012      0.30
+htr2               0.4         0.4           0      0.00
+DH                 1.8       1.787      0.0127      0.71
+Alpha1_rel         -25      -24.86      -0.138      0.55
+mdot                 1       1.005    -0.00483     -0.48
+Ys             0.05599     0.06083    -0.00484     -8.64
+Alpha2               0      0.1781      -0.178        --
+Po1              2e+05   1.997e+05         314      0.16
+To1                400         400     -0.0247     -0.01
+--------------------------------------------------------
+psi             0.8664      0.8518      0.0145      1.67
+Alpha1            71.7       71.58       0.115      0.16
+Ma1             0.6122      0.6125    -0.00038     -0.06
+Ma1_rel         0.2121      0.2133    -0.00118     -0.56
+Ma2             0.2058      0.2054    0.000425      0.21
+Omega             2478        2478           0      0.00
+RR               2.049       2.049           0      0.00
+r1              0.1047      0.1047           0      0.00
+b1             0.01407     0.01407           0      0.00
+r2              0.0511      0.0511           0      0.00
+r2h            0.02684     0.02684           0      0.00
+r2s            0.06709     0.06709           0      0.00
+r2s_r1          0.6409      0.6409           0      0.00
+span2          0.04026     0.04026           0      0.00
+PR_ts            1.854       1.842      0.0124      0.67
+U1_C0           0.7196      0.7232    -0.00358     -0.50
+Ma_U1            0.647       0.647       2e-05      0.00
+eta_tt          0.9384      0.9322     0.00618      0.66
+eta_ts          0.8972       0.891     0.00623      0.69
+Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0002/output.yaml
+Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0002/post.json.gz
+Wrote report to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0002/post.pdf
+Iteration 2:
+name               value       error        tol  ok
+dchi_TE[0]        -2.131     0.03198        0.5  y
+mean_line.Ys     0.05599   -0.004838     0.0028  n
+Iteration 3 in /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0003
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           2.000   1.111
+To/K            400.00  342.14
+Ma               0.611   0.206
+Ma_rel           0.212   0.400
+Alpha/deg         71.7     0.0
+Alpha_rel/deg    -25.0   -59.0
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         0.1045  0.0511
+r_hub/m         0.1045  0.0268
+r_tip/m         0.1045  0.0671
+Am/m2           0.0092  0.0119
+htr             1.0000  0.4000
+cx/m               0.0852
+AR                 0.3188
+Blades:          Row 0
+N_blade             10
+Gap/m           0.0001
+s/cm             0.574
+Re_s/1e5         10.00
+Row 0 tip gap: pairing drift 0.003 of the camber within 0.08, so matched node for node all round
+Row 0 worst cell corner 30.0 deg, in TE at spf=0.502; by block: O 31.1, P 30.8, LE 53.0, Pin 51.4, TE 30.0, Pout 33.7, up 83.1, dn 79.6
+Row 0 tip gap 0.141 mm: the span within it of the casing scaled by 0.347 to 1
+Mesh: n_block=10, n_cell/1e6=1.21
+Started from the restart field in /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0002/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=400.0/343.0 K  Po=200.003/111.884 kPa
+  m ho s:  ε=-0.0031  ψ=-2.3474  ζ=0.0428
+  Rows  :  row0 ε=-0.0031
+  Resid :  4.09e-09  5.22e-09  5.48e-09  6.57e-09  7.59e-09
+MG sensor: 6.15% of multigrid cells weighted below 0.5
+Step  100:
+  Timing:  tpnps=0.265 µs  Elapsed/Remaining=0.5/4.8 min
+  In/Out:  To=400.0/343.0 K  Po=199.996/111.901 kPa
+  m ho s:  ε=-0.0048  ψ=-2.3461  ζ=0.0429
+  Rows  :  row0 ε=-0.0048
+  Resid :  2.80e-09  5.49e-09  5.45e-09  6.05e-09  6.91e-09
+MG sensor: 6.25% of multigrid cells weighted below 0.5
+Step  200:
+  Timing:  tpnps=0.264 µs  Elapsed/Remaining=1.1/4.3 min
+  In/Out:  To=400.0/343.1 K  Po=199.998/111.921 kPa
+  m ho s:  ε=-0.0025  ψ=-2.3449  ζ=0.0430
+  Rows  :  row0 ε=-0.0025
+  Resid :  2.44e-09  4.99e-09  5.11e-09  5.70e-09  6.63e-09
+MG sensor: 6.23% of multigrid cells weighted below 0.5
+Step  300:
+  Timing:  tpnps=0.264 µs  Elapsed/Remaining=1.6/3.7 min
+  In/Out:  To=400.0/343.1 K  Po=200.002/111.925 kPa
+  m ho s:  ε=-0.0031  ψ=-2.3447  ζ=0.0431
+  Rows  :  row0 ε=-0.0031
+  Resid :  2.30e-09  4.70e-09  4.96e-09  5.61e-09  6.51e-09
+MG sensor: 6.40% of multigrid cells weighted below 0.5
+Step  400:
+  Timing:  tpnps=0.265 µs  Elapsed/Remaining=2.1/3.2 min
+  In/Out:  To=400.0/343.1 K  Po=200.000/111.938 kPa
+  m ho s:  ε=-0.0035  ψ=-2.3443  ζ=0.0431
+  Rows  :  row0 ε=-0.0035
+  Resid :  2.24e-09  4.63e-09  4.96e-09  5.75e-09  6.78e-09
+MG sensor: 6.41% of multigrid cells weighted below 0.5
+Step  500:
+  Timing:  tpnps=0.265 µs  Elapsed/Remaining=2.7/2.7 min
+  In/Out:  To=400.0/343.1 K  Po=200.002/111.951 kPa
+  m ho s:  ε=-0.0033  ψ=-2.3434  ζ=0.0432
+  Rows  :  row0 ε=-0.0033
+  Resid :  2.22e-09  4.56e-09  5.07e-09  5.76e-09  6.96e-09
+MG sensor: 6.45% of multigrid cells weighted below 0.5
+Step  600:
+  Timing:  tpnps=0.265 µs  Elapsed/Remaining=3.2/2.1 min
+  In/Out:  To=400.0/343.1 K  Po=199.998/111.955 kPa
+  m ho s:  ε=-0.0036  ψ=-2.3427  ζ=0.0433
+  Rows  :  row0 ε=-0.0036
+  Resid :  2.20e-09  4.56e-09  5.07e-09  5.82e-09  7.16e-09
+MG sensor: 6.29% of multigrid cells weighted below 0.5
+Step  700:
+  Timing:  tpnps=0.264 µs  Elapsed/Remaining=3.8/1.6 min
+  In/Out:  To=400.0/343.1 K  Po=199.999/111.965 kPa
+  m ho s:  ε=-0.0032  ψ=-2.3425  ζ=0.0433
+  Rows  :  row0 ε=-0.0032
+  Resid :  2.19e-09  4.55e-09  5.01e-09  5.86e-09  6.98e-09
+MG sensor: 6.25% of multigrid cells weighted below 0.5
+Step  800:
+  Timing:  tpnps=0.267 µs  Elapsed/Remaining=4.3/1.1 min
+  In/Out:  To=400.0/343.1 K  Po=199.999/111.963 kPa
+  m ho s:  ε=-0.0031  ψ=-2.3426  ζ=0.0433
+  Rows  :  row0 ε=-0.0031
+  Resid :  2.21e-09  4.60e-09  5.07e-09  5.97e-09  7.27e-09
+MG sensor: 6.18% of multigrid cells weighted below 0.5
+Step  900:
+  Timing:  tpnps=0.269 µs  Elapsed/Remaining=4.8/0.5 min
+  In/Out:  To=400.0/343.1 K  Po=199.999/111.964 kPa
+  m ho s:  ε=-0.0031  ψ=-2.3429  ζ=0.0432
+  Rows  :  row0 ε=-0.0031
+  Resid :  2.22e-09  4.61e-09  5.25e-09  5.99e-09  7.55e-09
+MG sensor: 6.20% of multigrid cells weighted below 0.5
+Wrote the flow field to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0003/restart.npz
+Outlet: area-averaged Ma_m=0.2070
+Wrote the cuts to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0003/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.997   1.117
+To/K            400.01  342.96
+Ma               0.612   0.206
+Ma_rel           0.213   0.400
+Alpha/deg         71.5    -0.1
+Alpha_rel/deg    -24.7   -59.1
+Design variables:
+name           nominal      actual         err     err/%
+--------------------------------------------------------
+PR_tt              1.8       1.787      0.0131      0.73
+phi2               0.6      0.6001   -0.000129     -0.02
+Ma2_rel            0.4      0.3998     0.00023      0.06
+htr2               0.4         0.4           0      0.00
+DH                 1.8        1.79     0.00957      0.53
+Alpha1_rel         -25      -24.73      -0.269      1.08
+mdot                 1       1.006     -0.0059     -0.59
+Ys             0.05841     0.05985    -0.00145     -2.47
+Alpha2               0    -0.07469      0.0747        --
+Po1              2e+05   1.997e+05         346      0.17
+To1                400         400    -0.00549     -0.00
+--------------------------------------------------------
+psi             0.8661      0.8539      0.0122      1.41
+Alpha1           71.66       71.54       0.129      0.18
+Ma1             0.6112      0.6122   -0.000911     -0.15
+Ma1_rel         0.2122      0.2135    -0.00129     -0.61
+Ma2             0.2058      0.2056    0.000204      0.10
+Omega             2479        2479           0      0.00
+RR               2.046       2.046           0      0.00
+r1              0.1045      0.1045           0      0.00
+b1             0.01408     0.01408           0      0.00
+r2              0.0511      0.0511           0      0.00
+r2h            0.02684     0.02684           0      0.00
+r2s             0.0671      0.0671           0      0.00
+r2s_r1          0.6419      0.6419           0      0.00
+span2          0.04026     0.04026           0      0.00
+PR_ts            1.854        1.84      0.0136      0.74
+U1_C0           0.7186      0.7226    -0.00396     -0.55
+Ma_U1           0.6462      0.6462    4.35e-06      0.00
+eta_tt          0.9357      0.9332      0.0025      0.27
+eta_ts          0.8947      0.8918     0.00285      0.32
+Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0003/output.yaml
+Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0003/post.json.gz
+Wrote report to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/iter_0003/post.pdf
+Iteration 3:
+name               value       error        tol  ok
+dchi_TE[0]        -2.147    -0.01435        0.5  y
+mean_line.Ys     0.05841   -0.001445    0.00292  y
+Converged after 4 iteration(s).
+Wrote the settled design's config over /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine/input.yaml
+Moved the settled design's artefacts to /home/jb753/python/turbigen/runs/gallery/v3/radial_turbine
+Removed 12 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.997   1.117
+To/K            400.01  342.96
+Ma               0.612   0.206
+Ma_rel           0.213   0.400
+Alpha/deg         71.5    -0.1
+Alpha_rel/deg    -24.7   -59.1
+*** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
+Starting at 2026-12-15T21:12:20
+Output directory: /home/jb753/python/turbigen/runs/gallery/v3g/radial_turbine
+Using the flow field at /home/jb753/python/turbigen/runs/gallery/v3g/radial_turbine/restart.npz
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           2.000   1.111
+To/K            400.00  342.14
+Ma               0.611   0.206
+Ma_rel           0.212   0.400
+Alpha/deg         71.7     0.0
+Alpha_rel/deg    -25.0   -59.0
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         0.1045  0.0511
+r_hub/m         0.1045  0.0268
+r_tip/m         0.1045  0.0671
+Am/m2           0.0092  0.0119
+htr             1.0000  0.4000
+cx/m               0.0852
+AR                 0.3188
+Blades:          Row 0
+N_blade             10
+Gap/m           0.0001
+s/cm             0.574
+Re_s/1e5         10.00
+Read the cuts saved beside runs/gallery/v3g/radial_turbine/input.yaml
+Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v3g/radial_turbine/post.json.gz
+Wrote report to /home/jb753/python/turbigen/runs/gallery/v3g/radial_turbine/post.pdf
+Wrote resolved configuration and its answer to /home/jb753/python/turbigen/runs/gallery/v3g/radial_turbine/output.yaml

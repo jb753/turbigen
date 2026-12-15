@@ -27,8 +27,8 @@ blades:
   - camber:
       aft_loading: 0.0
       type: quadratic
-    dchi_LE: -8.0
-    dchi_TE: -2.5
+    dchi_LE: -6.9
+    dchi_TE: -2.4
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -47,8 +47,8 @@ blades:
   - camber:
       aft_loading: 0.0
       type: quadratic
-    dchi_LE: -8.0
-    dchi_TE: -2.5
+    dchi_LE: -7.2
+    dchi_TE: -2.4
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -67,8 +67,8 @@ blades:
   - camber:
       aft_loading: 0.0
       type: quadratic
-    dchi_LE: -8.0
-    dchi_TE: -2.5
+    dchi_LE: -7.2
+    dchi_TE: -2.4
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -99,7 +99,7 @@ blades:
   - camber:
       aft_loading: 0.0
       type: quadratic
-    dchi_LE: 6.0
+    dchi_LE: 4.5
     dchi_TE: 2.0
     dm_LE: 0.0
     dm_TE: 0.0
@@ -119,7 +119,7 @@ blades:
   - camber:
       aft_loading: 0.0
       type: quadratic
-    dchi_LE: 6.0
+    dchi_LE: 5.5
     dchi_TE: 2.0
     dm_LE: 0.0
     dm_TE: 0.0
@@ -139,7 +139,7 @@ blades:
   - camber:
       aft_loading: 0.0
       type: quadratic
-    dchi_LE: 6.0
+    dchi_LE: 4.7
     dchi_TE: 2.0
     dm_LE: 0.0
     dm_TE: 0.0
@@ -201,8 +201,8 @@ mean_line:
   Po1: 1600000.0
   To1: 1600.0
   Ys:
-  - 0.028
-  - 0.08
+  - 0.026
+  - 0.07
   dzeta: 0.0
   fac_Ma3_rel: 1.0
   mdot: 500.0
@@ -247,12 +247,12 @@ mesh:
 notes: {}
 operating_point: null
 post_process:
-- closeup: 0.03
-  debug: false
-  linewidth: 0.05
-  step_max: 1.4
-  step_ok: 1.25
-  type: mesh
+- type: span_contour
+- station:
+  - 1
+  - 3
+  type: traverse_contour
+- type: mesh
 restart: null
 solver:
   adaptive_smoothing: true
@@ -271,8 +271,8 @@ solver:
   mix_reflective: false
   n_levels: 2
   n_stage: 4
-  n_step: 1000
-  n_step_avg: 250
+  n_step: 500
+  n_step_avg: 100
   n_step_dt: 5
   n_step_log: 100
   n_step_retry: 500

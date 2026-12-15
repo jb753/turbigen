@@ -26,7 +26,7 @@ blades:
       aft_loading: 0.0
       type: quadratic
     dchi_LE: 0.0
-    dchi_TE: -14.170574188232422
+    dchi_TE: -13.831024169921875
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -81,7 +81,7 @@ mean_line:
   Ma_blade: 0.6
   Po1: 100000.0
   To1: 300.0
-  Ys: 0.0041273764120414854
+  Ys: 0.0037974693645723163
   htr: 0.99
   phi: 0.5
   psi: 0.2596
@@ -109,17 +109,13 @@ mesh:
 notes: {}
 operating_point: null
 post_process:
-- closeup: 0.03
-  debug: false
-  linewidth: 0.05
-  step_max: 1.4
-  step_ok: 1.25
-  type: mesh
+- type: span_contour
+- type: mesh
 restart: null
 solver:
-  adaptive_smoothing: false
+  adaptive_smoothing: true
   cfl: 4.0
-  damp_shared: false
+  damp_shared: true
   dampin: 25.0
   delta_filt: 1.0
   expon_mgrid: 2.0
@@ -139,15 +135,15 @@ solver:
   n_step_log: 50
   n_step_retry: 0
   n_step_soft: 0
-  rf_exchange: 0.01
+  rf_exchange: 0.02
   rf_inlet: 0.05
-  rf_mix: 0.01
+  rf_mix: 0.05
   rf_outlet: 0.05
   sensor_mgrid: 0.002
-  sf2: 0.002
+  sf2: 0.5
   sf2_T: null
-  sf2_max: .inf
-  sf4: 0.008
+  sf2_max: 0.3
+  sf4: 0.005
   sf_resid: 1.0
   type: ember
   wall_law: fit

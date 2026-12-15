@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 
 import pytest
-from test_runs import answer, make, solved
+from test_runs import answer, make, solved, unsolved
 
 from turbigen import case, post, restart, serve
 
@@ -110,6 +110,36 @@ def test_what_a_run_achieved_is_listed(tmp_path):
     assert listed["a"]["result.actual.PR_tt"] is None
     assert listed["b"]["result.actual.PR_tt"] == 2.0
     assert listed["a"]["mean_line.psi"] == 1.6
+
+
+def test_each_run_says_how_long_it_took(tmp_path):
+    """What any run has whatever its machine: a design loop's iterations, the
+    time they took together, and when the last finished. A settled loop's last
+    iteration has moved its answer up to the loop, and is counted once."""
+
+    def ran(directory, elapsed, finished):
+        solved(directory)
+        record = {"elapsed": elapsed, "finished": finished}
+        result = dataclasses.replace(answer(make()), run=record)
+        case.write(directory / "output.yaml", make(), result)
+
+    ran(tmp_path / "loop", 30.0, "2026-12-15T12:03:00+00:00")
+    ran(tmp_path / "loop/iter_0000", 100.0, "2026-12-15T12:01:00+00:00")
+    unsolved(tmp_path / "loop/iter_0001")
+    ran(tmp_path / "going/iter_0000", 50.0, "2026-12-15T11:00:00+00:00")
+    unsolved(tmp_path / "going")
+    solved(tmp_path / "single")
+
+    listing = serve.Catalogue(tmp_path).listing(live=True)
+
+    general = {
+        run["id"]: (run["iterations"], run["elapsed"], run["finished"])
+        for run in listing["runs"]
+    }
+    assert general["loop"] == (2, 130.0, "2026-12-15T12:03:00+00:00")
+    assert general["going"] == (1, 50.0, "2026-12-15T11:00:00+00:00")
+    assert general["single"] == (None, None, None)
+    assert {run["mean_line"] for run in listing["runs"]} == {"axial_turbine"}
 
 
 @pytest.mark.parametrize("relative", ["a", "b/c"])

@@ -25,9 +25,9 @@ mean_line:
   # mean radius makes the span about 5 cm
   htr: 0.99
   r_rms: 5.0
-  # About 10% above the loss the CFD settles to, 0.0122, so the iterators
-  # below have something to correct
-  Ys: 0.0135
+  # Close to the loss the CFD settles to; the mean_line iterator below keeps
+  # it in step with the solution
+  Ys: 0.0126
   Po1: 1.0e5
   To1: 300.0
   # Parallel endwalls, as in a linear cascade
@@ -46,8 +46,8 @@ blades:
     sections:
       - spf: 0.5
         dchi_LE: -10.0
-        # Overturned beyond the 0.4 the deviation iterator settles to
-        dchi_TE: 1.0
+        # Close to where the deviation iterator settles
+        dchi_TE: 0.5
         camber:
           type: quadratic
           aft_loading: 0.0
@@ -68,8 +68,9 @@ mesh:
   inviscid_endwalls: true
   dspf_mid: 0.1
 
-# The mesh, as well as the standard plots
+# Mach number between the blades and the mesh, as well as the standard plots
 post_process:
+  - type: span_contour
   - type: mesh
 
 iterate:

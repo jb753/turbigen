@@ -118,7 +118,7 @@ _SPANWISE_LABELS = {
 
 Separate from `LABELS` because none of these are block properties: they are
 coefficients built from a cut and a mean line, so nothing can look one up the
-way `ContourPlot._values` looks up what it contours. ``{sym}`` is filled in
+way `SpanContourPlot._values` looks up what it contours. ``{sym}`` is filled in
 with the symbol of whatever reference velocity was available, by
 `SpanwisePlot._profile`.
 """
@@ -906,6 +906,35 @@ class GridPiece(PlotData):
         return _decode(self.x, self.quantum), _decode(self.y, self.quantum)
 
 
+FIELD_STEPS = 2000
+"""Steps a :class:`NodeField` is stored in over its range: a hundredth of one
+of the twenty or so bands it is drawn in."""
+
+
+class NodeField(PlotData):
+    """A value at each node of a grid, in whole steps of :attr:`quantum`,
+    differenced as a :class:`GridPiece` is and for the same reason."""
+
+    quantum: float
+    """The step :attr:`values` counts in."""
+
+    values: np.ndarray
+    """The value at each node, encoded, ``(ni, nk)``."""
+
+    @classmethod
+    def of(cls, values, span=None):
+        """Return `values` encoded, for a range of `span`, their own if not
+        given: that of them all, where one field is in several pieces."""
+        values = np.asarray(values, dtype=float)
+        span = float(np.ptp(values)) if span is None else float(span)
+        q = float(f"{span / FIELD_STEPS:.3g}") or 1.0
+        return cls(quantum=q, values=_encode(values, q))
+
+    def absolute(self):
+        """Return the value at each node."""
+        return _decode(self.values, self.quantum)
+
+
 class GridEdge(PlotData):
     """A leading or trailing edge of a row on a blade-to-blade grid."""
 
@@ -966,7 +995,7 @@ class MeshPlot(DataPost):
     blade, whose surface fills the gap. Each blade-to-blade view is a saved
     section, :attr:`turbigen.cuts.Cuts.section`, whose lines are the grid's own
     cut at that span, its span fraction in the title, in the conformal coordinates
-    ``(m', theta)`` that :class:`ContourPlot` draws, along the annulus line
+    ``(m', theta)`` that :class:`SpanContourPlot` draws, along the annulus line
     at that span fraction through the whole machine: a cell keeps its shape on the
     stream surface at any radius, so a radial row is not stretched out where
     its radius is large, and the grid reads directly against a contour map.
@@ -1904,38 +1933,33 @@ class ShapeFactorPlot(SectionWallPlot):
         ax.legend()
 
 
-class ContourBlock(PlotData):
+class SpanContourBlock(PlotData):
     """One block of a blade-to-blade section, one passage of it."""
 
-    mp: np.ndarray
-    """Conformal meridional coordinate, ``m'``, of each node [--]."""
+    piece: GridPiece
+    """Its nodes, ``(m', theta)``, those :class:`MeshPlot` draws the grid by,
+    so that a file holding both has them once."""
 
-    t: np.ndarray
-    """Pitchwise angle of each node [rad]."""
-
-    values: np.ndarray
-    """The variable contoured, at each node."""
-
-    pitch: float
-    """Blade pitch of the block's row, to repeat the passage by [rad]."""
+    field: NodeField
+    """The variable contoured."""
 
 
-class ContourSection(PlotData):
-    """One saved blade-to-blade section of a :class:`ContourPlot`."""
+class SpanContourSection(PlotData):
+    """One saved blade-to-blade section of a :class:`SpanContourPlot`."""
 
     spf: float
     """Span fraction the section was cut at [--]."""
 
-    blocks: tuple[ContourBlock, ...]
+    blocks: tuple[SpanContourBlock, ...]
 
 
-class ContourData(PlotData):
-    """What :class:`ContourPlot` draws."""
+class SpanContourData(PlotData):
+    """What :class:`SpanContourPlot` draws."""
 
     variable: str
     """Block property contoured."""
 
-    sections: tuple[ContourSection, ...]
+    sections: tuple[SpanContourSection, ...]
 
 
 def _levels(fields, n_level, clip_percentile):
@@ -1962,14 +1986,14 @@ def _levels(fields, n_level, clip_percentile):
     return levels, extend
 
 
-class ContourPlot(DataPost):
+class SpanContourPlot(DataPost):
     """Contours of a flow variable on each saved blade-to-blade section.
 
     At the span fractions the run cut, :attr:`turbigen.cuts.Cuts.section`.
     """
 
-    type: ClassVar[str] = "contour"
-    data_class = ContourData
+    type: ClassVar[str] = "span_contour"
+    data_class = SpanContourData
     cosmetic_fields: ClassVar[tuple[str, ...]] = (
         "n_passage",
         "n_level",
@@ -1999,11 +2023,11 @@ class ContourPlot(DataPost):
         machine = result.machine
         annulus = machine.annulus if machine else None
         if result.cuts is None or annulus is None:
-            logger.info("No cuts of a grid, skipping the contour plot.")
+            logger.info("No cuts of a grid, skipping the span contour plot.")
             return None
 
         if result.history is not None and result.history.diverged:
-            logger.info("The march diverged, skipping the contour plot.")
+            logger.info("The march diverged, skipping the span contour plot.")
             return None
 
         sections = []
@@ -2016,18 +2040,23 @@ class ContourPlot(DataPost):
 
             # One or more 2D blocks per row, streamwise by pitchwise, each
             # with its own row's blade count
+            values = [self._values(block) for block in section.pieces]
+            span = max(v.max() for v in values) - min(v.min() for v in values)
             blocks = [
-                ContourBlock(
-                    mp=ember.util.unwrap_meridional(xr_curve, block.xrt[..., :2]),
-                    t=block.t,
-                    values=self._values(block),
-                    pitch=float(block.pitch),
+                SpanContourBlock(
+                    piece=GridPiece.of(
+                        ember.util.unwrap_meridional(xr_curve, block.xrt[..., :2]),
+                        block.t,
+                        block.pitch,
+                        block.label,
+                    ),
+                    field=NodeField.of(v, span),
                 )
-                for block in section.pieces
+                for block, v in zip(section.pieces, values)
             ]
-            sections.append(ContourSection(spf=section.spf, blocks=blocks))
+            sections.append(SpanContourSection(spf=section.spf, blocks=blocks))
 
-        return ContourData(variable=self.variable, sections=sections)
+        return SpanContourData(variable=self.variable, sections=sections)
 
     def draw(self, data):
         import matplotlib.pyplot as plt
@@ -2039,13 +2068,14 @@ class ContourPlot(DataPost):
             # colours either side of a mixing plane would mean different
             # things. Only theta moves between passages, so the conformal
             # coordinate and the field are shared by every copy.
-            passages = [
-                (block.mp, block.t + i * block.pitch, block.values)
-                for block in section.blocks
-                for i in range(self.n_passage)
-            ]
+            fields = [block.field.absolute() for block in section.blocks]
+            passages = []
+            for block, values in zip(section.blocks, fields):
+                mp, t = block.piece.absolute()
+                for i in range(self.n_passage):
+                    passages.append((mp, t + i * block.piece.pitch, values))
             levels, extend = _levels(
-                [block.values for block in section.blocks],
+                fields,
                 self.n_level,
                 self.clip_percentile,
             )
@@ -2467,8 +2497,8 @@ def _station_plane(r, x, dt, radial):
     return r * np.sin(dt), r * np.cos(dt)
 
 
-class StationCut(PlotData):
-    """One design station of a :class:`StationContourPlot`."""
+class TraverseCut(PlotData):
+    """One design station of a :class:`TraverseContourPlot`."""
 
     k: int
     """Station, indexing :attr:`turbigen.cuts.Cuts.plane`."""
@@ -2477,44 +2507,44 @@ class StationCut(PlotData):
     """Row the station belongs to."""
 
     r: np.ndarray
-    """Radius of each node [m]."""
+    """Radius of each pitchwise line of nodes [m]."""
 
     x: np.ndarray
-    """Axial coordinate of each node [m]."""
+    """Axial coordinate of each pitchwise line of nodes [m]."""
 
-    t: np.ndarray
+    t: NodeField
     """Pitchwise angle of each node [rad]."""
 
-    values: np.ndarray
-    """The variable contoured, at each node."""
+    field: NodeField
+    """The variable contoured."""
 
     pitch: float
     """Blade pitch of the station's row, to repeat the passage by [rad]."""
 
 
-class StationContourData(PlotData):
-    """What :class:`StationContourPlot` draws."""
+class TraverseContourData(PlotData):
+    """What :class:`TraverseContourPlot` draws."""
 
     variable: str
     """``Ys``, or the block property contoured."""
 
-    stations: tuple[StationCut, ...]
+    stations: tuple[TraverseCut, ...]
 
 
-class StationContourPlot(DataPost):
+class TraverseContourPlot(DataPost):
     """Contours of a flow variable over a cut plane at a design station.
 
     Looking along the machine axis at the plane the mean line is reduced
     across, or radially in at one facing out across a radial exit, so where a row's loss sits --- a tip leakage vortex, a hub corner,
     a wake --- is seen over the whole passage at once, rather than as the
     pitch average :class:`SpanwisePlot` draws or one span at a time as in
-    :class:`ContourPlot`. The cut is the one the spanwise iterators take,
+    :class:`SpanContourPlot`. The cut is the one the spanwise iterators take,
     :attr:`turbigen.cuts.Cuts.plane`, so the picture is of the same flow they
     measure.
     """
 
-    type: ClassVar[str] = "station_contour"
-    data_class = StationContourData
+    type: ClassVar[str] = "traverse_contour"
+    data_class = TraverseContourData
     cosmetic_fields: ClassVar[tuple[str, ...]] = (
         "n_passage",
         "n_level",
@@ -2537,11 +2567,11 @@ class StationContourPlot(DataPost):
     """Passages to draw, repeated pitchwise."""
 
     n_level: int = 21
-    """Upper bound on the number of filled bands, as for :class:`ContourPlot`."""
+    """Upper bound on the number of filled bands, as for :class:`SpanContourPlot`."""
 
     clip_percentile: float = 1.0
     """Percentile trimmed from each end of the field before the level range is
-    rounded, as for :class:`ContourPlot`."""
+    rounded, as for :class:`SpanContourPlot`."""
 
     cmap: str = "cubehelix_r"
     """Colour map to fill with; reversed cubehelix by default, so that no loss
@@ -2556,16 +2586,16 @@ class StationContourPlot(DataPost):
         machine = result.machine
         annulus = machine.annulus if machine else None
         if result.cuts is None or annulus is None:
-            logger.info("No cuts of a grid, skipping the station contour plot.")
+            logger.info("No cuts of a grid, skipping the traverse contour plot.")
             return None
 
         if result.history is not None and result.history.diverged:
-            logger.info("The march diverged, skipping the station contour plot.")
+            logger.info("The march diverged, skipping the traverse contour plot.")
             return None
 
         if self.variable == "Ys" and result.mixed_out is None:
             logger.info(
-                "No mixed-out mean line to refer Ys to, skipping the station "
+                "No mixed-out mean line to refer Ys to, skipping the traverse "
                 "contour plot."
             )
             return None
@@ -2575,20 +2605,22 @@ class StationContourPlot(DataPost):
             cut = result.cuts.plane[k]
             i_row = min(k // 2, annulus.n_row - 1)
             stations.append(
-                StationCut(
+                TraverseCut(
                     k=k,
                     i_row=i_row,
-                    r=cut.r,
-                    x=cut.x,
-                    t=cut.t,
-                    values=self._values(cut, result.mixed_out, i_row),
+                    # Regridded on lines of constant radius and axial
+                    # position, so one of each does for a line
+                    r=cut.r[:, 0],
+                    x=cut.x[:, 0],
+                    t=NodeField.of(cut.t),
+                    field=NodeField.of(self._values(cut, result.mixed_out, i_row)),
                     # The row's pitch in theta, 2 pi / Nb: each pitchwise line
                     # of the cut spans one pitch less any solid it meets, so no
                     # line's own extent is the period to repeat by.
                     pitch=float(cut.pitch),
                 )
             )
-        return StationContourData(variable=self.variable, stations=stations)
+        return TraverseContourData(variable=self.variable, stations=stations)
 
     def draw(self, data):
         import matplotlib.colors
@@ -2597,12 +2629,14 @@ class StationContourPlot(DataPost):
         figures = []
         for station in data.stations:
             k, i_row = station.k, station.i_row
-            r, x, t, pitch = station.r, station.x, station.t, station.pitch
+            t, pitch = station.t.absolute(), station.pitch
+            r = np.broadcast_to(station.r[:, None], t.shape)
+            x = np.broadcast_to(station.x[:, None], t.shape)
 
             # Loss is a rise over the inlet, so the scale stops at zero: the
             # slightly negative values in the free stream are the round-off of
             # referring to a mixed-out inlet, not flow worth a colour.
-            values = station.values
+            values = station.field.absolute()
             if data.variable == "Ys":
                 values = np.maximum(values, 0.0)
             levels, extend = _levels([values], self.n_level, self.clip_percentile)
@@ -2615,7 +2649,7 @@ class StationContourPlot(DataPost):
             # spans less, and joining would fill the solid, so those passages
             # are filled one at a time instead.
             n = self.n_passage
-            if np.allclose(np.ptp(t, axis=1), pitch, rtol=1e-6):
+            if np.allclose(np.ptp(t, axis=1), pitch, rtol=2.0 / FIELD_STEPS):
                 tj = np.concatenate(
                     [t[:, :-1] + i * pitch for i in range(n)]
                     + [t[:, -1:] + (n - 1) * pitch],
@@ -3048,6 +3082,43 @@ def data_key(processor):
     return f"{processor.type}@{hashlib.sha1(text.encode()).hexdigest()[:12]}"
 
 
+def _share_nodes(data, seen):
+    """Write each grid's nodes once: in `data`, plain as :func:`to_plain`
+    returns it, the nodes of every :class:`GridPiece` already in `seen` become
+    ``same``, the number of the piece in the file that has them. Plots on the
+    same grid, its lines and the contours of a flow on it, then share them."""
+    if isinstance(data, list):
+        # An array, which is most of a file, holds no pieces
+        for item in data if data and isinstance(data[0], dict) else ():
+            _share_nodes(item, seen)
+    elif isinstance(data, dict):
+        if {"quantum", "x", "y"} <= set(data):
+            nodes = json.dumps([data.pop(key) for key in ("quantum", "x", "y")])
+            if nodes in seen:
+                data["same"] = seen[nodes]
+            else:
+                seen[nodes] = len(seen)
+                data["quantum"], data["x"], data["y"] = json.loads(nodes)
+            return
+        for item in data.values():
+            _share_nodes(item, seen)
+
+
+def _restore_nodes(data, seen):
+    """Undo :func:`_share_nodes`, `seen` the pieces with nodes read so far."""
+    if isinstance(data, list):
+        for item in data if data and isinstance(data[0], dict) else ():
+            _restore_nodes(item, seen)
+    elif isinstance(data, dict):
+        if "same" in data:
+            data.update(seen[data.pop("same")])
+        elif {"quantum", "x", "y"} <= set(data):
+            seen.append({key: data[key] for key in ("quantum", "x", "y")})
+        else:
+            for item in data.values():
+                _restore_nodes(item, seen)
+
+
 def _save_report_data(path, entries, stamp):
     """Write `entries`, ``{key: (processor, data)}``, to `path` with `stamp`.
 
@@ -3058,13 +3129,16 @@ def _save_report_data(path, entries, stamp):
     header = {"format": POST_DATA_FORMAT, "design_stamp": stamp}
     with gzip.open(path, "wt", encoding="utf-8") as stream:
         stream.write(json.dumps(header) + "\n")
+        seen = {}
         for key, (processor, data) in entries.items():
+            drawn = to_plain(data)
+            _share_nodes(drawn, seen)
             settings = {} if isinstance(processor, PostChain) else processor.to_dict()
             line = {
                 "key": key,
                 "type": plot_type(processor),
                 "settings": plain(settings),
-                "data": to_plain(data),
+                "data": drawn,
             }
             stream.write(json.dumps(line, allow_nan=False, separators=(",", ":")))
             stream.write("\n")
@@ -3110,8 +3184,10 @@ def read_report_data(path):
     entries = {}
     with gzip.open(path, "rt", encoding="utf-8") as stream:
         _read_header(stream, path)
+        seen = []
         for text in stream:
             line = json.loads(text)
+            _restore_nodes(line["data"], seen)
             if line["key"].startswith("chain@"):
                 processor = chains[line["type"]]
             else:

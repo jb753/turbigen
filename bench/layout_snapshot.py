@@ -356,10 +356,10 @@ def _plots():
         "yplus": post.YplusPlot(),
         "shape_factor": post.ShapeFactorPlot(),
         "mesh": post.MeshPlot(),
-        "contour": post.ContourPlot(),
+        "span_contour": post.SpanContourPlot(),
         "spanwise": post.SpanwisePlot(),
         "spanwise_targets": post.SpanwiseTargetPlot(),
-        "station_contour": post.StationContourPlot(),
+        "traverse_contour": post.TraverseContourPlot(),
     }
 
 

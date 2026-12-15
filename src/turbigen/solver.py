@@ -131,7 +131,7 @@ class Ember(Solver, ember.solver.Solver):
     the settings this accepts are whatever ember accepts, always, and
     :meth:`Solver.options` lists them.
 
-    Seven defaults are restated below. ember tunes its own for large machine
+    Twelve defaults are restated below. ember tunes its own for large machine
     meshes; turbigen also meshes small cascades with thin boundary cells, where
     ember's ``cfl = 5`` is far past the stability limit its own docstring gives
     for the default ``n_stage = 0`` scheme (``cfl ~ 0.6``). Five pick the bare,
@@ -139,9 +139,13 @@ class Ember(Solver, ember.solver.Solver):
     implicit residual smoothing, a Courant number inside the documented limit.
     A config that knows its case can raise any of them.
 
-    The other two are the mixing plane's relaxation, ``rf_mix`` and
+    Two are the mixing plane's relaxation, ``rf_mix`` and
     ``rf_exchange``, faster than ember's 0.01 of each: the values a sweep of
-    several hundred axial turbine stages was run at.
+    several hundred axial turbine stages was run at. The rest smooth by the
+    pressure sensor, more where it is high and less elsewhere than ember's
+    constant factors, the local factor capped under the 0.5 at which the
+    smoother amplifies at a block face, and limit a cell's five changes
+    together, so that none is kept while another is cut.
     """
 
     type: ClassVar[str] = "ember"
@@ -158,6 +162,12 @@ class Ember(Solver, ember.solver.Solver):
 
     rf_mix: float | None = 0.05
     rf_exchange: float | None = 0.02
+
+    adaptive_smoothing: bool = True
+    sf2: float = 0.5
+    sf2_max: float = 0.3
+    sf4: float = 0.005
+    damp_shared: bool = True
 
 
 if ember_ts is not None:

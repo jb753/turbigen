@@ -4,6 +4,22 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* The contour plots are named for what they cut: ``type: span_contour``, at
+  constant span between the blades, was ``contour``, and ``type:
+  traverse_contour``, across the flow at a station, was ``station_contour``.
+  The old names are refused, so a config with one, an old run's included,
+  needs it changed
+* The run browser draws both, and says which of a report's plots it does not.
+  A ``post.json.gz`` holds each grid's nodes once, the contours on it adding
+  only their values
+* The run browser's table gives each run's iterations, solve time and finish.
+  Among runs of different mean lines it shows only those, with a menu to
+  choose one mean line and see its design and results
+* The ``ember`` solver smooths by its pressure sensor by default, and limits a
+  cell's five changes together: ``adaptive_smoothing`` and ``damp_shared`` are
+  on, with ``sf2`` 0.5, ``sf2_max`` 0.3 and ``sf4`` 0.005. A config that set
+  none of them ran with both off, ``sf2`` 0.002, ``sf2_max`` infinite and
+  ``sf4`` 0.008, and needs all five to run as before
 * The ``ember`` solver's mixing planes relax faster by default: ``rf_mix`` is
   0.05 and ``rf_exchange`` 0.02, in place of ember's 0.01 for both. A config
   with more than one row that set neither needs both at 0.01 to run as before

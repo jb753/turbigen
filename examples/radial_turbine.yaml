@@ -34,7 +34,7 @@ mean_line:
   Alpha2: 0.0
   # Loss the CFD settled on; the mean_line iterator below keeps it in step
   # with the solution
-  Ys: 0.03
+  Ys: 0.058
 
 annulus:
   # Area through the rotor linear in mid-line radius; a short radial inlet
@@ -65,7 +65,7 @@ blades:
         dchi_LE: 25.0
         # Exit metal angle a degree and a half off the flow, from where the
         # deviation iterator below settled
-        dchi_TE: -1.7
+        dchi_TE: -2.1
         camber: &camber
           type: quadratic
           aft_loading: 0.0
@@ -78,23 +78,20 @@ blades:
           round_TE: true
       - spf: 0.5
         dchi_LE: 25.0
-        dchi_TE: -1.7
+        dchi_TE: -2.1
         camber: *camber
         thickness: *thickness
       - spf: 0.9
         dchi_LE: 25.0
-        dchi_TE: -1.7
+        dchi_TE: -2.1
         camber: *camber
         thickness: *thickness
 
-# Throttle the outlet to the design mass flow
-operating_point:
-  mdot_adjust: 0.0
-  throttle_Kp: 0.25
-  throttle_Ki: 0.005
-
-# The mesh, as well as the standard plots
+# Mach number between the blades, loss over the cut at the rotor's exit,
+# and the mesh, as well as the standard plots
 post_process:
+  - type: span_contour
+  - type: traverse_contour
   - type: mesh
 
 iterate:
@@ -108,13 +105,16 @@ iterate:
       clip: 2.0
     - type: mean_line
       variables: [Ys]
+      # All of the error each time: the loss takes a few iterations to develop
+      # and half of it is always behind
+      gain: 1.0
       clip: 0.2
-      tolerance: 0.02
+      tolerance: 0.05
 
 solver:
   type: ember
   n_step: 1000
-  n_step_avg: 500
+  n_step_avg: 250
   n_step_log: 100
   cfl: 4
   n_stage: 4
@@ -128,16 +128,6 @@ solver:
   lag_mgrid: true
   sensor_mgrid: 0.002
   dampin: 25.0
-  damp_shared: true
-  adaptive_smoothing: true
-  # More smoothing where the pressure sensor is high, but each cell's
-  # sf2 * cfl * sensor capped at 0.3, under the 0.5 at which the smoother's
-  # block-face rows amplify
-  sf2: 0.5
-  sf2_max: 0.3
-  sf4: 0.005
-  rf_inlet: 0.1
-  rf_outlet: 0.1
   # A detuned march first, and once more for any later iteration that
   # diverges, to carry the start through
   n_step_soft: 500

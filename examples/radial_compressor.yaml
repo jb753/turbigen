@@ -31,7 +31,7 @@ mean_line:
   Alpha2_rel: -60.0
   # A first guess; the mean_line iterator below keeps it in step with the
   # solution
-  Ys: 0.068
+  Ys: 0.072
 
 annulus:
   # Area through the impeller linear in mid-line radius, rather than held
@@ -60,10 +60,10 @@ blades:
     sections:
       - spf: 0.1
         # Leading edge recambered onto the flow each span sees, trailing edge
-        # 10 degrees less backswept against the slip of nine blades, both close
+        # 11 degrees less backswept against the slip of nine blades, both close
         # to where the incidence and deviation iterators below settle
-        dchi_LE: -3.8
-        dchi_TE: 10.0
+        dchi_LE: -4.1
+        dchi_TE: 11.2
         # Turning brought forward a little, to unload the blade towards the
         # trailing edge at high radius
         camber: &camber
@@ -79,21 +79,22 @@ blades:
           s_taper: 0.6
           TE_ratio: 0.35
       - spf: 0.5
-        dchi_LE: 2.0
-        dchi_TE: 10.0
+        dchi_LE: 2.5
+        dchi_TE: 11.2
         camber: *camber
         thickness: *thickness
       - spf: 0.9
-        dchi_LE: 5.2
-        dchi_TE: 10.0
+        dchi_LE: 6.5
+        dchi_TE: 11.2
         camber: *camber
         thickness: *thickness
 
-# The mesh, and loss over the cut at the rotor exit, the station the deviation
-# iterator measures, as well as the standard plots
+# Mach number between the blades, loss over the cut at the rotor's exit,
+# and the mesh, as well as the standard plots
 post_process:
+  - type: span_contour
+  - type: traverse_contour
   - type: mesh
-  - type: station_contour
 
 # Throttle the outlet to the design mass flow. A small integral gain: the
 # flow answers a change in exit pressure slowly, so a larger one overshoots
@@ -101,7 +102,7 @@ post_process:
 operating_point:
   mdot_adjust: 0.0
   # Close to the exit pressure it settles at
-  DP_adjust: 0.08
+  DP_adjust: 0.07
   throttle_Kp: 0.5
   throttle_Ki: 0.002
 
@@ -131,7 +132,7 @@ iterate:
 solver:
   type: ember
   n_step: 1000
-  n_step_avg: 500
+  n_step_avg: 250
   n_step_log: 100
   cfl: 4
   n_stage: 4
@@ -144,19 +145,7 @@ solver:
   n_levels: 2
   lag_mgrid: true
   sensor_mgrid: 0.002
-  # The change limiter clips all five conserved variables of a cell by one
-  # factor, so it cannot keep a node's momentum change and cut its energy's
   dampin: 25.0
-  damp_shared: true
-  adaptive_smoothing: true
-  # More smoothing where the pressure sensor is high, but each cell's
-  # sf2 * cfl * sensor capped at 0.3, under the 0.5 at which the smoother's
-  # block-face rows amplify
-  sf2: 0.5
-  sf2_max: 0.3
-  sf4: 0.005
-  rf_inlet: 0.1
-  rf_outlet: 0.1
   # A detuned march first, and once more for any later iteration that
   # diverges, to carry the start through
   n_step_soft: 500
