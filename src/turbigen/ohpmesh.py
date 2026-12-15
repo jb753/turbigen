@@ -1117,17 +1117,22 @@ class OHPassage(Mesher):
     the leading edge, and too few nodes round it fan the O block's lines
     sharply off it."""
 
+    n_width: float = 15.0
+    """Least cells along the stream in a length equal to the pitch or the span,
+    whichever is less, at each point along the blade. A disturbance dies out
+    over a length like the narrowest way across the passage, which a long,
+    low passage, as through an impeller, has far less of than chord: `ds`
+    alone, a fraction of chord, is coarse there. Seldom binds on an axial
+    row. Zero for no limit."""
+
     ds_free: float = 2.5
-    """Cell size in the free stream, as a multiple of :attr:`ds` measured
-    meridionally: `ds_free * ds` meridional chords. The blade's cells are
-    `ds` true chords along its surface, which is about `ds` meridional chords
-    in the meridional plane whatever its wrap, so this is how much longer
-    the cells beyond the blade are than those in the passage. Scaled on each
-    row by the lesser of its edge radii over the greater: a rule of thumb,
-    one on an axial row, that refines a radial one along the blocks ahead of
-    and behind its blade, where its passage is much narrower at one end than
-    the other. The coarse mesh that is smoothed is sized apart, by
-    `tune.coarse_factor`."""
+    """Cell size in the free stream ahead of and behind the blade, as a
+    multiple of the blade's: of `ds` meridional chords or, if less, of
+    the limit :attr:`n_width` sets at the edge where the passage is narrower,
+    the same at both. The blade's
+    cells are `ds` true chords along its surface, which is about `ds`
+    meridional chords in the meridional plane whatever its wrap. The coarse
+    mesh that is smoothed is sized apart, by `tune.coarse_factor`."""
 
     cut: float = 0.3
     """Distance from the leading edge of the first row and the trailing edge
@@ -1150,6 +1155,8 @@ class OHPassage(Mesher):
                 f"Need ds_LE and ds_TE <= ds, got {self.ds_LE}, {self.ds_TE}, "
                 f"{self.ds}."
             )
+        if not self.n_width >= 0.0:
+            raise ValueError(f"n_width={self.n_width!r} must be zero or more.")
         if not self.ds_free >= 1.0:
             raise ValueError(
                 f"ds_free={self.ds_free!r} must be at least one: it is the free "
@@ -1552,17 +1559,31 @@ class OHPassage(Mesher):
         cmap = ConformalMap(machine.annulus, 0.5, m_in, m_out)
         r_free = float(cmap.xr[:, 1].min())
         to_c = _true_chord(blade, 0.5)
-        r_edge = _by_theta(blade, 0.5)[0][[0, -1], 1]
-        H = self.ds_free * self.ds * _chord(blade, 0.5)
-        H *= float(r_edge.min() / r_edge.max())
-        H_metres = H * r_free
+
+        def widest(m):
+            """Longest cell :attr:`n_width` allows along the stream at `m`, in
+            conformal units, in which the pitch is the same at any radius."""
+            if not self.n_width:
+                return np.full(np.shape(m), np.inf)
+            r = cmap.annulus.evaluate_xr(m, 0.5)[..., 1]
+            span = np.reshape(machine.annulus.evaluate_span(m), np.shape(m))
+            return np.minimum(pitch, span / r) / self.n_width
+
+        # At each edge the limit is in conformal units there, so shorter by
+        # the ratio of radii at `r_free`
+        m_edges = np.array([m_LE, m_TE])
+        r_edges = machine.annulus.evaluate_xr(m_edges, 0.5)[:, 1]
+        h_edges = np.minimum(
+            self.ds * _chord(blade, 0.5), widest(m_edges) * r_edges / r_free
+        )
+        H = float(self.ds_free * h_edges.min())
 
         def to_end(m0, m1):
             """`cut` chords from the edge, or nearer, as far as `cut_min`,
             where the duct beyond would hold fewer than eight free stream
             cells: an extruded block has a multiple of eight, so in a short
             stub they are much finer than the cells that meet them."""
-            room = _distance(machine.annulus, m0, m1) - 8.0 * H_metres
+            room = _distance(machine.annulus, m0, m1) - 8.0 * H * r_free
             return max(self.tune.cut_min * chord, min(self.cut * chord, room))
 
         d_in = to_end(m_LE, m_in) if extrude_in else to_mixing(m_LE, m_in)
@@ -1633,13 +1654,14 @@ class OHPassage(Mesher):
         geo = self._geometry(blade_wall, t_O, f_wall)
 
         # Refined along the blade: down to h_LE at the leading edge and h_TE
-        # at the middle of the trailing edge, growing at ER_surf to h between.
+        # at the middle of the trailing edge, growing at ER_surf to h between,
+        # or to the longest the passage there allows.
         # Only the counts are fixed here; `_wall_u` places the nodes once the
         # sweeps have moved the coarse ones.
         grow = self.tune.ER_surf - 1.0
         fine = np.minimum.reduce(
             [
-                np.full_like(s, h),
+                np.minimum(h, widest(cmap.m_from_mp(_at_arc(wall, s)[:, 0]))),
                 h_LE + grow * np.abs(s - s_LE),
                 h_TE + grow * np.minimum(s, S - s),
             ]
@@ -2671,6 +2693,9 @@ class OHPassage(Mesher):
             refine = self._refine_matrices(lay, planes[j_mid]["xy"])
             mid = refined_mid(lay, refine)
         lay = self._O_count(lay, planes[j_mid], mid[0], _beyond_O(mid, lay))
+        if self.tune.geometric_ends:
+            lay = self._ends_count(lay, planes[j_mid], mid)
+            mid = refined_mid(lay, refine)
         if not lay.extrude_out:
             lay = self._dn_u(lay, mid)
             refine = self._refine_matrices(lay, planes[j_mid]["xy"])
@@ -3331,6 +3356,48 @@ class OHPassage(Mesher):
             n = len(u[name]) - 1
             u[name] = _scale_end(u[name], F, self.tune.end_corner_cells * n, at_end)
             logger.debug(f"First cells {name} at the blade scaled by {F:.2f}")
+        return dataclasses.replace(lay, u=u)
+
+    def _ends_count(self, lay, plane, mid):
+        """Return `lay` with cells added along the blocks ahead of and behind
+        the blade, `u["in"]` and `u["out"]`, for the first cells their lines
+        really start from, as refined plane `mid` has them.
+
+        The layout counts them from a first cell as long as those along the
+        blade, when the O block's outer cells are far shorter round its edges.
+        Each line filled at one ratio, as :meth:`_geometric_ends` spaces it:
+        enough cells that none grows faster than `ER_stream`, and that the
+        median line's last cell is about the free stream's. Multiples of
+        eight, the nearest for the free stream's and within a cell of the
+        growth's, and never fewer than laid out.
+        """
+        first = self._end_cells(mid, lay)
+        ER = self.tune.ER_stream
+        u = dict(lay.u)
+        for key, names, end in (("in", ("LE", "Pin"), 0), ("out", ("TE", "Pout"), -1)):
+            B = [np.asarray(mid[LABELS.index(name)], float) for name in names]
+            L = [np.linalg.norm(np.diff(b, axis=0), axis=-1).sum(axis=0) for b in B]
+            L, d = np.concatenate(L), np.concatenate([first[name] for name in names])
+            # The free stream cell is held in metres, so shorter in conformal
+            # units at the far end by the ratio of radii
+            r = plane["cmap"].xr_from_mp(B[0][end, :, 0])[:, 1].mean()
+            h = np.minimum(lay.H * lay.r_free / r, 0.5 * L)
+            steep = np.log1p(L * (ER - 1.0) / d) / np.log(ER)
+            ratio = np.log(np.maximum((L - d) / (L - h), 1.0 + 1e-9))
+            fine = np.where(h > d, 1.0 + np.log(h / d) / ratio, L / h)
+            n = len(u[key]) - 1
+            n_new = max(
+                n,
+                _up8(steep.max() - 1.0),
+                8 * int(np.floor(np.median(fine) / 8.0 + 0.5)),
+            )
+            logger.debug(
+                f"Cells along the blocks {key}: {n} as laid out, {steep.max():.1f} "
+                f"to grow at {ER:g}, {np.median(fine):.1f} to reach the free "
+                f"stream's, {n_new} kept"
+            )
+            if n_new > n:
+                u[key] = ember.util.resample_count(np.asarray(u[key]), n_new + 1)
         return dataclasses.replace(lay, u=u)
 
     def _dn_u(self, lay, mid):

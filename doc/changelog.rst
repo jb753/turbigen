@@ -167,11 +167,15 @@ v4.0.0
   meridional, so a staggered blade is resolved along it as an unstaggered
   one is. Staggered
   blades get fewer cells at the same settings: 12-28% on the bench cases
-* Breaking: OH mesh ``ds_free`` is a multiple of ``ds``, not a fraction of
-  meridional chord, 2.5 by default as before, and is scaled on each row by
-  the lesser of its edge radii over the greater, which refines a radial row
-  and leaves an axial one alone. The coarse mesh the sweeps smooth is sized
-  apart from it, by ``coarse_factor``, now a multiple of ``ds`` too
+* OH mesh ``n_width``: at least 15 cells along the stream in a length equal
+  to the pitch or the span, whichever is less, at each point along the
+  blade, so a long, low passage is refined where it is narrow, as at the exit
+  of an impeller; the axial bench cases are unchanged
+* Breaking: OH mesh ``ds_free`` is a multiple of the blade's cells, not a
+  fraction of meridional chord, 2.5 by default as before: of ``ds`` or of the
+  ``n_width`` limit at the narrower edge of the blade. The coarse mesh the sweeps
+  smooth is sized apart from it, by ``coarse_factor``, now a multiple of
+  ``ds`` too
 * OH mesh inlet and outlet: ``cut`` is brought in towards the blade, as far
   as ``cut_min``, where the duct beyond would hold fewer than eight free
   stream cells, which crowded the outlet of a short vaneless diffuser
@@ -214,7 +218,8 @@ v4.0.0
   the blade, as nearly as keeps neighbouring lines' stations from leaning
   past ``ends_angle`` (75 degrees), round the pitch and across the span
   together, smoothed by ``ends_smooth``, and the rest of the step taken up
-  over the first cells; the
+  over the first cells, with cells added where the first is too short to
+  reach the free stream's at ``ER_stream``; the
   factors matching an extruded inlet or outlet to the cells inside the cut
   smoothed along it by ``extrude_smooth``;
   and each corner line's first cell, which continues both the O block's
