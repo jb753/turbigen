@@ -2704,6 +2704,15 @@ class OHPassage(Mesher):
         lay = self._O_count(lay, planes[j_mid], mid[0], _beyond_O(mid, lay))
         if self.tune.geometric_ends:
             lay = self._ends_count(lay, planes[j_mid], mid)
+        n_P = len(lay.u["P"])
+        lay = self._passage_count(lay, mid)
+        refine = self._refine_matrices(lay, planes[j_mid]["xy"])
+        mid = refined_mid(lay, refine)
+        if len(lay.u["P"]) > n_P and self.tune.passage_end_cells > 0.0:
+            # Its ends ahead of and behind the blade matched to the blocks
+            # beside them again, shorter for their new count
+            lay = self._passage_u(lay, mid)
+            refine = self._refine_matrices(lay, planes[j_mid]["xy"])
             mid = refined_mid(lay, refine)
         if not lay.extrude_out:
             lay = self._dn_u(lay, mid)
@@ -3407,6 +3416,45 @@ class OHPassage(Mesher):
             )
             if n_new > n:
                 u[key] = ember.util.resample_count(np.asarray(u[key]), n_new + 1)
+        return dataclasses.replace(lay, u=u)
+
+    def _passage_count(self, lay, mid):
+        """Return `lay` with cells added across the passage, and the blocks
+        ahead of and behind it, for the end cells their lines really have, as
+        refined plane `mid` has them.
+
+        The layout counts them between ends as long as the cells along the
+        blade, when the O block's outer cells, which :meth:`_match_beyond_O`
+        draws the ends to, are far shorter by its corners. Enough for three
+        lines in four to grow from both ends at `ER_pitch`, within two cells,
+        a multiple of eight, and never fewer than laid out. With more, the
+        ends :meth:`_passage_u` set apart are dropped, to be set again.
+        """
+        O = np.asarray(mid[0], dtype=float)
+        i3, i4, i1, i2 = lay.i_corners()
+        outer = np.linalg.norm(O[:, -1] - O[:, -2], axis=-1)
+        need = []
+        for name in ("P", "Pin", "Pout"):
+            d = np.diff(np.asarray(mid[LABELS.index(name)], float), axis=1)
+            d = np.linalg.norm(d, axis=-1)
+            L = d.sum(axis=1)
+            ends = d[:, [0, -1]].T
+            if name == "P":
+                # From the upper side of the blade below to the lower side
+                ends = np.stack((outer[i1 : i2 + 1], outer[i3 : i4 + 1][::-1]))
+            need.append(_two_ended_count(*(ends / L), lay.H / L, self.tune.ER_pitch))
+        need = float(np.percentile(np.concatenate(need), 75.0))
+        n = len(lay.u["P"]) - 1
+        n_new = max(n, _up8(need - 2.0))
+        logger.debug(
+            f"Cells across the passage: {n} as laid out, {need:.1f} to grow at "
+            f"{self.tune.ER_pitch:g}, {n_new} kept"
+        )
+        if n_new == n:
+            return lay
+        apart = ("P_in", "P_out", "P_in_far", "P_out_far")
+        u = {k: v for k, v in lay.u.items() if k not in apart}
+        u["P"] = ember.util.resample_count(np.asarray(u["P"]), n_new + 1)
         return dataclasses.replace(lay, u=u)
 
     def _dn_u(self, lay, mid):
@@ -6809,6 +6857,18 @@ def _double(d0, d1, dmax, ER):
         # growth between them.
         n = max(int(np.ceil(2.0 / (d0 + d1))), 2) + 1
         return clusterfunc.double.fixed(d0, d1, n)
+
+
+def _two_ended_count(d0, d1, h, ER):
+    """Return how many cells fill each unit line (n_line,) growing at `ER` from
+    end cells `d0` and `d1` to no longer than `h`, or to where the two meet;
+    `h` no shorter than the ends. Not rounded to whole cells."""
+    h = np.maximum(h, np.maximum(d0, d1))
+    meet = np.maximum((ER - 1.0 + d0 + d1) / (2.0 * ER), np.maximum(d0, d1))
+    top = np.minimum(h, meet)
+    n = 2.0 + (np.log(top / d0) + np.log(top / d1)) / np.log(ER)
+    level = 1.0 - (2.0 * ER * top - d0 - d1) / (ER - 1.0)
+    return n + np.maximum(level, 0.0) / top
 
 
 def _stitch_mixing_planes(rows, labels=LABELS):

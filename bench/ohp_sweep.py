@@ -17,7 +17,7 @@ folded and the worst cell corner of every block is above :data:`MIN_ANGLE`.
 
 The sequence is fixed by its seed, and draws are skipped where either row
 turns the flow past :data:`ANGLE_MAX` at any span under the free vortex, its
-blades are closer than :data:`PITCH_CHORD_MIN`, or a compressor row fails the
+blades are spaced outside :data:`PITCH_CHORD`, or a compressor row fails the
 de Haller limit, so asking for more points per machine extends the same set
 of cases rather than replacing it.
 
@@ -57,11 +57,12 @@ DH_MIN = 0.65
 ANGLE_MAX = 75.0
 """Largest flow angle, either row, either edge, any span [deg]."""
 
-PITCH_CHORD_MIN = 0.25
-"""Smallest pitch over true chord, either row, hub, mid-span or tip [--]. Drawn
-apart from the rest, a low diffusion factor can be nearly all spent on slowing
-the flow, and a low hub brings the blades together there: rows no one would
-build, with too little room between them for the O blocks."""
+PITCH_CHORD = (0.25, 2.5)
+"""Smallest and largest pitch over true chord, either row, at hub, mid-span and
+tip [--]. Drawn apart from the rest, a low diffusion factor can be nearly all
+spent on slowing the flow, and a low hub brings the blades together there,
+with too little room between them for the O blocks; a high one with little
+turning leaves them several chords apart. No one would build either."""
 
 N_DRAW = 1024
 """Sobol' points drawn per machine, before filtering, to take cases from."""
@@ -127,7 +128,7 @@ def acceptable(machine, p):
     Checked on the rows themselves, designed as the mesher will get them: the
     de Haller number of a compressor row from its mean line, and of either
     row at hub, mid-span and tip, the metal angles against :data:`ANGLE_MAX`
-    and the pitch over chord against :data:`PITCH_CHORD_MIN`.
+    and the pitch over chord against :data:`PITCH_CHORD`.
     """
     from turbigen.config import Config
 
@@ -144,7 +145,8 @@ def acceptable(machine, p):
         chi = np.array(geometry(machine_row)["chi"])
         if np.abs(chi).max() > ANGLE_MAX:
             return False
-        if min(pitch_chord(machine_row)) < PITCH_CHORD_MIN:
+        s_c = pitch_chord(machine_row)
+        if min(s_c) < PITCH_CHORD[0] or max(s_c) > PITCH_CHORD[1]:
             return False
     return True
 

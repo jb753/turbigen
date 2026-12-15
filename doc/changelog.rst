@@ -167,6 +167,9 @@ v4.0.0
   meridional, so a staggered blade is resolved along it as an unstaggered
   one is. Staggered
   blades get fewer cells at the same settings: 12-28% on the bench cases
+* OH mesh cells across the passage are counted again from the end cells its
+  lines really have, next to the O blocks, so they grow at about ``ER_pitch``;
+  more of them on rows with sharply turning passages
 * OH mesh ``n_width``: at least 15 cells along the stream in a length equal
   to the pitch or the span, whichever is less, at each point along the
   blade, so a long, low passage is refined where it is narrow, as at the exit
