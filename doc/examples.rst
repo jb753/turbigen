@@ -1,16 +1,21 @@
 Examples
 ========
 
-Four worked examples, each a complete input file in the ``examples/``
+Five worked examples, each a complete input file in the ``examples/``
 directory of the repository, run through ``turbigen iterate`` until its design
 settles on its own solution. Two are single axial rows on the ``axial_row``
-mean line, a compressor and a turbine cascade; two are radial rotors on the
-``impeller`` annulus, a compressor and a turbine.
+mean line, a compressor and a turbine cascade; one is a stage of an axial
+turbine; two are radial rotors on the ``impeller`` annulus, a compressor and a
+turbine. All are at a surface Reynolds number of one million.
 
-Their results are shown in the run browser that ``turbigen serve`` opens on a
-directory of runs, here exported into these pages: a table of the runs, and
-for each its design variables, the convergence of its design loop and the
-plots of its report. Open a run from the table, or from the links below.
+The turbine cascade, the axial turbine and the radial compressor are on H
+meshes, the other two on OH meshes.
+
+Their results are shown in the run browser that ``python -m turbigen.serve``
+opens on a directory of runs, here exported into these pages: a table of the
+runs, and for each its design variables, the convergence of its design loop,
+its mesh and the plots of its report. Open a run from the table, or from the
+links below.
 
 .. raw:: html
 
@@ -27,7 +32,8 @@ A stator of a repeating axial compressor stage on a thin annulus, with
 parallel inviscid endwalls, so that it behaves as a linear cascade. The blade
 count comes from the Lieblein diffusion factor on the true chord; the
 deviation iterator recambers the trailing edge onto the design exit angle and
-the mean-line iterator matches the loss to the solution.
+the mean-line iterator matches the loss to the solution. Meshed by the OH
+passage mesher, its trailing edge round.
 `Open in the run browser <runs/index.html#run/compressor_cascade>`__.
 
 .. literalinclude:: ../examples/compressor_cascade.yaml
@@ -39,19 +45,33 @@ Turbine cascade
 
 The same cascade approximation for a turbine stator, the stage loading
 coefficient negative, its blade count from Zweifel's circulation coefficient.
+On an H mesh, its blunt trailing edge closed by a cusp.
 `Open in the run browser <runs/index.html#run/turbine_cascade>`__.
 
 .. literalinclude:: ../examples/turbine_cascade.yaml
    :language: yaml
    :caption: examples/turbine_cascade.yaml
 
+Axial turbine
+-------------
+
+A stator and a rotor with a mixing plane between them, three sections up the
+span of each blade and a tip gap over the rotor. Its endwalls are viscous, so
+unlike the cascades its loss includes secondary flow and tip leakage. On an H
+mesh, its blunt trailing edges closed by cusps.
+`Open in the run browser <runs/index.html#run/axial_turbine>`__.
+
+.. literalinclude:: ../examples/axial_turbine.yaml
+   :language: yaml
+   :caption: examples/axial_turbine.yaml
+
 Radial compressor
 -----------------
 
 A radial compressor impeller with axial inflow and a radial exit into a
-vaneless diffuser, its stationary hub set under ``mesh.endwalls``. Meshed by
-the OH passage mesher with a tip gap held uniform in metres along the chord,
-and throttled to its design mass flow.
+vaneless diffuser, its stationary hub set under ``mesh.endwalls``. On an H
+mesh, with a tip gap held uniform in metres along the chord, and throttled to
+its design mass flow.
 `Open in the run browser <runs/index.html#run/radial_compressor>`__.
 
 .. literalinclude:: ../examples/radial_compressor.yaml
@@ -64,7 +84,7 @@ Radial turbine
 A radial-inflow turbine rotor alone, the swirl a nozzle would give set by the
 inlet boundary condition, exhausting axially. Its blade is radial-fibred, its
 metal angle zero at the inlet, and the hub of the vaneless space ahead of it
-stands still.
+stands still. Meshed by the OH passage mesher, with a gridded tip gap.
 `Open in the run browser <runs/index.html#run/radial_turbine>`__.
 
 .. literalinclude:: ../examples/radial_turbine.yaml

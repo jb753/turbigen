@@ -26,7 +26,7 @@ blades:
       aft_loading: 0.0
       type: quadratic
     dchi_LE: 0.0
-    dchi_TE: -10.8
+    dchi_TE: -13.0
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -36,7 +36,7 @@ blades:
       blend_circum: false
       fac_nose: 1.0
       kappa_max: 0.0
-      round_TE: false
+      round_TE: true
       s_tmax: 0.4
       t_TE: 0.01
       t_max: 0.08
@@ -60,11 +60,11 @@ iterate:
   - clip: 0.0
     gain: -1.0
     i_row: 0
-    target: 400000.0
+    target: 1000000.0
     tolerance: 0.01
     type: Re_surf
   - clip: 2.0
-    gain: 0.5
+    gain: 1.0
     tolerance: 0.5
     type: deviation
   - clip: 0.1
@@ -81,7 +81,7 @@ mean_line:
   Ma_blade: 0.6
   Po1: 100000.0
   To1: 300.0
-  Ys: 0.0062
+  Ys: 0.0045
   htr: 0.99
   phi: 0.5
   psi: 0.2596
@@ -89,41 +89,32 @@ mean_line:
   rotor: false
   type: axial_row
 mesh:
-  AR_LE: 1.5
-  AR_merid: 1.0
-  AR_mix: 2.0
-  AR_passage: 1.0
-  AR_stream: 2.0
-  ER_pitch: 1.2
-  ER_span: 1.2
-  ER_stream: 1.2
-  cusp: true
-  deswirl: false
-  dm_LE: 0.0
+  cut: 0.3
+  ds: 0.02
+  ds_LE: 0.01
+  ds_TE: 0.001
+  ds_free: 2.5
   dspf_mid: 0.1
   endwalls:
     inlet: null
     outlet: null
-  frac_TE: 0.1
   frac_relax_out: 0.0
-  gap_contraction: 0.6
-  half_span: false
   inviscid_endwalls: true
   m_relax_out: 0.0
-  nchord_relax: 1.0
-  ni_cusp: 8
-  ni_down_extra: 0
+  n_width: 15.0
   njtip_min: 9
-  nk_min: 37
-  nk_tip: 0
-  pinch_ramp: 2.0
   resolution_factor: 1.0
-  skew_max: 45.0
-  type: h
+  type: ohp
   yplus: 30.0
 notes: {}
 operating_point: null
-post_process: []
+post_process:
+- closeup: 0.03
+  debug: false
+  linewidth: 0.05
+  step_max: 1.4
+  step_ok: 1.25
+  type: mesh
 restart: null
 solver:
   adaptive_smoothing: false
@@ -136,13 +127,14 @@ solver:
   fac_visc: 1.0
   gain_filt: 0.0
   inviscid: false
+  lag_mgrid: true
   mix_endwall_rf: 0.1
   mix_endwall_span: 0.0
   mix_reflective: false
-  n_levels: 3
+  n_levels: 2
   n_stage: 4
-  n_step: 1000
-  n_step_avg: 250
+  n_step: 500
+  n_step_avg: 100
   n_step_dt: 5
   n_step_log: 50
   n_step_retry: 0
@@ -151,8 +143,10 @@ solver:
   rf_inlet: 0.05
   rf_mix: 0.01
   rf_outlet: 0.05
+  sensor_mgrid: 0.002
   sf2: 0.002
   sf2_T: null
+  sf2_max: .inf
   sf4: 0.008
   sf_resid: 1.0
   type: ember

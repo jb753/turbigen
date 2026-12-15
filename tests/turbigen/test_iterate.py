@@ -770,6 +770,18 @@ def test_resolve_keeps_the_whole_iterate_section():
     assert Config.from_dict(resolved.to_dict()) == resolved
 
 
+def test_resolve_leaves_a_throttle_to_the_solution():
+    """A throttled exit brings an iterator of its own, which measures a
+    solution; resolving the design-only knobs neither needs it nor drops the
+    operating point."""
+    config = throttled(with_Re(target=4e5), DP_adjust=0.1)
+
+    resolved = iterate.resolve(config)
+
+    assert resolved.design().Re_surf()[0] == pytest.approx(4e5, rel=1e-6)
+    assert resolved.operating_point == config.operating_point
+
+
 def test_resolve_reports_a_target_it_cannot_reach():
     stuck = with_Re(target=4e5, gain=0.0)
 

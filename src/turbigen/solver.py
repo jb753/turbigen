@@ -131,13 +131,17 @@ class Ember(Solver, ember.solver.Solver):
     the settings this accepts are whatever ember accepts, always, and
     :meth:`Solver.options` lists them.
 
-    Five defaults are restated below. ember tunes its own for large machine
+    Seven defaults are restated below. ember tunes its own for large machine
     meshes; turbigen also meshes small cascades with thin boundary cells, where
     ember's ``cfl = 5`` is far past the stability limit its own docstring gives
-    for the default ``n_stage = 0`` scheme (``cfl ~ 0.6``). These pick the bare,
+    for the default ``n_stage = 0`` scheme (``cfl ~ 0.6``). Five pick the bare,
     single-grid scree march that holds together on those: no multigrid, no
     implicit residual smoothing, a Courant number inside the documented limit.
     A config that knows its case can raise any of them.
+
+    The other two are the mixing plane's relaxation, ``rf_mix`` and
+    ``rf_exchange``, faster than ember's 0.01 of each: the values a sweep of
+    several hundred axial turbine stages was run at.
     """
 
     type: ClassVar[str] = "ember"
@@ -151,6 +155,9 @@ class Ember(Solver, ember.solver.Solver):
     n_levels: int = 0
     fac_mgrid: float = 0.0
     sf_resid: float = 0.0
+
+    rf_mix: float | None = 0.05
+    rf_exchange: float | None = 0.02
 
 
 if ember_ts is not None:

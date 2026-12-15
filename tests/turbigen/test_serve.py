@@ -6,6 +6,7 @@ path under the root and nothing else, and that an export writes the same
 files at the same paths.
 """
 
+import dataclasses
 import gzip
 import json
 import threading
@@ -13,9 +14,9 @@ import urllib.error
 import urllib.request
 
 import pytest
-from test_runs import make, solved
+from test_runs import answer, make, solved
 
-from turbigen import post, restart, serve
+from turbigen import case, post, restart, serve
 
 
 def report(directory, text="plots"):
@@ -86,6 +87,29 @@ def test_each_run_lists_a_value_per_column_in_order(tmp_path):
     i_psi = paths.index("mean_line.psi")
     by_id = {run["id"]: run["params"][i_psi] for run in listing["runs"]}
     assert by_id == {"a": 1.6, "b": 1.66667}
+
+
+def test_what_a_run_achieved_is_listed(tmp_path):
+    """Beside its inputs, and not blanked by a config that has no results in
+    it; a quantity only another run's mean line has is left empty."""
+    for name, actual in (
+        ("a", {"psi": 1.5, "Ys": [0.02, 0.05]}),
+        ("b", {"psi": 1.4, "PR_tt": 2.0}),
+    ):
+        config = make(psi=1.6 if name == "a" else 1.7)
+        directory = solved(tmp_path / name, config)
+        result = dataclasses.replace(answer(config), actual=actual)
+        case.write(directory / "output.yaml", config, result)
+
+    listing = serve.Catalogue(tmp_path).listing(live=True)
+
+    paths = [column["path"] for column in listing["columns"]]
+    listed = {run["id"]: dict(zip(paths, run["params"])) for run in listing["runs"]}
+    assert listed["a"]["result.actual.psi"] == 1.5
+    assert listed["a"]["result.actual.Ys[1]"] == 0.05
+    assert listed["a"]["result.actual.PR_tt"] is None
+    assert listed["b"]["result.actual.PR_tt"] == 2.0
+    assert listed["a"]["mean_line.psi"] == 1.6
 
 
 @pytest.mark.parametrize("relative", ["a", "b/c"])

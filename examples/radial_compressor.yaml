@@ -6,8 +6,9 @@
 # so the pressure ratio is taken to the rotor exit rather than the diffuser's;
 # the annulus outlet duct is a vaneless diffuser with a nozzle.
 #
-# Meshed with the OH passage mesher, with a tip gap, a thin blade with a round
-# trailing edge, and the solver settings that run it through from the guess.
+# Meshed with the H mesher, with a tip gap, a thin blade with a blunt trailing
+# edge closed by a cusp, and the solver settings that run it through from the
+# guess.
 
 fluid:
   type: perfect
@@ -30,7 +31,7 @@ mean_line:
   Alpha2_rel: -60.0
   # A first guess; the mean_line iterator below keeps it in step with the
   # solution
-  Ys: 0.05
+  Ys: 0.068
 
 annulus:
   # Area through the impeller linear in mid-line radius, rather than held
@@ -58,19 +59,18 @@ blades:
       tip: span_out
     sections:
       - spf: 0.1
-        # Leading edge on the mean line's angle, trailing edge 15 degrees less
-        # backswept against the slip of nine blades, which solved with
-        # multigrid off leaves the exit about 2 degrees too far back. The
-        # incidence and deviation iterators below take both on from here
-        dchi_LE: 0.0
-        dchi_TE: 15.0
+        # Leading edge recambered onto the flow each span sees, trailing edge
+        # 10 degrees less backswept against the slip of nine blades, both close
+        # to where the incidence and deviation iterators below settle
+        dchi_LE: -3.8
+        dchi_TE: 10.0
         # Turning brought forward a little, to unload the blade towards the
         # trailing edge at high radius
         camber: &camber
           type: quadratic
           aft_loading: -0.5
         # Brind (2024): a 4:1 elliptic nose, constant thickness, then a
-        # parabolic taper from 60% chord to 35% of the maximum at a round
+        # parabolic taper from 60% chord to 35% of the maximum at a blunt
         # trailing edge; maximum thickness 4% of inlet span
         thickness: &thickness
           type: impeller
@@ -78,21 +78,21 @@ blades:
           ellipse_ratio: 4.0
           s_taper: 0.6
           TE_ratio: 0.35
-          round_TE: true
       - spf: 0.5
-        dchi_LE: 0.0
-        dchi_TE: 15.0
+        dchi_LE: 2.0
+        dchi_TE: 10.0
         camber: *camber
         thickness: *thickness
       - spf: 0.9
-        dchi_LE: 0.0
-        dchi_TE: 15.0
+        dchi_LE: 5.2
+        dchi_TE: 10.0
         camber: *camber
         thickness: *thickness
 
-# Loss over the cut at the rotor exit, the station the deviation iterator
-# measures, as well as the standard plots
+# The mesh, and loss over the cut at the rotor exit, the station the deviation
+# iterator measures, as well as the standard plots
 post_process:
+  - type: mesh
   - type: station_contour
 
 # Throttle the outlet to the design mass flow. A small integral gain: the
@@ -100,39 +100,49 @@ post_process:
 # and leaves the exit pressure swinging for thousands of steps
 operating_point:
   mdot_adjust: 0.0
+  # Close to the exit pressure it settles at
+  DP_adjust: 0.08
   throttle_Kp: 0.5
-  throttle_Ki: 0.001
+  throttle_Ki: 0.002
 
 iterate:
   correct:
-    # Leading-edge recamber onto the stagnation point
+    # Viscosity set to hold the surface Reynolds number, the same in every
+    # example; air at these conditions would give 4.7e6
+    - type: Re_surf
+      target: 1.0e6
+    # Leading-edge recamber onto the stagnation point. A small gain: near the
+    # tip a degree of recamber moves the stagnation point some forty round the
+    # thin nose, so the default overshoots and hunts
     - type: incidence
+      gain: -0.02
     # Up to 5 degrees of recamber per iteration, since each recovers only a
-    # quarter of a degree of exit angle
+    # third of a degree of exit angle
     - type: deviation
+      gain: 2.5
       tolerance: 0.5
       clip: 5.0
     # Up to 20% of Ys per iteration
     - type: mean_line
       variables: [Ys]
       clip: 0.2
-      tolerance: 0.02
+      tolerance: 0.05
 
 solver:
   type: ember
-  n_step: 2000
+  n_step: 1000
   n_step_avg: 500
   n_step_log: 100
   cfl: 4
   n_stage: 4
   sf_resid: 1
   fac_mgrid: 0.2
-  # Two levels settle the loss in about 25% fewer steps than none, and a
-  # third buys nothing here
+  # The same multigrid in every example: two levels, with the block sums
+  # corrected by the last step's realised change so that the coarse correction
+  # vanishes at convergence, and turned down where the pressure field is
+  # sharply curved, round the blade's edges and the tip
   n_levels: 2
-  # Turn multigrid down where the pressure field is sharply curved, round the
-  # tip over the inducer leading edge and the hub corner of the round
-  # trailing edge, where the block-sum correction otherwise grows unstable
+  lag_mgrid: true
   sensor_mgrid: 0.002
   # The change limiter clips all five conserved variables of a cell by one
   # factor, so it cannot keep a node's momentum change and cut its energy's
@@ -162,11 +172,12 @@ batch:
     mean_line.Alpha2_rel: [-80.0, -20.0]
     blades[0].count.Co: [0.4, 1.0]
 mesh:
-  type: ohp
-  yplus: 22.5
+  type: h
+  yplus: 30.0
+  # A little coarser than the default across mid-span, to keep the mesh to
+  # about one and a half million nodes
+  dspf_mid: 0.04
   # The vaneless diffuser's hub stands still from the trailing edge
   endwalls:
     outlet:
       hub: {type: stationary, m: 2.0}
-  # Half the default cell size along the blade at the leading edge
-  ds_LE: 0.005

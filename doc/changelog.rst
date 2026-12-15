@@ -4,6 +4,22 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* The ``ember`` solver's mixing planes relax faster by default: ``rf_mix`` is
+  0.05 and ``rf_exchange`` 0.02, in place of ember's 0.01 for both. A config
+  with more than one row that set neither needs both at 0.01 to run as before
+* The passage mesher smooths each span plane from its own layout by default,
+  not from the plane next to it, which on some radial turbines drifted until a
+  plane diverged and no mesh was made. Meshing takes longer, and
+  ``mesh.tune.warm_span: true`` restores the old start
+* The inlet boundary's swirl angle is the design flow's at the domain inlet,
+  carried back along the inlet duct from the first leading edge, where it was
+  the leading edge's own. The two differ where the duct's area or radius
+  changes, as ahead of a radial turbine's rotor
+* A radial row's mixed-out mean line is at the design stations' radii, the
+  cuts' angular momentum held on the way, where it was left at the radii of
+  the cuts, a little off the blade. Relative angles at a station whose radius
+  varies along the flow change, and with them the trailing edge the
+  ``deviation`` iterator settles on
 * A ``radial_turbine`` mean line: a radial-inflow turbine rotor alone, its
   inlet swirl set by the inlet boundary condition, from pressure ratio, exit
   flow coefficient, exit relative Mach number, exit hub-to-tip ratio,

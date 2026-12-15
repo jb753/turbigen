@@ -676,6 +676,9 @@ def apply(grid, machine, operating_point=None, inlet_profile=None):
     """
     inlet = machine.mean_line.inlet
     outlet = design_exit(machine)
+    # The stagnation state is the same all along the inlet duct, but the swirl
+    # angle is not
+    Alpha_in = float(design_inlet(machine).Alpha)
 
     patches_in = grid.patches.inlet
     patches_out = grid.patches.outlet
@@ -688,7 +691,7 @@ def apply(grid, machine, operating_point=None, inlet_profile=None):
     for patch in patches_in:
         if inlet_profile is None:
             patch.set_Po_To(float(inlet.Po), float(inlet.To))
-            patch.set_Alpha(float(inlet.Alpha))
+            patch.set_Alpha(Alpha_in)
             patch.set_Beta(float(inlet.Beta))
         else:
             # Evaluated per patch, on its own span fractions, so a profile is a
@@ -697,7 +700,8 @@ def apply(grid, machine, operating_point=None, inlet_profile=None):
             patch.set_Po_To(
                 _spanwise(patch, state["Po"]), _spanwise(patch, state["To"])
             )
-            patch.set_Alpha(_spanwise(patch, state["Alpha"]))
+            DAlpha = Alpha_in - float(inlet.Alpha)
+            patch.set_Alpha(_spanwise(patch, state["Alpha"] + DAlpha))
             patch.set_Beta(_spanwise(patch, state["Beta"]))
 
     P_out = exit_pressure(machine, operating_point)
@@ -722,8 +726,28 @@ def apply(grid, machine, operating_point=None, inlet_profile=None):
 
     logger.debug(
         f"Inlet Po={float(inlet.Po):.4g} Pa, To={float(inlet.To):.4g} K, "
-        f"Alpha={float(inlet.Alpha):.4g} deg; outlet P={P_out:.4g} Pa"
+        f"Alpha={Alpha_in:.4g} deg; outlet P={P_out:.4g} Pa"
     )
+
+
+def design_inlet(machine):
+    """Return the design's flow at the domain inlet, a scalar mean line.
+
+    Not the first station of the mean line, which is the first row's leading
+    edge: the annulus starts ahead of it, through a duct whose area and radius
+    can both change. Holding the leading edge's flow angle at the inlet would
+    then deliver another swirl. Ahead of a radial turbine's rotor the flow
+    speeds up and thins as it runs inwards, so its meridional velocity rises
+    faster than its swirl does and the angle falls: the inlet's has to be the
+    steeper, by a degree in seventy-seven for a swirl that would otherwise be
+    a tenth short. So the flow is carried back along the duct as
+    :func:`design_exit` carries it on to the outlet. A constant-area,
+    constant-radius duct gives back the leading edge's state, as does a
+    machine with no annulus.
+    """
+    if machine.annulus is None:
+        return machine.mean_line.inlet
+    return machine.mean_line.interpolate_to(machine.annulus, [0.0])[0]
 
 
 def design_exit(machine):

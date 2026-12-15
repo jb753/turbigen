@@ -98,21 +98,24 @@ def mean_line(planes, Omega, machine):
         station.set_Vr(float(mixed.Vr))
         station.set_Vt(float(mixed.Vt))
 
-        # The mean line's continuity is rho Vm Am, with its pitch the station
-        # line's normal, so Vm is the component through the station. The
-        # mixed-out flow keeps its own pitch, which over-reads the flux normal
-        # to the cut by 1 / cos of its angle to that normal. Re-expressed
-        # isentropically along the nominal station's pitch at the mass flow
-        # through the cut, holding stagnation enthalpy, entropy and swirl, so
-        # the losses are unchanged.
+        # The mean line's continuity is rho Vm Am, with Vm normal to the
+        # station, and the mixed-out flow keeps its own pitch and the cut's
+        # radius, off the blade. So it is carried to the station at the cut's
+        # mass flow, holding stagnation enthalpy, entropy and angular momentum:
+        # the losses are unchanged, but where the radius changes the swirl and
+        # the blade speed do too, and with them the relative angle.
         mdot_cut = float(ember.average.flow_mass(cut)) * cut.Nb
+        ho, s = float(station.ho), float(station.s)
+        r_nominal = float(nominal[i_station].r)
+        Vt = float(mixed.r) * float(mixed.Vt) / r_nominal
+        station.set_r(r_nominal)
         try:
             set_iterative.set_ho_s_rhoVm_Vt_Beta(
                 station,
-                float(station.ho),
-                float(station.s),
+                ho,
+                s,
                 mdot_cut / Am_nominal,
-                float(station.Vt),
+                Vt,
                 Beta=float(nominal[i_station].Beta),
                 supersonic=bool(mixed.Vm > mixed.a),
             )

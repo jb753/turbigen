@@ -17,12 +17,15 @@ Test cases:
 - test_actual_is_a_plausible_flow: finite, positive, roughly the design
 - test_actual_is_not_reinterpreted_by_the_datum: the P/T/V transfer
 - test_actual_carries_the_mass_flow_through_the_cut: flow oblique to station
+- test_actual_is_at_the_design_radius: angular momentum held from the cut's
 - test_mixing_loss_has_the_shape_of_the_mean_line: one value per station
 - test_mixing_loss_is_a_real_entropy_rise: positive through the wake
 - test_mixing_loss_builds_through_the_row: exit lossier than inlet
 - test_mixing_loss_averages_the_structured_traverse_cut: one regrid for both
 - test_a_cut_that_misses_the_grid_is_reported: names the station
 """
+
+import types
 
 import ember.average
 import ember.cut
@@ -239,6 +242,37 @@ def test_actual_carries_the_mass_flow_through_the_cut(solved):
 #
 # THE MIXING LOSS
 #
+
+
+def test_actual_is_at_the_design_radius(solved):
+    """A cut stands off the blade, which in a radial duct puts it at another
+    radius. The flow is carried to the station's as it would go there on its
+    own: the same angular momentum, stagnation enthalpy, entropy and mass flow,
+    so the swirl velocity is not the same.
+
+    The cascade's cuts are at its stations' radius, so the stations are moved
+    instead, at the same annulus area.
+    """
+    machine, grid = solved
+    planes = cuts.cut_planes(grid, machine)
+    Omega = cuts.shaft_speeds(grid)
+
+    moved = machine.mean_line.copy()
+    for station in moved.flat:
+        station.set_r(0.96 * float(station.r))
+    at_moved = types.SimpleNamespace(mean_line=moved, annulus=machine.annulus)
+
+    here, Ds_here = mixout.mean_line(planes, Omega, machine)
+    there, Ds_there = mixout.mean_line(planes, Omega, at_moved)
+
+    np.testing.assert_allclose(there.r, moved.r, rtol=1e-6)
+    np.testing.assert_allclose(there.Am, here.Am, rtol=1e-6)
+    np.testing.assert_allclose(there.r * there.Vt, here.r * here.Vt, rtol=1e-5)
+    np.testing.assert_allclose(there.Vt, here.Vt / 0.96, rtol=1e-5)
+    np.testing.assert_allclose(there.rho * there.Vm, here.rho * here.Vm, rtol=1e-5)
+    np.testing.assert_allclose(there.Po, here.Po, rtol=1e-5)
+    np.testing.assert_allclose(there.To, here.To, rtol=1e-5)
+    np.testing.assert_allclose(Ds_there, Ds_here)
 
 
 def test_mixing_loss_has_the_shape_of_the_mean_line(solved):

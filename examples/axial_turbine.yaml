@@ -1,0 +1,152 @@
+# Axial turbine
+#
+# One stage of an axial turbine: a stator and a rotor with a mixing plane
+# between them, a tip gap over the rotor, and three sections stacked up the
+# span. Unlike the cascades it has viscous endwalls, so its loss includes
+# secondary flow and tip leakage.
+#
+# On an H mesh, whose blunt trailing edges are closed by cusps.
+
+fluid:
+  type: perfect
+  cp: 1100.0
+  gamma: 1.33
+  mu: 5.6e-5
+
+mean_line:
+  type: axial_turbine
+  # Duty
+  mdot: 500.0
+  r_rms: 1.0
+  Po1: 16.0e5
+  To1: 1600.0
+  # Aerodynamics
+  psi: 1.6
+  phi2: 0.6
+  Ma2: 0.7
+  fac_Ma3_rel: 1.0
+  dzeta: 0.0
+  # Close to the loss the CFD settles to; the mean_line iterator below keeps it
+  # in step with the solution
+  Ys: [0.028, 0.08]
+
+# Dimensional chords, rather than aspect ratios, because the duty above already
+# fixes the annulus radius: the gaps are inlet duct, interspace, exit duct.
+annulus:
+  type: fixed_axial_chord
+  cx_row: [0.1, 0.1]
+  cx_gap: [0.1, 0.06, 0.2]
+
+blades:
+  # Stator: turning the flow from axial into the rotor.
+  - count:
+      type: Co
+      Co: 0.6
+    sections:
+      - spf: 0.2
+        dchi_LE: -8.0
+        dchi_TE: -2.5
+        camber: &camber
+          type: quadratic
+          aft_loading: 0.0
+        thickness: &thickness
+          type: taylor
+          R_LE: 0.04
+          t_max: 0.12
+          s_tmax: 0.35
+          kappa_max: 0.0
+          t_TE: 0.02
+          tanwedge: 0.18
+      - spf: 0.5
+        dchi_LE: -8.0
+        dchi_TE: -2.5
+        camber: *camber
+        thickness: *thickness
+      - spf: 0.8
+        dchi_LE: -8.0
+        dchi_TE: -2.5
+        camber: *camber
+        thickness: *thickness
+
+  # Rotor: running with a clearance under a stationary casing.
+  - count:
+      type: Co
+      Co: 0.6
+    tip: 0.01
+    sections:
+      - spf: 0.2
+        dchi_LE: 6.0
+        dchi_TE: 2.0
+        camber: *camber
+        thickness: *thickness
+      - spf: 0.5
+        dchi_LE: 6.0
+        dchi_TE: 2.0
+        camber: *camber
+        thickness: *thickness
+      - spf: 0.8
+        dchi_LE: 6.0
+        dchi_TE: 2.0
+        camber: *camber
+        thickness: *thickness
+
+spanwise:
+  type: vortex_expon
+  n: -0.6
+
+mesh:
+  type: h
+  yplus: 30.0
+
+# The mesh, as well as the standard plots
+post_process:
+  - type: mesh
+
+iterate:
+  correct:
+    # Viscosity set to hold the first row's surface Reynolds number, the same
+    # in every example
+    - type: Re_surf
+      target: 1.0e6
+    # Leading-edge recamber onto the stagnation point
+    - type: incidence
+    - type: deviation
+      gain: 1.0
+      tolerance: 0.5
+      clip: 2.0
+    # Up to 20% of Ys per iteration
+    - type: mean_line
+      variables: [Ys]
+      clip: 0.2
+      tolerance: 0.05
+
+solver:
+  type: ember
+  n_step: 1000
+  n_step_avg: 250
+  n_step_log: 100
+  cfl: 4
+  n_stage: 4
+  sf_resid: 1
+  # More smoothing where the pressure sensor is high, but each cell's
+  # sf2 * cfl * sensor capped at 0.3, under the 0.5 at which the smoother's
+  # block-face rows amplify
+  adaptive_smoothing: true
+  damp_shared: true
+  sf2: 0.5
+  sf2_max: 0.3
+  sf4: 0.005
+  fac_mgrid: 0.2
+  # The same multigrid in every example: two levels, with the block sums
+  # corrected by the last step's realised change so that the coarse correction
+  # vanishes at convergence, and turned down where the pressure field is
+  # sharply curved, round the blade's edges and the tip
+  n_levels: 2
+  lag_mgrid: true
+  sensor_mgrid: 0.002
+  dampin: 25.0
+  expon_mgrid: 2.0
+  # A detuned march first, and once more for any later iteration that
+  # diverges, to carry the start through
+  n_step_soft: 500
+  n_step_retry: 500

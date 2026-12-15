@@ -26,7 +26,7 @@ blades:
       aft_loading: 0.0
       type: quadratic
     dchi_LE: -10.0
-    dchi_TE: 0.7131988525390625
+    dchi_TE: 0.7716636657714844
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -60,7 +60,7 @@ iterate:
   - clip: 0.0
     gain: -1.0
     i_row: 0
-    target: 400000.0
+    target: 1000000.0
     tolerance: 0.01
     type: Re_surf
   - clip: 1.0
@@ -81,7 +81,7 @@ mean_line:
   Ma_blade: 0.3481
   Po1: 100000.0
   To1: 300.0
-  Ys: 0.01405890658274293
+  Ys: 0.012992212373763322
   htr: 0.99
   phi: 0.6062
   psi: -2.0173
@@ -90,6 +90,7 @@ mean_line:
   type: axial_row
 mesh:
   AR_LE: 1.5
+  AR_cusp_max: 3.0
   AR_merid: 1.0
   AR_mix: 2.0
   AR_passage: 1.0
@@ -123,7 +124,13 @@ mesh:
   yplus: 30.0
 notes: {}
 operating_point: null
-post_process: []
+post_process:
+- closeup: 0.03
+  debug: false
+  linewidth: 0.05
+  step_max: 1.4
+  step_ok: 1.25
+  type: mesh
 restart: null
 solver:
   adaptive_smoothing: false
@@ -136,13 +143,14 @@ solver:
   fac_visc: 1.0
   gain_filt: 0.0
   inviscid: false
+  lag_mgrid: true
   mix_endwall_rf: 0.1
   mix_endwall_span: 0.0
   mix_reflective: false
-  n_levels: 3
+  n_levels: 2
   n_stage: 4
-  n_step: 1000
-  n_step_avg: 250
+  n_step: 500
+  n_step_avg: 100
   n_step_dt: 5
   n_step_log: 50
   n_step_retry: 0
@@ -151,8 +159,10 @@ solver:
   rf_inlet: 0.05
   rf_mix: 0.01
   rf_outlet: 0.05
+  sensor_mgrid: 0.002
   sf2: 0.002
   sf2_T: null
+  sf2_max: .inf
   sf4: 0.008
   sf_resid: 1.0
   type: ember

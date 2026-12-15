@@ -388,12 +388,15 @@ class _Tune(Node):
     comes to rest, so this does not slide the blade nodes to just where the
     full count from the algebraic plane would."""
 
-    warm_span: bool = True
+    warm_span: bool = False
     """With `correct_every`, the held sweeps of each control plane after the
     first started from the plane next to it in span, as its held sweeps moved
     it, and with its map. They converge to the same plane from any start, in
     fewer from that one; the control planes are swept out from mid-span,
-    each from the one before."""
+    each from the one before. That takes about a fifth off the time to mesh,
+    but on a blade whose planes change quickly in span it is a start too far
+    out for the corrections: they overshoot, by more on each plane than the
+    last, until one diverges. So off unless asked for."""
 
     correct_tol: float = 1e-2
     """With `correct_every`, the held sweeps stop, a chunk after the

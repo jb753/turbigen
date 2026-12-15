@@ -52,12 +52,14 @@ Test cases:
 """
 
 import dataclasses
+import types
 
 import numpy as np
 import pytest
 from test_blade import blade, build
 
 from turbigen import bconds, guess
+from turbigen.config import Config
 
 MESH = {"type": "h", "resolution_factor": 0.5, "dspf_mid": 0.1}
 """Coarse, because none of this depends on the mesh being fine."""
@@ -105,6 +107,50 @@ def test_inlet_gets_the_design_stagnation_state(shrouded):
         assert patch.Po == pytest.approx(float(inlet.Po), rel=1e-6)
         assert patch.To == pytest.approx(float(inlet.To), rel=1e-6)
         assert patch.Alpha == pytest.approx(float(inlet.Alpha), abs=1e-4)
+
+
+def test_the_inlet_flow_is_carried_back_along_a_radial_duct():
+    """Ahead of a radial turbine the flow speeds up and thins on its way in, so
+    the angle that delivers the design's swirl to the rotor is steeper at the
+    domain inlet than at the leading edge."""
+    from test_radial_turbine import DATUM
+
+    machine = Config.from_dict(
+        {
+            "fluid": {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5},
+            "mean_line": {"type": "radial_turbine", **DATUM},
+            "annulus": {"type": "impeller", "AR_row": [0.35], "AR_gap": [0.5, 0.5]},
+        }
+    ).design()
+    edge = machine.mean_line.inlet
+
+    inlet = bconds.design_inlet(machine)
+
+    assert inlet.r > 1.1 * edge.r
+    assert inlet.r * inlet.Vt == pytest.approx(float(edge.r * edge.Vt), rel=1e-5)
+    assert inlet.rho * inlet.Vm * inlet.Am == pytest.approx(
+        float(edge.rho * edge.Vm * edge.Am), rel=1e-4
+    )
+    assert inlet.Po == pytest.approx(float(edge.Po), rel=1e-5)
+    assert inlet.Alpha > edge.Alpha + 0.5
+
+
+@pytest.mark.parametrize("DAlpha", [None, (3.0, 3.0)])
+def test_the_inlet_patch_gets_the_domain_inlet_angle(shrouded, monkeypatch, DAlpha):
+    """The angle the flow has at the domain inlet, not at the leading edge, and
+    an inlet profile's perturbation on top of that."""
+    machine, grid = shrouded
+    edge = float(machine.mean_line.inlet.Alpha)
+    monkeypatch.setattr(
+        bconds, "design_inlet", lambda _: types.SimpleNamespace(Alpha=edge + 2.0)
+    )
+    profile = DAlpha and bconds.Sampled(spf=(0.0, 1.0), DAlpha=DAlpha)
+
+    bconds.apply(grid, machine, inlet_profile=profile)
+
+    expected = edge + 2.0 + (3.0 if DAlpha else 0.0)
+    for patch in grid.patches.inlet:
+        np.testing.assert_allclose(np.asarray(patch.Alpha), expected, atol=1e-3)
 
 
 def test_outlet_gets_the_design_static_pressure(shrouded):

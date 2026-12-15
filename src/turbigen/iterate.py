@@ -619,6 +619,11 @@ def resolve(config, max_iter=10):
     if not inner.iterate.correct:
         return config
 
+    # A throttled exit would bring its Throttle back to the subset, through
+    # `iterators`, and that measures a solution there is not one of here.
+    # Designing does not read the operating point, so it is put back at the end.
+    inner = dataclasses.replace(inner, operating_point=None)
+
     for _ in range(max_iter):
         # No solver, no grid, no output directory: designing is the whole run.
         result = Result(machine=inner.design())
@@ -628,7 +633,11 @@ def resolve(config, max_iter=10):
             # The full list goes back on, so what comes out of here is the
             # config that was handed in with some of its leaves moved, rather
             # than one that has quietly lost the iterators it will need next.
-            return dataclasses.replace(inner, iterate=config.iterate)
+            return dataclasses.replace(
+                inner,
+                iterate=config.iterate,
+                operating_point=config.operating_point,
+            )
 
         inner = step(inner, result)
 

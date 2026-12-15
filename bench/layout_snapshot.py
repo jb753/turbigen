@@ -121,7 +121,9 @@ MESH_CASES = {
     "cascade_ohp": ("ohpmesh", ohp_mesh.CASES["cascade"]),
     "radial_ohp": (
         "ohpmesh",
-        lambda: _sections(_example("radial_compressor")),
+        lambda: _sections(
+            yaml.safe_load((HERE / "cases" / "radial_compressor_ohp.yaml").read_text())
+        ),
     ),
     "sweep3_ohp": ("ohpmesh", ohp_mesh.CASES["sweep3_0001"]),
 }

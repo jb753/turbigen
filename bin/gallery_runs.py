@@ -33,6 +33,7 @@ GALLERY = REPO / "doc" / "gallery"
 EXAMPLES = (
     "compressor_cascade",
     "turbine_cascade",
+    "axial_turbine",
     "radial_compressor",
     "radial_turbine",
 )

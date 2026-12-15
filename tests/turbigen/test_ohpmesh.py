@@ -426,8 +426,8 @@ def test_the_periodic_surface_runs_unbroken_from_inlet_to_outlet(grid):
         np.testing.assert_allclose(surface.xrt[-1], blocks["dn"][-1, :, 0].xrt)
 
 
-def test_the_radial_turbine_example_meshes_with_a_stationary_inlet_hub():
-    """The radial turbine example meshes with positive volumes, its inlet
+def test_the_radial_turbine_meshes_with_a_stationary_inlet_hub():
+    """The radial turbine bench case meshes with positive volumes, its inlet
     duct's hub standing still from the inlet to the grid line nearest the
     leading edge the inlet block allows."""
     from pathlib import Path
@@ -436,7 +436,8 @@ def test_the_radial_turbine_example_meshes_with_a_stationary_inlet_hub():
 
     from turbigen.config import Config
 
-    example = Path(__file__).resolve().parents[2] / "examples/radial_turbine.yaml"
+    case = "bench/cases/radial_turbine_ohp.yaml"
+    example = Path(__file__).resolve().parents[2] / case
     config = Config.from_dict(yaml.safe_load(example.read_text()))
     grid = config.mesh.mesh(config.design())
     for block in grid:
@@ -449,8 +450,33 @@ def test_the_radial_turbine_example_meshes_with_a_stationary_inlet_hub():
     assert hub.ien == up.shape[0] - 2
 
 
+def test_the_radial_turbine_example_meshes_with_slip_inlet_walls():
+    """The radial turbine example meshes with positive volumes, its inlet
+    duct's hub and casing slip walls from the inlet to the grid line nearest
+    the leading edge the inlet block allows."""
+    from pathlib import Path
+
+    import yaml
+
+    from turbigen.config import Config
+
+    example = Path(__file__).resolve().parents[2] / "examples/radial_turbine.yaml"
+    config = Config.from_dict(yaml.safe_load(example.read_text()))
+    grid = config.mesh.mesh(config.design())
+    for block in grid:
+        assert (block.vol > 0.0).all(), block.label
+    up = grid["row0_up"]
+    slip = {p.label: p for p in up.patches if type(p).__name__ == "InviscidPatch"}
+    assert set(slip) == {"inviscid_hub_in", "inviscid_casing_in"}
+    for label, j in (("inviscid_hub_in", 0), ("inviscid_casing_in", up.shape[1] - 1)):
+        (ist, ien), (jst, jen), _ = slip[label].ijk_lim_abs
+        assert (jst, jen) == (j, j)
+        assert ist == 0
+        assert ien == up.shape[0] - 2
+
+
 def test_the_radial_example_diffuser_hub_stands_still_from_the_trailing_edge():
-    """The radial compressor example's stationary stretch, from the trailing
+    """The OHP radial compressor bench case's stationary stretch, from the trailing
     edge, covers the outlet duct's hub from the first grid line of the outlet
     block to the outlet."""
     from pathlib import Path
@@ -459,7 +485,8 @@ def test_the_radial_example_diffuser_hub_stands_still_from_the_trailing_edge():
 
     from turbigen.config import Config
 
-    example = Path(__file__).resolve().parents[2] / "examples/radial_compressor.yaml"
+    case = "bench/cases/radial_compressor_ohp.yaml"
+    example = Path(__file__).resolve().parents[2] / case
     doc = yaml.safe_load(example.read_text())
     # Swept on fewer planes, since only where the patches go is checked; at
     # the resolution factor of one the patches are placed at, and on no fewer

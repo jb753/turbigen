@@ -124,7 +124,8 @@ class Catalogue:
         params = dict(achieved)
         if run.config is not None:
             leaves = node.flatten(run.config)
-            params.update({path: leaves.get(path) for path in columns})
+            # Only what the config has: what the run achieved is not in it
+            params.update({path: leaves[path] for path in columns if path in leaves})
         return {
             "id": self._id(run.directory),
             "status": run.status.name,

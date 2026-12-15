@@ -26,7 +26,7 @@ blades:
       aft_loading: 0.0
       type: quadratic
     dchi_LE: 0.0
-    dchi_TE: -10.8
+    dchi_TE: -13.0
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -36,7 +36,7 @@ blades:
       blend_circum: false
       fac_nose: 1.0
       kappa_max: 0.0
-      round_TE: false
+      round_TE: true
       s_tmax: 0.4
       t_TE: 0.01
       t_max: 0.08
@@ -52,7 +52,7 @@ fluid:
   Pr: 0.7
   cp: 1005.0
   gamma: 1.4
-  mu: 2.9883268351630757e-05
+  mu: 1.1899835499802405e-05
   type: perfect
 inlet_profile: null
 iterate:
@@ -60,11 +60,11 @@ iterate:
   - clip: 0.0
     gain: -1.0
     i_row: 0
-    target: 400000.0
+    target: 1000000.0
     tolerance: 0.01
     type: Re_surf
   - clip: 2.0
-    gain: 0.5
+    gain: 1.0
     tolerance: 0.5
     type: deviation
   - clip: 0.1
@@ -81,7 +81,7 @@ mean_line:
   Ma_blade: 0.6
   Po1: 100000.0
   To1: 300.0
-  Ys: 0.0062
+  Ys: 0.0045
   htr: 0.99
   phi: 0.5
   psi: 0.2596
@@ -89,71 +89,62 @@ mean_line:
   rotor: false
   type: axial_row
 mesh:
-  AR_LE: 1.5
-  AR_merid: 1.0
-  AR_mix: 2.0
-  AR_passage: 1.0
-  AR_stream: 2.0
-  ER_pitch: 1.2
-  ER_span: 1.2
-  ER_stream: 1.2
-  cusp: true
-  deswirl: false
-  dm_LE: 0.0
+  cut: 0.3
+  ds: 0.02
+  ds_LE: 0.01
+  ds_TE: 0.001
+  ds_free: 2.5
   dspf_mid: 0.1
   endwalls:
     inlet: null
     outlet: null
-  frac_TE: 0.1
   frac_relax_out: 0.0
-  gap_contraction: 0.6
-  half_span: false
   inviscid_endwalls: true
   m_relax_out: 0.0
-  nchord_relax: 1.0
-  ni_cusp: 8
-  ni_down_extra: 0
+  n_width: 15.0
   njtip_min: 9
-  nk_min: 37
-  nk_tip: 0
-  pinch_ramp: 2.0
   resolution_factor: 1.0
-  skew_max: 45.0
-  type: h
+  type: ohp
   yplus: 30.0
 notes: {}
 operating_point: null
-post_process: []
+post_process:
+- closeup: 0.03
+  debug: false
+  linewidth: 0.05
+  step_max: 1.4
+  step_ok: 1.25
+  type: mesh
 restart: null
 result:
   Ds_mix:
-  - - 0.013397216796875
-  - - 0.14697265625
+  - - 0.00457763671875
+  - - 0.10125732421875
   actual:
-    AVDR: 0.9998824596405029
+    AVDR: 0.9999849200248718
     Alpha_rel:
-    - 51.56521224975586
-    - 38.47404861450195
-    DH: 0.7573668956756592
-    Lam: 0.500189483165741
+    - 51.554298400878906
+    - 38.871185302734375
+    DH: 0.7619248032569885
+    Lam: 0.5005836486816406
     Ma_blade: 0.6
     Ma_rel:
-    - 0.48940667510032654
-    - 0.36692705750465393
-    Po1: 99992.0
-    To1: 299.9978332519531
-    Ys: 0.004977250471711159
+    - 0.48622456192970276
+    - 0.366784006357193
+    Po1: 99980.4609375
+    To1: 299.98907470703125
+    Ys: 0.004182427655905485
     htr: 0.9900000095367432
     htr2: 0.9900000095367432
-    phi: 0.4953193187953967
-    psi: 0.24869628250598907
+    phi: 0.4923628370761815
+    psi: 0.24154828488826752
     r_rms: 5.0
     rotor: 0.0
   converged: true
   error:
-    dchi_TE[0]: 0.6207695007324219
-    fluid.log_mu: 4.279642926169363e-08
-    mean_line.Ys: 0.001222749528288841
+    dchi_TE[0]: 0.981842041015625
+    fluid.log_mu: 1.4004027267574013e-07
+    mean_line.Ys: 0.0003175723440945145
   mixed_out:
     Am:
     - 1.578649878501892
@@ -162,30 +153,30 @@ result:
     - 0.0
     - 0.0
     P:
-    - 84886.8203125
-    - 90803.4765625
+    - 85053.3515625
+    - 90947.3671875
     T:
-    - 286.28375244140625
-    - 292.1390686035156
+    - 286.4451599121094
+    - 292.2258605957031
     Vr:
     - 0.0
     - 0.0
     Vt:
-    - 130.05238342285156
-    - 78.23295593261719
+    - 129.22366333007812
+    - 78.89436340332031
     Vx:
-    - 103.20686340332031
-    - 98.44377899169922
+    - 102.5893325805664
+    - 97.87553405761719
     r:
     - 5.0
     - 5.0
   run:
     commit: null
-    elapsed: 38.5
+    elapsed: 62.0
     ember: 0.4.11.dev41+g354e283fa.d20261129
-    finished: '2026-12-11T22:44:41+00:00'
+    finished: '2026-12-15T18:44:56+00:00'
     host: gp-111
-    started: '2026-12-11T22:44:02+00:00'
+    started: '2026-12-15T18:43:54+00:00'
     turbigen: 3.0.1.dev304+g8cee48625.d20261125
 solver:
   adaptive_smoothing: false
@@ -198,13 +189,14 @@ solver:
   fac_visc: 1.0
   gain_filt: 0.0
   inviscid: false
+  lag_mgrid: true
   mix_endwall_rf: 0.1
   mix_endwall_span: 0.0
   mix_reflective: false
-  n_levels: 3
+  n_levels: 2
   n_stage: 4
-  n_step: 1000
-  n_step_avg: 250
+  n_step: 500
+  n_step_avg: 100
   n_step_dt: 5
   n_step_log: 50
   n_step_retry: 0
@@ -213,8 +205,10 @@ solver:
   rf_inlet: 0.05
   rf_mix: 0.01
   rf_outlet: 0.05
+  sensor_mgrid: 0.002
   sf2: 0.002
   sf2_T: null
+  sf2_max: .inf
   sf4: 0.008
   sf_resid: 1.0
   type: ember
