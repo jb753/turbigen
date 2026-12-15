@@ -95,11 +95,13 @@ blades:
 post_process:
   - type: station_contour
 
-# Throttle the outlet to the design mass flow
+# Throttle the outlet to the design mass flow. A small integral gain: the
+# flow answers a change in exit pressure slowly, so a larger one overshoots
+# and leaves the exit pressure swinging for thousands of steps
 operating_point:
   mdot_adjust: 0.0
-  throttle_Kp: 0.25
-  throttle_Ki: 0.005
+  throttle_Kp: 0.5
+  throttle_Ki: 0.001
 
 iterate:
   correct:
@@ -125,16 +127,23 @@ solver:
   n_stage: 4
   sf_resid: 1
   fac_mgrid: 0.2
-  # With three levels the march diverges in the tip gap over the inducer
-  # leading edge
+  # Two levels settle the loss in about 25% fewer steps than none, and a
+  # third buys nothing here
   n_levels: 2
+  # Turn multigrid down where the pressure field is sharply curved, round the
+  # tip over the inducer leading edge and the hub corner of the round
+  # trailing edge, where the block-sum correction otherwise grows unstable
+  sensor_mgrid: 0.002
   # The change limiter clips all five conserved variables of a cell by one
   # factor, so it cannot keep a node's momentum change and cut its energy's
-  dampin: 10.0
+  dampin: 25.0
   damp_shared: true
   adaptive_smoothing: true
-  # sf2 * cfl well under the 1.5 above which the smoothing amplifies
-  sf2: 0.2
+  # More smoothing where the pressure sensor is high, but each cell's
+  # sf2 * cfl * sensor capped at 0.3, under the 0.5 at which the smoother's
+  # block-face rows amplify
+  sf2: 0.5
+  sf2_max: 0.3
   sf4: 0.005
   rf_inlet: 0.1
   rf_outlet: 0.1

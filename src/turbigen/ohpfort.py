@@ -62,6 +62,12 @@ def _f(a, n=1):
     return a if a.size >= n else np.zeros(n, dtype=np.float32)
 
 
+ENDS_SLACK = 1.2
+"""How far the kernels let each line's first cell ahead of and behind the blade
+differ from the cell it continues. They hold each plane's lines to their median,
+alone, not to their neighbours as :meth:`OHPassage._geometric_ends` does."""
+
+
 def supported(tune):
     """Whether the kernels cover a mesher tuned by `tune`, and if not why."""
     checks = {
@@ -436,7 +442,7 @@ class FineRow:
                 tune.beyond_O_cells,
                 tune.ends_corner,
                 tune.ends_smooth,
-                tune.ends_slack,
+                ENDS_SLACK,
                 tune.ER_mix,
                 tune.dn_smooth_spf,
                 tune.polish_below,

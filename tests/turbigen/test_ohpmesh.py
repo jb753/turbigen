@@ -282,6 +282,22 @@ def test_the_cells_in_the_main_blocks_are_not_badly_skewed(grid):
         assert worst > 25.0, block.label
 
 
+def test_the_spanwise_lines_do_not_lean_over_along_the_stream(grid):
+    # Each plane is meshed on its own, and nothing above looks across span:
+    # stations out of step from one plane to the next once leant the spanwise
+    # lines behind a blade to within 11 degrees of the wall.
+    for block in grid:
+        if block.label.split("_")[1] not in ("P", "LE", "Pin", "TE", "Pout"):
+            continue
+        xr = np.stack((block.x, block.r), axis=-1).astype(float)
+        di = xr[2:, 1:-1] - xr[:-2, 1:-1]
+        dj = xr[1:-1, 2:] - xr[1:-1, :-2]
+        cos = np.abs(np.sum(di * dj, axis=-1))
+        cos /= np.linalg.norm(di, axis=-1) * np.linalg.norm(dj, axis=-1)
+        worst = np.degrees(np.arccos(np.clip(cos, 0.0, 1.0))).min()
+        assert worst > 30.0, block.label
+
+
 def test_the_guess_follows_the_mean_line_in_every_block(machine, grid):
     # Aligned with the grid lines of blocks whose `i` runs across the pitch
     # or round the blade, the guess once took its tangential velocity of

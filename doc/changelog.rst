@@ -165,11 +165,22 @@ v4.0.0
 * Add an elliptic smoothed OH mesh option
 * OH mesh ``ds``, ``ds_LE`` and ``ds_TE`` are fractions of true chord, not
   meridional, so a staggered blade is resolved along it as an unstaggered
-  one is; ``ds_free`` stays a fraction of meridional chord. Staggered
+  one is. Staggered
   blades get fewer cells at the same settings: 12-28% on the bench cases
+* Breaking: OH mesh ``ds_free`` is a multiple of ``ds``, not a fraction of
+  meridional chord, 2.5 by default as before, and is scaled on each row by
+  the lesser of its edge radii over the greater, which refines a radial row
+  and leaves an axial one alone. The coarse mesh the sweeps smooth is sized
+  apart from it, by ``coarse_factor``, now a multiple of ``ds`` too
+* OH mesh inlet and outlet: ``cut`` is brought in towards the blade, as far
+  as ``cut_min``, where the duct beyond would hold fewer than eight free
+  stream cells, which crowded the outlet of a short vaneless diffuser
 * OH mesh with a tip gap matched node for node all round: the smoothed
   planes twice as close in span from ``tip_match_from`` to the casing
-  (``tip_span_factor``), the top of the blade among them
+  (``tip_span_factor``), the top of the blade among them; and the change to
+  blade nodes alike on both sides spread over the whole span, with
+  ``tip_match_from`` 0, was 0.7, so the spanwise lines in the passage lean
+  less towards the casing
 * OH mesh tip gap not matched along its upper side: each line across the
   H block ends where the camber line's normal through its node meets the
   upper side, eased to the same fraction along it over
@@ -189,8 +200,8 @@ v4.0.0
 * OH mesh O block: as many cells across as its lines need to grow
   geometrically from the wall spacing to the cells beyond, and each line
   grown from the wall spacing, its outer cell pulled towards the one beyond
-  by 20% at most, so no line shrinks off the wall; fewer cells, better
-  cells and a smoother outer face on every bench case
+  by 20% at most, so no line shrinks off the wall; never fewer cells than
+  grow at ``ER_O`` across the block as laid out
 * OH mesh blocks ahead of and behind the blade: refined nodes placed by
   arc length along each line, so they grow from the blade to the free
   stream as laid out rather than following the coarse nodes; half as many
@@ -200,8 +211,10 @@ v4.0.0
   19-28% fewer cells on the bench cases
 * OH mesh blocks ahead of and behind the blade: each line grown
   geometrically, at one ratio all along it, from the cell it continues at
-  the blade, within ``ends_slack`` (20%) of a spacing the lines share and
-  smoothed across the blocks beside the passage by ``ends_smooth``; the
+  the blade, as nearly as keeps neighbouring lines' stations from leaning
+  past ``ends_angle`` (75 degrees), round the pitch and across the span
+  together, smoothed by ``ends_smooth``, and the rest of the step taken up
+  over the first cells; the
   factors matching an extruded inlet or outlet to the cells inside the cut
   smoothed along it by ``extrude_smooth``;
   and each corner line's first cell, which continues both the O block's
