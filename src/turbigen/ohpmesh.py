@@ -1725,6 +1725,15 @@ class OHPassage(Mesher):
         )
 
         dw = float(spacing.surface[i_row]) / r_ref
+        if 8.0 * dw > t_O:
+            raise ValueError(
+                f"Row {i_row}'s blades are too close together for its O blocks: "
+                f"each is {self.tune.t_O:g} of a pitch, {t_O * r_ref * 1e3:.3g} mm, "
+                f"thick, and takes at least 8 cells, which at the wall cell of "
+                f"{dw * r_ref * 1e6:.3g} um do not fit. Use fewer than "
+                f"{row.n_blade} blades, or bring yplus down from {self.yplus:g} to "
+                f"{self.yplus * t_O / (8.0 * dw):.2g} or less."
+            )
         f_O = clusterfunc.single.free(dw / t_O, max(h, dw) / t_O, self.tune.ER_O)
 
         layout = _Layout(

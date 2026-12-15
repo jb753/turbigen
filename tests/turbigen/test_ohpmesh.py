@@ -282,6 +282,14 @@ def test_the_cells_in_the_main_blocks_are_not_badly_skewed(grid):
         assert worst > 25.0, block.label
 
 
+def test_blades_too_close_for_their_o_blocks_are_refused_plainly(machine):
+    # Once a clustering error from deep inside, which said nothing of blades
+    # A thin O block stands in for close blades, whose blade count is the machine's
+    mesher = build(mesh={**MESH, "tune": {**MESH["tune"], "t_O": 1e-3}}).mesh
+    with pytest.raises(ValueError, match="too close together for its O blocks"):
+        mesher.mesh(machine)
+
+
 def test_the_spanwise_lines_do_not_lean_over_along_the_stream(grid):
     # Each plane is meshed on its own, and nothing above looks across span:
     # stations out of step from one plane to the next once leant the spanwise
