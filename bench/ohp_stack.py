@@ -23,6 +23,7 @@ import ember.block
 import numpy as np
 import ohp_coarse
 import ohp_ends
+import ohp_tip
 import yaml
 from ohp_coarse import POOR, Smoother, load, refine, section, set_option, steps
 from scipy.interpolate import CubicSpline, PchipInterpolator, make_lsq_spline
@@ -218,6 +219,16 @@ def recut(F, plane, j, multiple=4):
     return [[np.concatenate((B[0][i:-1], B[0][: i + 1])), *B[1:]] for B in F]
 
 
+def tip_gap_searched(row, mesher, lay, planes, F, jtip):
+    """As :func:`tip_gap`, by `ohp_tip.py`."""
+    blade = row.args[0].rows[row.args[2]].blade
+    t = time.perf_counter()
+    given = ohp_tip.given(blade, lay, planes[jtip:], F[jtip:])
+    blocks, corners, _, tried = ohp_tip.gap(given)
+    print(f"  tip gap: {tried} grids tried, {time.perf_counter() - t:.1f} s")
+    return blocks, corners, corners[0]
+
+
 def tip_gap(row, mesher, lay, planes, F, jtip):
     """The O and H blocks of the tip gap, (ni, n_plane, nk, 2) in the coordinates
     of each plane, as the mesher builds them inside the blade faces of the refined
@@ -246,7 +257,16 @@ def to_clearance(row, mesher, lay, blocks, spf, jtip):
     return [np.asarray(b.xrt, dtype=float) for b in made]
 
 
-def stack(row, spf, done, across, curve="spline", untwist=ohp_ends.UNTWIST, jtip=None):
+def stack(
+    row,
+    spf,
+    done,
+    across,
+    curve="spline",
+    untwist=ohp_ends.UNTWIST,
+    jtip=None,
+    build_gap=tip_gap_searched,
+):
     """Return the refined blocks of `row` in 3D, (ni, nj, nk, 3) each of axial,
     radial and angular coordinates, on span fractions `spf`, from the smoothed
     sections `done` by span fraction, then the inlet and outlet, and what there is
@@ -269,7 +289,9 @@ def stack(row, spf, done, across, curve="spline", untwist=ohp_ends.UNTWIST, jtip
         )
         blocks.append(B)
     if jtip is not None:
-        tip, said["corners"], said["k_cut"] = tip_gap(row, mesher, lay, planes, F, jtip)
+        tip, said["corners"], said["k_cut"] = build_gap(
+            row, mesher, lay, planes, F, jtip
+        )
         blocks += tip
 
     def in_3d(b):

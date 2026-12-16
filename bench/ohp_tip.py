@@ -6,7 +6,7 @@ and an H block, as the mesher has them, but built in one go from numbers that ar
 searched for, :data:`NAMES`, instead of set and then mended:
 
 - the O block's inner face is the outline offset inwards, and across the nose and
-  tail two bowed lines, the H block's ends, between four of its nodes;
+  tail two straight lines, the H block's ends, between four of its nodes;
 - the H block's lines join nodes level with each other along the camber line;
 - what is sought is the least of the worst corners and steps in size, smoothed.
 
@@ -52,13 +52,12 @@ N_O = 8
 ROUND = (12, 16, 20, 24, 28, 32, 36)
 """Cells round the nose, and the tail, to choose from: the H block's across."""
 
-NAMES = ("t_O", "bow_nose", "bow_tail", "A", "B", "C", "D", "reach", "even", "square")
-START = np.array([0.22, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.35, 0.5, 0.4])
-STEP = np.array([0.06, 0.15, 0.15, 0.25, 0.25, 0.25, 0.25, 0.2, 0.25, 0.2])
-LOW = np.array([0.05, 0.0, 0.0, -1.5, -1.5, -1.5, -1.5, 0.05, 0.0, 0.0])
-HIGH = np.array([0.45, 1.0, 1.0, 1.5, 1.5, 1.5, 1.5, 2.0, 1.0, 1.0])
-"""The numbers sought: the O block's thickness over the blade's greatest; how far
-the H block's ends bow, over their widths; how far each of its corners is along the
+NAMES = ("t_O", "A", "B", "C", "D", "reach", "even", "square")
+START = np.array([0.36, 0.2, -0.12, 0.13, -0.22, 0.6, 0.06, 0.45])
+STEP = np.array([0.06, 0.1, 0.1, 0.1, 0.1, 0.25, 0.1, 0.25])
+LOW = np.array([0.05, -1.5, -1.5, -1.5, -1.5, 0.05, 0.0, 0.0])
+HIGH = np.array([0.45, 1.5, 1.5, 1.5, 1.5, 2.0, 1.0, 1.0])
+"""The numbers sought: the O block's thickness over the blade's greatest; how far each of its corners is along the
 inner face from the foot of its node's normal, in half widths of the blade there,
 and over how many of them that fades along the side; how evenly the nodes round the
 nose and tail are spread, from as they are on the outline; and how much the O
@@ -67,7 +66,7 @@ block's lines bend to leave the outline square."""
 
 def cases(name):
     """What the gap of row `name` is built from, meshed once and then kept."""
-    path = CACHE / f"tip_plane_{name}.pkl"
+    path = CACHE / f"tip_planes_{name}.pkl"
     if path.exists():
         return pickle.loads(path.read_bytes())
     import ohp_coarse  # noqa: PLC0415
@@ -94,28 +93,54 @@ def cases(name):
 
     def keep(row, mesher, lay, planes, F, jtip):
         made = build(row, mesher, lay, planes, F, jtip)
-        plane = planes[jtip]
-        blade = machine.rows[0].blade
-        wall = ohpmesh._closed_wall(blade, plane["cmap"])[0]
-        s = np.linspace(0.0, ember.util.arc_length(wall), 4001)
-        W = np.asarray(F[jtip][0][:, 0], dtype=float)
         kept.update(
-            W=W,
-            wall=ohpmesh._at_arc(wall, s),
-            sides=ohpmesh._surfaces(blade, plane["cmap"], plane["cmap"].spf),
-            d_wall=lay.d_wall / plane["cmap"].xr_from_mp(W[:, 0])[:, 1],
-            before=[b[:, 0] for b in made[0]],
+            planes=given(machine.rows[0].blade, lay, planes[jtip:], F[jtip:]),
+            before=made[0],
         )
         return made
 
-    ohp_stack.tip_gap = keep
     ohp_stack.stack(
-        row, spf, dict(zip(sections, [d[0] for d in done])), row.across, jtip=jtip
+        row,
+        spf,
+        dict(zip(sections, [d[0] for d in done])),
+        row.across,
+        jtip=jtip,
+        build_gap=keep,
     )
-    ohp_stack.tip_gap = build
     CACHE.mkdir(exist_ok=True)
     path.write_bytes(pickle.dumps(kept))
     return kept
+
+
+def given(blade, lay, planes, F):
+    """What :class:`Section` needs of each of `planes`, refined to blocks `F`."""
+    out = []
+    for plane, blocks in zip(planes, F):
+        wall = ohpmesh._closed_wall(blade, plane["cmap"])[0]
+        s = np.linspace(0.0, ember.util.arc_length(wall), 2001)
+        W = np.asarray(blocks[0][:, 0], dtype=float)
+        out.append(
+            {
+                "W": W,
+                "wall": ohpmesh._at_arc(wall, s),
+                "sides": ohpmesh._surfaces(blade, plane["cmap"], plane["cmap"].spf),
+                "d_wall": lay.d_wall / plane["cmap"].xr_from_mp(W[:, 0])[:, 1],
+            }
+        )
+    return out
+
+
+def gap(planes, **how):
+    """The O and H blocks (ni, n_plane, nk, 2) on every one of `planes`, as
+    :func:`given` has them, from the corners and numbers best on the first, and
+    those, and how many grids were tried."""
+    sections = [Section(**p) for p in planes]
+    (_, corners, x), tried = search(sections[0], **how)
+    made = [s.build(corners, x) for s in sections]
+    if any(m is None for m in made):
+        bad = [j for j, m in enumerate(made) if m is None]
+        raise ValueError(f"No tip gap from the same numbers on planes {bad} of it.")
+    return [np.stack(b, axis=1) for b in zip(*made)], corners, x, tried
 
 
 def _ratios(n=N_O, m=400):
@@ -131,15 +156,15 @@ def _ratios(n=N_O, m=400):
 class Section:
     """The blade at the top, and the gap's blocks inside it from any numbers."""
 
-    def __init__(self, W, wall, sides, d_wall, before=None):
+    def __init__(self, W, wall, sides, d_wall):
         self.W, self.d_wall = W, d_wall
         self.n = len(W) - 1
         self.s = ohpmesh._wall_arc({"wall": wall}, W)
         self.S = ember.util.arc_length(wall)
         # The offset face, at places all round the outline, twice and a bit
-        self.grid = np.linspace(0.0, self.S, 1601)
+        self.grid = np.linspace(0.0, self.S, 801)
         P = ohpmesh._at_arc(wall, self.grid % self.S)
-        eps = self.S / 1600
+        eps = self.S / 800
         t = ohpmesh._at_arc(wall, (self.grid + eps) % self.S)
         t -= ohpmesh._at_arc(wall, (self.grid - eps) % self.S)
         t /= np.linalg.norm(t, axis=1, keepdims=True)
@@ -151,8 +176,9 @@ class Section:
         self.r[-1] = self.r[0]
         self.r_max = float(self.r.max())
         camber = 0.5 * (sides[0] + sides[1])
-        self.camber = camber
-        self.s_camber = ember.util.cum_arc_length(camber)
+        s = np.linspace(0.0, ember.util.arc_length(camber), 201)
+        self.camber = ohpmesh._at_arc(camber, s)
+        self.s_camber = ember.util.cum_arc_length(self.camber)
         self.normal_W = self._at(self.s, self.inward)
         self.i_nose = int(np.argmin(W[:, 0]))
         self.first, self.places = _ratios()
@@ -187,7 +213,7 @@ class Section:
         from the nose and from the side the outline starts along, or None if the
         numbers put them out of order."""
         iA, iB, iC, iD = corners
-        t_O, bow_nose, bow_tail, *slides, reach, even, square = x
+        t_O, *slides, reach, even, square = x
         W, s, n = self.W, self.s, self.n
         half = np.interp(s[list(corners)] % self.S, self.grid, self.r)
         moved = s.copy()
@@ -200,28 +226,15 @@ class Section:
                 return None
         face = self.inner(moved, t_O)
 
-        # The ends, from side to side, each bowed outwards, and their nodes
-        def end(P, Q, bow, along, out):
+        # The ends, straight from side to side, and their nodes
+        def end(P, Q, along):
             f = (along - along[0]) / (along[-1] - along[0])
             f = even * np.linspace(0.0, 1.0, len(f)) + (1.0 - even) * f
-            chord = Q - P
-            across = np.array([-chord[1], chord[0]])
-            across *= np.sign(across @ out)
-            fine = np.linspace(0.0, 1.0, 65)
-            line = P + fine[:, None] * chord
-            line = line + (4.0 * fine * (1.0 - fine))[:, None] * bow * across
-            return ohpmesh._at_arc(line, f * ember.util.arc_length(line))
+            return P + f[:, None] * (Q - P)
 
-        along = self.camber[-1] - self.camber[-2]
-        nose = end(
-            face[iB],
-            face[iC],
-            bow_nose,
-            s[iB : iC + 1],
-            self.camber[0] - self.camber[1],
-        )
+        nose = end(face[iB], face[iC], s[iB : iC + 1])
         round_tail = np.concatenate((s[iD:], s[1 : iA + 1] + self.S))
-        tail = end(face[iD], face[iA], bow_tail, round_tail, along)
+        tail = end(face[iD], face[iA], round_tail)
         face[iB : iC + 1] = nose
         face[iD:] = tail[: n - iD + 1]
         face[: iA + 1] = tail[n - iD :]
@@ -237,7 +250,7 @@ class Section:
         O = (O + u**2 * face[:, None])[:, ::-1]
 
         # The H block: nodes on the far side level with those on this, from its
-        # nose corner to its tail one, then straight across, the ends bowed
+        # nose corner to its tail one, then straight across, the ends spaced as theirs
         lower = face[iA : iB + 1][::-1]
         far = face[iC : iD + 1]
         c_lo, c_far = (
@@ -312,17 +325,17 @@ def score(blocks, by_step=8.0):
     `by_step` for every factor of e that cells side by side differ by."""
     if blocks is None:
         return 1e3
-    out = 0.0
-    for B in blocks:
-        out += _most(skew(B).ravel(), 2.0)
-        L = np.linalg.norm(np.diff(B, axis=0), axis=-1)
-        if L.min() <= 0.0:
-            return 1e3
-        out += by_step * _most(np.abs(np.diff(np.log(L), axis=0)).ravel(), 0.1)
-    return out
+    L = [np.linalg.norm(np.diff(B, axis=0), axis=-1) for B in blocks]
+    if min(x.min() for x in L) <= 0.0:
+        return 1e3
+    # Over both blocks at once: each by itself, one is made better than it need be
+    # at the other's cost
+    off = np.concatenate([skew(B).ravel() for B in blocks])
+    steps = np.concatenate([np.abs(np.diff(np.log(x), axis=0)).ravel() for x in L])
+    return _most(off, 2.0) + by_step * _most(steps, 0.1)
 
 
-def search(section, n_keep=6, n_step=350):
+def search(section, n_keep=1, n_step=120, n_hop=40):
     """The best corners and numbers for `section`, and how many grids were tried:
     all choices of corners from the same numbers, then the numbers for the best
     few of those, then the corners again around the best."""
@@ -373,7 +386,7 @@ def search(section, n_keep=6, n_step=350):
                 (iA + a, iB + b, iC + b, iD + a)
                 for a, b in ((hop, 0), (-hop, 0), (0, hop), (0, -hop))
             ]
-            tries = [best_for(c, x, 150) for c in near if legal(c)]
+            tries = [best_for(c, x, n_hop) for c in near if legal(c)]
             new = min(tries, key=lambda q: q[0])
             if new[0] >= found[0] - 0.05:
                 break
@@ -381,23 +394,14 @@ def search(section, n_keep=6, n_step=350):
     return best_for(found[1], found[2]), tried
 
 
-def run(name):
-    """Search for row `name`'s gap."""
+def run(job):
+    """Search for a row's gap."""
+    name, how = job
     warnings.simplefilter("ignore")
-    given = cases(name)
-    section = Section(**given)
+    kept = cases(name)
     t = time.perf_counter()
-    (value, corners, x), tried = search(section)
-    return (
-        name,
-        given,
-        section.build(corners, x),
-        corners,
-        x,
-        tried,
-        value,
-        (time.perf_counter() - t),
-    )
+    blocks, corners, x, tried = gap(kept["planes"], **how)
+    return name, kept["before"], blocks, corners, x, tried, time.perf_counter() - t
 
 
 def plot(results, path):
@@ -409,8 +413,9 @@ def plot(results, path):
     fig, axes = plt.subplots(
         len(results), 4, figsize=(22, 5.5 * len(results)), squeeze=False
     )
-    for row, (name, given, blocks, corners, *_) in zip(axes, results):
-        for a, (O, H) in enumerate((given["before"], blocks)):
+    for row, (name, before, blocks, *_) in zip(axes, results):
+        for a, pair in enumerate((before, blocks)):
+            O, H = (b[:, 0] for b in pair)
             for b, i in enumerate((int(np.argmin(O[:, -1, 0])), 0)):
                 ax = row[2 * b + a]
                 for B, color in ((O, "C0"), (H, "0.35")):
@@ -441,19 +446,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cases", nargs="*", default=CASES)
     parser.add_argument("-o", type=Path, help="PDF to plot to")
+    parser.add_argument("--keep", type=int, default=1, help="counts searched from")
+    parser.add_argument("--steps", type=int, default=120, help="grids tried from each")
+    parser.add_argument("--hop", type=int, default=40, help="and from each move")
     parser.add_argument("--jobs", type=int, default=8)
     args = parser.parse_args()
     with Pool(min(args.jobs, len(args.cases))) as pool:
-        results = pool.map(run, args.cases, chunksize=1)
-    for name, given, (O, H), corners, x, tried, value, t in results:
-        O0, H0 = given["before"]
+        how = {"n_keep": args.keep, "n_step": args.steps, "n_hop": args.hop}
+        results = pool.map(run, [(c, how) for c in args.cases], chunksize=1)
+    for name, before, blocks, corners, x, tried, t in results:
         print(
-            f"{name:22s} O {worst(O0):5.1f} > {worst(O):5.1f}, H {worst(H0):5.1f} > "
-            f"{worst(H):5.1f} | steps along O {step(O0)[0]:5.2f} > {step(O)[0]:5.2f}, H "
-            f"{step(H0)[0]:.2f} > {step(H)[0]:.2f} | corners {corners} of "
-            f"{len(O) - 1} | {tried} grids, {t:.1f} s"
+            f"{name:22s} corners {corners} of {len(blocks[0]) - 1}, {tried} grids, {t:.1f} s"
         )
-        print(" " * 24 + ", ".join(f"{k} {v:.2f}" for k, v in zip(NAMES, x)))
+        for what, B0, B in zip("OH", before, blocks):
+            on = [[worst(b[:, j]) for j in range(b.shape[1])] for b in (B0, B)]
+            print(
+                f"{'':10s}{what} worst {on[0][0]:5.1f} > {on[1][0]:5.1f} at the tip, "
+                f"{min(on[0]):5.1f} > {min(on[1]):5.1f} up to the casing; steps along "
+                f"{max(step(B0[:, j])[0] for j in range(B.shape[1])):5.2f} > "
+                f"{max(step(B[:, j])[0] for j in range(B.shape[1])):5.2f}"
+            )
+        print(f"{'':10s}" + ", ".join(f"{k} {v:.2f}" for k, v in zip(NAMES, x)))
     if args.o:
         plot(results, args.o)
 

@@ -574,39 +574,50 @@ Blocks that end at a mixing plane are not done: every row here has a duct either
 
 ## The tip gap
 
-`--tip` on `bench/ohp_stack.py` puts the mesher's own two blocks into the gap,
-matched node for node only along the lower side and the rear, and today's mesher
-has its gap too. Nothing in the main grid is changed to suit the gap. Lowest corner
-[deg] on 8 rows, no cell folded in either mesh:
+`--tip` on `bench/ohp_stack.py`. Nothing in the main grid is changed to suit the gap.
+Its two blocks are laid out as the mesher's, node for node with each other along the
+lower side and both ends, but built by `bench/ohp_tip.py` in one go: the outline
+offset inwards, cut off by a straight line at nose and tail, and straight lines across
+between nodes level along the camber. Eight numbers and which nodes the H block's
+corners are at say it all, and the best are found by trial (Nelder-Mead, some 1,000
+grids) on the plane at the top of the blade, then used on every plane to the casing.
+What is made least is the worst corner over both blocks at once, smoothed, and the
+steps in size along them. Lowest corner [deg], in 3D at the row's own clearance, no
+cell folded:
 
-| Row | Main, today | Main, new | Gap O, today | Gap O, new | Gap H, today | Gap H, new |
-|---|---|---|---|---|---|---|
-| `turb_005_rotor` | 26 | 43 | 33 | 28 | 30 | 36 |
-| `turb_008_rotor` | 20 | 47 | 36 | 25 | 32 | 33 |
-| `turb_012_rotor` | 24 | 43 | 41 | 31 | 37 | 26 |
-| `comp_002_rotor` | 32 | 48 | 43 | 40 | 38 | 33 |
-| `comp_009_rotor` | 31 | 34 | 43 | 23 | 39 | 26 |
-| `comp_015_rotor` | 24 | 34 | 45 | 30 | 46 | 26 |
-| Radial compressor | 31 | 45 | 36 | 29 | 37 | 34 |
-| Radial turbine | 29 | 36 | 44 | 20 | 47 | 37 |
+| Row | Main, today | Main, new | Gap, today | Gap, new |
+|---|---|---|---|---|
+| `turb_005_rotor` | 26 | 43 | 30 | 54 |
+| `turb_008_rotor` | 20 | 47 | 32 | 53 |
+| `turb_012_rotor` | 24 | 43 | 37 | 51 |
+| `comp_002_rotor` | 32 | 48 | 38 | 51 |
+| `comp_009_rotor` | 31 | 34 | 39 | 48 |
+| `comp_015_rotor` | 24 | 34 | 45 | 45 |
+| Radial compressor | 31 | 45 | 36 | 52 |
+| Radial turbine | 29 | 36 | 44 | 49 |
 
-- The lines up the span of the main grid kink by 1 to 12 deg, today's by 22 to 129.
-- The gap's blocks are built about the cut through the O block, which has to be at the
+- The mesher's own gap blocks on the new grid: 20 to 33.
+- Three cells meet at each corner of the H block, so none can do better than 60 deg
+  there, at 120 each.
+- Cells along the O block step by at most 2.1, where the mesher's step by 3 to 3.8.
+- The H block is 12 cells across, or 16, the fewest allowed being 12; the mesher's is
+  20 to 32. Not known to be enough for the leakage.
+- The wall cell is down to 0.1 of that wanted round the edges, where the gap's O block
+  is too thin for 8, as in the mesher's.
+- The search takes 3 to 7 s a row with 8 at a time.
+- The blocks are built about the cut through the O block, which has to be at the
   trailing edge. The blade's nodes slide, by up to 26 cells, so the cut is moved to the
-  node nearest it, in steps of 4. Without that the gap goes down to 12 deg, with a cell
-  of no size on `comp_015_rotor`.
-- What is left is nearly all single cells, at a corner of the H block: at most one
-  under 30 deg in each block on the plane at the top of the blade, but for the radial
-  turbine's O block, with 71 round its thin nose, where cells also differ by 10 times
-  along it.
-- Over the whole mesh the lowest corner is better than today's on 5 rows and worse on
-  3, `comp_009_rotor` and the two radials, always for the gap.
+  node nearest it, in steps of 4.
+- The lines up the span of the main grid kink by 1 to 12 deg, today's by 22 to 129.
+
+Tried: adding up the worst corners of the two blocks, which makes the H block better
+than it need be at the O block's cost; bowing the H block's ends, which the search
+made almost straight.
 
 ## Next
 
-5. The tip gap's blocks: the cells at the H block's corners, and the radial turbine's
-   nose. Then show that the interpolated interface solves as well in ember, which is
-   not tested.
+5. A solve in ember through the tip gap, whose interface along the upper side is
+   interpolated, and whether 12 cells across its H block are enough.
 6. Put the smoothing into the mesher, then see how much of the polish, the held
    sweeps, the correction, the drift test and `tip_match_from` can go.
 
