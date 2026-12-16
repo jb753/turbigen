@@ -472,17 +472,59 @@ nearest swept plane before its polish.
 The new figures leave the tip gap out, and are from before the corners were
 evened.
 
-## Next: up the span
+## Up the span
 
-Finish whole sections, refined and all, on a few planes, and interpolate once at the
-very end: each node's place as a smooth curve in span, the blade's nodes by arc
-length and put on the blade, the wall cells moved with it, not stretched. Planes
-added where an interpolated one is not what smoothing it gives. From 5 planes the
-blade's nodes on the 4 between are placed to a quarter of a cell on a typical row,
-5 cells on the worst.
+`bench/ohp_stack.py CASE --stack`: 17 sections smoothed, cubic splines through them
+(the blade's nodes by arc length, then put on the blade), every plane of the mesher's
+own span grid refined, and the row compared in 3D with the mesher's own.
 
-Then:
+- From 9 sections, the 8 between are as good as smoothed on 7 of 8 rows. By the hub of
+  `comp_015_rotor`, with 91 deg of twist, they are not, so 17.
+- One count across the O block for a whole row costs nothing. It is the fewest of 12
+  and 16 with 95% of lines growing by 1.3 or less at mid-span; the same rule on all 17
+  sections gives the same count on the 8 rows.
+- Each section comes to rest a little apart from the next, by a quarter of a cell or
+  so, and the lines up the span kink: by 60 deg in the radial compressor. Settling 50
+  times tighter leaves it. A third of it is the ring of blade nodes turning as one.
+- **The cure is to link the sections.** After each has settled by itself, 5 times over:
+  20 sweeps of every section, then each put half way to the mean of those either side.
+  What changes steadily up the span, such as twist, is left alone.
+- The lines across the O block go to the length that suits 4 cells fewer than it is
+  refined to, the same on every section. When each section chose its own count, the
+  lines jumped between sections (an 11 deg kink in `comp_002_rotor`, now under 1);
+  for as many cells as refined, they crowd the corners (6 deg in the radial turbine).
 
+Eight rows, no tip gap, no cell folded in either mesh [deg]:
+
+| Row | Worst corner, today | New | Sharpest kink, today | New |
+|---|---|---|---|---|
+| Radial compressor | 33 | 45 | 14 | 12 |
+| Radial turbine | 31 | 33 | 60 | 6 |
+| `comp_015_rotor` | 28 | 34 | 109 | 8 |
+| `comp_002_rotor` | 32 | 48 | 34 | 1 |
+| `turb_008_rotor` | 31 | 47 | 13 | 6 |
+| `turb_012_rotor` | 25 | 43 | 10 | 4 |
+| `comp_003_stator` | 45 | 40 | 0 | 3 |
+| `turb_012_stator` | 28 | 27 | 5 | 10 |
+
+The hub of `turb_012_stator` is marginal by itself: 29 or 39 deg once refined, from
+coarse grids that are both 43, on tiny differences before the polish. Some four cells
+by one corner of the O block are lost in the refining. Not yet understood.
+
+Smoothing a row takes 3 to 7 s on 4 threads. `ember.elliptic.settle_sweeps` stretches
+the lines across the O block itself, and lets go of Python's lock, so that sections are
+swept side by side: 9 times as fast as before.
+
+Tried on the kinks, and worse: holding each section's ring where the last one's was
+(fights the twist, folds); evening the spacing wanted up the span (no gain); starting
+each again from the mean of its neighbours, once; filtering the finished sections, or
+fitting them with fewer coefficients (blurs the twist by the hub of `comp_015_rotor`,
+which folds); linking the blade's nodes alone, or less; linking with no settling first;
+33 sections (kinks more).
+
+## Next
+
+4. The four cells by the corner of the O block at the hub of `turb_012_stator`.
 5. A tip gap. Preferably not matched node for node through the whole passage:
    either improve the gap's own blocks, or show that the interpolated interface
    solves as well in ember, which is not tested.

@@ -25,7 +25,6 @@ from pathlib import Path
 import ember.elliptic
 import ember.util
 import numpy as np
-import scipy.ndimage
 import yaml
 from pykdtree.kdtree import KDTree
 from scipy.interpolate import PchipInterpolator
@@ -246,6 +245,7 @@ class Smoother:
         self.thick, self.n_fine, self.d_wall = thick, None, lay.d_wall
         self.outside = self._outside()
         self.line = plane["wall"]
+        self.d_line = lay.d_wall / plane["cmap"].xr_from_mp(self.line[:-1, 0])[:, 1]
         self.s_line = ember.util.cum_arc_length(self.line)
         s_ref = plane["s_loop"]
         self.floor = np.concatenate(
@@ -424,37 +424,10 @@ class Smoother:
         rate = (h / d) ** (1.0 / self.n_fine)
         return L, (h - d) / (rate - 1.0), rate, P
 
-    def pull_lines(self):
-        """Stretch each line across the O block from its blade node towards the
-        length that suits the cells at both its ends, by the first of `thick` of
-        the way in the logarithm, evened over neighbouring lines."""
-        n, K = len(self.gid) - 1, self.gid.shape[1] - 1
-        L, want, _, P = self.lengths()
-        g = scipy.ndimage.gaussian_filter1d(np.log(want / L), 1.0, mode="wrap")
-        g = np.clip(self.thick[0] * g, -0.2, 0.2)
-        new = P[:, :1] + (P - P[:, :1]) * np.exp(g)[:, None, None]
-        X = np.array(self.X, dtype=float)
-        for k in range(1, K + 1):
-            X[self.gid[:n, k]] = new[:, k] - np.stack(
-                (np.zeros(n), self.shift[:n, k]), axis=-1
-            )
-        self.X = X.astype(self.X.dtype)
-
     def sweep(self, n, each=5):
-        """As :meth:`_settle_sweep`, with `thick` pulling on the lines across
-        the O block too, after every `each`."""
-        if self.thick is None:
-            return self._settle_sweep(n, each)
-        X = np.asarray(self.X, dtype=float)
-        for left in range(n, 0, -each):
-            self._settle_sweep(min(left, each), each)
-            self.pull_lines()
-        return np.linalg.norm(np.asarray(self.X, float) - X, axis=1)
-
-    def _settle_sweep(self, n, each=5):
-        """Sweep `n` times, with `spacing` moving the blade nodes, and with
-        `even` the grid round the corners, every `each`; return how far each
-        node moved.
+        """Sweep `n` times, with `spacing` moving the blade nodes, with `even`
+        the grid round the corners and with `thick` pulling on the lines across
+        the O block, every `each`; return how far each node moved.
 
         Blade nodes balance a pull to the foot of the perpendicular from the
         node outside each, which squares the grid to the blade, with one to
@@ -485,6 +458,12 @@ class Smoother:
                 self.even[0],
                 self.even[1],
             )
+        lines = None
+        if self.thick is not None:
+            if self.n_fine is None:
+                self.lengths()
+            gid, shift = self.gid[:-1], self.shift[:-1]
+            lines = (gid, shift, *self.outside, self.d_line, self.n_fine, self.thick[0])
         X, *seg = ember.elliptic.settle_sweeps(
             self.X,
             *self._system(),
@@ -509,6 +488,7 @@ class Smoother:
             ),
             stars=stars,
             every=each,
+            lines=lines,
         )
         moved = np.linalg.norm(np.asarray(X, float) - np.asarray(self.X, float), axis=1)
         self.X, self.seg = X, tuple(seg)

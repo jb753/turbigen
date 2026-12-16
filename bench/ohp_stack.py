@@ -16,6 +16,7 @@ import argparse
 import json
 import time
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import ember.block
@@ -58,33 +59,74 @@ class Row:
         mesher, lay, plane = self._section(spf)
         return Smoother(mesher, lay, plane, like=self.like, **SMOOTH), lay, mesher
 
-    def smooth(self, spf, near=None):
-        """The same once settled and polished, started from section `near` as it
-        settled, if given. Also that, before the polish."""
-        s, lay, mesher = self.start(spf)
-        if near is None:
-            how = s.settle()
-        else:
-            put(s, *near)
-            how = s.settle(start=50)
-        s._sweep(1)
-        rest = places(s)
-        s.polished(mesher, keep=True)
-        return s, lay, how, rest
+    def smooth_all(self, spf, warm=True, link=(5, 20), threads=4):
+        """Every section of `spf` smoothed and polished, its layout and how it
+        settled.
 
-    def smooth_all(self, spf, warm=True):
-        """Every section of `spf`, out from the middle one either way, each
-        started from the one before, so that they come to rest alike: started
-        apart, each stops a cell or so from where the next does."""
-        mid = len(spf) // 2
-        done = {mid: self.smooth(spf[mid])}
-        for way in (range(mid + 1, len(spf)), range(mid - 1, -1, -1)):
+        First out from the middle one either way, each started from the one
+        before, in about half the sweeps it would take from scratch. Each still
+        comes to rest a little apart from the next, and the lines up the span
+        kink. So then `link[0]` times over, all are swept `link[1]` times and
+        each is put half way to the mean of those either side of it, which
+        leaves what changes steadily up the span alone. `threads` at a time."""
+        made = [self.start(x) for x in spf]
+        W = [s for s, _, _ in made]
+        mid, how = len(W) // 2, {}
+        W[mid].settle()
+        # The lines across the O block go to the length that suits four cells
+        # fewer than it is refined to, on every section: to that for as many,
+        # they crowd the corners outside it
+        self.across = fewest_across([made[mid]])
+        for s in W:
+            s.n_fine = self.across - 4
+        how[mid] = W[mid].settle(start=50)
+
+        def march(way):
             last = mid
             for j in way:
-                near = done[last][3] if warm else None
-                done[j] = self.smooth(spf[j], near)
+                if warm:
+                    put(W[j], *places(W[last]))
+                how[j] = W[j].settle(start=50 if warm else 300)
                 last = j
-        return [done[j][:3] for j in range(len(spf))]
+
+        with ThreadPoolExecutor(threads) as pool:
+            list(pool.map(march, (range(mid + 1, len(W)), range(mid - 1, -1, -1))))
+            for _ in range(link[0]):
+                for s, at in zip(W, linked([places(s) for s in W])):
+                    put(s, *at)
+                list(pool.map(lambda s: s.sweep(link[1]), W))
+        if link[0]:
+            for s, at in zip(W, linked([places(s) for s in W])):
+                put(s, *at)
+        for s, _, mesher in made:
+            s.polished(mesher, keep=True)
+        return [(s, lay, how[j]) for j, (s, lay, _) in enumerate(made)]
+
+
+def fewest_across(made, growth=1.3):
+    """The fewest cells across the O block, 12 or 16, that keep all but a
+    twentieth of the lines of each section of `made` to `growth`; else 16."""
+    for m in (12, 16):
+        if all(judge(s, lay, m)[1]["grow"] <= growth for s, lay, *_ in made):
+            return m
+    return m
+
+
+def linked(at, share=0.5):
+    """The places `at` of evenly spaced sections, as :func:`places` gives them,
+    but for the first and last taken `share` of the way to the mean of those
+    either side."""
+    out = [at[0]]
+    for a, b, c in zip(at, at[1:], at[2:]):
+        # The blade's nodes on the turn nearest
+        arc = [x[1] - np.round(x[1][0] - b[1][0]) for x in (a, c)]
+        out.append(
+            (
+                (1.0 - share) * b[0] + 0.5 * share * (a[0] + c[0]),
+                (1.0 - share) * b[1] + 0.5 * share * (arc[0] + arc[1]),
+            )
+        )
+    return [*out, at[-1]]
 
 
 def places(s):
@@ -261,6 +303,15 @@ def main():
     parser.add_argument(
         "--cold", action="store_true", help="smooth every section from scratch"
     )
+    parser.add_argument(
+        "--link",
+        type=int,
+        nargs=2,
+        default=(5, 20),
+        metavar=("TIMES", "SWEEPS"),
+        help="smooth the sections together, after each by itself; 0 0 not to",
+    )
+    parser.add_argument("--threads", type=int, default=4, help="sections at a time")
     parser.add_argument("--curve", default="spline", help="spline, pchip or a number")
     parser.add_argument(
         "--stack", action="store_true", help="the row in 3D, beside the mesher's own"
@@ -279,16 +330,15 @@ def main():
         t = time.perf_counter()
         row = Row(config.design(), config.mesh)
         spf = np.linspace(0.0, 1.0, args.planes)
-        done = row.smooth_all(spf, not args.cold)
+        done = row.smooth_all(spf, not args.cold, args.link, args.threads)
         n = [s.n_done for s, _, _ in done]
         print(f"{Path(name).stem}: {sum(n)} sweeps, {max(n)} at most in a section")
         t_smooth = time.perf_counter() - t
 
-        # The fewest cells across the O block that suit every section
-        tries = {
-            m: max(judge(s, lay, m)[1]["grow"] for s, lay, _ in done) for m in (12, 16)
-        }
-        across = next((m for m, g in tries.items() if g <= 1.3), 16)
+        across = row.across
+        grow = max(judge(s, lay, across)[1]["grow"] for s, lay, _ in done)
+        print(f"  {across} across the O block, growth {grow:.2f}; would now have")
+        print(f"  {fewest_across(done)} by the same rule on every section")
         if args.stack:
             compare(
                 name, doc, row, dict(zip(spf, [s for s, _, _ in done])), across, args
