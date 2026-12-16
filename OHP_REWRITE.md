@@ -349,6 +349,61 @@ Tried on the way:
 - **Coarse cell size from mid-span, as the mesher does:** on the radial turbine's
   hub, 32 deg to 15. Each section needs its own.
 
+## The moves in Fortran
+
+`ember.elliptic.settle_sweeps` makes the sweeps with the pull to the spacing and
+the evening of the corners between them, in `ember._meshfort`. It matches the
+Python it replaces to a thousandth of a cell, and a section settles in about a
+third of the time.
+
+Comparing the two found a fault in the bench script: the sweeps still kept the
+least gap between blade nodes set from where they started, which shoves them about
+once the blade has turned under the grid. Without it all 192 sections settle, in
+4,801 sweeps at most, none is under 43 deg, and the hub of `comp_015_rotor` goes
+from 22.7 to 52.8 deg. It had looked like the limit of what twist allows.
+
+## Refinement
+
+The finished sections refined by the mesher's own refinement are all 30 deg or
+better on 8 cases, but splitting each cell in two by a monotone cubic through the
+node numbers does as well, with none of its respacing at corners.
+
+**The coarse grid was nearly as fine as the refined one.** Its cells are sized from
+meridional chord and the refined ones from true chord, so on a staggered blade
+mid-chord they are smaller; then the edges and the slower growth add more.
+
+So now (`--half --refine --polish`, `polish_below` 45):
+
+1. Coarse counts half the refined ones each way, and even, so every refined block
+   is a multiple of four cells. The evening of the corners fades over 4 rings not
+   8, the same distance.
+2. One settling, then the coarse polish of cells under 45 deg.
+3. Every cell split in two each way, the blade nodes put back on the blade, the O
+   block in pieces between its corners.
+4. The lines across the O block spaced from the wall cell, at one growth rate each.
+
+| 24 sections, 8 cases | No polish | Polish under 45 |
+|---|---|---|
+| Coarse worst corner, median, lowest [deg] | 53.9, 37.3 | as left |
+| Refined worst corner, median, lowest [deg] | 45.2, 32.4 | 45.4, 37.8 |
+| Step along the blade, median, worst | 1.24, 1.33 | 1.24, 1.33 |
+| Step anywhere but across the O block | 1.44, 1.55 | 1.44, 1.57 |
+| Time, one thread | 0.5 s | 0.5 s |
+
+Polishing under 55 over 4 rings gives 47.2 and 40.1, but steps up to 1.77.
+
+**The outline has to be fine enough for the sharpest edge.** At 5,001 even points it
+turned 36 deg between two of them at the radial turbine's leading edge, whose
+radius is under 0.1% of chord, and the grid followed. As many points as keep that
+under 3 deg, from the curvature of the section's own clustered points, is 5,500 to
+19,000 on the axial rows and 43,000 to 88,000 on the radial ones; no refined cell
+then turns more than 13 deg, where 34 was the worst. The mesher as it is has the
+fault too.
+
+Still poor: the lines across the O block. Their length is whatever the smoothing
+leaves, so with one count for all and the wall cell given, neither the growth rate
+nor the last cell is. The next cell out is from 0.7 to 3 times the last.
+
 ## The bench cases
 
 Same setup, every row, lowest of 2, 50 and 98% span [deg]. Today's is the mesher's
