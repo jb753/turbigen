@@ -118,7 +118,9 @@ counts, not matched at the tip, in one sliding stage, with no polish. 64 rows at
 2, 50 and 98% span, 192 sections, take about 20 s on 16 cores.
 
     uv run python bench/ohp_coarse.py turb_008_rotor --extras corner orth \\
-        --spacing 3 --spacing-mid 0.3 --mesh er_coarse=1.15
+        --spacing 3 --spacing-mid 0.3 --mesh er_coarse=1.15 \
+        --counts max --corners mean --even 0.3 0.3 8 \
+        --mesh cor_fac=0.7 --mesh cor_fac_mid=0.7
     uv run python bench/ohp_coarse.py turb_008_rotor --history -n 50000
 
 "Poor" is the share of cells with a corner under 30 deg.
@@ -306,6 +308,47 @@ row. It is over a quarter of it on one row only: `comp_015_rotor`, at 1.3 near
 the hub, whose stagger goes from +29 to -62 deg. Its nose would be cut into
 facets there without closer planes.
 
+## The O block's corners: even angles
+
+Five lines meet at each corner of the O block, so the best they can do is 72 deg
+apart. With the fixed pull to the corners the five angles ran from 37 to 122 deg
+on the worst of six sections looked at, and every step over 1.3 on the O block's
+outer face was within three nodes of a corner.
+
+Instead of only drawing nodes in, the grid round each corner is turned and
+stretched towards five lines at even angles and of even length, a share of the
+way every five sweeps, fading out over the rings round it (`--even`). With it the
+old pull can be weaker. All 192 sections, `--even 0.3 0.3 8` and `cor_fac` 0.7:
+
+| | Pull alone | Even angles |
+|---|---|---|
+| Median worst corner [deg] | 43.4 | **62.0** |
+| Under 30 / 40 / 45 deg | 6 / 57 / 113 | 1 / 1 / 2 |
+| Lowest, and once polished [deg] | 20.6, 31.7 | 22.7, 40.8 |
+| Step on the outer face, median, worst | 1.68, 2.46 | 1.18, 1.36 |
+| Step along the blade, median, worst | 1.23, 1.37 | 1.23, 1.82 |
+| Leading edge cell / wanted, worst | 1.34 | 1.33 |
+
+191 sections are better by over 2 deg and none worse. The one under 40 deg is the
+hub of `comp_015_rotor`, which does not settle either.
+
+On 8 cases, two of them radial: fading over 12 rings folds `comp_002_rotor`, whose
+corners are 7 cells apart; over 5 it does half the good; without the old pull at
+all the outer step is 1.4 not 1.2. The radial turbine at 98% span is the one
+section worse, 39.9 to 34.8 deg.
+
+Tried on the way:
+
+- **O block thickness, to start:** no effect, the smoothing sets it. The number of
+  coarse cells across it does: 1.3 times the base count not 2 makes it thinner, and
+  3 or 4 times makes it thicker and more skewed.
+- **A pull evening the spacing along the whole outer face:** steps from 1.68 to
+  1.48 and little else, as they are only at the corners.
+- **A weaker pull to the corners, nothing else:** steps from 1.68 to 1.41 at
+  `cor_fac` 0.7, but skew soon goes: 34 deg at 1.0.
+- **Coarse cell size from mid-span, as the mesher does:** on the radial turbine's
+  hub, 32 deg to 15. Each section needs its own.
+
 ## The bench cases
 
 Same setup, every row, lowest of 2, 50 and 98% span [deg]. Today's is the mesher's
@@ -324,9 +367,13 @@ nearest swept plane before its polish.
 | `sweep3_0004` stator | 22.3 | 32.3 | 32.3 |
 | `sweep3_0004` rotor | 22.9 | 24.3 | 32.4 |
 
-The new figures leave the tip gap out.
+The new figures leave the tip gap out, and are from before the corners were
+evened.
 
 ## Next: into the mesher
+
+Refined blocks need only be multiples of four cells, not eight: at most two
+multigrid levels.
 
 5. A tip gap. Preferably not matched node for node through the whole passage:
    either improve the gap's own blocks, or show that the interpolated interface

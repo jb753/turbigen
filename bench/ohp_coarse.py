@@ -15,6 +15,7 @@ Usage::
 
 import argparse
 import dataclasses
+import itertools
 import json
 import sys
 import time
@@ -134,6 +135,7 @@ class Smoother:
         spacing=None,
         spacing_mid=None,
         like=None,
+        even=(0.0, 0.0, 8),
     ):
         tune = mesher.tune
         # How the blocks join, found from nodes that coincide, which a badly
@@ -144,6 +146,7 @@ class Smoother:
         self.X = topo.gather(plane["xy"])
         self.slide, self.relax = slide, relax
         self.plane, self.spacing = plane, spacing
+        self.even = even
         self.spacing_mid = spacing if spacing_mid is None else spacing_mid
         if spacing is not None:
             self.slide = 0.0
@@ -160,6 +163,7 @@ class Smoother:
         self.orth = tune.orth if "orth" in extras else 0.0
         self.lines = {}
         self.gid, self.shift = topo.gid[0], topo.shift[0] * pitch
+        self.stars = self._stars(int(even[2])) if any(even[:2]) else []
         self.line = plane["wall"]
         self.s_line = ember.util.cum_arc_length(self.line)
         s_ref = plane["s_loop"]
@@ -265,6 +269,91 @@ class Smoother:
         X[self.gid[:, 0]] = P - np.stack((np.zeros(n + 1), self.shift[:, 0]), axis=-1)
         self.X = X
 
+    def _stars(self, rings):
+        """The nodes round each corner of the O block, where five lines meet,
+        within `rings` of it: their numbers and pitch shifts, the two lines
+        either side of each, by order round the corner, and how near each is
+        to the second; and how much of the corner's own move each takes, all
+        next to it and none past the last ring."""
+        topo, stars = self.topo, []
+        fixed = np.zeros(topo.n_node, dtype=bool)
+        fixed[topo.fixed] = True
+        fixed[topo.slide] = True
+        fixed[self.gid[:, 0]] = True
+        for c in topo.irregular:
+            lines, node, shift, pair, part, ring = {}, [], [], [], [], []
+            for g, sh in zip(topo.gid, topo.shift):
+                ni, nk = g.shape
+                for i, k in np.argwhere(g == c):
+                    for di, dk in itertools.product((1, -1), (1, -1)):
+                        mi = (ni - 1 - i if di > 0 else i) // 2
+                        mk = (nk - 1 - k if dk > 0 else k) // 2
+                        mi, mk = min(rings, mi), min(rings, mk)
+                        if mi < 1 or mk < 1:
+                            continue
+                        rel = sh - sh[i, k]
+                        ends = [
+                            (int(g[i + di, k]), int(rel[i + di, k])),
+                            (int(g[i, k + dk]), int(rel[i, k + dk])),
+                        ]
+                        both = [lines.setdefault(e, len(lines)) for e in ends]
+                        for a, b in itertools.product(range(mi + 1), range(mk + 1)):
+                            if a + b == 0:
+                                continue
+                            ii, kk = i + di * a, k + dk * b
+                            node.append(g[ii, kk])
+                            shift.append(rel[ii, kk])
+                            pair.append(both)
+                            part.append(b / (a + b))
+                            # Faded by the rings there are each way here
+                            ring.append(max((a - 1) / mi, (b - 1) / mk, 0.0))
+            # A node on a line is in the blocks either side: once only
+            _, first = np.unique(node, return_index=True)
+            node = np.array(node)[first]
+            keep = ~fixed[node]
+            first = first[keep]
+            fade = 0.5 * (1.0 + np.cos(np.pi * np.array(ring)[first]))
+            stars.append(
+                {
+                    "corner": int(c),
+                    "lines": list(lines),
+                    "node": node[keep],
+                    "shift": np.array(shift)[first] * topo.pitch,
+                    "pair": np.array(pair)[first],
+                    "part": np.array(part)[first],
+                    "fade": fade,
+                }
+            )
+        return stars
+
+    def even_star(self, star):
+        """Turn and stretch the grid round one corner towards five lines at
+        even angles and as long as each other next to it, by the first two of
+        `even` of the way, fading out over the rings."""
+        X = np.array(self.X, dtype=float)
+        c = X[star["corner"]]
+        pitch = self.topo.pitch
+        L = np.array([X[n] + [0.0, s * pitch] - c for n, s in star["lines"]])
+        angle = np.arctan2(L[:, 1], L[:, 0])
+        order = np.argsort(angle)
+        m = len(order)
+        want = np.empty(m)
+        want[order] = 2.0 * np.pi * np.arange(m) / m
+        turn = want - angle
+        turn -= np.angle(np.exp(1j * turn).mean())
+        turn = np.angle(np.exp(1j * turn))
+        size = np.log(np.linalg.norm(L, axis=1))
+        grow = size.mean() - size
+        i, j = star["pair"].T
+        w = star["part"]
+        turn = star["fade"] * self.even[0] * ((1.0 - w) * turn[i] + w * turn[j])
+        grow = star["fade"] * self.even[1] * ((1.0 - w) * grow[i] + w * grow[j])
+        d = X[star["node"]] - c
+        d[:, 1] += star["shift"]
+        z = (d[:, 0] + 1j * d[:, 1]) * np.exp(grow + 1j * turn)
+        X[star["node"]] = c + np.stack((z.real, z.imag - star["shift"]), axis=-1)
+        self.X = X.astype(self.X.dtype)
+
     def sweep(self, n, each=5):
         """Sweep `n` times, with `spacing` moving the blade nodes every `each`;
         return how far each node moved."""
@@ -281,6 +370,8 @@ class Smoother:
             self._sweep(1)
             self.orth, self.lines = orth, lines
             self.space()
+            for star in self.stars:
+                self.even_star(star)
             n -= each
         return np.linalg.norm(np.asarray(self.X, float) - X, axis=1)
 
@@ -438,7 +529,17 @@ def blade_quality(smoother):
     k2 = np.minimum((np.array(height) < 0.02).sum(0), K - 1)
     lean = np.array(off)[k2, np.arange(len(k2))]
     off = [off[0], off[K // 4], off[K // 2]]
+    outer = np.linalg.norm(np.diff(smoother.wall_points(K), axis=0), axis=1)
+    thick = np.linalg.norm(smoother.wall_points(K) - smoother.wall_points(), axis=1)
     return {
+        "ratio_outer": float(
+            np.maximum(outer / np.roll(outer, 1), np.roll(outer, 1) / outer).max()
+        ),
+        "thick": [
+            float(x) / smoother.plane["chord"]
+            for x in np.percentile(thick, (0, 50, 100))
+        ],
+        "n_O": K,
         "lean": [float(np.percentile(lean, 95)), float(lean.max())],
         "poor_lean": float(np.mean(lean > 20.0)),
         "size_LE": at(smoother.plane["sigma_LE"] * S),
@@ -508,6 +609,13 @@ def main():
         "--spacing", type=float, help="pull to the cells wanted along the blade"
     )
     parser.add_argument("--spacing-mid", type=float, help="the same, mid-blade")
+    parser.add_argument(
+        "--even",
+        type=float,
+        nargs=3,
+        default=(0.0, 0.0, 8),
+        help="even the angles, the lengths, over this many rings, round corners",
+    )
     parser.add_argument("--extras", nargs="*", default=[], choices=EXTRAS)
     parser.add_argument(
         "--mesh",
@@ -566,6 +674,7 @@ def main():
                     args.spacing,
                     args.spacing_mid,
                     like,
+                    args.even,
                 )
                 settled = None
                 turn = edge_turn(s)
