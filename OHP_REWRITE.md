@@ -494,24 +494,27 @@ own span grid refined, and the row compared in 3D with the mesher's own.
   lines jumped between sections (an 11 deg kink in `comp_002_rotor`, now under 1);
   for as many cells as refined, they crowd the corners (6 deg in the radial turbine).
 
-Eight rows, no tip gap, no cell folded in either mesh [deg]:
+All 64 rows of the sweep and the two radials, no tip gap, no cell folded in either
+mesh [deg]:
 
-| Row | Worst corner, today | New | Sharpest kink, today | New |
-|---|---|---|---|---|
-| Radial compressor | 33 | 45 | 14 | 12 |
-| Radial turbine | 31 | 33 | 60 | 6 |
-| `comp_015_rotor` | 28 | 34 | 109 | 8 |
-| `comp_002_rotor` | 32 | 48 | 34 | 1 |
-| `turb_008_rotor` | 31 | 47 | 13 | 6 |
-| `turb_012_rotor` | 25 | 43 | 10 | 4 |
-| `comp_003_stator` | 45 | 40 | 0 | 3 |
-| `turb_012_stator` | 28 | 27 | 5 | 10 |
+| | Today | New |
+|---|---|---|
+| Worst corner, median row | 32.8 | 44.8 |
+| Worst corner, lowest row | 24.4 | 33.6 |
+| Rows under 30, under 35 | 5, 47 | 0, 2 |
+| Sharpest kink, median row | 5.1 | 1.5 |
+| Sharpest kink, worst row | 109 | 12 |
+| Cells, all rows | 38.2M | 34.9M |
 
-The hub of `turb_012_stator` is marginal by itself: 29 or 39 deg once refined, from
-coarse grids that are both 43, on tiny differences before the polish. Some four cells
-by one corner of the O block are lost in the refining. Not yet understood.
+The lowest are `comp_009_rotor` (33.6, today 31.3), `comp_015_rotor` (33.9, 27.9) and
+the radial turbine (36.4, 30.6). Six compressor stators are 1 to 5 deg lower than
+today, none under 36, and four of them kink by 2 to 6 deg where today's hardly do.
+Growth along the lines across the O block is at most 1.37, steps along the blade at
+most 1.48, on a radial; the wall cell is at least 0.40 of that wanted.
 
-Smoothing a row takes 3 to 7 s on 4 threads. `ember.elliptic.settle_sweeps` stretches
+Smoothing a row takes 3 to 6 s on 2 threads or more, but 23 s for `turb_007_rotor`: 22 of
+them are the mesher's layout, whose search for a cell count (`_unit_free`) takes a
+thousand steps on each section. `ember.elliptic.settle_sweeps` stretches
 the lines across the O block itself, and lets go of Python's lock, so that sections are
 swept side by side: 9 times as fast as before.
 
@@ -522,9 +525,20 @@ fitting them with fewer coefficients (blurs the twist by the hub of `comp_015_ro
 which folds); linking the blade's nodes alone, or less; linking with no settling first;
 33 sections (kinks more).
 
+### One line spaced unlike its neighbours
+
+The hub of `turb_012_stator` came out at 29 or 39 deg refined, from coarse grids both
+at 43. Where the cell beyond the O block is smaller than the wall cell wanted, the
+rules for the cells along a line did not meet: a line just too long to fill with
+cells no longer than the last had them all scaled up, while the next started from
+half the wall cell and grew. Its nodes were out of step with its neighbours', by up
+to 0.16 of the line, and the cells between were skewed. Now a line too long keeps its
+first cell and grows past the last, which meets the other rule, and the cells, as
+fractions of each line, are evened over neighbouring lines as a Gaussian one line
+wide. Without the evening `turb_001_stator` loses 6 deg.
+
 ## Next
 
-4. The four cells by the corner of the O block at the hub of `turb_012_stator`.
 5. A tip gap. Preferably not matched node for node through the whole passage:
    either improve the gap's own blocks, or show that the interpolated interface
    solves as well in ember, which is not tested.

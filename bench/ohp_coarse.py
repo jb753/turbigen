@@ -26,6 +26,7 @@ import ember.elliptic
 import ember.util
 import numpy as np
 import yaml
+import scipy.ndimage
 from pykdtree.kdtree import KDTree
 from scipy.interpolate import PchipInterpolator
 
@@ -656,8 +657,11 @@ def _line_cells(L, d, beyond, m):
     a thinner cell, and grows steadily from it; down to :data:`THINNEST` of `d`,
     and then its last cell is what is shorter. One too long grows from `d` as
     fast as it must to reach that size and then keeps it, the least that its
-    fastest growth can be. One longer than `m` of its last cell has them all
-    scaled up.
+    fastest growth can be. One longer than `m` of its last cell keeps the first
+    and grows past the last, or if that first is over `d`, has them all scaled up.
+
+    Each way meets the next where one gives over to it, or of two lines side by
+    side that are nearly alike one would be spaced unlike the other.
     """
     up = np.arange(m)
     last = beyond
@@ -679,9 +683,11 @@ def _line_cells(L, d, beyond, m):
         more = np.where(long, total < L, total > L)
         lo, hi = np.where(more, mid, lo), np.where(more, hi, mid)
     out = at_rate(np.exp(0.5 * (lo + hi)))
-    thin = ~long & (out[:, 0] < THINNEST * d)
+    level = last * LEVEL ** (1.0 - m)
+    over = (out.sum(1) < L * (1.0 - 1e-9)) & (level < d)
+    thin = over | (~long & (out[:, 0] < THINNEST * d))
     if thin.any():
-        first = THINNEST * d[thin]
+        first = np.maximum(np.where(over, level, 0.0), THINNEST * d)[thin]
         lo, hi = np.full(len(first), np.log(LEVEL)), np.full(len(first), np.log(20.0))
         for _ in range(60):
             mid = 0.5 * (lo + hi)
@@ -689,6 +695,15 @@ def _line_cells(L, d, beyond, m):
             lo, hi = np.where(less, mid, lo), np.where(less, hi, mid)
         out[thin] = first[:, None] * np.exp(0.5 * (lo + hi))[:, None] ** up
     return out * (L / out.sum(1))[:, None]
+
+
+def _even_lines(cell):
+    """The cells `cell` along the lines off the blade, (n, m), as fractions of
+    each line evened over its neighbours, a Gaussian one line wide. The last line
+    is the first again. Cells each longer than the last still are."""
+    L = cell.sum(1)[:, None]
+    part = scipy.ndimage.gaussian_filter1d((cell / L)[:-1], 1.0, axis=0, mode="wrap")
+    return np.concatenate((part, part[:1])) * L
 
 
 def refine(smoother, lay, growth=1.3, across=None):
@@ -727,7 +742,7 @@ def refine(smoother, lay, growth=1.3, across=None):
     beyond = _beyond_O([O, *rest], split)
 
     some = (across,) if across else range(12, 41, 4)
-    tries = [_line_cells(L, d, beyond, m) for m in some]
+    tries = [_even_lines(_line_cells(L, d, beyond, m)) for m in some]
     # As few cells as keep all but a twentieth of the lines to `growth`, or if
     # none do, as keep them lowest
     worst = [np.percentile(np.exp(np.diff(np.log(c))).max(1), 95) for c in tries]
