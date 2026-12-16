@@ -194,6 +194,16 @@ class Smoother:
             if "floor" in extras:
                 self.lines.update(mesher._O_floors(topo, self.X))
 
+    def polished(self, mesher):
+        """Worst corner [deg] and count of poor cells once the mesher's coarse
+        polish has been over it, `X` left as it is."""
+        tune, topo = mesher.tune, self.topo
+        hold = self.gid[:, : tune.hold_coarse + 1].ravel()
+        xy = topo.scatter(self.X)
+        d = mesher._polish_shift(topo, hold, xy, tune.polish_coarse_rings)
+        A = [_cell_angles(np.asarray(B, float)) for B in topo.scatter(self.X + d)]
+        return min(float(a.min()) for a in A), sum(int((a < POOR).sum()) for a in A)
+
     def wall_points(self, k=0):
         """The nodes `k` lines off the blade, round it, (n, 2)."""
         return self.topo._values(
@@ -307,28 +317,39 @@ class Smoother:
         self.n_done += n
         return moved
 
-    def settle(self, start=300, chunk=50, depth=10, tol=5e-5, n_max=20000):
+    def settle(
+        self, start=300, chunk=50, depth=10, tol=1e-4, stall=20, floor=1e-3, n_max=20000
+    ):
         """Sweep until no node moves by more than `tol` of a cell a sweep,
-        returning whether it got there.
+        returning "settled"; or until the moves, under `floor`, have not
+        shrunk for `stall` steps, "stalled", a few nodes then kept moving by
+        round-off, not the grid; or, "not settled", for `n_max` sweeps.
 
         Plain sweeps leave a smooth error that takes tens of thousands to
         die away. Here `chunk` of them at a time are one step of a fixed
         point iteration, sped up by Anderson mixing over the last `depth`
         steps: the next start is the mix of them whose moves cancel best. A
         mixed start is held to within a cell or so of the swept one, and the
-        memory dropped if the moves grow. Blade nodes it takes off the blade
-        the next sweep puts back.
+        memory dropped if the moves grow. Blade nodes are mixed by their arc
+        lengths round it: mixed by their coordinates they leave the blade where
+        it is tightly curved, and are put back somewhere else each time, which
+        keeps the trailing edge from ever settling.
         """
         self.sweep(start)
         G, F, best = [], [], np.inf
+        least, since = np.inf, 0
         while self.n_done < n_max:
-            x = np.asarray(self.X, dtype=float).ravel()
+            x = self._state()
             self.sweep(chunk)
-            g = np.asarray(self.X, dtype=float).ravel()
+            g = self._state(x)
             f = g - x
             move = np.abs(f).max() / self.h / chunk
             if move < tol:
-                return True
+                return "settled"
+            since = 0 if move < 0.9 * least else since + 1
+            least = min(least, move)
+            if since >= stall and least < floor:
+                return "stalled"
             if move > 2.0 * best:
                 G, F, best = [], [], np.inf
             best = min(best, move)
@@ -338,8 +359,27 @@ class Smoother:
             dG, dF = np.diff(G, axis=0).T, np.diff(F, axis=0).T
             step = -dG @ np.linalg.lstsq(dF, f, rcond=1e-8)[0]
             step *= min(1.0, 1.5 * self.h / max(np.abs(step).max(), 1e-300))
-            self.X = (g + step).reshape(-1, 2).astype(self.X.dtype)
-        return False
+            self._set_state(g + step)
+        return "not settled"
+
+    def _state(self, near=None):
+        """The grid as one vector, the blade nodes by arc length, on the turn
+        nearest those of state `near`."""
+        X = np.array(self.X, dtype=float)
+        wall = self.gid[:-1, 0]
+        s, S = self.arcs()[0][:-1], self.s_line[-1]
+        if near is not None:
+            s = s - np.round((s - near.reshape(-1, 2)[wall, 0]) / S) * S
+        X[wall, 0], X[wall, 1] = s, 0.0
+        return X.ravel()
+
+    def _set_state(self, v):
+        """Put the grid where state `v` has it."""
+        X = v.reshape(-1, 2).copy()
+        wall = self.gid[:-1, 0]
+        P = _at_arc(self.line, X[wall, 0] % self.s_line[-1])
+        X[wall] = P - np.stack((np.zeros(len(wall)), self.shift[:-1, 0]), axis=-1)
+        self.X = X.astype(self.X.dtype)
 
     def quality(self):
         """Worst corner [deg], the block it is in, and the share of cells poor."""
@@ -443,16 +483,17 @@ def history(smoother, n_total, n_out=12):
 
 
 def load(name):
-    """The config dict of case `name`, of the sweep or the bench."""
+    """The config dict of case `name`, of the sweep or the bench, or at the
+    path it gives."""
     sys.path.insert(0, str(HERE))
     import ohp_mesh
     import ohp_sweep
 
     if name in ohp_mesh.CASES:
         return ohp_mesh.CASES[name]()
-    path = HERE.parent / "ohp_sweep" / name / "config.yaml"
-    if path.exists():
-        return yaml.safe_load(path.read_text())
+    for path in (Path(name), HERE.parent / "ohp_sweep" / name / "config.yaml"):
+        if path.is_file():
+            return yaml.safe_load(path.read_text())
     return ohp_sweep.cases(16, 0)[name]["doc"]
 
 
@@ -496,73 +537,83 @@ def main():
             set_option(doc["mesh"], key, yaml.safe_load(value))
         config = Config.from_dict(doc)
         machine = config.design()
-        i_row = len(machine.rows) - 1
-        corners = counts = None
-        if args.corners:
-            corners = shared_corners(machine, config.mesh, i_row, args.corners)
-        if args.counts:
-            counts = shared_counts(machine, config.mesh, i_row, args.counts, corners)
-        like = None
-        if counts:
-            like = section(machine, config.mesh, i_row, 0.5, counts, corners)[2]
-        for spf in args.spf:
-            t = time.perf_counter()
-            mesher, lay, plane = section(
-                machine, config.mesh, i_row, spf, counts, corners
-            )
-            s = Smoother(
-                mesher,
-                lay,
-                plane,
-                args.extras,
-                args.slide,
-                args.relax,
-                args.spacing,
-                args.spacing_mid,
-                like,
-            )
-            settled = None
-            turn = edge_turn(s)
-            if args.history:
-                history(s, args.n or 50000)
-            elif args.n:
-                s.sweep(args.n)
-            else:
-                settled = s.settle()
-            # The last move of the blade nodes left the lines off it unsquared
-            s._sweep(1)
-            worst, block, poor = s.quality()
-            result = {
-                "case": name,
-                "spf": spf,
-                "worst": worst,
-                "block": block,
-                "poor": poor,
-                "settled": settled,
-                "n_sweep": s.n_done,
-                "time": time.perf_counter() - t,
-                "gaps": s.wall_gaps(),
-                **blade_quality(s),
-                # Blade nodes from the leading edge, and corners, in chords
-                "from_LE": (
-                    (s.arcs()[0] - plane["sigma_LE"] * s.s_line[-1]) / plane["chord"]
-                ).tolist(),
-                "i_corners": [int(i) for i in lay.i_corners_coarse()],
-                "turn": (turn, edge_turn(s)),
-                "n_wall": lay.n_wall,
-                "corners": lay.corners,
-            }
-            print(
-                f"{name:16s} spf {spf:.2f}: worst {worst:5.1f} deg in {block:4s} "
-                f"poor {100 * poor:5.2f}%  {s.n_done} sweeps"
-                f"{', NOT settled' if settled is False else ''}, "
-                f"{result['time']:.1f} s",
-                flush=True,
-            )
-            if args.json:
-                args.json.mkdir(parents=True, exist_ok=True)
-                out = args.json / f"{name}_{spf:g}.json"
-                out.write_text(json.dumps(result, default=float) + "\n")
+        for i_row in range(len(machine.rows)):
+            label = Path(name).stem
+            if len(machine.rows) > 1:
+                label += f"_row{i_row}"
+            corners = counts = None
+            if args.corners:
+                corners = shared_corners(machine, config.mesh, i_row, args.corners)
+            if args.counts:
+                counts = shared_counts(
+                    machine, config.mesh, i_row, args.counts, corners
+                )
+            like = None
+            if counts:
+                like = section(machine, config.mesh, i_row, 0.5, counts, corners)[2]
+            for spf in args.spf:
+                t = time.perf_counter()
+                mesher, lay, plane = section(
+                    machine, config.mesh, i_row, spf, counts, corners
+                )
+                s = Smoother(
+                    mesher,
+                    lay,
+                    plane,
+                    args.extras,
+                    args.slide,
+                    args.relax,
+                    args.spacing,
+                    args.spacing_mid,
+                    like,
+                )
+                settled = None
+                turn = edge_turn(s)
+                if args.history:
+                    history(s, args.n or 50000)
+                elif args.n:
+                    s.sweep(args.n)
+                else:
+                    settled = s.settle()
+                # The last move of the blade nodes left the lines off it unsquared
+                s._sweep(1)
+                worst, block, poor = s.quality()
+                polished, n_poor = s.polished(mesher)
+                result = {
+                    "case": label,
+                    "spf": spf,
+                    "worst": worst,
+                    "block": block,
+                    "poor": poor,
+                    "polished": polished,
+                    "n_poor": n_poor,
+                    "settled": settled,
+                    "n_sweep": s.n_done,
+                    "time": time.perf_counter() - t,
+                    "gaps": s.wall_gaps(),
+                    **blade_quality(s),
+                    # Blade nodes from the leading edge, and corners, in chords
+                    "from_LE": (
+                        (s.arcs()[0] - plane["sigma_LE"] * s.s_line[-1])
+                        / plane["chord"]
+                    ).tolist(),
+                    "i_corners": [int(i) for i in lay.i_corners_coarse()],
+                    "turn": (turn, edge_turn(s)),
+                    "n_wall": lay.n_wall,
+                    "corners": lay.corners,
+                }
+                print(
+                    f"{label:22s} spf {spf:.2f}: worst {worst:5.1f} deg in {block:4s} "
+                    f"poor {100 * poor:5.2f}%  polished {polished:5.1f}, "
+                    f"{n_poor} cells poor  {s.n_done} sweeps"
+                    f"{f' ({settled})' if settled else ''}, "
+                    f"{result['time']:.1f} s",
+                    flush=True,
+                )
+                if args.json:
+                    args.json.mkdir(parents=True, exist_ok=True)
+                    out = args.json / f"{label}_{spf:g}.json"
+                    out.write_text(json.dumps(result, default=float) + "\n")
 
 
 if __name__ == "__main__":

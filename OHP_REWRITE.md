@@ -76,9 +76,20 @@ reason: it was still in the dip.
 ### Anderson mixing makes settling affordable
 
 Taking 50 sweeps as one step of a fixed point iteration, and mixing the last 10
-steps, settles most sections in 2,000 to 4,000 sweeps, under about a second
-each on one thread. Stopping rule: no node moves more than 5e-5 of a cell per
-sweep.
+steps, settles most sections in 2,000 to 4,000 sweeps, a few seconds each on one
+thread with the pull to the spacing done in Python.
+
+Blade nodes have to be mixed by arc length round the blade. Mixed by coordinates
+they leave the blade where it curves tightly, and are put back a little elsewhere
+each time: the trailing edge then never settled, and the disturbance travelled
+along the blade, on 6 of 192 sections and the compressor cascade's hub.
+
+It stops when no node moves more than 1e-4 of a cell per sweep, or when the moves,
+under 1e-3, have not shrunk by a tenth in 1,000 sweeps: round-off then keeps a few
+nodes moving. On the rung 4 setup that ends all 192 sections, 12 by the second
+test, at 2,200 sweeps typically and 13,651 at most, with the worst corner within
+1 deg of sweeping on. On the two radial bench hubs, also stopped by the second
+test, it is 2.5 to 2.7 deg lower than before.
 
 ### Tip matching does most of the damage on rotors
 
@@ -295,6 +306,26 @@ row. It is over a quarter of it on one row only: `comp_015_rotor`, at 1.3 near
 the hub, whose stagger goes from +29 to -62 deg. Its nose would be cut into
 facets there without closer planes.
 
+## The bench cases
+
+Same setup, every row, lowest of 2, 50 and 98% span [deg]. Today's is the mesher's
+nearest swept plane before its polish.
+
+| Row | Today, swept | New, swept | New, polished |
+|---|---|---|---|
+| Axial turbine stator | 26.7 | 38.6 | 38.6 |
+| Axial turbine rotor (0.2 with its tip gap) | 28.9 | 40.5 | 40.5 |
+| Turbine cascade | 27.6 | 44.0 | 44.0 |
+| Compressor cascade | 20.3 | 43.5 | 43.5 |
+| Radial compressor | 14.9 | 30.8 | 37.8 |
+| Radial turbine | 11.8 | 32.0 | 32.2 |
+| `sweep3_0001` stator | 19.6 | 31.2 | 35.6 |
+| `sweep3_0001` rotor | 21.0 | 22.9 | 33.5 |
+| `sweep3_0004` stator | 22.3 | 32.3 | 32.3 |
+| `sweep3_0004` rotor | 22.9 | 24.3 | 32.4 |
+
+The new figures leave the tip gap out.
+
 ## Next: into the mesher
 
 5. A tip gap. Preferably not matched node for node through the whole passage:
@@ -324,5 +355,5 @@ facets there without closer planes.
 - Isolated sections do not have to stack, so these are best cases.
 - All settings were judged on the same 64 rows. Try a new sweep seed before
   trusting small differences.
-- Up to 5 sections in a run do not settle within 20,000 sweeps in the good
-  setups, mostly compressor rotors; their figures are where they stopped.
+- In the tables up to rung 4, a few sections in each did not settle within 20,000
+  sweeps, before the mixing was mended; their figures are where they stopped.
