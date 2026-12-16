@@ -256,15 +256,8 @@ class Smoother:
             # blade has turned to under them
             self.floor = np.zeros_like(self.floor)
         tree = KDTree(np.asarray(self.line[:-1], dtype=DTYPE))
-        self.seg = tuple(
-            tree.query(
-                np.asarray(
-                    topo._values(self.X, self.gid[:, k], topo.shift[0][:, k]),
-                    dtype=DTYPE,
-                )
-            )[1]
-            for k in (0, 1)
-        )
+        self.tree = tree
+        self.reseed()
 
         if "ease" in extras:
             w0 = topo._values(self.X, self.gid[:, 0], topo.shift[0][:, 0])
@@ -282,6 +275,14 @@ class Smoother:
             )
             if "floor" in extras:
                 self.lines.update(mesher._O_floors(topo, self.X))
+
+    def reseed(self):
+        """Find the samples of the blade's outline nearest its nodes and those
+        outside them, which the sweeps step on from."""
+        self.seg = tuple(
+            self.tree.query(np.asarray(self.wall_points(k), dtype=DTYPE))[1]
+            for k in (0, 1)
+        )
 
     def polished(self, mesher, keep=False):
         """Worst corner [deg] and count of poor cells once the mesher's coarse
@@ -710,7 +711,7 @@ def _line_cells(L, d, beyond, m):
     return out * (L / out.sum(1))[:, None]
 
 
-def refine(smoother, lay, growth=1.3):
+def refine(smoother, lay, growth=1.3, across=None):
     """Return the blocks of the settled grid refined: every cell split in two
     each way, the blade nodes put back on the blade, and the lines across the O
     block then spaced from the wall cell at the blade to the cell beyond its outer
@@ -745,7 +746,7 @@ def refine(smoother, lay, growth=1.3):
     split = dataclasses.replace(lay, nf_wall=tuple(2 * x for x in lay.n_wall))
     beyond = _beyond_O([O, *rest], split)
 
-    some = range(12, 41, 4)
+    some = (across,) if across else range(12, 41, 4)
     tries = [_line_cells(L, d, beyond, m) for m in some]
     # As few cells as keep all but a twentieth of the lines to `growth`, or if
     # none do, as keep them lowest
@@ -924,6 +925,7 @@ def main():
     parser.add_argument(
         "--polish", action="store_true", help="polish it before it is refined"
     )
+    parser.add_argument("--across", type=int, help="this many cells across the O block")
     parser.add_argument("--growth", type=float, default=1.3, help="off the blade")
     parser.add_argument("--refine", action="store_true", help="refine it after")
     args = parser.parse_args()
@@ -986,7 +988,7 @@ def main():
                 polished, n_poor = s.polished(mesher, args.polish)
                 fine = None
                 if args.refine:
-                    F, out, g, wall = refine(s, lay, args.growth)
+                    F, out, g, wall = refine(s, lay, args.growth, args.across)
                     A = [_cell_angles(b) for b in F]
                     w = int(np.argmin([a.min() for a in A]))
                     gap = np.linalg.norm(np.diff(F[0][:, 0], axis=0), axis=-1)

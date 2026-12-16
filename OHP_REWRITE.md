@@ -447,7 +447,7 @@ twentieth of the size wanted, and corners of 13 deg.
 Every block is a multiple of four cells each way. The command:
 
     uv run python bench/ohp_coarse.py turb_008_rotor --extras corner orth \
-        --spacing 3 --spacing-mid 0.3 --counts max --corners mean \
+        --spacing 3 --spacing-mid 1 --counts max --corners mean \
         --even 0.3 0.3 4 --mesh cor_fac=0.7 --mesh cor_fac_mid=0.7 \
         --half --polish --mesh polish_below=45.0 --refine --thick 0.1 1.2
 
