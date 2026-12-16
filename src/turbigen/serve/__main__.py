@@ -1,7 +1,8 @@
 """Browse the runs under a directory: ``python -m turbigen.serve DIR``.
 
 Or copy them, with the page, into a directory a static web host serves:
-``python -m turbigen.serve DIR --export OUT``.
+``python -m turbigen.serve DIR --export OUT``, with ``--embed`` to put the runs
+in the page itself, which then opens from disk.
 """
 
 import argparse
@@ -29,11 +30,20 @@ def main():
         "OUT, laid out as under DIR, for a static web host, then exit; "
         "exporting again copies only what changed",
     )
+    parser.add_argument(
+        "--embed",
+        action="store_true",
+        help="with --export, put the runs' files inside index.html rather than "
+        "beside it, so the page opens from disk with no web host; for a few "
+        "runs, as it is all read at once",
+    )
     args = parser.parse_args()
+    if args.embed and not args.export:
+        parser.error("--embed says how to --export, so it needs that too")
 
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
     if args.export:
-        export(args.directory, args.export)
+        export(args.directory, args.export, embed=args.embed)
     else:
         serve(args.directory, args.port, args.host)
 

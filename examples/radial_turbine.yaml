@@ -41,17 +41,16 @@ annulus:
   # duct at constant width, and a straight axial exhaust
   type: impeller
   AR_row: [0.35]
-  AR_gap: [0.75, 0.5]
+  AR_gap: [0.75, 0.667]
 
 blades:
-  # Ten blades: twelve leave the exducer passage at the hub too narrow to
-  # mesh round the trailing edge
+  # With ten the flow all but stopped on the pressure side at mid-chord
   - count:
       type: Nb
-      Nb: 10
-    # Tip clearance 1% of the inlet span, the smaller of the two, uniform in
+      Nb: 11
+    # Tip clearance 2% of the inlet span, the smaller of the two, uniform in
     # metres along the chord
-    tip: 0.01
+    tip: 0.02
     reference_length:
       thickness: span_in
       tip: span_in
@@ -136,6 +135,8 @@ solver:
 mesh:
   type: ohp
   yplus: 30.0
+  # A little coarser than the default across mid-span, as the radial compressor
+  dspf_mid: 0.04
   # The vaneless space's walls are slip walls to the leading edge, so the swirl
   # the inlet sets is not worn down by their friction on the way to the rotor
   endwalls:

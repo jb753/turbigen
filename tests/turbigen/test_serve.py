@@ -6,6 +6,7 @@ path under the root and nothing else, and that an export writes the same
 files at the same paths.
 """
 
+import base64
 import dataclasses
 import gzip
 import json
@@ -214,6 +215,34 @@ def test_a_root_that_is_a_run_exports_its_files_at_the_top(tmp_path):
     assert (out / post.POST_DATA_NAME).is_file()
     (run,) = json.loads((out / serve.LISTING).read_text())["runs"]
     assert run["id"] == ""
+
+
+def test_an_export_can_hold_its_runs_in_the_page(tree, tmp_path):
+    """So that it opens from disk, where a page can read nothing beside it:
+    the same files a plain export lays out, all in index.html."""
+    plain, out = tmp_path / "plain", tmp_path / "embedded"
+    serve.export(tree, plain)
+    serve.export(tree, out, embed=True)
+
+    assert sorted(path.name for path in out.iterdir()) == sorted(serve.PAGE)
+    html = (out / "index.html").read_text()
+    start = html.index('id="embedded">') + len('id="embedded">')
+    held = json.loads(html[start : html.index("</script>", start)])
+    beside = {
+        path.relative_to(plain).as_posix(): path
+        for path in plain.rglob("*")
+        if path.is_file() and path.name not in serve.PAGE
+    }
+    assert set(held) == set(beside)
+    for name, path in beside.items():
+        data = base64.b64decode(held[name])
+        if not name.endswith(".gz"):
+            data = gzip.decompress(data)
+        assert data == path.read_bytes()
+
+    # Again over itself, the runs are in the page once
+    serve.export(tree, out, embed=True)
+    assert (out / "index.html").read_text().count('id="embedded"') == 1
 
 
 def test_an_export_onto_its_own_runs_is_refused(tree):

@@ -363,6 +363,7 @@ class _Tune(Node):
     remove, by :func:`elliptic.winslow_correction`, once the blade nodes are
     held; zero for none. The held sweeps converge to the same mesh either
     way, in far fewer with them, and stop once they have, by `correct_tol`.
+    A plane they diverge on, by `correct_diverged`, is swept again without.
     Not while the blade nodes slide: how far they slide is set by how many
     sweeps they slide for."""
 
@@ -379,6 +380,11 @@ class _Tune(Node):
     correct_contract: float = 0.8
     """Least factor each correction must reduce the strain by, while it is
     above `correct_refactor`, to keep its map."""
+
+    correct_diverged: float = 2.0
+    """Strain of the plane by a correction, over the strain by the first, past
+    which the corrections are taken to be diverging, and the plane is swept
+    again from its start without them."""
 
     slide_warm: int | None = 500
     """With `warm_span`, the sliding sweeps of each control plane after the
@@ -417,6 +423,12 @@ class _Tune(Node):
 
     t_O: float = 0.1
     """Thickness of the O block, as a fraction of pitch, before smoothing."""
+
+    t_O_chord: float = 0.09
+    """Most the O block's thickness may be, as a fraction of true chord: of
+    widely spaced blades, a fraction of pitch alone is as thick as the blade
+    and bulges into the passage. Reached at a pitch over 0.9 of chord, for the
+    default :attr:`t_O`."""
 
     o_hold: float = 0.3
     """Least length of each coarse cell along each O block line through the
@@ -1038,6 +1050,7 @@ class _Tune(Node):
             "tip_normal_ends": (lambda v: v >= 0.0, "zero or more"),
             "tip_front_square": (fraction, "in [0, 1]"),
             "correct_every": (lambda v: v >= 0, "zero or more"),
+            "correct_diverged": (lambda v: v >= 1.0, "one or more"),
             "correct_refactor": (positive, "positive"),
             "correct_contract": (lambda v: 0.0 < v < 1.0, "in (0, 1)"),
             "correct_tol": (positive, "positive"),
@@ -1051,6 +1064,7 @@ class _Tune(Node):
         }
         for name in (
             "t_O",
+            "t_O_chord",
             "cut_mixing",
             "cut_min",
             "tip_match_drift",
@@ -1612,7 +1626,7 @@ class OHPassage(Mesher):
         # long, whatever its stagger; the free stream from it, above
         h, h_LE = self.ds * to_c, self.ds_LE * to_c
         h_TE = self.ds_TE * to_c
-        t_O = self.tune.t_O * pitch
+        t_O = min(self.tune.t_O * pitch, self.tune.t_O_chord * to_c)
 
         # Coarse along the blade: the free stream size, or less where it
         # turns sharply; the two sides of the passage block alike.
@@ -1731,7 +1745,7 @@ class OHPassage(Mesher):
         if 8.0 * dw > t_O:
             raise ValueError(
                 f"Row {i_row}'s blades are too close together for its O blocks: "
-                f"each is {self.tune.t_O:g} of a pitch, {t_O * r_ref * 1e3:.3g} mm, "
+                f"each is {t_O / pitch:.2g} of a pitch, {t_O * r_ref * 1e3:.3g} mm, "
                 f"thick, and takes at least 8 cells, which at the wall cell of "
                 f"{dw * r_ref * 1e6:.3g} um do not fit. Use fewer than "
                 f"{row.n_blade} blades, or bring yplus down from {self.yplus:g} to "
@@ -2385,6 +2399,7 @@ class OHPassage(Mesher):
         # blade nodes are held whatever they start from, so the start saves
         # only the sweeps
         X_in = np.asarray(X, dtype=float)
+        X_0, seg_0 = X, seg
         if warm.get("move") is not None:
             free = np.ones(topo.n_node, dtype=bool)
             free[held] = False
@@ -2392,6 +2407,7 @@ class OHPassage(Mesher):
             X = (X_in + warm["move"] * free[:, None]).astype(X.dtype)
         correct = warm.get("map")
         last = np.inf
+        first = None
         done = 0
         converged = False
         move = np.inf
@@ -2408,6 +2424,19 @@ class OHPassage(Mesher):
                 correct = elliptic.winslow_correction(topo, X, held)
             R = sweep(X, 1, seg, 1.0)[0].astype(float) - X
             d, strain, move = correct(R)
+            # Straining the plane far more than the first did, from where it
+            # was furthest from smooth: each overshoots by more than the
+            # sweeps after it take back, whether the map is new or not, and
+            # the plane would blow up. Done again by the sweeps alone. Not for
+            # a little more: the second often is, of planes that converge
+            first = strain if first is None else first
+            if not strain <= self.tune.correct_diverged * first:
+                logger.warning(
+                    f"Corrections diverging at spf {plane['cmap'].spf:.3f} after "
+                    f"{done} held sweeps: swept again without them, which is slower"
+                )
+                warm.clear()
+                return sweep(X_0, n_sweep, seg_0, self.tune.relax)[0]
             X = (X + d).astype(X.dtype)
             converged = move < self.tune.correct_tol
             # Still straining the plane, and by not much less than the last:

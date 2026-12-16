@@ -2,7 +2,7 @@
 annulus:
   AR_gap:
   - 0.75
-  - 0.5
+  - 0.667
   AR_row:
   - 0.35
   merge_weight: 0.0
@@ -12,7 +12,7 @@ annulus:
 batch: null
 blades:
 - count:
-    Nb: 10
+    Nb: 11
     type: Nb
   extrapolate_section: const
   extrapolate_sweep: null
@@ -72,7 +72,7 @@ blades:
       s_taper: 0.6
       t_max: 0.05
       type: impeller
-  tip: 0.01
+  tip: 0.02
 chic: null
 cuts:
   offset: 0.05
@@ -98,7 +98,7 @@ iterate:
     tolerance: 0.5
     type: deviation
   - clip: 0.2
-    gain: 0.5
+    gain: 1.0
     tolerance: 0.05
     type: mean_line
     variables:
@@ -124,7 +124,7 @@ mesh:
   ds_LE: 0.01
   ds_TE: 0.001
   ds_free: 2.5
-  dspf_mid: 0.03
+  dspf_mid: 0.04
   endwalls:
     inlet:
       casing:
@@ -145,9 +145,27 @@ mesh:
 notes: {}
 operating_point: null
 post_process:
-- type: span_contour
-- type: traverse_contour
-- type: mesh
+- clip_percentile: 1.0
+  cmap: viridis
+  n_level: 21
+  n_passage: 2
+  type: span_contour
+  variable: Ma_rel
+- clip_percentile: 1.0
+  cmap: cubehelix_r
+  cmap_start: 0.06
+  n_level: 21
+  n_passage: 2
+  station:
+  - 1
+  type: traverse_contour
+  variable: Ys
+- closeup: 0.03
+  debug: false
+  linewidth: 0.05
+  step_max: 1.4
+  step_ok: 1.25
+  type: mesh
 restart: null
 solver:
   adaptive_smoothing: true

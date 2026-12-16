@@ -139,7 +139,7 @@ def _cut(result, i_row, spf):
 
     machine = result.machine
     blade = machine.rows[i_row].blade
-    mas = turbigen.util.isentropic_mach(cut, machine.mean_line[:, i_row].s[0])[:, 0]
+    mas = turbigen.util.isentropic_mach(cut, machine.mean_line[:, i_row])[:, 0]
 
     # The cut wraps the blade from one trailing edge round to the other, so its
     # two ends are the two sides of the trailing edge and their mean is the

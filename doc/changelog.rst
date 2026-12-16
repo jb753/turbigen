@@ -4,6 +4,20 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* The passage mesher's O block is no thicker than 0.09 of true chord,
+  ``mesh.tune.t_O_chord``, where blades are more than 0.9 of a chord apart; it
+  was a tenth of pitch however far apart they were
+* The passage mesher no longer fails where the corrections that speed its
+  sweeps diverge, as on widely spaced, highly staggered blades with a thin O
+  block: it warns, and sweeps that plane again without them
+* The H mesher's cells grow back from a cusped trailing edge over its blunt end,
+  where they were all as fine as the cusp's first
+* Isentropic Mach number is referred to one rothalpy, the row's inlet on the
+  mean line, as ember's ``get_Mas_rel`` means it to be, where it held the
+  stagnation enthalpy at the highest pressure on the blade. On a radial
+  compressor that pressure is near the trailing edge, which the surface plot
+  then took for the stagnation point. Radial rotors change altogether; axial
+  blades by a hundredth or so at peak, ``clark_profile`` targets with them
 * The contour plots are named for what they cut: ``type: span_contour``, at
   constant span between the blades, was ``contour``, and ``type:
   traverse_contour``, across the flow at a station, was ``station_contour``.
@@ -12,6 +26,9 @@ v4.0.0
 * The run browser draws both, and says which of a report's plots it does not.
   A ``post.json.gz`` holds each grid's nodes once, the contours on it adding
   only their values
+* ``python -m turbigen.serve DIR --export OUT --embed`` puts the runs inside the
+  page, which then opens from disk with no web host. The documentation's
+  examples are exported so
 * The run browser's table gives each run's iterations, solve time and finish.
   Among runs of different mean lines it shows only those, with a menu to
   choose one mean line and see its design and results

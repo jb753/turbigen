@@ -7,7 +7,7 @@ annulus:
   cx_row:
   - 0.1
   - 0.1
-  merge_weight: 0.0
+  merge_weight: 1.0
   nozzle_ratio: 1.0
   nozzle_start: 0.5
   type: fixed_axial_chord
@@ -25,65 +25,95 @@ blades:
     tip: span_avg
   sections:
   - camber:
-      aft_loading: 0.0
-      type: quadratic
-    dchi_LE: -6.9
-    dchi_TE: -2.4
+      exponent: 2.6
+      type: clark
+    dchi_LE: -2.0
+    dchi_TE: -3.0
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.2
     thickness:
-      R_LE: 0.04
-      blend_circum: false
-      fac_nose: 1.0
-      kappa_max: 0.0
+      R_LE: 0.0179
+      R_LE_lim:
+      - 0.01
+      - 0.15
+      blend_circum: true
+      coeff:
+      - - -0.0091
+        - 0.0985
+        - 0.1085
+        - 0.1208
+        - 0.0623
+      - - 0.0228
+        - 0.1154
+        - 0.1038
+        - 0.128
+        - 0.1121
       round_TE: false
-      s_tmax: 0.35
-      t_TE: 0.02
-      t_max: 0.12
-      tanwedge: 0.18
-      type: taylor
+      t_TE: 0.025
+      tanwedge: 0.1438
+      type: clark
   - camber:
-      aft_loading: 0.0
-      type: quadratic
-    dchi_LE: -7.2
-    dchi_TE: -2.4
+      exponent: 2.6
+      type: clark
+    dchi_LE: -2.0
+    dchi_TE: -3.0
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.5
     thickness:
-      R_LE: 0.04
-      blend_circum: false
-      fac_nose: 1.0
-      kappa_max: 0.0
+      R_LE: 0.0179
+      R_LE_lim:
+      - 0.01
+      - 0.15
+      blend_circum: true
+      coeff:
+      - - -0.0091
+        - 0.0985
+        - 0.1085
+        - 0.1208
+        - 0.0623
+      - - 0.0228
+        - 0.1154
+        - 0.1038
+        - 0.128
+        - 0.1121
       round_TE: false
-      s_tmax: 0.35
-      t_TE: 0.02
-      t_max: 0.12
-      tanwedge: 0.18
-      type: taylor
+      t_TE: 0.025
+      tanwedge: 0.1438
+      type: clark
   - camber:
-      aft_loading: 0.0
-      type: quadratic
-    dchi_LE: -7.2
-    dchi_TE: -2.4
+      exponent: 2.6
+      type: clark
+    dchi_LE: -2.0
+    dchi_TE: -3.0
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.8
     thickness:
-      R_LE: 0.04
-      blend_circum: false
-      fac_nose: 1.0
-      kappa_max: 0.0
+      R_LE: 0.0179
+      R_LE_lim:
+      - 0.01
+      - 0.15
+      blend_circum: true
+      coeff:
+      - - -0.0091
+        - 0.0985
+        - 0.1085
+        - 0.1208
+        - 0.0623
+      - - 0.0228
+        - 0.1154
+        - 0.1038
+        - 0.128
+        - 0.1121
       round_TE: false
-      s_tmax: 0.35
-      t_TE: 0.02
-      t_max: 0.12
-      tanwedge: 0.18
-      type: taylor
+      t_TE: 0.025
+      tanwedge: 0.1438
+      type: clark
   tip: 0.0
 - count:
     Co: 0.6
@@ -97,65 +127,95 @@ blades:
     tip: span_avg
   sections:
   - camber:
-      aft_loading: 0.0
-      type: quadratic
-    dchi_LE: 4.5
-    dchi_TE: 2.0
+      exponent: 2.6
+      type: clark
+    dchi_LE: 2.0
+    dchi_TE: 1.0
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.2
     thickness:
-      R_LE: 0.04
-      blend_circum: false
-      fac_nose: 1.0
-      kappa_max: 0.0
+      R_LE: 0.0332
+      R_LE_lim:
+      - 0.01
+      - 0.15
+      blend_circum: true
+      coeff:
+      - - -0.0215
+        - 0.1253
+        - 0.1142
+        - 0.1336
+        - 0.039
+      - - -0.0123
+        - 0.117
+        - 0.1199
+        - 0.1465
+        - 0.1528
       round_TE: false
-      s_tmax: 0.35
-      t_TE: 0.02
-      t_max: 0.12
-      tanwedge: 0.18
-      type: taylor
+      t_TE: 0.025
+      tanwedge: 0.1794
+      type: clark
   - camber:
-      aft_loading: 0.0
-      type: quadratic
-    dchi_LE: 5.5
-    dchi_TE: 2.0
+      exponent: 2.6
+      type: clark
+    dchi_LE: 1.5
+    dchi_TE: 1.0
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.5
     thickness:
-      R_LE: 0.04
-      blend_circum: false
-      fac_nose: 1.0
-      kappa_max: 0.0
+      R_LE: 0.0332
+      R_LE_lim:
+      - 0.01
+      - 0.15
+      blend_circum: true
+      coeff:
+      - - -0.0215
+        - 0.1253
+        - 0.1142
+        - 0.1336
+        - 0.039
+      - - -0.0123
+        - 0.117
+        - 0.1199
+        - 0.1465
+        - 0.1528
       round_TE: false
-      s_tmax: 0.35
-      t_TE: 0.02
-      t_max: 0.12
-      tanwedge: 0.18
-      type: taylor
+      t_TE: 0.025
+      tanwedge: 0.1794
+      type: clark
   - camber:
-      aft_loading: 0.0
-      type: quadratic
-    dchi_LE: 4.7
-    dchi_TE: 2.0
+      exponent: 2.6
+      type: clark
+    dchi_LE: 1.0
+    dchi_TE: 1.0
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.8
     thickness:
-      R_LE: 0.04
-      blend_circum: false
-      fac_nose: 1.0
-      kappa_max: 0.0
+      R_LE: 0.0332
+      R_LE_lim:
+      - 0.01
+      - 0.15
+      blend_circum: true
+      coeff:
+      - - -0.0215
+        - 0.1253
+        - 0.1142
+        - 0.1336
+        - 0.039
+      - - -0.0123
+        - 0.117
+        - 0.1199
+        - 0.1465
+        - 0.1528
       round_TE: false
-      s_tmax: 0.35
-      t_TE: 0.02
-      t_max: 0.12
-      tanwedge: 0.18
-      type: taylor
+      t_TE: 0.025
+      tanwedge: 0.1794
+      type: clark
   tip: 0.01
 chic: null
 cuts:
@@ -166,7 +226,7 @@ fluid:
   Pr: 0.7
   cp: 1100.0
   gamma: 1.33
-  mu: 0.0002280763682544227
+  mu: 0.000202873219674186
   type: perfect
 inlet_profile: null
 iterate:
@@ -201,12 +261,12 @@ mean_line:
   Po1: 1600000.0
   To1: 1600.0
   Ys:
-  - 0.026
-  - 0.07
+  - 0.024
+  - 0.074
   dzeta: 0.0
   fac_Ma3_rel: 1.0
   mdot: 500.0
-  phi2: 0.6
+  phi2: 0.7
   psi: 1.6
   r_rms: 1.0
   type: axial_turbine
@@ -247,91 +307,107 @@ mesh:
 notes: {}
 operating_point: null
 post_process:
-- type: span_contour
-- station:
+- clip_percentile: 1.0
+  cmap: viridis
+  n_level: 21
+  n_passage: 2
+  type: span_contour
+  variable: Ma_rel
+- clip_percentile: 1.0
+  cmap: cubehelix_r
+  cmap_start: 0.06
+  n_level: 21
+  n_passage: 2
+  station:
   - 1
   - 3
   type: traverse_contour
-- type: mesh
+  variable: Ys
+- closeup: 0.03
+  debug: false
+  linewidth: 0.05
+  step_max: 1.4
+  step_ok: 1.25
+  type: mesh
 restart: null
 result:
   Ds_mix:
-  - - 0.02142333984375
-    - 0.503326416015625
-  - - 0.969970703125
-    - 1.524749755859375
+  - - 0.022308349609375
+    - 0.650726318359375
+  - - 0.889862060546875
+    - 2.567474365234375
   actual:
-    Alpha1: -24.587013244628906
-    Alpha3: -24.201427459716797
-    Lam: 0.4885132610797882
-    Ma1: 0.30932286381721497
-    Ma2: 0.6922722458839417
-    Ma3_rel: 0.6972488760948181
-    Omega: 353.0722351074219
-    PR_ts: 1.817961573600769
-    PR_tt: 1.694179654121399
-    Po1: 1599391.875
-    To1: 1600.1375732421875
+    Alpha1: -21.55014419555664
+    Alpha3: -22.77337646484375
+    Lam: 0.4965084195137024
+    Ma1: 0.33692389726638794
+    Ma2: 0.6886610388755798
+    Ma3_rel: 0.7041611075401306
+    Omega: 342.6838073730469
+    PR_ts: 1.795883297920227
+    PR_tt: 1.648263931274414
+    Po1: 1600348.125
+    To1: 1600.446044921875
     Ys:
-    - 0.02558869495987892
-    - 0.06821460276842117
-    dzeta: -0.0009319697855971754
-    eta_ts: 0.8175392150878906
-    eta_tt: 0.9190049171447754
-    fac_Ma3_rel: 1.0071887969970703
-    mdot: 501.6468200683594
-    phi2: 0.5994028449058533
-    psi: 1.5910438299179077
+    - 0.023086080327630043
+    - 0.06879871338605881
+    dzeta: 0.0014103922294452786
+    eta_ts: 0.7878400683403015
+    eta_tt: 0.9135150909423828
+    fac_Ma3_rel: 1.0225075483322144
+    mdot: 494.0115051269531
+    phi2: 0.6903602480888367
+    psi: 1.5970090627670288
     r_rms: 1.0
   converged: true
   error:
-    dchi_LE[0][0]: 5.6700705354573415
-    dchi_LE[0][1]: 4.490664221051105
-    dchi_LE[0][2]: 4.382277471204844
-    dchi_LE[1][0]: -10.898476796436796
-    dchi_LE[1][1]: -5.797470267568741
-    dchi_LE[1][2]: -10.387603360046114
-    dchi_TE[0]: -0.258209228515625
-    dchi_TE[1]: 0.1530303955078125
-    fluid.log_mu: 2.6404400095283975e-08
-    mean_line.Ys[0]: 0.0004113050401210773
-    mean_line.Ys[1]: 0.0017853972315788336
+    dchi_LE[0][0]: 3.0867510080115608
+    dchi_LE[0][1]: 1.4890127557550557
+    dchi_LE[0][2]: 0.9110682545824602
+    dchi_LE[1][0]: -4.528189291851817
+    dchi_LE[1][1]: -3.904004150975993
+    dchi_LE[1][2]: -7.626933618695716
+    dchi_TE[0]: 0.06969070434570312
+    dchi_TE[1]: -0.5278701782226562
+    fluid.log_mu: 8.8130740818528e-08
+    mean_line.Ys[0]: 0.0009139196723699575
+    mean_line.Ys[1]: 0.005201286613941189
   mixed_out:
     Am:
-    - 0.6753140091896057
-    - 0.8295423984527588
-    - 0.8295423984527588
-    - 1.0248439311981201
+    - 0.6027491688728333
+    - 0.7316176295280457
+    - 0.7316176295280457
+    - 0.8976708650588989
     Omega:
     - 0.0
     - 0.0
-    - 353.0722351074219
-    - 353.0722351074219
+    - 342.6838073730469
+    - 342.6838073730469
     P:
-    - 1501542.0
-    - 1154902.875
-    - 1155187.0
-    - 879772.125
+    - 1485023.0
+    - 1162779.875
+    - 1161707.75
+    - 891120.3125
     T:
-    - 1575.2681884765625
-    - 1482.19189453125
-    - 1483.1669921875
-    - 1395.2025146484375
+    - 1571.0201416015625
+    - 1484.1468505859375
+    - 1484.834228515625
+    - 1399.8436279296875
     Vr:
     - 0.0
     - 0.0
     - 0.0
     - 0.0
     Vt:
-    - -97.3226547241211
-    - 461.54473876953125
-    - 458.3265686035156
-    - -95.41956329345703
+    - -93.45772552490234
+    - 447.1263732910156
+    - 441.8033447265625
+    - -99.62873840332031
     Vx:
-    - 212.69847106933594
-    - 211.71954345703125
-    - 211.63250732421875
-    - 212.3040008544922
+    - 236.648681640625
+    - 235.75445556640625
+    - 236.57528686523438
+    - 237.31600952148438
     r:
     - 1.0
     - 1.0
@@ -339,11 +415,11 @@ result:
     - 1.0
   run:
     commit: null
-    elapsed: 296.1
+    elapsed: 259.0
     ember: 0.4.11.dev41+g354e283fa.d20261129
-    finished: '2026-12-15T20:42:21+00:00'
+    finished: '2026-12-15T22:40:58+00:00'
     host: gp-111
-    started: '2026-12-15T20:37:25+00:00'
+    started: '2026-12-15T22:36:39+00:00'
     turbigen: 3.0.1.dev304+g8cee48625.d20261125
 solver:
   adaptive_smoothing: true

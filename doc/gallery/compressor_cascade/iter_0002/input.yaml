@@ -26,21 +26,21 @@ blades:
       aft_loading: 0.0
       type: quadratic
     dchi_LE: 0.0
-    dchi_TE: -13.831024169921875
+    dchi_TE: -11.945541381835938
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.5
     thickness:
-      R_LE: 0.02
+      R_LE: 0.0055
       blend_circum: false
       fac_nose: 1.0
-      kappa_max: 0.0
+      kappa_max: -0.4
       round_TE: true
       s_tmax: 0.4
       t_TE: 0.01
-      t_max: 0.08
-      tanwedge: 0.1
+      t_max: 0.05
+      tanwedge: 0.0
       type: taylor
   tip: 0.0
 chic: null
@@ -68,7 +68,7 @@ iterate:
     tolerance: 0.5
     type: deviation
   - clip: 0.1
-    gain: 0.5
+    gain: 1.0
     tolerance: 0.05
     type: mean_line
     variables:
@@ -81,7 +81,7 @@ mean_line:
   Ma_blade: 0.6
   Po1: 100000.0
   To1: 300.0
-  Ys: 0.0037974693645723163
+  Ys: 0.0030425568809732796
   htr: 0.99
   phi: 0.5
   psi: 0.2596
@@ -109,8 +109,18 @@ mesh:
 notes: {}
 operating_point: null
 post_process:
-- type: span_contour
-- type: mesh
+- clip_percentile: 1.0
+  cmap: viridis
+  n_level: 21
+  n_passage: 2
+  type: span_contour
+  variable: Ma_rel
+- closeup: 0.03
+  debug: false
+  linewidth: 0.05
+  step_max: 1.4
+  step_ok: 1.25
+  type: mesh
 restart: null
 solver:
   adaptive_smoothing: true

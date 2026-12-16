@@ -12,13 +12,15 @@ main blocks, and a guessed flow turned the wrong way in the blocks whose `i`
 does not run downstream.
 """
 
+import itertools
+
 import ember.patch
 import numpy as np
 import pytest
 from ohp_cases import MESH
 from test_blade import ROUND, blade, build
 
-from turbigen import OHPassage, guess, util
+from turbigen import OHPassage, elliptic, guess, util
 from turbigen.ohpmesh import (
     ConformalMap,
     _cell_angles,
@@ -288,6 +290,35 @@ def test_blades_too_close_for_their_o_blocks_are_refused_plainly(machine):
     mesher = build(mesh={**MESH, "tune": {**MESH["tune"], "t_O": 1e-3}}).mesh
     with pytest.raises(ValueError, match="too close together for its O blocks"):
         mesher.mesh(machine)
+
+
+def test_diverging_corrections_are_given_up_for_plain_sweeps(monkeypatch, caplog):
+    """Corrections that strain the plane more each time are caught before it
+    blows up, said so, and the mesh is the one the sweeps alone make."""
+
+    def mesh(**tune):
+        config = build(
+            blades=[blade(section={"thickness": ROUND})] * 2,
+            mesh={**MESH, "tune": {**MESH["tune"], **tune}},
+        )
+        return config.mesh.mesh(config.design())
+
+    plain = mesh(correct_every=0)
+
+    # Three times the last each time, whichever map and plane it is for
+    real, strain = elliptic.winslow_correction, itertools.count(1)
+
+    def growing(*args):
+        correct = real(*args)
+        return lambda R: (correct(R)[0], 3.0 ** next(strain), 1.0)
+
+    monkeypatch.setattr(elliptic, "winslow_correction", growing)
+    with caplog.at_level("WARNING"):
+        guarded = mesh()
+
+    assert "Corrections diverging" in caplog.text
+    for a, b in zip(plain, guarded):
+        np.testing.assert_array_equal(a.xrt, b.xrt)
 
 
 def test_the_spanwise_lines_do_not_lean_over_along_the_stream(grid):

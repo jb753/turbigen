@@ -48,8 +48,8 @@ blades:
   - camber:
       aft_loading: -0.5
       type: quadratic
-    dchi_LE: -4.168740570109917
-    dchi_TE: 12.105447006225585
+    dchi_LE: -4.163223191654621
+    dchi_TE: 12.105427932739257
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -65,8 +65,8 @@ blades:
   - camber:
       aft_loading: -0.5
       type: quadratic
-    dchi_LE: 2.46574143941946
-    dchi_TE: 12.105447006225585
+    dchi_LE: 2.471722609950691
+    dchi_TE: 12.105427932739257
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -82,8 +82,8 @@ blades:
   - camber:
       aft_loading: -0.5
       type: quadratic
-    dchi_LE: 6.142408028554927
-    dchi_TE: 12.105447006225585
+    dchi_LE: 6.139152673407356
+    dchi_TE: 12.105427932739257
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -141,7 +141,7 @@ mean_line:
   PR_tt: 2.0
   Po1: 100000.0
   To1: 300.0
-  Ys: 0.0709719375371933
+  Ys: 0.0709569134414196
   htr1: 0.5
   mdot: 5.0
   phi1: 0.6
@@ -186,7 +186,7 @@ mesh:
   yplus: 30.0
 notes: {}
 operating_point:
-  DP_adjust: 0.09095498922630707
+  DP_adjust: 0.09121750278119056
   mdot_adjust: 0.0
   nozzle_Ma: 1.1
   nozzle_area: null
@@ -196,9 +196,27 @@ operating_point:
   throttle_Kp: 0.5
   throttle_tol: 0.01
 post_process:
-- type: span_contour
-- type: traverse_contour
-- type: mesh
+- clip_percentile: 1.0
+  cmap: viridis
+  n_level: 21
+  n_passage: 2
+  type: span_contour
+  variable: Ma_rel
+- clip_percentile: 1.0
+  cmap: cubehelix_r
+  cmap_start: 0.06
+  n_level: 21
+  n_passage: 2
+  station:
+  - 1
+  type: traverse_contour
+  variable: Ys
+- closeup: 0.03
+  debug: false
+  linewidth: 0.05
+  step_max: 1.4
+  step_ok: 1.25
+  type: mesh
 restart: null
 solver:
   adaptive_smoothing: true

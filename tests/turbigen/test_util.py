@@ -6,6 +6,8 @@ blade surface apart from the k faces above it, and what the endwalls have to
 be indifferent to.
 """
 
+import types
+
 import ember.block
 import ember.fluid
 import ember.patch
@@ -13,7 +15,7 @@ import ember.util
 import numpy as np
 import pytest
 from test_blade import build
-from test_mesh import MESH, TIP
+from test_mesh import CUSP, MESH, TIP
 
 from turbigen import H, bconds, guess, util
 
@@ -667,6 +669,31 @@ def test_mach_smoothness_is_zero_for_a_cubic_and_sees_a_bump():
     assert bumpy > 1e-4
 
 
+def test_isentropic_mach_holds_rothalpy_where_the_radius_changes():
+    """Without loss, a rotor's isentropic Mach number is its relative one, at
+    every radius and not only where the blade speed is the inlet's."""
+    shape = (41, 5, 1)
+    block = ember.block.Block(shape=shape)
+    block.set_xrt(ember.util.linmesh3([0.0, 1.0], [0.1, 0.3], [0.0, 0.0], shape))
+    block.set_fluid(ember.fluid.PerfectFluid(cp=1005.0, gamma=1.4, mu=1e-5, Pr=0.72))
+    Omega = 1000.0
+    block.set_Omega(Omega)
+
+    # Fluid of one rothalpy and entropy, at speeds that stop nowhere
+    inlet = block[0, 0, 0].copy()
+    inlet.set_P_T(1e5, 300.0)
+    s = float(inlet.s)
+    ho, r, Vt = float(inlet.h) + 0.5 * 100.0**2, 0.15, 40.0
+    I = ho - Omega * r * Vt
+    W = np.broadcast_to(np.linspace(80.0, 250.0, 41)[:, None, None], shape)
+    block.set_h_s(I + 0.5 * (Omega * block.r) ** 2 - 0.5 * W**2, np.full(shape, s))
+    row = types.SimpleNamespace(ho=[ho], Omega=[Omega], r=[r], Vt=[Vt], s=[s])
+
+    mas = util.isentropic_mach(block, row)
+
+    np.testing.assert_allclose(mas, W / block.a, rtol=2e-3)
+
+
 def test_an_h_periodic_surface_stops_at_the_blade(grid):
     """The blade takes over the same k face between its edges, so the surface
     comes back either side of it, and over a clearance as a strip of its own."""
@@ -683,3 +710,16 @@ def test_an_h_periodic_surface_stops_at_the_blade(grid):
     # Over the gap the k faces are periodic too, from the tip to the casing
     over_tip = [surface for surface in gapped if surface.shape[1] < block.shape[1]]
     assert len(gapped) == 3 and len(over_tip) == 1
+
+
+def test_an_h_periodic_surface_takes_in_the_cusp():
+    """The cusp behind a square trailing edge is no blade, so the surface
+    behind it starts at the trailing edge and not where the cusp closes."""
+    grid = build(mesh=CUSP).mesh.mesh(build(mesh=CUSP).design())
+
+    for row, surfaces in zip(grid.rows, util.cut_periodic(grid)):
+        (block,) = row
+        cusp = next(p for p in block.patches if isinstance(p, ember.patch.CuspPatch))
+        _, downstream = surfaces
+        np.testing.assert_allclose(downstream.xrt[0], block[cusp.ist, :, 0].xrt)
+        np.testing.assert_allclose(downstream.xrt[-1], block[-1, :, 0].xrt)

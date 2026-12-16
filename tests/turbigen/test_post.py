@@ -9,6 +9,7 @@ import dataclasses
 import gzip
 import json
 import types
+from pathlib import Path
 from typing import ClassVar
 
 import matplotlib
@@ -438,8 +439,8 @@ def test_convergence_plot_draws_residuals_and_errors(bladed, solved):
 
 
 def test_convergence_errors_are_on_a_log_scale_by_default(bladed, solved):
-    """Their size over four decades, the final work and loss being exactly
-    zero and so left out, not drawn on the axis."""
+    """Their size in percent over four decades, the final work and loss being
+    exactly zero and so left out, not drawn on the axis."""
     plot = ConvergencePlot()
     data = plot.extract(bladed, solved)
     _, errors = plot.draw(data)
@@ -447,12 +448,12 @@ def test_convergence_errors_are_on_a_log_scale_by_default(bladed, solved):
     saved = (data.err_mass, data.err_work, data.err_loss)
     for ax, error in zip(errors.axes, saved):
         assert ax.get_yscale() == "log"
-        assert ax.get_ylim() == pytest.approx((1e-4, 1.0))
+        assert ax.get_ylim() == pytest.approx((1e-2, 100.0))
         y = ax.lines[0].get_ydata()
         assert np.all(y[np.isfinite(y)] > 0.0)
-        # The fraction as saved, with no factor between them
+        # Saved as a fraction, drawn in percent
         drawn = np.isfinite(y)
-        assert y[drawn] == pytest.approx(np.abs(error)[drawn])
+        assert y[drawn] == pytest.approx(100.0 * np.abs(error)[drawn])
     for ax in errors.axes[1:]:
         assert np.isnan(ax.lines[0].get_ydata()[-1])
 
@@ -1567,6 +1568,42 @@ def test_plots_on_one_grid_share_its_nodes_in_the_file(bladed, solved, tmp_path)
             np.testing.assert_array_equal(p.piece.x, q.piece.x)
             np.testing.assert_array_equal(p.piece.y, q.piece.y)
             np.testing.assert_array_equal(p.field.values, q.field.values)
+
+
+def test_rows_lie_level_between_the_blades():
+    """Where one row is round the machine against the next is arbitrary, so
+    each is turned as one for its middle to be level with the first's."""
+    machine = build().design()
+    curve = span_curve(machine.annulus, 0.5)
+    # A mixing plane halfway along the gap, and the second row in two pieces
+    ends = ember.util.unwrap_meridional(
+        curve, machine.annulus.evaluate_xr([0.0, 2.5, 3.0, 5.0], 0.5)
+    )
+    theta = [np.array([0.0, 0.2]), np.array([0.5, 0.7]), np.array([0.6, 1.1])]
+    slices = list(zip((ends[[0, 1]], ends[[1, 2]], ends[[2, 3]]), theta))
+
+    rows, shift = post._row_shifts(machine, 0.5, curve, slices)
+
+    assert rows == [0, 1, 1]
+    assert shift[0] == 0.0
+    assert 0.5 * (0.5 + 1.1) + shift[1] == pytest.approx(0.1)
+
+
+def test_a_blade_is_shaded_along_the_walls_it_stands_between():
+    """The outline runs on the hub and casing, not straight from edge to edge,
+    which cuts the corner of a radial row."""
+    example = Path(__file__).resolve().parents[2] / "examples/radial_compressor.yaml"
+    machine = Config.from_file(example).design()
+    data = AnnulusPlot().extract(None, Result(machine=machine))
+    (outline,) = data.outlines
+    xr = np.stack((outline.x, outline.r), axis=-1)
+
+    n = len(xr) // 4
+    for side, wall in ((xr[:n], data.hub), (xr[2 * n : 3 * n], data.casing)):
+        points = np.stack((wall.x, wall.r), axis=-1)
+        gap = np.linalg.norm(side[:, None] - points, axis=-1).min(axis=1)
+        spacing = np.linalg.norm(np.diff(points, axis=0), axis=-1).max()
+        assert gap.max() < spacing
 
 
 def test_contoured_values_keep_to_a_fraction_of_a_band(solved):

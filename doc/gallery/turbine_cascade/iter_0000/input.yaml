@@ -125,8 +125,18 @@ mesh:
 notes: {}
 operating_point: null
 post_process:
-- type: span_contour
-- type: mesh
+- clip_percentile: 1.0
+  cmap: viridis
+  n_level: 21
+  n_passage: 2
+  type: span_contour
+  variable: Ma_rel
+- closeup: 0.03
+  debug: false
+  linewidth: 0.05
+  step_max: 1.4
+  step_ok: 1.25
+  type: mesh
 restart: null
 solver:
   adaptive_smoothing: true

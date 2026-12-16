@@ -26,7 +26,7 @@ blades:
       aft_loading: 0.0
       type: quadratic
     dchi_LE: -10.0
-    dchi_TE: 0.4618186950683594
+    dchi_TE: 0.43383026123046875
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -81,7 +81,7 @@ mean_line:
   Ma_blade: 0.3481
   Po1: 100000.0
   To1: 300.0
-  Ys: 0.011529657054319978
+  Ys: 0.011599613116681576
   htr: 0.99
   phi: 0.6062
   psi: -2.0173
@@ -125,8 +125,18 @@ mesh:
 notes: {}
 operating_point: null
 post_process:
-- type: span_contour
-- type: mesh
+- clip_percentile: 1.0
+  cmap: viridis
+  n_level: 21
+  n_passage: 2
+  type: span_contour
+  variable: Ma_rel
+- closeup: 0.03
+  debug: false
+  linewidth: 0.05
+  step_max: 1.4
+  step_ok: 1.25
+  type: mesh
 restart: restart.npz
 solver:
   adaptive_smoothing: true

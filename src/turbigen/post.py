@@ -489,6 +489,17 @@ def _blade_annulus_lines(blade):
     return xr.transpose(1, 0, 2)
 
 
+def _blade_annulus_outline(blade):
+    """Return the ``(x, r)`` outline of a blade on the annulus, closed: along
+    the hub from leading to trailing edge, up that, back along the casing and
+    down the leading edge. The walls are followed and not cut across, as they
+    curve through a radial row."""
+    s = np.linspace(0.0, 1.0, N_SPAN_ANNULUS)
+    xr_hub, xr_casing = (blade.evaluate_camber(spf, m=s)[:, :2] for spf in (0.0, 1.0))
+    xr_LE, _, _, xr_TE = _blade_annulus_lines(blade)
+    return np.concatenate((xr_hub, xr_TE, xr_casing[::-1], xr_LE[::-1]))
+
+
 class Polyline(PlotData):
     """One line on a meridional view.
 
@@ -520,7 +531,10 @@ class AnnulusData(PlotData):
     """Hub-to-casing line at each of the plot's `m_cut`."""
 
     blades: tuple[Polyline, ...]
-    """Edges and diagonals outlining every blade row."""
+    """Edges and diagonals of every blade row."""
+
+    outlines: tuple[Polyline, ...]
+    """Closed outline of each blade row, to shade it by."""
 
     ends: tuple[Polyline, ...]
     """Hub-to-casing lines closing the annulus at inlet and exit."""
@@ -566,6 +580,10 @@ class AnnulusPlot(DataPost):
                 Polyline.of(xr)
                 for row in result.machine.rows
                 for xr in _blade_annulus_lines(row.blade)
+            ],
+            outlines=[
+                Polyline.of(_blade_annulus_outline(row.blade))
+                for row in result.machine.rows
             ],
             ends=[
                 Polyline.of(annulus.evaluate_xr(m_end, [0.0, 1.0]))
@@ -986,6 +1004,31 @@ SNAP_HALF = 0.03
 the grid's nodes say which passage the edge is drawn in."""
 
 
+def _row_shifts(machine, spf, xr_curve, slices):
+    """Return the row each of `slices` is in, and the angle to turn each row
+    by [rad] so that a blade-to-blade view of them all is least tall.
+
+    `slices` is ``(m', theta)`` for each piece of a section on `xr_curve`, the
+    section at `spf`. Where one row sits round the machine against the next
+    means nothing in a solution with mixing planes between them, and left as
+    meshed, rows that turn the flow the same way climb the page one after
+    another. So each is turned until its middle is level with the first's.
+    """
+    n_row = len(machine.rows)
+    # A mixing plane is halfway along its gap
+    gaps = 2.0 * np.arange(1, n_row) + 0.5
+    ends = ember.util.unwrap_meridional(
+        xr_curve, machine.annulus.evaluate_xr(gaps, float(np.clip(spf, 0.0, 1.0)))
+    )
+    rows = [int(np.searchsorted(ends, 0.5 * (x.min() + x.max()))) for x, _ in slices]
+    middle = {}
+    for i_row in set(rows):
+        t = [t for (_, t), i in zip(slices, rows) if i == i_row]
+        middle[i_row] = 0.5 * (min(a.min() for a in t) + max(a.max() for a in t))
+    datum = middle[min(middle)]
+    return rows, {i_row: float(datum - m) for i_row, m in middle.items()}
+
+
 class MeshPlot(DataPost):
     """Grid lines of an H or OHP mesh, meridional and blade-to-blade.
 
@@ -999,6 +1042,7 @@ class MeshPlot(DataPost):
     at that span fraction through the whole machine: a cell keeps its shape on the
     stream surface at any radius, so a radial row is not stretched out where
     its radius is large, and the grid reads directly against a contour map.
+    Rows are turned to lie level with one another, :func:`_row_shifts`.
     The meridional view is drawn to scale. Every grid line, for one passage of
     each row. Then, for each row, the same blade-to-blade view closed in on
     its leading and trailing edges on each plane, and for each row with a
@@ -1065,8 +1109,9 @@ class MeshPlot(DataPost):
                 )
                 for piece in pieces
             ]
+            of, shift = _row_shifts(machine, spf, xr_curve, slices)
             edges = [
-                edge
+                dataclasses.replace(edge, centre=edge.centre + [0.0, shift[i_row]])
                 for i_row in rows
                 for edge in self._edges(machine, i_row, spf, xr_curve, slices)
             ]
@@ -1074,8 +1119,8 @@ class MeshPlot(DataPost):
                 spf=float(spf),
                 casing=casing,
                 pieces=[
-                    GridPiece.of(x, y, piece.pitch, piece.label)
-                    for (x, y), piece in zip(slices, pieces)
+                    GridPiece.of(x, y + shift[i_row], piece.pitch, piece.label)
+                    for (x, y), piece, i_row in zip(slices, pieces, of)
                 ],
                 edges=edges,
             )
@@ -1545,8 +1590,8 @@ class ConvergencePlot(DataPost):
     cosmetic_fields: ClassVar[tuple[str, ...]] = ("semilogy",)
 
     semilogy: bool = True
-    """Draw the size of each integral error, as a fraction, on a log scale
-    from 1e-4 to 1, rather than its signed value in percent on a linear one.
+    """Draw the size of each integral error on a log scale from 0.01% to 100%,
+    rather than its signed value on a linear one.
     Steady convergence is then a straight line, and the floor it settles on
     reads directly."""
 
@@ -1564,8 +1609,7 @@ class ConvergencePlot(DataPost):
         # it? The mass error is already a fraction of the mean through-flow;
         # work and loss are referred to their own final value, (x / x[-1] - 1),
         # so a settled march sits on zero. The residuals carry the absolute
-        # story; these say how close to done it is. Shown in percent or not is
-        # the drawing's business.
+        # story; these say how close to done it is. They are drawn in percent.
         final_psi = history.psi[-1] or 1.0
         final_zeta = history.zeta[-1] or 1.0
 
@@ -1595,16 +1639,17 @@ class ConvergencePlot(DataPost):
         ax.legend()
 
         panels = (
-            (data.err_mass, r"Mass, $\varepsilon$"),
-            (data.err_work, r"Work, $\psi$"),
-            (data.err_loss, r"Loss, $\zeta$"),
+            (data.err_mass, r"Mass Error, $\varepsilon/\%$"),
+            (data.err_work, r"Work Error, $\psi/\%$"),
+            (data.err_loss, r"Loss Error, $\zeta/\%$"),
         )
 
-        # No axis labels: the title names the quantity, and the ticks are plain
-        # fractions on the log scale or integer percentages on the linear one.
+        # The title names the quantity and its unit, so no ordinate label
         fig_error, axs = plt.subplots(1, 3, layout="constrained")
         for axi, (y, title) in zip(axs, panels):
             axi.set_title(title)
+            axi.set_xlabel("Step")
+            y = 100.0 * y
 
             # A fixed four decades, so marches compare panel to panel and run
             # to run. Exact zeros, as the final work and loss are by
@@ -1612,14 +1657,12 @@ class ConvergencePlot(DataPost):
             if self.semilogy:
                 size = np.abs(y)
                 axi.semilogy(steps, np.where(size > 0.0, size, np.nan))
-                axi.set_ylim(1e-4, 1.0)
+                axi.set_ylim(1e-2, 100.0)
                 axi.yaxis.set_minor_locator(mticker.NullLocator())
                 if steps[-1] > steps[0]:
                     axi.set_xlim(steps[0], steps[-1])
                 continue
 
-            # In percent, signed
-            y = 100.0 * y
             axi.plot(steps, y)
 
             # Symmetric about zero so the approach reads by eye, autoscaled to
@@ -1989,7 +2032,8 @@ def _levels(fields, n_level, clip_percentile):
 class SpanContourPlot(DataPost):
     """Contours of a flow variable on each saved blade-to-blade section.
 
-    At the span fractions the run cut, :attr:`turbigen.cuts.Cuts.section`.
+    At the span fractions the run cut, :attr:`turbigen.cuts.Cuts.section`, the
+    rows turned to lie level with one another, :func:`_row_shifts`.
     """
 
     type: ClassVar[str] = "span_contour"
@@ -2042,17 +2086,20 @@ class SpanContourPlot(DataPost):
             # with its own row's blade count
             values = [self._values(block) for block in section.pieces]
             span = max(v.max() for v in values) - min(v.min() for v in values)
+            slices = [
+                (
+                    ember.util.unwrap_meridional(xr_curve, block.xrt[..., :2]),
+                    np.asarray(block.t),
+                )
+                for block in section.pieces
+            ]
+            of, shift = _row_shifts(machine, section.spf, xr_curve, slices)
             blocks = [
                 SpanContourBlock(
-                    piece=GridPiece.of(
-                        ember.util.unwrap_meridional(xr_curve, block.xrt[..., :2]),
-                        block.t,
-                        block.pitch,
-                        block.label,
-                    ),
+                    piece=GridPiece.of(x, t + shift[i_row], block.pitch, block.label),
                     field=NodeField.of(v, span),
                 )
-                for block, v in zip(section.pieces, values)
+                for (x, t), i_row, block, v in zip(slices, of, section.pieces, values)
             ]
             sections.append(SpanContourSection(spf=section.spf, blocks=blocks))
 

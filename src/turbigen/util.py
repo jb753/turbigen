@@ -865,7 +865,8 @@ def cut_periodic(grid):
     mesh's runs from inlet to outlet unbroken, over the blade as the passage
     block's face against the next blade's O block. An H mesh's stops at the
     leading and trailing edges, where the blade takes over the same face, and
-    comes back as the two pieces either side.
+    comes back as the two pieces either side, the one behind starting with the
+    cusp the trailing edge is closed by, which is no blade.
 
     Parameters
     ----------
@@ -894,6 +895,14 @@ def cut_periodic(grid):
             mate_patch = mate.patches[i_mate_patch]
             if _pitches_apart(block, patch, mate, mate_patch) == 1:
                 faces.append(_patch_face(block, patch))
+        # A cusp's two sides are not paired, being apart: the lower is on the
+        # same face of the passage as the rest
+        faces += [
+            _patch_face(block, patch)
+            for block in row
+            for patch in block.patches
+            if isinstance(patch, ember.patch.CuspPatch) and not patch.ijk_lim_abs[2][1]
+        ]
         surfs.append(_join_faces(faces))
 
     return surfs
@@ -1144,7 +1153,7 @@ def surface_distribution(cut, machine, i_row, spf):
     On `cut`, a section of row `i_row`'s blade surface at span fraction `spf`
     looping from one trailing edge round to the other: a :func:`blade_section`,
     or a blade wall of :func:`section_walls`. The Mach number is referred to
-    the row's inlet entropy on the mean line.
+    the row's inlet on the mean line.
 
     Returns
     -------
@@ -1155,38 +1164,35 @@ def surface_distribution(cut, machine, i_row, spf):
         Isentropic Mach number, :func:`isentropic_mach`.
 
     """
-    mas = isentropic_mach(cut, machine.mean_line[:, i_row].s[0])[:, 0]
+    mas = isentropic_mach(cut, machine.mean_line[:, i_row])[:, 0]
 
     # Either surface would do for the nose: the thickness vanishes at m = 0,
     # so the two coincide exactly there.
     xrt_nose = machine.rows[i_row].blade.evaluate_section(spf)[0][0, :3]
-    return normalise_surface_distance(cut, mas, xrt_nose), mas
+    return normalise_surface_distance(cut, xrt_nose), mas
 
 
-def isentropic_mach(cut, s_ref):
-    """Return isentropic Mach number over `cut`, referred to entropy `s_ref`.
+def isentropic_mach(cut, row):
+    """Return isentropic Mach number over `cut`, referred to the inlet of `row`.
 
-    Expanded isentropically from the row inlet entropy to the local static
-    pressure, so the result reads as the Mach number the blade would see with
-    no loss upstream of the point in question. Over the sound speed of that
-    same isentropic state, as the textbook definition from a stagnation to a
-    static pressure has it, not the local one, which at the wall has recovered
-    to nearly its stagnation value.
+    `row` is the mean line of the blade row `cut` is of. Expanded from the
+    rothalpy and entropy at its inlet to the local static pressure, so the
+    result reads as the Mach number the blade would see with no loss upstream
+    of the point in question. By :meth:`ember.block.Block.get_Mas_rel`, over
+    the sound speed of that same isentropic state.
 
-    The stagnation state is the isentropic one at the highest pressure on the
-    surface, so that the stagnation point sits exactly at rest. Its enthalpy is
-    held over the whole surface in the cut's frame, so a rotor's surfaces are
-    read without the change in blade speed along them.
+    The reference is one rothalpy for the whole surface, constant along a
+    streamline in the row's frame however far its radius changes, where the
+    stagnation enthalpy is not. Taken at the inlet, not read off the blade, it
+    does not need the mesh to resolve the stagnation point; where the flow
+    arrives with more or less than the mean line's, the Mach number at the nose
+    is not exactly zero.
     """
-    i = np.unravel_index(np.argmax(cut.P), cut.shape)
-    stag = cut[i].copy(keep_patches=False)
-    stag.set_P_s(cut.P[i], s_ref)
-
-    # Rothalpy that leaves the stagnation enthalpy uniform in the cut's frame
-    return cut.get_Mas_rel(float(stag.h) - 0.5 * cut.U**2, s_ref)
+    I_ref = row.ho[0] - row.Omega[0] * row.r[0] * row.Vt[0]
+    return cut.get_Mas_rel(float(I_ref), float(row.s[0]))
 
 
-def normalise_surface_distance(cut, mas, xrt_nose):
+def normalise_surface_distance(cut, xrt_nose):
     """Return surface distance in [-1, 1], zero at the stagnation point.
 
     Each surface is normalised by its own length, so both reach one at the
@@ -1199,15 +1205,11 @@ def normalise_surface_distance(cut, mas, xrt_nose):
 
     # The geometric nose anchors the search window, which is more robust on
     # blades with a strongly asymmetric leading edge than the arc-length
-    # midpoint the function falls back on. Whether it found a real maximum does
-    # not matter here: the origin moves onto the lowest Mach number below in
-    # any case, and this only has to land on the right side of the blade.
+    # midpoint the function falls back on. Nor is it looked for outside: in a
+    # radial compressor the pressure is highest, and the Mach number lowest,
+    # towards the trailing edge.
     i_stag = int(get_i_stag(cut, xrt_LE=xrt_nose)[0][0])
     zeta = zeta - zeta[i_stag]
-
-    # Then move the origin onto the lowest Mach number, which is the
-    # stagnation point of the flow rather than of the grid.
-    zeta = zeta - zeta[np.argmin(mas)]
 
     upper = zeta.max()
     lower = np.abs(zeta.min())

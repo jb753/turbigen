@@ -20,6 +20,8 @@ run*/*
 *.pdf
 *.npz
 post.json.gz
+# But the docs build reads the gallery's
+!doc/gallery/**/post.json.gz
 *.egg-info/
 # setuptools-scm generated version file
 src/turbigen/_version.py

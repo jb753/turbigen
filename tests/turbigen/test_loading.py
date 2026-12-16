@@ -256,5 +256,7 @@ def test_a_surface_distribution_runs_from_stagnation_to_each_trailing_edge(solve
     # Signed by surface, each normalised by its own length
     assert zeta.min() == pytest.approx(-1.0)
     assert zeta.max() == pytest.approx(1.0)
-    # The stagnation point is the slowest point on the surface
-    assert zeta[np.argmin(mas)] == pytest.approx(0.0, abs=1e-12)
+    # The stagnation point is where the pressure is highest. Not where the Mach
+    # number is lowest, which is zero all round it while the flow settles, the
+    # pressure there being over the inlet's stagnation pressure
+    assert zeta[np.argmax(cut.P[:, 0])] == pytest.approx(0.0, abs=1e-12)

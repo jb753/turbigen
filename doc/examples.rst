@@ -11,16 +11,17 @@ turbine. All are at a surface Reynolds number of one million.
 The turbine cascade, the axial turbine and the radial compressor are on H
 meshes, the other two on OH meshes.
 
-Their results are shown in the run browser that ``python -m turbigen.serve``
-opens on a directory of runs, here exported into these pages: a table of the
-runs, and for each its design variables, the convergence of its design loop,
-its mesh and the plots of its report. Open a run from the table, or from the
-links below.
+The results of each, its design variables, the convergence of its design loop,
+its mesh and the plots of its report:
 
-.. raw:: html
+* `Compressor cascade <runs/index.html#run/compressor_cascade>`__
+* `Turbine cascade <runs/index.html#run/turbine_cascade>`__
+* `Axial turbine <runs/index.html#run/axial_turbine>`__
+* `Radial compressor <runs/index.html#run/radial_compressor>`__
+* `Radial turbine <runs/index.html#run/radial_turbine>`__
 
-   <iframe src="runs/index.html" class="turbigen-runs"
-           title="Run browser" loading="lazy"></iframe>
+These are pages of the run browser, which ``python -m turbigen.serve`` opens on
+any directory of runs.
 
 The runs are kept in ``doc/gallery`` by ``bin/gallery_runs.py``, which runs
 each example and keeps only its configs and the files the browser reads.

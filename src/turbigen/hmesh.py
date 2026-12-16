@@ -200,7 +200,7 @@ class H(Mesher):
     tip, so a thick trailing edge,
     whose cusp is long, gets cells as coarse as a thin one's are fine, the
     same count across each; it is no bigger than the mid-chord cap. The
-    closure is filled with cells of that size, and the downstream gap grows on
+    closure's cells grow back from it, and the downstream gap grows on
     from the tip. A multiple of eight, as the gaps either side are, so that
     every stretch between the row's patches is one and a resampled mesh keeps
     its multigrid levels. Ignored without a cusp, where :attr:`frac_TE` sets
@@ -1237,11 +1237,11 @@ class H(Mesher):
 
         `tte` is where the trailing edge closure starts, as a fraction of
         chord. `L_cusp` is the length of a cusp past the trailing edge,
-        normalised by the downstream gap chord, or zero for none. The closure
-        is filled with cells of the trailing edge size, at least one: the first
-        of :attr:`ni_cusp` cells growing at :attr:`ER_stream` to the cusp's
-        tip, or :attr:`frac_TE` times the mid-chord cap without a cusp. The
-        blade and downstream grids meet it at that size, the cusp has
+        normalised by the downstream gap chord, or zero for none. The trailing
+        edge cell is the first of :attr:`ni_cusp` cells growing at
+        :attr:`ER_stream` to the cusp's tip, and the closure's grow back from
+        it at no more than that; or :attr:`frac_TE` times the mid-chord cap
+        without a cusp, and the closure is filled with cells of it. The blade and downstream grids meet it at that size, the cusp has
         :attr:`ni_cusp` cells, and the rest of the gap a multiple of eight, so
         that every stretch between the row's patches lines up with a multigrid
         level.
@@ -1340,11 +1340,27 @@ class H(Mesher):
         dm_mid_adj = dm_mid / chord_factor
         dm_TE_adj = dm_TE / chord_factor
 
-        t_chord = clusterfunc.double.free(
-            dm_LE_adj, dm_TE_adj, dm_mid_adj, self.ER_stream, 0.0, tte
-        )
+        # With a cusp the closure's cells grow from the trailing edge back to
+        # its upstream corner, no faster than ER_stream, as few as that takes:
+        # a blade leaving at a steep angle has a long one, and all of them as
+        # fine as the cusp's first would be most of the cells on the blade.
+        if L_cusp:
+            ER = self.ER_stream
+            L_te = 1.0 - tte
+            n_te = 1
+            while _capped(dm_TE, ER, n_te, dm_mid).sum() < L_te * (1.0 - 1e-9):
+                n_te += 1
+            back = _capped_cells(dm_TE, n_te, L_te, ER, dm_mid)
+            t_te = np.concatenate((1.0 - np.cumsum(back)[::-1], [1.0]))
+            t_te[0] = tte
+            dm_corner_adj = min(back[-1], dm_mid) / chord_factor
+        else:
+            t_te = np.linspace(tte, 1.0, n_te + 1)
+            dm_corner_adj = dm_TE_adj
 
-        t_te = np.linspace(tte, 1.0, n_te + 1)
+        t_chord = clusterfunc.double.free(
+            dm_LE_adj, dm_corner_adj, dm_mid_adj, self.ER_stream, 0.0, tte
+        )
 
         # The cusp is the start of the downstream gap: ni_cusp cells from the
         # trailing edge cell, growing at the ratio that puts the last node on

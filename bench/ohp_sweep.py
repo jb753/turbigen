@@ -132,6 +132,7 @@ def acceptable(machine, p):
     """
     from turbigen.config import Config
 
+    machines = []
     for rotor in (True, False):
         cfg = Config.from_dict(config(machine, p, rotor))
         try:
@@ -145,6 +146,10 @@ def acceptable(machine, p):
         chi = np.array(geometry(machine_row)["chi"])
         if np.abs(chi).max() > ANGLE_MAX:
             return False
+        machines.append(machine_row)
+    # Only once both rows are within the angles, as this lays the blades out: a
+    # section that folds in a design within the limits is a failure to be seen
+    for machine_row in machines:
         s_c = pitch_chord(machine_row)
         if min(s_c) < PITCH_CHORD[0] or max(s_c) > PITCH_CHORD[1]:
             return False

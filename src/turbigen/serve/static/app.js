@@ -372,8 +372,22 @@ function columnWidths(runs, nodes) {
 // the live server and a static host of an export serve the same page, and
 // every address is relative, for a host that puts it below a path of its own
 
+// Files an export put in the page itself, {path: base 64 of gzip}, so that it
+// opens from disk, where a browser lets a page read nothing beside it
+const embeddedBlock = document.getElementById("embedded");
+const EMBEDDED = embeddedBlock ? JSON.parse(embeddedBlock.textContent) : null;
+
+// A file as `fetch` would give it, from the page if it holds its files: then
+// `path`, not `url`, names it, and one it does not hold is not found
+async function fetchFile(path, url = path) {
+  if (!EMBEDDED) return fetch(url);
+  if (!Object.hasOwn(EMBEDDED, path)) return new Response(null, { status: 404 });
+  const bytes = Uint8Array.from(atob(EMBEDDED[path]), (c) => c.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")));
+}
+
 async function api(path) {
-  const response = await fetch(path);
+  const response = await fetchFile(path);
   const body = await response.json();
   if (!response.ok) throw new Error(body.error || response.statusText);
   return body;
@@ -395,7 +409,7 @@ function runDirs(id) {
 // The first of a run's copies of file `name` that exists, or null
 async function fetchRunFile(id, name) {
   for (const dir of runDirs(id)) {
-    const response = await fetch(fileUrl(dir, name));
+    const response = await fetchFile(dir ? `${dir}/${name}` : name, fileUrl(dir, name));
     if (response.ok) return response;
   }
   return null;
@@ -1102,22 +1116,20 @@ function annulusFigures(series, { fill = false } = {}) {
   const one = alone(series);
   const traces = [];
   for (const s of series) {
-    const { hub, casing, cuts, blades, ends } = s.data;
+    const { hub, casing, cuts, blades, outlines, ends } = s.data;
     const wall = one ? "black" : s.colour;
     const settings = s.settings || {};
     if (fill) {
-      // The passage, then each blade row between its leading and trailing
-      // edges, filled under the lines
+      // The passage, then each blade row, filled under the lines
       traces.push({
         x: [...casing.x, ...[...hub.x].reverse()], y: [...casing.r, ...[...hub.r].reverse()],
         mode: "lines", fill: "toself", fillcolor: one ? "#eaf0f7" : rgba(s.colour, 0.06),
         line: { width: 0 }, hoverinfo: "skip", showlegend: false,
       });
       if (settings.show_blades !== false) {
-        for (let i = 0; i + 3 < blades.length; i += 4) {
-          const le = blades[i], te = blades[i + 3];
+        for (const outline of outlines) {
           traces.push({
-            x: [...le.x, ...[...te.x].reverse()], y: [...le.r, ...[...te.r].reverse()],
+            x: outline.x, y: outline.r,
             mode: "lines", fill: "toself", fillcolor: "rgba(110,110,110,0.28)",
             line: { width: 0 }, hoverinfo: "skip", showlegend: false,
           });
@@ -1205,12 +1217,12 @@ function convergenceFigures(series) {
   first.yaxis.type = "log";
   first.yaxis.exponentformat = "power";
 
-  // Each error in its own panel, titled with the quantity and no axis labels:
-  // its size as a fraction on a fixed four decades, or linear, in percent and
-  // symmetric about zero. The saved errors are fractions
+  // Each error in its own panel, titled with the quantity, in percent: its size
+  // on a fixed four decades, or signed and linear, symmetric about zero. The
+  // saved errors are fractions
   const semilogy = series[0].settings.semilogy !== false;
-  const panels = [["err_mass", `Mass, ${EPSILON}`], ["err_work", `Work, ${PSI}`],
-    ["err_loss", `Loss, ${ZETA}`]];
+  const panels = [["err_mass", `Mass Error, <i>${EPSILON}</i>/%`],
+    ["err_work", `Work Error, <i>${PSI}</i>/%`], ["err_loss", `Loss Error, <i>${ZETA}</i>/%`]];
   const errors = [];
   const layout = baseLayout("", "", "");
   layout.margin = { l: 50, r: 15, t: 40, b: 50 };
@@ -1221,11 +1233,12 @@ function convergenceFigures(series) {
     const n = k === 0 ? "" : String(k + 1);
     const lo = k * 0.355, hi = lo + 0.29;
     layout[`xaxis${n}`] = { domain: [lo, hi], anchor: `y${n}`, zeroline: false,
+      title: { text: "Step" },
       ...(stepRange[1] > stepRange[0] ? { range: stepRange } : {}) };
     const values = series.map((s) => s.data[field].map((v) => (v === null ? null : 100 * v)));
     if (semilogy) {
       // Decades only, as the report's NullLocator leaves the minor ticks bare
-      layout[`yaxis${n}`] = { anchor: `x${n}`, type: "log", range: [-4, 0], dtick: 1,
+      layout[`yaxis${n}`] = { anchor: `x${n}`, type: "log", range: [-2, 2], dtick: 1,
         exponentformat: "power", zeroline: false };
     } else {
       const top = finiteMax(values.map(absolute));
@@ -1236,13 +1249,13 @@ function convergenceFigures(series) {
       yref: "paper", xanchor: "center", yanchor: "bottom", showarrow: false, font: { size: TEXT } });
     series.forEach((s, i) => {
       // Exact zeros, as the final work and loss are, are left out of a log axis
-      const y = semilogy ? s.data[field].map((v) => (v === null || v === 0 ? null : Math.abs(v)))
+      const y = semilogy ? s.data[field].map((v) => (v === null || v === 0 ? null : 100 * Math.abs(v)))
         : s.data[field].map((v) => (v === null ? null : 100 * v));
       errors.push({
         x: s.data.step, y, mode: "lines", name: s.name, xaxis: `x${n}`, yaxis: `y${n}`,
         legendgroup: s.name, showlegend: !one && k === 0,
         line: { color: one ? COLOURS[0] : s.colour, width: 1.6 },
-        hovertemplate: `${s.name}<br>step %{x}<br>%{y:.3g}${semilogy ? "" : "%"}<extra></extra>`,
+        hovertemplate: `${s.name}<br>step %{x}<br>%{y:.3g}%<extra></extra>`,
       });
     });
   });
@@ -1384,6 +1397,15 @@ function paddedBox(x, y, pad = 0.03) {
   return { x: [box.x[0] - p, box.x[1] + p], y: [box.y[0] - p, box.y[1] + p] };
 }
 
+// The height of a figure as wide as the page showing the box `equal` to scale:
+// only what it needs, between a strip still worth seeing and a screenful.
+// `beside` is the width its colour bar takes
+function heightFor(equal, beside = 0) {
+  const width = main.clientWidth - 20 - beside;
+  const shape = (equal.y[1] - equal.y[0]) / (equal.x[1] - equal.x[0]);
+  return Math.round(Math.min(Math.max(50 + width * shape, beside ? 260 : 160), 560));
+}
+
 // One figure of grid lines to scale, with a button per edge that closes in
 // on it at `closeup` of its chord, and one back to the whole view
 function gridFigure(title, pieces, edges, closeup) {
@@ -1416,7 +1438,7 @@ function gridFigure(title, pieces, edges, closeup) {
     type: "scattergl", mode: "lines", x, y, hoverinfo: "skip", connectgaps: false,
     line: { color: "black", width: 0.5 },
   }];
-  return { traces, layout, equal, wide: true, height: 560 };
+  return { traces, layout, equal, wide: true, height: heightFor(equal) };
 }
 
 function meshFigures(series) {
@@ -1427,11 +1449,14 @@ function meshFigures(series) {
     const { title, meridional, sections } = s.data;
     return [
       gridFigure(`${name}${title}`, meridional, [], 0),
-      ...sections.map((section) => gridFigure(
-        section.casing
-          ? `${name}Row ${section.edges[0].row} Tip Gap Casing`
-          : `${name}Blade-to-Blade Grid, ${spfLabel(section.spf)}`,
-        section.pieces, section.edges, closeup)),
+      ...sections.map((section) => ({
+        ...(section.casing ? {} : { spf: spfKey(section.spf) }),
+        ...gridFigure(
+          section.casing
+            ? `${name}Row ${section.edges[0].row} Tip Gap Casing`
+            : `${name}Blade-to-Blade Grid, ${spfLabel(section.spf)}`,
+          section.pieces, section.edges, closeup),
+      })),
     ];
   });
 }
@@ -1504,7 +1529,7 @@ function contourFigure(title, tiles, variable, settings) {
     ];
   });
   const equal = paddedBox(tiles.flatMap((t) => t.x).flat(), tiles.flatMap((t) => t.y).flat());
-  return { traces, layout, equal, wide: true, height: 560 };
+  return { traces, layout, equal, wide: true, height: heightFor(equal, 110) };
 }
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
@@ -1518,8 +1543,9 @@ function spanContourFigures(series) {
       return range(s.settings.n_passage).map((n) => (
         { x, y: y.map((row) => row.map((v) => v + n * piece.pitch)), z }));
     });
-    return contourFigure(`${one ? "" : `${s.name}: `}${spfLabel(section.spf)}`,
-      tiles, s.data.variable, s.settings);
+    return { spf: spfKey(section.spf),
+      ...contourFigure(`${one ? "" : `${s.name}: `}${spfLabel(section.spf)}`,
+        tiles, s.data.variable, s.settings) };
   }));
 }
 
@@ -1672,6 +1698,15 @@ async function drawPlots(container, runs) {
   const divs = [];
   const redraw = () => {
     for (const div of divs) Plotly.restyle(div, { visible: div.data.map(traceVisible) });
+    showPanels();
+  };
+  // A figure of one span fraction alone, its contours or grid, goes with its
+  // tick box, panel and all; one not yet drawn is, once it is in view
+  const panels = [];
+  const showPanels = () => {
+    for (const { div, spec } of panels) {
+      div.style.display = spec.spf !== undefined && hiddenSpf.has(spec.spf) ? "none" : "";
+    }
   };
   const spfs = new Set();
   let clark = false;
@@ -1681,8 +1716,16 @@ async function drawPlots(container, runs) {
         if (s.data.spans) spfs.add(spfKey(span.spf));
         if ((span.target || []).length || (span.samples || []).length) clark = true;
       }
+      for (const section of s.data.sections || []) {
+        if (!section.casing) spfs.add(spfKey(section.spf));
+      }
     }
   }
+  // One span fraction to start with, the nearest to the middle: all of them
+  // at once is a long page
+  const middle = [...spfs].sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5))[0];
+  hiddenSpf.clear();
+  for (const spf of spfs) if (spf !== middle) hiddenSpf.add(spf);
   const box = (checked, onchange, text) => el("label", {},
     el("input", { type: "checkbox", ...(checked ? { checked: "" } : {}),
       onchange: (e) => { onchange(e.target.checked); redraw(); } }),
@@ -1720,9 +1763,11 @@ async function drawPlots(container, runs) {
           spec.width ? `width: ${spec.width}px; max-width: 100%; justify-self: start` : ""].join(";") });
         grid.append(div);
         pending.push({ div, spec, hero: group.hero });
+        panels.push({ div, spec });
       }
     }
   }
+  showPanels();
   // Said rather than left out without a word
   const undrawn = [...new Set(Object.keys(loaded).map((slot) => slot.split("#")[0]))]
     .filter((type) => !FIGURES[type]);

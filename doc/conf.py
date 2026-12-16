@@ -68,7 +68,7 @@ def _render_tutorial_figures():
 _render_tutorial_figures()
 
 # -- Example gallery ----------------------------------------------------------
-# The examples page embeds the run browser, `turbigen serve` exported into the
+# The examples page links to the run browser, `turbigen.serve` exported into the
 # built site. The runs it reads are committed under doc/gallery, kept there by
 # bin/gallery_runs.py: each example's configs and the files the browser reads,
 # never a field. Exported once the HTML is written, into GALLERY_OUT beside the
@@ -84,7 +84,8 @@ def _export_gallery(app, exception):
         return
     from turbigen import serve
 
-    serve.export(GALLERY, Path(app.outdir) / GALLERY_OUT)
+    # With the runs in the page, so the built docs open from disk as well
+    serve.export(GALLERY, Path(app.outdir) / GALLERY_OUT, embed=True)
 
 
 def setup(app):

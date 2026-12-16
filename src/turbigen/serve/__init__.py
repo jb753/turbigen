@@ -10,9 +10,12 @@ path below. So it is served two ways by the same page:
 
 * live, by :func:`serve`, as a Jupyter server is: started on the machine the
   runs are on and forwarded to a laptop over ssh, scanning again on request;
-* as a copy, by :func:`export`, into a directory any static web host serves.
+* as a copy, by :func:`export`, into a directory any static web host serves,
+  or with the runs inside the page, to open from disk with no host at all.
 """
 
+import base64
+import gzip
 import json
 import logging
 import mimetypes
@@ -354,7 +357,7 @@ def serve(root, port=8000, host="127.0.0.1"):
         server.server_close()
 
 
-def export(root, out):
+def export(root, out, embed=False):
     """Write the page and the runs under `root` into `out`, for a static host.
 
     The page's files and `runs.json` at the top of `out`, and each run's
@@ -364,6 +367,11 @@ def export(root, out):
     its time, so a sync of `out` to the host sends only what changed; a run
     no longer under `root` is left in `out`. Returns how many run files were
     copied.
+
+    With `embed`, `runs.json` and the runs' files go into `index.html` instead
+    of beside it, and none is copied. A browser will not let a page opened
+    from disk read the files next to it, so this is the one to open without a
+    host; it is all read at once, so not one for many runs.
     """
     catalogue = Catalogue(root)
     out = Path(out).resolve()
@@ -373,16 +381,45 @@ def export(root, out):
 
     for name in PAGE:
         _copy(STATIC / name, out / name)
-    listing = catalogue.listing(live=False)
-    (out / LISTING).write_text(
-        json.dumps(listing, allow_nan=False, separators=(",", ":"))
+    listing = json.dumps(
+        catalogue.listing(live=False), allow_nan=False, separators=(",", ":")
     )
+    if embed:
+        files = {
+            name: (catalogue.root / name).read_bytes() for name in catalogue.files()
+        }
+        _embed(out / "index.html", {LISTING: listing.encode(), **files})
+        logger.warning(
+            f"Exported {catalogue.root} to {out}, with {len(files)} files in the page."
+        )
+        return 0
+    (out / LISTING).write_text(listing)
 
     copied = 0
     for relative in catalogue.files():
         copied += _copy(catalogue.root / relative, out / relative)
     logger.warning(f"Exported {catalogue.root} to {out}, copying {copied} files.")
     return copied
+
+
+def _embed(page, files):
+    """Put `files`, ``{path: bytes}``, into the HTML file `page`, where
+    ``app.js`` looks before it fetches: a block of JSON, each file gzipped,
+    unless it is already, and in base 64."""
+    packed = {
+        path: base64.b64encode(
+            data if path.endswith(".gz") else gzip.compress(data, mtime=0)
+        ).decode()
+        for path, data in files.items()
+    }
+    # Nothing in the block may read as the end of it, not even a run's name
+    text = json.dumps(packed, separators=(",", ":")).replace("<", "\\u003c")
+    block = f'<script type="application/json" id="embedded">{text}</script>\n'
+    html = page.read_text(encoding="utf-8")
+    before, script, after = html.partition('<script src="app.js">')
+    assert script, "The page no longer loads app.js where data is embedded."
+    # Written afresh, not through a link or a copy that kept the source's time
+    page.write_text(before + block + script + after, encoding="utf-8")
 
 
 def _copy(source, target):
