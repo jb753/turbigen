@@ -537,6 +537,41 @@ first cell and grows past the last, which meets the other rule, and the cells, a
 fractions of each line, are evened over neighbouring lines as a Gaussian one line
 wide. Without the evening `turb_001_stator` loses 6 deg.
 
+## The inlet and outlet
+
+`bench/ohp_ends.py` extrudes them from the cut, every plane of a row at once, in
+multiples of 4 cells. As the mesher does, but for:
+
+- **Lines up the span brought radial.** Each plane is slid round as a whole, so that
+  all come to the end of the duct at the same angle round the machine. The lines along
+  it leave at the angle of the grid at the cut, go at a steady slope, and are
+  meridional again at the end. No plane is turned more than 20 deg for it; where that
+  is not enough, all are undone by the same share. The lines reach the cut nearly
+  meridional already, so there is little of their own angle to lose.
+- **Simpler spacing.** One spacing for every line, scaled to start from the last cell
+  inside the cut, evened over 16 lines across the pitch and 2 planes, the scaling
+  fading to the end. Nothing else of the mesher's search for what can be matched.
+
+66 rows, no tip gap in today's, no cell folded, both end blocks of each:
+
+| | Today | New, not slid | New |
+|---|---|---|---|
+| Worst corner, median and lowest [deg] | 77, 48 | 77, 61 | 73, 54 |
+| Lines up the span from meridional, mean, median row [deg] | 8.1 | 6.3 | 3.9 |
+| The same at the end of the duct | 8.1 | 6.3 | 0.0 |
+| Cell step at the cut, 95%, median and highest | 1.20, 1.56 | 1.11, 1.20 | 1.11, 1.20 |
+
+The twist at the cut is 0.24 chords hub to casing on the median row, 1.21 at most. It
+is all undone on 63 rows; by 82 and 78% on `comp_015_stator` and `turb_005_stator`,
+and 28% at the inlet of the radial compressor, 0.27 chords long for 0.52 of twist. A cap of 30
+deg leaves only the last, for 3 deg off the lowest corner; 10 deg undoes 48 rows.
+
+On the stators, which have the same planes in both, these blocks have 9% more cells
+than today's and the whole row 3% fewer. Evened over 2 lines, not 16, the step at the
+cut goes but neighbouring lines are sheared, by up to 16 deg.
+
+Blocks that end at a mixing plane are not done: every row here has a duct either end.
+
 ## Next
 
 5. A tip gap. Preferably not matched node for node through the whole passage:

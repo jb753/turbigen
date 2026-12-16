@@ -22,6 +22,7 @@ from pathlib import Path
 import ember.block
 import numpy as np
 import ohp_coarse
+import ohp_ends
 import yaml
 from ohp_coarse import POOR, Smoother, load, refine, section, set_option, steps
 from scipy.interpolate import CubicSpline, PchipInterpolator, make_lsq_spline
@@ -205,21 +206,30 @@ def judge(s, lay, across):
     }
 
 
-def stack(row, spf, done, across, curve="spline"):
+def stack(row, spf, done, across, curve="spline", untwist=ohp_ends.UNTWIST):
     """Return the refined blocks of `row` in 3D, (ni, nj, nk, 3) each of axial,
     radial and angular coordinates, on span fractions `spf`, from the smoothed
-    sections `done` by span fraction. Without the inlet and outlet blocks."""
+    sections `done` by span fraction, the inlet and outlet last, and what there is
+    to say of those two."""
     at = between(np.array(list(done)), [places(s) for s in done.values()], curve)
-    planes = []
+    planes, F = [], []
     for x in spf:
-        s, lay, _ = row.start(x)
+        s, lay, mesher = row.start(x)
         put(s, *at(x))
-        F = refine(s, lay, across=across)[0]
-        cmap = s.plane["cmap"]
-        planes.append(
-            [np.concatenate((cmap.xr_from_mp(b[..., 0]), b[..., 1:]), -1) for b in F]
+        F.append(refine(s, lay, across=across)[0])
+        planes.append(s.plane)
+    blocks = [np.stack(b, axis=1) for b in zip(*F)]
+    said = {}
+    for end in ("in", "out"):
+        B, said[end] = ohp_ends.extrude(
+            F, planes, lay, mesher.tune, end == "in", untwist
         )
-    return [np.stack(b, axis=1) for b in zip(*planes)]
+        blocks.append(B)
+    xr = [
+        np.stack([p["cmap"].xr_from_mp(b[:, j, :, 0]) for j, p in enumerate(planes)], 1)
+        for b in blocks
+    ]
+    return [np.concatenate((a, b[..., 1:]), -1) for a, b in zip(xr, blocks)], said
 
 
 def judge_3d(blocks, spf):
@@ -262,13 +272,36 @@ def judge_3d(blocks, spf):
     return out
 
 
+def judge_cut(blocks):
+    """Where the inlet and outlet of `blocks` meet the rest: how far the lines
+    along the row bend there [deg], and how many times longer or shorter one cell
+    is than the next, each at 95% of the nodes and at most."""
+    X = []
+    for b in blocks:
+        x, r, t = np.moveaxis(b, -1, 0)
+        X.append(np.stack((x, r * np.cos(t), r * np.sin(t)), axis=-1))
+    _, _, LE, Pin, TE, Pout, up, dn = X
+    inside = np.concatenate((Pin[1], LE[1][:, 1:]), axis=1) - up[-1]
+    behind = dn[0] - np.concatenate((Pout[-2], TE[-2][:, 1:]), axis=1)
+    bend, step = [], []
+    for a, b in ((up[-1] - up[-2], inside), (behind, dn[1] - dn[0])):
+        la, lb = np.linalg.norm(a, axis=-1), np.linalg.norm(b, axis=-1)
+        c = np.clip(np.sum(a * b, -1) / (la * lb), -1.0, 1.0)
+        bend.append(np.degrees(np.arccos(c)).ravel())
+        step.append(np.exp(np.abs(np.log(la / lb))).ravel())
+    return {
+        k: [float(np.percentile(np.concatenate(v), 95)), float(np.concatenate(v).max())]
+        for k, v in (("bend", bend), ("step", step))
+    }
+
+
 def compare(name, doc, row, done, across, args):
     """Stack `row` and print what it is like beside the mesher's own mesh of it,
     both with no tip gap."""
     machine, mesher, _ = row.args
     spf, _ = mesher._span_grid(machine, mesher.wall_spacing(machine))
     t = time.perf_counter()
-    mine = stack(row, spf, done, across, args.curve)
+    mine, said = stack(row, spf, done, across, args.curve, args.untwist)
     t_stack = time.perf_counter() - t
 
     doc = yaml.safe_load(yaml.safe_dump(doc))
@@ -281,7 +314,7 @@ def compare(name, doc, row, done, across, args):
     t = time.perf_counter()
     blocks = config.mesh.forward(other, config.mesh.wall_spacing(other))
     t_own = time.perf_counter() - t
-    theirs = [np.asarray(b.xrt, dtype=float) for b in blocks][:6]
+    theirs = [np.asarray(b.xrt, dtype=float) for b in blocks][:8]
     spf_own, _ = config.mesh._span_grid(other, config.mesh.wall_spacing(other))
     for who, B, x, t in (("new", mine, spf, t_stack), ("now", theirs, spf_own, t_own)):
         q = judge_3d(B, x)
@@ -292,6 +325,20 @@ def compare(name, doc, row, done, across, args):
             f"{q['bend_at']:.2f}, {B[0].shape[1]} planes, {q['cells'] / 1e6:.2f}M cells, "
             f"{t:.0f} s",
             flush=True,
+        )
+        e, c = judge_3d(B[6:], x), judge_cut(B)
+        print(
+            f"{'':22s}   ends: corner {e['corner']:.1f}, lean {e['lean']:.0f} "
+            f"({100 * e['leaning']:.1f}% over 45), cells along {len(B[6]) - 1} and "
+            f"{len(B[7]) - 1}; at the cut 95% bend {c['bend'][0]:.1f}, step "
+            f"{c['step'][0]:.2f}",
+            flush=True,
+        )
+    for end, q in said.items():
+        print(
+            f"{'':22s}   {end}: {q['length']:.2f} chords, hub to casing round "
+            f"{q['twist_cut']:.2f} chords at the cut, {q['twist_end']:.2f} at the end "
+            f"({q['twist_held']:.2f} if not slid), {100 * q['share']:.0f}% undone"
         )
 
 
@@ -310,6 +357,12 @@ def main():
         default=(5, 20),
         metavar=("TIMES", "SWEEPS"),
         help="smooth the sections together, after each by itself; 0 0 not to",
+    )
+    parser.add_argument(
+        "--untwist",
+        type=float,
+        default=ohp_ends.UNTWIST,
+        help="most the inlet and outlet turn to bring the lines up the span radial",
     )
     parser.add_argument("--threads", type=int, default=4, help="sections at a time")
     parser.add_argument("--curve", default="spline", help="spline, pchip or a number")
