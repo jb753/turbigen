@@ -28,7 +28,7 @@ from ohp_coarse import POOR, Smoother, load, refine, section, set_option, steps
 from scipy.interpolate import CubicSpline, PchipInterpolator, make_lsq_spline
 
 from turbigen.config import Config
-from turbigen.ohpmesh import LABELS, _at_arc, _cell_angles
+from turbigen.ohpmesh import LABELS, _at_arc, _cell_angles, _closed_wall
 
 SETTINGS = {"cor_fac": 0.7, "cor_fac_mid": 0.7, "polish_below": 45.0}
 """Mesher settings the sections are smoothed with."""
@@ -206,11 +206,52 @@ def judge(s, lay, across):
     }
 
 
-def stack(row, spf, done, across, curve="spline", untwist=ohp_ends.UNTWIST):
+def recut(F, plane, j, multiple=4):
+    """The refined planes `F` with the cut through the O block moved, a multiple
+    of `multiple` cells, to the node nearest the middle of the trailing edge on
+    plane `j`, which `plane` is. The blade's nodes have slid from where they were
+    built, up to 26 cells, and the blocks of a tip gap are built about the cut."""
+    W, tail = F[j][0][:, 0], plane["wall"][0]
+    n = len(W) - 1
+    i = int(np.argmin(np.linalg.norm(W[:n] - tail, axis=1)))
+    i = int(round(i / multiple) * multiple) % n
+    return [[np.concatenate((B[0][i:-1], B[0][: i + 1])), *B[1:]] for B in F]
+
+
+def tip_gap(row, mesher, lay, planes, F, jtip):
+    """The O and H blocks of the tip gap, (ni, n_plane, nk, 2) in the coordinates
+    of each plane, as the mesher builds them inside the blade faces of the refined
+    planes `F` from `jtip` up, and how its H block's corners and cut are numbered.
+    Not matched node for node along the front and the upper side."""
+    blade = row.args[0].rows[row.args[2]].blade
+    even = []
+    for plane in planes[jtip:]:
+        wall = _closed_wall(blade, plane["cmap"])[0]
+        s = np.linspace(0.0, ember.util.arc_length(wall), mesher.tune.n_wall)
+        even.append({**plane, "wall": _at_arc(wall, s)})
+    gap, corners, k_cut = mesher._tip_gap(blade, lay, even, F[jtip:])
+    return [np.stack(b, axis=1) for b in zip(*gap)], corners, k_cut
+
+
+def to_clearance(row, mesher, lay, blocks, spf, jtip):
+    """`blocks` (ni, nj, nk, 3) with the top of the blade moved along the lines up
+    the span to the row's own clearance, as the mesher does last."""
+    machine, _, i_row = row.args
+    made = []
+    for xrt in blocks:
+        block = ember.block.Block(shape=xrt.shape[:3])
+        block.set_xrt(np.asarray(xrt, dtype=np.float32))
+        made.append(block)
+    mesher._warp_row_tip(machine, i_row, lay, made, spf, jtip)
+    return [np.asarray(b.xrt, dtype=float) for b in made]
+
+
+def stack(row, spf, done, across, curve="spline", untwist=ohp_ends.UNTWIST, jtip=None):
     """Return the refined blocks of `row` in 3D, (ni, nj, nk, 3) each of axial,
     radial and angular coordinates, on span fractions `spf`, from the smoothed
-    sections `done` by span fraction, the inlet and outlet last, and what there is
-    to say of those two."""
+    sections `done` by span fraction, then the inlet and outlet, and what there is
+    to say of those two. With the plane `jtip` at the top of the blade, the two
+    blocks of the tip gap after them."""
     at = between(np.array(list(done)), [places(s) for s in done.values()], curve)
     planes, F = [], []
     for x in spf:
@@ -218,6 +259,8 @@ def stack(row, spf, done, across, curve="spline", untwist=ohp_ends.UNTWIST):
         put(s, *at(x))
         F.append(refine(s, lay, across=across)[0])
         planes.append(s.plane)
+    if jtip is not None:
+        F = recut(F, planes[jtip], jtip)
     blocks = [np.stack(b, axis=1) for b in zip(*F)]
     said = {}
     for end in ("in", "out"):
@@ -225,11 +268,19 @@ def stack(row, spf, done, across, curve="spline", untwist=ohp_ends.UNTWIST):
             F, planes, lay, mesher.tune, end == "in", untwist
         )
         blocks.append(B)
-    xr = [
-        np.stack([p["cmap"].xr_from_mp(b[:, j, :, 0]) for j, p in enumerate(planes)], 1)
-        for b in blocks
-    ]
-    return [np.concatenate((a, b[..., 1:]), -1) for a, b in zip(xr, blocks)], said
+    if jtip is not None:
+        tip, said["corners"], said["k_cut"] = tip_gap(row, mesher, lay, planes, F, jtip)
+        blocks += tip
+
+    def in_3d(b):
+        on = planes[-b.shape[1] :]
+        xr = [p["cmap"].xr_from_mp(b[:, j, :, 0]) for j, p in enumerate(on)]
+        return np.concatenate((np.stack(xr, axis=1), b[..., 1:]), axis=-1)
+
+    blocks = [in_3d(b) for b in blocks]
+    if jtip is not None:
+        blocks = to_clearance(row, mesher, lay, blocks, spf, jtip)
+    return blocks, said
 
 
 def judge_3d(blocks, spf):
@@ -295,18 +346,39 @@ def judge_cut(blocks):
     }
 
 
+def judge_gap(O, H, corners=None):
+    """What there is to say of the blocks (ni, nj, nk, 3) of a tip gap: their
+    worst corners on a section and cells folded, and the most any cell is longer
+    or shorter than the next along each."""
+    out = {}
+    for name, B in (("O", O), ("H", H)):
+        q = judge_3d([B], np.arange(B.shape[1]))
+        x, r, t = np.moveaxis(B, -1, 0)
+        X = np.stack((x, r * np.cos(t), r * np.sin(t)), axis=-1)
+        step = []
+        for axis in (0, 2):
+            L = np.linalg.norm(np.diff(X, axis=axis), axis=-1)
+            step.append(float(np.exp(np.abs(np.diff(np.log(L), axis=axis)).max())))
+        out[name] = {k: q[k] for k in ("folded", "corner", "bend", "cells")}
+        out[name].update(step=step, shape=list(B.shape[:3]))
+    return out
+
+
 def compare(name, doc, row, done, across, args):
     """Stack `row` and print what it is like beside the mesher's own mesh of it,
-    both with no tip gap."""
-    machine, mesher, _ = row.args
-    spf, _ = mesher._span_grid(machine, mesher.wall_spacing(machine))
+    both with no tip gap unless asked for."""
+    machine, mesher, i_row = row.args
+    spf, jtip = mesher._span_grid(machine, mesher.wall_spacing(machine))
+    if not (args.tip and machine.rows[i_row].tip_gap):
+        jtip = None
     t = time.perf_counter()
-    mine, said = stack(row, spf, done, across, args.curve, args.untwist)
+    mine, said = stack(row, spf, done, across, args.curve, args.untwist, jtip)
     t_stack = time.perf_counter() - t
 
     doc = yaml.safe_load(yaml.safe_dump(doc))
     for blade in doc["blades"]:
-        blade["tip"] = 0.0
+        if jtip is None:
+            blade["tip"] = 0.0
     for key in SETTINGS:
         doc["mesh"].get("tune", {}).pop(key, None)
     config = Config.from_dict(doc)
@@ -314,9 +386,10 @@ def compare(name, doc, row, done, across, args):
     t = time.perf_counter()
     blocks = config.mesh.forward(other, config.mesh.wall_spacing(other))
     t_own = time.perf_counter() - t
-    theirs = [np.asarray(b.xrt, dtype=float) for b in blocks][:8]
+    theirs = [np.asarray(b.xrt, dtype=float) for b in blocks]
     spf_own, _ = config.mesh._span_grid(other, config.mesh.wall_spacing(other))
     for who, B, x, t in (("new", mine, spf, t_stack), ("now", theirs, spf_own, t_own)):
+        B, tip = B[:8], B[8:]
         q = judge_3d(B, x)
         print(
             f"{Path(name).stem:22s} {who}: {q['folded']} folded, corner "
@@ -334,7 +407,15 @@ def compare(name, doc, row, done, across, args):
             f"{c['step'][0]:.2f}",
             flush=True,
         )
-    for end, q in said.items():
+        for k, g in (judge_gap(*tip) if tip else {}).items():
+            print(
+                f"{'':22s}   gap {k}: {g['folded']} folded, corner {g['corner']:.1f}, "
+                f"steps {g['step'][0]:.2f} along and {g['step'][1]:.2f} across, "
+                f"{' x '.join(str(n - 1) for n in g['shape'])} cells",
+                flush=True,
+            )
+    for end in ("in", "out"):
+        q = said[end]
         print(
             f"{'':22s}   {end}: {q['length']:.2f} chords, hub to casing round "
             f"{q['twist_cut']:.2f} chords at the cut, {q['twist_end']:.2f} at the end "
@@ -364,6 +445,7 @@ def main():
         default=ohp_ends.UNTWIST,
         help="most the inlet and outlet turn to bring the lines up the span radial",
     )
+    parser.add_argument("--tip", action="store_true", help="with its tip gap")
     parser.add_argument("--threads", type=int, default=4, help="sections at a time")
     parser.add_argument("--curve", default="spline", help="spline, pchip or a number")
     parser.add_argument(
