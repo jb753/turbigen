@@ -1,0 +1,271 @@
+# OH passage mesher: rewriting the coarse smoothing
+
+Working notes, 2026-12-16. Nothing here is in the mesher yet: `ohpmesh.py` is as
+committed in `002e04d`. The experiments are in `bench/ohp_coarse.py`.
+
+## Aim
+
+The coarse blade-to-blade grid should be good when the smoothing ends, not
+rescued by the polish afterwards. Four things to have at once:
+
+1. Skew: worst cell corner over 30 deg on every section, with no polish.
+2. Clustering round the leading and trailing edges kept.
+3. No large steps in cell size along the blade.
+4. Grid lines square to the wall, at least over the first coarse cell. Some lean
+   above that is accepted.
+
+On sections alone, the first three are now nearly met, with a pull to the
+corners, a pull to the spacing wanted, and full settling. The fourth is met over
+the first coarse cell only, and looks limited by the layout of the blocks.
+
+## Why
+
+All 64 rows of the mesh sweep pass its 20 deg limit today, but 9 have a main
+passage corner under 30 deg, and 11 more sit between 30.0 and 30.5. That is the
+polish lifting them to its own threshold. Before it, with today's settings:
+
+| Rows with a main passage corner | Swept planes, no polish | Final mesh |
+|---|---|---|
+| under 30 deg | 49 | 9 |
+| under 20 deg | 34 | 0 |
+| under 15 deg | 21 | 0 |
+
+Tuning against the final mesh mostly tuned the polish, and every heuristic
+tried moved some rows up and others down.
+
+## What the mesher does now, up to the coarse grid
+
+Once per row, at mid-span:
+
+1. Block extents, O block thickness (0.1 of pitch, at most 0.09 of chord).
+2. The four O block corners by a geometric rule at hub and casing, averaged,
+   and kept as the same fractions of the perimeter at every span.
+3. Coarse cell counts. With the tip gap matched node for node, the counts are
+   alike on both sides of the blade at every span.
+
+On each plane:
+
+4. Blade nodes between the corners, by curvature.
+5. An algebraic grid, often folded.
+6. 1,500 elliptic sweeps with the blade nodes sliding.
+7. Nodes near the leading edge, and towards a matched tip, put back where they
+   started; ratio of neighbouring gaps limited.
+8. Up to 3,500 sweeps with the blade nodes held, with a direct correction every
+   30.
+9. Polish of cells under 32 deg.
+
+Only 17 planes are smoothed (about 34 on a matched row); the rest are
+interpolated, then everything is refined, respaced and polished again.
+
+## Findings
+
+### The sliding was stopped at about its worst point
+
+Each sweep moves every blade node to the foot of the perpendicular from the
+node outside it. This does converge, to single precision round-off, but in
+15,000 to 50,000 plain sweeps. On the way the grid gets worse before it gets
+better. `turb_011_rotor` at mid-span:
+
+| Sweeps | 187 | 1,232 | 4,328 | 15,199 | 100,000 |
+|---|---|---|---|---|---|
+| Worst corner [deg] | 24 | 13 | 21 | 41 | 41 |
+
+The mesher stops at 1,500. Doubling the count looked useless for the same
+reason: it was still in the dip.
+
+### Anderson mixing makes settling affordable
+
+Taking 50 sweeps as one step of a fixed point iteration, and mixing the last 10
+steps, settles most sections in 2,000 to 4,000 sweeps, under about a second
+each on one thread. Stopping rule: no node moves more than 5e-5 of a cell per
+sweep.
+
+### Tip matching does most of the damage on rotors
+
+Same 32 rotors, today's smoothing, before the polish:
+
+| | Matched | Not matched |
+|---|---|---|
+| Typical worst corner [deg] | 11.8 | 24.9 |
+| Rotors under 20 deg | 26 | 8 |
+| Poor cells | 0.72% | 0.05% |
+
+Not matched is better on all 32. Its weakness is the gap itself, whose worst
+corner averages 28.6 deg against 35.7.
+
+### Some skew is inevitable, but little of it
+
+The steeper the blade angle the worse the settled grid (rank correlation -0.69
+with the largest metal angle), because lines joined across the pitch cannot be
+square to a steep blade. Turning, pitch to chord and, on the stators, twist
+matter much less.
+
+## Experiments on isolated sections
+
+`bench/ohp_coarse.py` smooths one section at a time, with its own corners and
+counts, not matched at the tip, in one sliding stage, with no polish. 64 rows at
+2, 50 and 98% span, 192 sections, take about 20 s on 16 cores.
+
+    uv run python bench/ohp_coarse.py turb_008_rotor --extras corner orth \\
+        --spacing 3 --spacing-mid 0.3 --mesh er_coarse=1.15
+    uv run python bench/ohp_coarse.py turb_008_rotor --history -n 50000
+
+"Poor" is the share of cells with a corner under 30 deg.
+
+| Setup | Median worst corner | Under 30 | Under 20 | Lowest | Poor |
+|---|---|---|---|---|---|
+| Today's mesher, before its polish | 29.0 | 102 | 51 | 0.1 | 0.44% |
+| Plain, stopped at 1,500 sweeps | 14.7 | 181 | 128 | - | 0.23% |
+| Plain, settled | 31.7 | 81 | 21 | 5.5 | 0.034% |
+| + pull to the corners | 43.1 | 10 | 2 | 17.7 | 0.005% |
+| **+ pull to the corners, first line square** | **43.2** | **10** | **2** | **17.8** | **0.005%** |
+| as above, and lines beyond squared (`taper`) | 41.7 | 15 | 0 | 20.4 | 0.005% |
+| as above, and O block cells floored | 40.2 | 35 | 9 | 9.7 | 0.014% |
+| Bold row, `turn_max` 4 not 10 deg | 46.0 | 4 | 0 | 21.3 | 0.001% |
+
+Today's easing of the slide near the blade edges is harmful: added to plain
+smoothing the median falls to 22.2, neighbouring blade gaps step by up to 49,
+and 69 of 192 sections never settle. The pull to the corners is not sensitive to
+its reach (8 to 24 nodes) or to weakening (`cor_fac` 0.7), but at 0.3 it blows
+up.
+
+Plots: `ohmesh_plots/coarse_rung2.pdf`.
+
+Seven of the ten sections still under 30 are compressor rotors, and all seven
+have only 4 or 5 coarse cells along the passage sides, where two O block corners
+nearly meet. That points at the corner rule.
+
+## Quality at the blade with no pull to the spacing
+
+For the bold row above, settled, over the 192 sections.
+
+**Edge clustering is being lost.** Cell size at the edge against the size asked
+for at the start:
+
+| | Median | 90% | Worst |
+|---|---|---|---|
+| Leading edge | 1.7x | 2.3x | 4.3x |
+| Trailing edge | 1.2x | 1.4x | 1.7x |
+| Anywhere on the blade | 2.2x | 2.7x | 3.9x |
+
+The blade turns about 20 deg per coarse cell at its sharpest, 34 at worst,
+against 11 at the start.
+
+**Steps along the blade are few but large.** The worst ratio between neighbouring
+gaps is 1.8 on a typical section and 2.2 at most. Only about 2% of gaps step by
+more than 1.3. The algebraic grid starts with steps as large (1.8 typical, 4.5
+worst), so part of this is how nodes are placed, not the smoothing.
+
+**Lines are square at the wall, not further out.** Angle off the wall normal,
+the worst line of a typical section:
+
+| Coarse cell | At the wall | Quarter of the way out | Half | Outermost |
+|---|---|---|---|---|
+| Bold row | 2 deg | 20 | 41 | 56 |
+| with `taper` | 1 deg | 23 | 51 | 65 |
+
+Sliding alone already gives the first figure. `taper`, meant to square the lines
+beyond, does not: it makes the worst lines worse. The worst lines are few: 95%
+of them are within 10 deg at a quarter of the way out and 22 at half.
+
+## Spacing and squareness: what was tried
+
+A blade node has one freedom, its place along the blade. Sliding spends it on
+making the line square, which leaves nothing to set the spacing, so nodes drift
+off the edges. Holding nodes to keep the spacing gives the squareness up, and
+switching from one to the other makes the steps. Today's mesher limits the ratio
+of neighbouring gaps once, after sliding, and then holds the nodes.
+
+### A pull to the spacing wanted, with no node tied to an edge
+
+The cell wanted is a function of place on the blade, not of node. Blade nodes
+balance two pulls: to the foot of the perpendicular from the node outside, and to
+gaps that are all the same multiple of the cell wanted where they are. Solved
+round the ring together, as
+
+    least of  sum (c_i - foot_i)^2 + w sum (d_i+1 - d_i)^2
+
+with `c` counted in cells wanted and `d` the departure from an even count. The
+second term fixes the gaps relative to one another but not where the ring sits,
+so the blade can turn under the O block, and whichever nodes are at the leading
+edge are drawn together there. In the foot's sweep `orth` must be off, or the foot
+is always where the node already is.
+
+It settles as fast as plain sliding or faster, and at `w = 0` reproduces it.
+With the pull to the corners and the first line square, cells wanted growing at
+1.15 (`er_coarse`) not 1.3:
+
+| Pull, at the edges / mid-blade | 0 | 0.3 | 1 | 3 | **3 / 0.3** | 10 / 0.3 |
+|---|---|---|---|---|---|---|
+| Median worst corner [deg] | 45.1 | 45.4 | 44.3 | 42.0 | **43.6** | 42.4 |
+| Sections under 30 deg | 5 | 2 | 4 | 8 | **5** | 10 |
+| Leading edge cell / wanted, median | 1.61 | 1.42 | 1.27 | 1.13 | **1.16** | 1.06 |
+| the same, worst | 2.59 | 2.08 | 1.63 | 1.34 | **1.39** | 1.18 |
+| Trailing edge cell / wanted, worst | 2.00 | 1.75 | 1.46 | 1.26 | **1.29** | 1.15 |
+| Largest cell / wanted, worst | 5.1 | 3.0 | 2.3 | 1.8 | **3.0** | 3.2 |
+| Ratio of neighbouring gaps, median | 1.74 | 1.48 | 1.33 | 1.24 | **1.24** | 1.18 |
+| the same, worst | 2.22 | 1.66 | 1.54 | 1.29 | **1.29** | 1.32 |
+| Lines over 20 deg off square, 2% chord up | 7.5% | 7.9% | 9.4% | 13.7% | **10.6%** | 18.5% |
+
+No section is under 20 deg in any of these. With growth of 1.3 and a uniform
+pull, 10 or more costs skew quickly: 61 sections under 30 at 10, 103 at 100.
+
+**Chosen: 3 at the edges, 0.3 between,** fading over 8% of the perimeter.
+
+### Squareness further out
+
+The first coarse cell, about 0.9% of chord, is square to about 3 deg. Above it
+lines lean, mostly by an amount set at the O block's outer face, where they join
+the passage block's across the pitch. Even with free sliding 7.5% of lines lean
+over 20 deg at 2% of chord.
+
+- **Source term from the blade's own spacing** (Thomas and Middlecoff's, faded
+  across the O block): lean 34 to 30 deg on one section, so clustering is not
+  what makes them lean.
+- **Feedback on the source to take the lean out:** blew up.
+- **Second line squared fully:** median corner 42 to 30 deg, 91 sections under 30,
+  69 unsettled, and more lean at 2% of chord, not less, as it moves outwards.
+  Squared halfway: 37 deg, 43 under 30.
+
+So the lean can be moved but not removed without changing the blocks outside, and
+pushing it outwards soon costs more skew than it is worth.
+
+Accepted as it is: the cells nearest the wall are square, and the rest is the
+price of matching across the pitch.
+
+## Next: rungs 3 and 4
+
+3. The same cell counts at every span, and the same settings as chosen above.
+4. The same corners at every span. With 3, this is what stacking needs, and shows
+   what twist really costs. Measure how far the node at the leading edge moves
+   from one plane to the next against the nose radius: too far, and the spanwise
+   lines cut the nose into facets.
+5. A tip gap. Preferably not matched node for node through the whole passage:
+   either improve the gap's own blocks, or show that the interpolated interface
+   solves as well in ember, which is not tested.
+6. Put the smoothing into the mesher, then see how much of the polish, the held
+   sweeps, the correction, the drift test and `tip_match_from` can go.
+
+## Tried, and not worth repeating
+
+- `tip_match_from` at any one value, or from the node shift over the span
+  available: the estimate barely predicts the lean (correlation 0.23), and even
+  the best value for each rotor gains 0.8 deg on average.
+- More coarse cells on the passage sides of a matched row: helps
+  `comp_015_rotor` only. Following the unmatched counts leaves six turbine
+  rotors unable to mesh.
+- Corners from mid-span, or following the rule up the span, with today's
+  smoothing: as many rows worse as better.
+- A stronger polish: all rows pass and fewer are under 30, but it hides the grid
+  underneath.
+- Trial sweep at the casing to choose the tip layout: best of the heuristics, 5
+  rotors switched and poor cells from 37,377 to 787, but the threshold was fitted
+  to the same rotors.
+
+## Cautions
+
+- Isolated sections do not have to stack, so these are best cases.
+- All settings were judged on the same 64 rows. Try a new sweep seed before
+  trusting small differences.
+- Up to 5 sections in a run do not settle within 20,000 sweeps in the good
+  setups, mostly compressor rotors; their figures are where they stopped.

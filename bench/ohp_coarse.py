@@ -1,0 +1,514 @@
+"""Smooth the passage mesher's coarse blade-to-blade grid on one section alone.
+
+Everything the mesher does so that planes stack up the span, meet a tip gap,
+run fast or are repaired afterwards is left out: each section has its own
+corners, by the mesher's rule on that section, and its own cell counts, and is
+smoothed in one stage from its algebraic grid, the blade nodes free to slide.
+What skew is left is what this layout of blocks and plain elliptic smoothing
+give on the section, with nothing hiding it.
+
+Usage::
+
+    uv run python bench/ohp_coarse.py comp_015_rotor turb_008_rotor
+    uv run python bench/ohp_coarse.py comp_015_rotor --spf 0.5 --history
+"""
+
+import argparse
+import dataclasses
+import json
+import sys
+import time
+import warnings
+from pathlib import Path
+
+import ember.elliptic
+import ember.util
+import numpy as np
+import yaml
+from pykdtree.kdtree import KDTree
+
+from ohp_mesh import set_option
+
+from turbigen.config import Config
+from turbigen.ohpmesh import (
+    DTYPE,
+    LABELS,
+    ConformalMap,
+    _at_arc,
+    _cell_angles,
+    _chord,
+    _integral,
+    _pairs,
+    _plane_topology,
+    _true_chord,
+    _wall_arc,
+)
+
+HERE = Path(__file__).resolve().parent
+
+EXTRAS = ("ease", "orth", "taper", "floor", "corner")
+"""What the mesher adds to plain sweeps, each off unless asked for: `ease`,
+the blade nodes slid less the nearer the leading and trailing edges; `orth`,
+the first line off the blade drawn square to it; `taper`, the lines beyond it
+too, less the further out; `floor`, the O block's cells held to a share of
+their first length, with `taper`; `corner`, the nodes near the O block's
+corners drawn in to them."""
+
+EDGE = 0.08
+"""How far from the leading and trailing edges the blade's nodes are drawn to
+the spacing wanted by the full pull, as a fraction of its perimeter."""
+
+POOR = 30.0
+"""Worst corner under which a cell is counted as poor [deg]."""
+
+
+def section(machine, mesher, i_row, spf):
+    """Return the algebraic grid of row `i_row` at `spf`, and its layout, its
+    corners and coarse counts its own."""
+    tune = dataclasses.replace(
+        mesher.tune, corner_ref="spf", spf_corners=float(spf), tip_match=2
+    )
+    mesher = dataclasses.replace(mesher, tune=tune)
+    blade = machine.rows[i_row].blade
+    lay = mesher.layout(machine, i_row, mesher.wall_spacing(machine), np.array([spf]))
+    cmap = ConformalMap(machine.annulus, spf, lay.m_in, lay.m_out)
+    t_O = min(tune.t_O * lay.pitch, tune.t_O_chord * _true_chord(blade, spf))
+    Hc = tune.coarse_factor * mesher.ds * _chord(blade, spf)
+    lay = dataclasses.replace(lay, t_O=t_O, H_coarse=Hc)
+    wall = mesher._wall(blade, cmap, t_O, lay.corners)
+    density = mesher._wall_coarse_density(wall, lay)
+    s = np.linspace(0.0, wall[1][-1], tune.n_wall)
+    n = [max(1, round(_integral(s, density, a, b))) for a, b in _pairs(wall[1])]
+    i3, _, i1, _ = lay.i_wall
+    n[i3] = n[i1] = max(n[i3], n[i1], tune.n_side_min)
+    lay = dataclasses.replace(lay, n_wall=tuple(n))
+    plane = mesher.plane(machine, i_row, lay, cmap, wall, density)
+    # The cells wanted along the blade, counted from the middle of its trailing
+    # edge: the places the nodes would take, spaced as asked, are a step apart
+    n = np.cumsum(0.5 * (density[1:] + density[:-1]) * np.diff(s))
+    plane["wanted"] = (s, np.concatenate(([0.0], n)))
+    plane["chord"] = _true_chord(blade, spf)
+    return mesher, lay, plane
+
+
+class Smoother:
+    """Elliptic sweeps of one plane, and how far it is from settled."""
+
+    def __init__(
+        self,
+        mesher,
+        lay,
+        plane,
+        extras=(),
+        slide=1.0,
+        relax=0.8,
+        spacing=None,
+        spacing_mid=None,
+    ):
+        tune = mesher.tune
+        self.topo = _plane_topology(plane["xy"], lay.pitch)
+        topo = mesher._sweep_operators(self.topo, lay.corners)
+        self.X = topo.gather(plane["xy"])
+        self.slide, self.relax = slide, relax
+        self.plane, self.spacing = plane, spacing
+        self.spacing_mid = spacing if spacing_mid is None else spacing_mid
+        if spacing is not None:
+            self.slide = 0.0
+        P = np.asarray(plane["xy"][1], dtype=float)
+        # A length to measure moves by: the passage block's usual cell
+        self.h = float(np.median(np.linalg.norm(np.diff(P, axis=0), axis=-1)))
+        self.n_done = 0
+        none = np.zeros(0, dtype=int)
+        self.corner = (none, none, np.zeros(0), np.zeros(0))
+        pitch = topo.pitch
+        if "corner" in extras:
+            cp = topo.sweep_corner
+            self.corner = (cp["node"], cp["corner"], cp["shift"] * pitch, cp["f"])
+        self.orth = tune.orth if "orth" in extras else 0.0
+        self.lines = {}
+        self.gid, self.shift = topo.gid[0], topo.shift[0] * pitch
+        self.line = plane["wall"]
+        self.s_line = ember.util.cum_arc_length(self.line)
+        s_ref = plane["s_loop"]
+        self.floor = np.concatenate(
+            ([0.0], np.cumsum(mesher.tune.min_gap * np.diff(s_ref) * self.s_line[-1]))
+        )
+        tree = KDTree(np.asarray(self.line[:-1], dtype=DTYPE))
+        self.seg = tuple(
+            tree.query(
+                np.asarray(
+                    topo._values(self.X, self.gid[:, k], topo.shift[0][:, k]),
+                    dtype=DTYPE,
+                )
+            )[1]
+            for k in (0, 1)
+        )
+
+        if "ease" in extras:
+            w0 = topo._values(self.X, self.gid[:, 0], topo.shift[0][:, 0])
+            self.slide = slide * mesher._slide_factors(
+                plane, self.line, self.s_line, tree, w0
+            )
+        if "taper" in extras:
+            K = self.gid.shape[1] - 1
+            end = K + 1 if "floor" in extras else K
+            k = np.arange(2, end)
+            self.lines["orth_lines"] = (
+                self.gid[:, 2:end],
+                self.shift[:, 2:end],
+                (1.0 - (k - 1) / (K - 1)) ** tune.orth_taper,
+            )
+            if "floor" in extras:
+                self.lines.update(mesher._O_floors(topo, self.X))
+
+    def wall_points(self, k=0):
+        """The nodes `k` lines off the blade, round it, (n, 2)."""
+        return self.topo._values(
+            np.asarray(self.X, float), self.gid[:, k], self.topo.shift[0][:, k]
+        )
+
+    def arcs(self):
+        """Where the blade nodes lie round it, and the feet of the
+        perpendiculars from the nodes outside them, as arc lengths rising
+        past the start."""
+        S = self.s_line[-1]
+        s0 = np.unwrap(_wall_arc(self.plane, self.wall_points()), period=S)
+        s0[-1] = s0[0] + S
+        s1 = _wall_arc(self.plane, self.wall_points(1))
+        return s0, s0 + (s1 - s0 + 0.5 * S) % S - 0.5 * S
+
+    def wanted(self, s):
+        """Cells wanted between the start of the blade and arc lengths `s`."""
+        s_w, n_w = self.plane["wanted"]
+        turn = np.floor(s / s_w[-1])
+        return np.interp(s - turn * s_w[-1], s_w, n_w) + turn * n_w[-1]
+
+    def space(self):
+        """Move the blade nodes to balance two pulls: to the foot of the
+        perpendicular from the node outside each, which squares the grid to
+        the blade, and to gaps all the same multiple of the cell wanted where
+        they are. No node is tied to a place: the nodes draw together wherever
+        the edges are, and only the first pull sets which are there.
+
+        Solved for the ring together, in cells wanted, `c`: the least of
+        `sum (c - c_foot)^2 + spacing sum (gap - neighbour's gap)^2`, but for
+        the second in differences of nodes, not gaps, so `spacing` is the
+        square of the number of nodes over which unevenness is spread.
+        """
+        s0, s1 = self.arcs()
+        n = len(s0) - 1
+        s_w, n_w = self.plane["wanted"]
+        total = n_w[-1]
+        even = np.arange(n) * total / n
+        foot = self.wanted(s1[:n]) - even
+        # The pull on each gap, from `spacing` at the edges to `spacing_mid`
+        # between them
+        S = self.s_line[-1]
+        mid = 0.5 * (s0[1:] + s0[:-1])
+        edge = np.array([0.0, self.plane["sigma_LE"] * S])
+        d = np.abs((mid[:, None] - edge + 0.5 * S) % S - 0.5 * S).min(1)
+        w = self.spacing_mid + (self.spacing - self.spacing_mid) * np.exp(
+            -((d / (EDGE * S)) ** 2)
+        )
+        A = np.diag(1.0 + w + np.roll(w, 1))
+        i = np.arange(n)
+        A[i, (i + 1) % n] -= w
+        A[(i + 1) % n, i] -= w
+        c = even + np.linalg.solve(A, foot)
+        turn = np.floor(c / total)
+        s = np.interp(c - turn * total, n_w, s_w)
+        P = _at_arc(self.line, np.append(s, s[0]))
+        X = np.array(self.X)
+        X[self.gid[:, 0]] = P - np.stack((np.zeros(n + 1), self.shift[:, 0]), axis=-1)
+        self.X = X
+
+    def sweep(self, n, each=5):
+        """Sweep `n` times, with `spacing` moving the blade nodes every `each`;
+        return how far each node moved."""
+        if self.spacing is None:
+            return self._sweep(n)
+        X = np.array(self.X, dtype=float)
+        while n > 0:
+            # The last without `orth`, which puts the node outside on the
+            # normal, its foot then wherever the blade node is already
+            if min(n, each) > 1:
+                self._sweep(min(n, each) - 1)
+            orth, self.orth = self.orth, 0.0
+            lines, self.lines = self.lines, {}
+            self._sweep(1)
+            self.orth, self.lines = orth, lines
+            self.space()
+            n -= each
+        return np.linalg.norm(np.asarray(self.X, float) - X, axis=1)
+
+    def _sweep(self, n):
+        topo, gid, shift = self.topo, self.gid, self.shift
+        W_irr, c_irr = topo.sweep_irr
+        W_sl, c_sl = topo.sweep_slide
+        X, *seg = ember.elliptic.winslow_sweeps(
+            self.X,
+            topo.stencil_g,
+            topo.stencil_s,
+            topo.pitch,
+            (topo.irregular, W_irr.indptr, W_irr.indices, W_irr.data, c_irr),
+            (topo.slide, W_sl.indptr, W_sl.indices, W_sl.data, c_sl),
+            self.corner,
+            (
+                gid[:, 0],
+                gid[:, 1],
+                shift[:, 0],
+                shift[:, 1],
+                self.line,
+                self.s_line,
+                self.floor,
+                *self.seg,
+            ),
+            n,
+            self.orth,
+            self.slide,
+            relax=self.relax,
+            **self.lines,
+        )
+        moved = np.linalg.norm(np.asarray(X, float) - np.asarray(self.X, float), axis=1)
+        self.X, self.seg = X, tuple(seg)
+        self.n_done += n
+        return moved
+
+    def settle(self, start=300, chunk=50, depth=10, tol=5e-5, n_max=20000):
+        """Sweep until no node moves by more than `tol` of a cell a sweep,
+        returning whether it got there.
+
+        Plain sweeps leave a smooth error that takes tens of thousands to
+        die away. Here `chunk` of them at a time are one step of a fixed
+        point iteration, sped up by Anderson mixing over the last `depth`
+        steps: the next start is the mix of them whose moves cancel best. A
+        mixed start is held to within a cell or so of the swept one, and the
+        memory dropped if the moves grow. Blade nodes it takes off the blade
+        the next sweep puts back.
+        """
+        self.sweep(start)
+        G, F, best = [], [], np.inf
+        while self.n_done < n_max:
+            x = np.asarray(self.X, dtype=float).ravel()
+            self.sweep(chunk)
+            g = np.asarray(self.X, dtype=float).ravel()
+            f = g - x
+            move = np.abs(f).max() / self.h / chunk
+            if move < tol:
+                return True
+            if move > 2.0 * best:
+                G, F, best = [], [], np.inf
+            best = min(best, move)
+            G, F = [*G, g][-depth - 1 :], [*F, f][-depth - 1 :]
+            if len(G) < 2:
+                continue
+            dG, dF = np.diff(G, axis=0).T, np.diff(F, axis=0).T
+            step = -dG @ np.linalg.lstsq(dF, f, rcond=1e-8)[0]
+            step *= min(1.0, 1.5 * self.h / max(np.abs(step).max(), 1e-300))
+            self.X = (g + step).reshape(-1, 2).astype(self.X.dtype)
+        return False
+
+    def quality(self):
+        """Worst corner [deg], the block it is in, and the share of cells poor."""
+        A = [_cell_angles(np.asarray(B, float)) for B in self.topo.scatter(self.X)]
+        i = int(np.argmin([a.min() for a in A]))
+        bad = np.mean(np.concatenate([a.ravel() for a in A]) < POOR)
+        return float(A[i].min()), LABELS[i], float(bad)
+
+    def wall_gaps(self):
+        """Least and greatest gap between blade nodes, over their mean, and the
+        greatest ratio of one to the next."""
+        P = self.topo._values(
+            np.asarray(self.X, float), self.gid[:, 0], self.topo.shift[0][:, 0]
+        )
+        g = np.linalg.norm(np.diff(P, axis=0), axis=-1)
+        ratio = np.maximum(g / np.roll(g, 1), np.roll(g, 1) / g)
+        return tuple(
+            float(x) for x in (g.min() / g.mean(), g.max() / g.mean(), ratio.max())
+        )
+
+
+def blade_quality(smoother):
+    """How the blade's own nodes have come out.
+
+    `size_LE`, `size_TE` and `size_max`: the gap at either edge, and the most
+    anywhere, over the cell wanted there, as a multiple of the same for a
+    ring spaced just as wanted. `ratio`: the most from one gap to the next.
+    `off`: the most any line leans from the blade's normal at its foot [deg],
+    at the wall, a quarter and half way across the O block; `off95`, all but
+    the worst 5% of lines.
+    """
+    s0, _ = smoother.arcs()
+    gaps = np.diff(s0)
+    c = np.diff(smoother.wanted(s0))
+    c = c / c.mean()
+    S = smoother.s_line[-1]
+    mid = (0.5 * (s0[1:] + s0[:-1])) % S
+
+    def at(x):
+        return float(c[np.argmin(np.abs((mid - x + 0.5 * S) % S - 0.5 * S))])
+
+    ratio = np.maximum(gaps / np.roll(gaps, 1), np.roll(gaps, 1) / gaps)
+    d = 1e-3 * S
+    t = _at_arc(smoother.line, (s0 + d) % S) - _at_arc(smoother.line, (s0 - d) % S)
+    t /= np.linalg.norm(t, axis=1, keepdims=True)
+    K = smoother.gid.shape[1] - 1
+    off, height = [], []
+    nrm = np.stack((-t[:, 1], t[:, 0]), axis=1)
+    for k in range(K):
+        out = smoother.wall_points(k + 1) - smoother.wall_points()
+        height.append(np.abs(np.sum(out * nrm, 1)) / smoother.plane["chord"])
+        e = smoother.wall_points(k + 1) - smoother.wall_points(k)
+        e /= np.linalg.norm(e, axis=1, keepdims=True)
+        off.append(np.degrees(np.arcsin(np.clip(np.abs((e * t).sum(1)), 0.0, 1.0))))
+    # Each line's lean where it passes 2% of chord off the blade
+    k2 = np.minimum((np.array(height) < 0.02).sum(0), K - 1)
+    lean = np.array(off)[k2, np.arange(len(k2))]
+    off = [off[0], off[K // 4], off[K // 2]]
+    return {
+        "lean": [float(np.percentile(lean, 95)), float(lean.max())],
+        "poor_lean": float(np.mean(lean > 20.0)),
+        "size_LE": at(smoother.plane["sigma_LE"] * S),
+        "size_TE": at(0.0),
+        "size_max": float(c.max()),
+        "ratio": float(ratio.max()),
+        "off": [float(x.max()) for x in off],
+        "off95": [float(np.percentile(x, 95)) for x in off],
+    }
+
+
+def edge_turn(smoother):
+    """Most the blade turns from one coarse cell to the next [deg]: round the
+    leading and trailing edges, how well the nodes there resolve them."""
+    P = smoother.topo._values(
+        np.asarray(smoother.X, float),
+        smoother.gid[:, 0],
+        smoother.topo.shift[0][:, 0],
+    )
+    d = np.diff(P, axis=0)
+    a = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
+    return float(np.degrees(np.abs(np.diff(a)).max()))
+
+
+def history(smoother, n_total, n_out=12):
+    """Sweep on to `n_total`, printing the quality as it goes."""
+    marks = np.unique(np.geomspace(100, n_total, n_out).astype(int))
+    done = 0
+    for m in marks:
+        smoother.sweep(m - done - 1) if m - done > 1 else None
+        moved = smoother.sweep(1)
+        done = m
+        wall = moved[smoother.gid[:, 0]].max() / smoother.h
+        q, b, bad = smoother.quality()
+        lo, hi, _ = smoother.wall_gaps()
+        print(
+            f"  {done:7d} sweeps: worst {q:5.1f} {b:4s} poor {100 * bad:5.2f}%  "
+            f"per sweep: blade {wall:.1e} all {moved.max() / smoother.h:.1e} cells  "
+            f"blade gaps {lo:.2f}-{hi:.2f} of mean",
+            flush=True,
+        )
+
+
+def load(name):
+    """The config dict of case `name`, of the sweep or the bench."""
+    sys.path.insert(0, str(HERE))
+    import ohp_mesh
+    import ohp_sweep
+
+    if name in ohp_mesh.CASES:
+        return ohp_mesh.CASES[name]()
+    path = HERE.parent / "ohp_sweep" / name / "config.yaml"
+    if path.exists():
+        return yaml.safe_load(path.read_text())
+    return ohp_sweep.cases(16, 0)[name]["doc"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("cases", nargs="+")
+    parser.add_argument("--spf", type=float, nargs="+", default=[0.02, 0.5, 0.98])
+    parser.add_argument("-n", type=int, help="this many plain sweeps, not settled")
+    parser.add_argument("--history", action="store_true", help="show `-n` as it goes")
+    parser.add_argument("--json", type=Path, help="directory to write results to")
+    parser.add_argument(
+        "--spacing", type=float, help="pull to the cells wanted along the blade"
+    )
+    parser.add_argument("--spacing-mid", type=float, help="the same, mid-blade")
+    parser.add_argument("--extras", nargs="*", default=[], choices=EXTRAS)
+    parser.add_argument(
+        "--mesh",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="mesher setting",
+    )
+    parser.add_argument("--slide", type=float, default=1.0)
+    parser.add_argument("--relax", type=float, default=0.8)
+    parser.add_argument("--configs", type=Path, help="directory of NAME/config.yaml")
+    args = parser.parse_args()
+    warnings.simplefilter("ignore", RuntimeWarning)
+    for name in args.cases:
+        if args.configs:
+            doc = yaml.safe_load((args.configs / name / "config.yaml").read_text())
+        else:
+            doc = load(name)
+        for item in args.mesh:
+            key, _, value = item.partition("=")
+            set_option(doc["mesh"], key, yaml.safe_load(value))
+        config = Config.from_dict(doc)
+        machine = config.design()
+        i_row = len(machine.rows) - 1
+        for spf in args.spf:
+            t = time.perf_counter()
+            mesher, lay, plane = section(machine, config.mesh, i_row, spf)
+            s = Smoother(
+                mesher,
+                lay,
+                plane,
+                args.extras,
+                args.slide,
+                args.relax,
+                args.spacing,
+                args.spacing_mid,
+            )
+            settled = None
+            turn = edge_turn(s)
+            if args.history:
+                history(s, args.n or 50000)
+            elif args.n:
+                s.sweep(args.n)
+            else:
+                settled = s.settle()
+            # The last move of the blade nodes left the lines off it unsquared
+            s._sweep(1)
+            worst, block, poor = s.quality()
+            result = {
+                "case": name,
+                "spf": spf,
+                "worst": worst,
+                "block": block,
+                "poor": poor,
+                "settled": settled,
+                "n_sweep": s.n_done,
+                "time": time.perf_counter() - t,
+                "gaps": s.wall_gaps(),
+                **blade_quality(s),
+                "turn": (turn, edge_turn(s)),
+                "n_wall": lay.n_wall,
+                "corners": lay.corners,
+            }
+            print(
+                f"{name:16s} spf {spf:.2f}: worst {worst:5.1f} deg in {block:4s} "
+                f"poor {100 * poor:5.2f}%  {s.n_done} sweeps"
+                f"{', NOT settled' if settled is False else ''}, "
+                f"{result['time']:.1f} s",
+                flush=True,
+            )
+            if args.json:
+                args.json.mkdir(parents=True, exist_ok=True)
+                out = args.json / f"{name}_{spf:g}.json"
+                out.write_text(json.dumps(result, default=float) + "\n")
+
+
+if __name__ == "__main__":
+    main()
