@@ -7,6 +7,11 @@ v4.0.0
 * The passage mesher's O block is no thicker than 0.09 of true chord,
   ``mesh.tune.t_O_chord``, where blades are more than 0.9 of a chord apart; it
   was a tenth of pitch however far apart they were
+* The passage mesher keeps the planes between its smoothed ones as good as they
+  are: the cells ahead of and behind the blade are spaced on the smoothed planes
+  and carried between them, as their polish is, and a plane the polish does not
+  fit is polished itself. On compressor rotors with a tip gap not matched all
+  round, such planes came out all but folded
 * The passage mesher no longer fails where the corrections that speed its
   sweeps diverge, as on widely spaced, highly staggered blades with a thin O
   block: it warns, and sweeps that plane again without them

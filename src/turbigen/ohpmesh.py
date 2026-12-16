@@ -770,6 +770,11 @@ class _Tune(Node):
     n_end_fit: int = 101
     """Samples, evenly spaced in chord, over which each end slope is fitted."""
 
+    polish_drop: float = 5.0
+    """How much worse a plane's worst cell corner may be than those of the
+    control planes either side, once their polish is carried to it, before it
+    is polished itself, if under `polish_fine_below` [deg]."""
+
     polish_power: float = 4.0
     """Power the polish raises each cell corner's shape measure to, so that the
     worst cells dominate rather than being traded for small gains elsewhere."""
@@ -1057,6 +1062,7 @@ class _Tune(Node):
             "polish_max_iter": (lambda v: v >= 1, "at least one"),
             "tip_span_factor": (lambda v: v >= 1.0, "one or more"),
             "polish_gtol": (positive, "positive"),
+            "polish_drop": (lambda v: v >= 0.0, "zero or more"),
             "polish_smooth": (lambda v: v >= 0, "zero or more"),
             "beyond_O_match": (lambda v: v >= 1.0, "one or more"),
             "beyond_O_cells": (lambda v: 0.0 < v <= 1.0, "in (0, 1]"),
@@ -2818,14 +2824,15 @@ class OHPassage(Mesher):
     ):
         """Return every plane refined from `X_smooth`, the blocks to a
         mixing plane respaced across span, and the control planes polished
-        once refined, the polish carried to the planes between."""
+        once refined, the polish carried to the planes between, and those
+        polished again where it does not fit."""
         lines = [{} for _ in planes]
         per_plane = [
             self._refined(topo.scatter(X), plane, lay, refine, False, lines=fine)
             for X, plane, fine in zip(X_smooth, planes, lines)
         ]
         if self.tune.geometric_ends:
-            self._geometric_ends(per_plane, lines, planes, lay)
+            self._geometric_ends(per_plane, lines, planes, lay, j_ctrl, between)
         # The blocks between the blade and a mixing plane, behind it and
         # ahead of it, respaced along `i` as `_refined` would each plane, but
         # by their fractions smoothed across span over `dn_smooth_spf`: each
@@ -2854,25 +2861,42 @@ class OHPassage(Mesher):
         # Only those with a cell under `polish_fine_below`; the rest still
         # gathered and scattered, which makes the nodes the blocks share
         # agree to the last bit.
-        poor = [
-            j
-            for j in j_ctrl
-            if min(_cell_angles(B).min() for B in per_plane[j])
-            < self.tune.polish_fine_below
-        ]
+        def worst(xy):
+            return min(float(_cell_angles(B).min()) for B in xy)
+
         if self.tune.polish_below:
             fine = _plane_topology(per_plane[j_mid], lay.pitch, stencils=False)
+
+            def polish(xy):
+                hold = self._fine_hold(fine, xy[0])
+                return self._polish_shift(fine, hold, xy, self.tune.polish_fine_rings)
+
             shift = [None] * len(spf)
             for j in j_ctrl:
-                if j in poor:
-                    hold = self._fine_hold(fine, per_plane[j][0])
-                    shift[j] = self._polish_shift(
-                        fine, hold, per_plane[j], self.tune.polish_fine_rings
-                    )
+                xy = per_plane[j]
+                if worst(xy) < self.tune.polish_fine_below:
+                    shift[j] = polish(xy)
                 else:
-                    shift[j] = np.zeros_like(fine.gather(per_plane[j]))
+                    shift[j] = np.zeros_like(fine.gather(xy))
             for j, d in enumerate(between(shift)):
                 per_plane[j] = fine.scatter(fine.gather(per_plane[j]) + d)
+
+            # Where the spacing differs much between two control planes, the
+            # polish carried between them does not fit, and can all but fold
+            # cells it should square: a plane left poor and much worse than
+            # both is polished itself, from there. Not for being poor alone:
+            # planes as poor as those either side, each polished its own way,
+            # are pulled apart.
+            for a, b in itertools.pairwise(j_ctrl):
+                sides = min(worst(per_plane[a]), worst(per_plane[b]))
+                limit = min(self.tune.polish_fine_below, sides - self.tune.polish_drop)
+                for j in range(a + 1, b):
+                    angle = worst(per_plane[j])
+                    if angle < limit:
+                        xy = per_plane[j]
+                        xy = fine.scatter(fine.gather(xy) + polish(xy))
+                        if worst(xy) > angle:
+                            per_plane[j] = xy
 
         return per_plane
 
@@ -3895,7 +3919,7 @@ class OHPassage(Mesher):
             "Pout": np.concatenate(([c2], last_P[1:-1], [c3])),
         }
 
-    def _geometric_ends(self, per_plane, lines, planes, lay):
+    def _geometric_ends(self, per_plane, lines, planes, lay, j_ctrl, between):
         """Respace each line along `i` of the blocks ahead of and behind the
         blade geometrically, on every refined plane of `per_plane` at once
         and in place.
@@ -3911,14 +3935,24 @@ class OHPassage(Mesher):
         blade is taken up over the first `beyond_O_cells` of the line, as
         :meth:`_match_beyond_O` does, within `beyond_O_match`.
 
+        Worked out on the control planes `j_ctrl` and carried to the planes
+        between by `between`, as their polish is after: between two control
+        planes the bounds can draw the first cells from one spacing to another
+        in a few planes, and the polish carried there, made for the spacing at
+        either end, then folds cells it should square.
+
         The nodes are placed by arc length along `lines`, each plane's fine
         lines by block, on their coarse splines.
         """
         wants = [self._end_cells(out, lay) for out in per_plane]
         for names, front in ((("Pin", "LE"), True), (("Pout", "TE"), False)):
-            self._geometric_side(per_plane, lines, planes, wants, names, front)
+            self._geometric_side(
+                per_plane, lines, planes, wants, names, front, j_ctrl, between
+            )
 
-    def _geometric_side(self, per_plane, lines, planes, wants, names, front):
+    def _geometric_side(
+        self, per_plane, lines, planes, wants, names, front, j_ctrl, between
+    ):
         """Respace the blocks `names` on one side of the blade, ahead of it
         if `front`, as :meth:`_geometric_ends` describes, from the first cells
         `wants` each plane's lines continue."""
@@ -3963,11 +3997,16 @@ class OHPassage(Mesher):
             want - g, (0.0, self.tune.beyond_O_smooth), mode="wrap"
         )
         rest = np.clip(rest, -cap, cap)
+        ctrl = set(j_ctrl)
+        g, rest = (
+            between([v if j in ctrl else None for j, v in enumerate(values)])
+            for values in (g, rest)
+        )
         n_fade = self.tune.beyond_O_cells * (ni - 1)
         n = np.shape(per_plane[0][LABELS.index(beside)])[1]
         for j, out in enumerate(per_plane):
-            f = stations(np.append(g[j], g[j, 0]))
-            e = np.append(rest[j], rest[j, 0])
+            f = stations(np.append(g[j], g[j][0]))
+            e = np.append(rest[j], rest[j][0])
             for name, part in ((beside, slice(0, n)), (edge, slice(n - 1, None))):
                 b = LABELS.index(name)
                 B = _along_arc(np.asarray(lines[j][name], float), f[part])

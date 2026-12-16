@@ -292,6 +292,64 @@ def test_blades_too_close_for_their_o_blocks_are_refused_plainly(machine):
         mesher.mesh(machine)
 
 
+def test_planes_between_the_smoothed_ones_are_as_good_as_they_are():
+    """A highly staggered compressor rotor, its tip gap not matched all round:
+    the cells ahead of its blade change spacing faster up the span than the
+    smoothed planes lie apart, and the polish carried between them, made for
+    the spacing at either end, once left a corner of one degree."""
+    from turbigen.config import Config
+
+    section = {
+        "dchi_LE": 0.0,
+        "dchi_TE": 0.0,
+        "camber": {"type": "quadratic", "aft_loading": 0.0},
+        "thickness": {
+            "type": "taylor",
+            "R_LE": 0.01,
+            "t_max": 0.08,
+            "s_tmax": 0.4,
+            "t_TE": 0.01,
+            "tanwedge": 0.05,
+            "round_TE": True,
+        },
+    }
+    config = Config.from_dict(
+        {
+            "fluid": {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 4.0572e-5},
+            "mean_line": {
+                "type": "axial_row",
+                "phi": 0.70262,
+                "psi": 0.42935,
+                "Lam": 0.81601,
+                "Ma_blade": 0.5,
+                "htr": 0.81002,
+                "rotor": True,
+            },
+            "annulus": {
+                "type": "aspect_ratio",
+                "AR_row": [1.80952],
+                "AR_gap": [1.0, 1.0],
+            },
+            "blades": [
+                {
+                    "count": {"type": "DFL", "DFL": 0.51876},
+                    "sections": [dict(section, spf=spf) for spf in (0.1, 0.5, 0.9)],
+                    "tip": 0.01,
+                }
+            ],
+            "mesh": {"type": "ohp", "yplus": 30.0, "tune": {"tip_match": 2}},
+        }
+    )
+    grid = config.mesh.mesh(config.design())
+
+    for block in grid:
+        if "tip" in block.label:
+            continue
+        xyz = _cartesian(block)
+        worst = min(_cell_angles(xyz[:, j]).min() for j in range(block.shape[1]))
+        assert worst > 25.0, block.label
+
+
 def test_diverging_corrections_are_given_up_for_plain_sweeps(monkeypatch, caplog):
     """Corrections that strain the plane more each time are caught before it
     blows up, said so, and the mesh is the one the sweeps alone make."""
