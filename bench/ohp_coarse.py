@@ -66,12 +66,22 @@ SPANS = (0.02, 0.26, 0.5, 0.74, 0.98)
 """Span fractions that shared counts are taken over."""
 
 
-def shared_counts(machine, mesher, i_row, how):
+def shared_corners(machine, mesher, i_row, how):
+    """Return where the O block's corners start at every section of row `i_row`,
+    as fractions of the way round the blade: by the mesher's rule at mid-span
+    for `how` "mid", or the mean of those at hub and casing for "ends", or at
+    all of :data:`SPANS` for "mean"."""
+    spans = {"mid": (0.5,), "ends": (SPANS[0], SPANS[-1]), "mean": SPANS}[how]
+    found = [section(machine, mesher, i_row, x)[1].corners for x in spans]
+    return tuple(float(x) for x in np.mean(found, axis=0))
+
+
+def shared_counts(machine, mesher, i_row, how, corners=None):
     """Return the coarse counts along each piece of the blade and of the other
     blocks for every section of row `i_row` to have: the `how` of "max", the
     most any of :data:`SPANS` asks for along each, or "mid", mid-span's."""
     spans = SPANS if how == "max" else (0.5,)
-    lays = [section(machine, mesher, i_row, x)[1] for x in spans]
+    lays = [section(machine, mesher, i_row, x, corners=corners)[1] for x in spans]
     counts = {
         k: max(getattr(lay, k) for lay in lays) for k in ("n_O", "n_P", "n_in", "n_out")
     }
@@ -79,9 +89,9 @@ def shared_counts(machine, mesher, i_row, how):
     return counts
 
 
-def section(machine, mesher, i_row, spf, counts=None):
+def section(machine, mesher, i_row, spf, counts=None, corners=None):
     """Return the algebraic grid of row `i_row` at `spf`, and its layout, its
-    corners its own, and its coarse counts too unless given as `counts`."""
+    corners and its coarse counts its own unless given."""
     tune = dataclasses.replace(
         mesher.tune, corner_ref="spf", spf_corners=float(spf), tip_match=2
     )
@@ -92,6 +102,8 @@ def section(machine, mesher, i_row, spf, counts=None):
     t_O = min(tune.t_O * lay.pitch, tune.t_O_chord * _true_chord(blade, spf))
     Hc = tune.coarse_factor * mesher.ds * _chord(blade, spf)
     lay = dataclasses.replace(lay, t_O=t_O, H_coarse=Hc)
+    if corners is not None:
+        lay = dataclasses.replace(lay, corners=corners)
     wall = mesher._wall(blade, cmap, t_O, lay.corners)
     density = mesher._wall_coarse_density(wall, lay)
     s = np.linspace(0.0, wall[1][-1], tune.n_wall)
@@ -121,9 +133,13 @@ class Smoother:
         relax=0.8,
         spacing=None,
         spacing_mid=None,
+        like=None,
     ):
         tune = mesher.tune
-        self.topo = _plane_topology(plane["xy"], lay.pitch)
+        # How the blocks join, found from nodes that coincide, which a badly
+        # folded grid can have more of than it should: from plane `like`
+        # instead, of the same counts, if given
+        self.topo = _plane_topology((like or plane)["xy"], lay.pitch)
         topo = mesher._sweep_operators(self.topo, lay.corners)
         self.X = topo.gather(plane["xy"])
         self.slide, self.relax = slide, relax
@@ -462,6 +478,9 @@ def main():
     parser.add_argument(
         "--counts", choices=("max", "mid"), help="the same counts at every span"
     )
+    parser.add_argument(
+        "--corners", choices=("mid", "ends", "mean"), help="the same at every span"
+    )
     parser.add_argument("--slide", type=float, default=1.0)
     parser.add_argument("--relax", type=float, default=0.8)
     parser.add_argument("--configs", type=Path, help="directory of NAME/config.yaml")
@@ -478,12 +497,19 @@ def main():
         config = Config.from_dict(doc)
         machine = config.design()
         i_row = len(machine.rows) - 1
-        counts = None
+        corners = counts = None
+        if args.corners:
+            corners = shared_corners(machine, config.mesh, i_row, args.corners)
         if args.counts:
-            counts = shared_counts(machine, config.mesh, i_row, args.counts)
+            counts = shared_counts(machine, config.mesh, i_row, args.counts, corners)
+        like = None
+        if counts:
+            like = section(machine, config.mesh, i_row, 0.5, counts, corners)[2]
         for spf in args.spf:
             t = time.perf_counter()
-            mesher, lay, plane = section(machine, config.mesh, i_row, spf, counts)
+            mesher, lay, plane = section(
+                machine, config.mesh, i_row, spf, counts, corners
+            )
             s = Smoother(
                 mesher,
                 lay,
@@ -493,6 +519,7 @@ def main():
                 args.relax,
                 args.spacing,
                 args.spacing_mid,
+                like,
             )
             settled = None
             turn = edge_turn(s)
@@ -516,6 +543,11 @@ def main():
                 "time": time.perf_counter() - t,
                 "gaps": s.wall_gaps(),
                 **blade_quality(s),
+                # Blade nodes from the leading edge, and corners, in chords
+                "from_LE": (
+                    (s.arcs()[0] - plane["sigma_LE"] * s.s_line[-1]) / plane["chord"]
+                ).tolist(),
+                "i_corners": [int(i) for i in lay.i_corners_coarse()],
                 "turn": (turn, edge_turn(s)),
                 "n_wall": lay.n_wall,
                 "corners": lay.corners,

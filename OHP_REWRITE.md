@@ -261,12 +261,42 @@ passage is narrow. The mesher's coarse polish as it is clears every one, to 33 t
 is for, so a light one stays at the end, and the swept grid is judged by whether
 its poor cells are few and beside a corner, not by having none.
 
-## Next: rung 4
+## Rung 4: the same corners at every span
 
-4. The same corners at every span, with shared counts. With those, this is what stacking needs, and shows
-   what twist really costs. Measure how far the node at the leading edge moves
-   from one plane to the next against the nose radius: too far, and the spanwise
-   lines cut the nose into facets.
+The O block corners start at the same fractions of the way round the blade at
+every span, with the counts shared as in rung 3. The fractions are the mesher's
+rule at mid-span, the mean of hub and casing (as the mesher does), or the mean of
+five spans. How the blocks join is found once, at mid-span, as the mesher does:
+found on each section it can go wrong where the starting grid is badly folded.
+
+| 192 sections | Own corners | Mid-span | Hub and casing | Mean of five |
+|---|---|---|---|---|
+| Median worst corner [deg] | 43.6 | 43.2 | 44.0 | 43.3 |
+| Under 30 deg | 5 | 7 | 8 | 6 |
+| Under 20 deg | 0 | 1 | 2 | 1 |
+| Lowest [deg] | 25.8 | 17.5 | 0.5 | 19.7 |
+| Ratio of neighbouring gaps, worst | 1.27 | 1.40 | 3.78 | 1.37 |
+
+(Hub and casing: 189 sections, run before the joins were taken from mid-span.)
+
+**Chosen: the mean of five spans.** The coarse polish clears all six sections it
+leaves under 30 deg, to 32 to 35 deg, moving nodes by at most 1.1 cells.
+
+**The settled grid hardly depends on where the corners start.** Of 60 sections
+given the same counts by two choices of corner, the blade nodes came out in the
+same places, to 0.001 of a chord on nine in ten. Corners have only to be near
+enough for the sweeps to unfold the start, and to set the counts.
+
+**Twist costs little, and the blade does turn under the grid.** From hub to casing
+the index at the leading edge changes by 2 nodes on a typical turbine row and 5
+on a compressor, 53 at most. Between planes 3% of span apart, the most the mesh
+has, a spanwise line at the nose moves by 0.03 of the nose radius on a typical
+row. It is over a quarter of it on one row only: `comp_015_rotor`, at 1.3 near
+the hub, whose stagger goes from +29 to -62 deg. Its nose would be cut into
+facets there without closer planes.
+
+## Next: into the mesher
+
 5. A tip gap. Preferably not matched node for node through the whole passage:
    either improve the gap's own blocks, or show that the interpolated interface
    solves as well in ember, which is not tested.
