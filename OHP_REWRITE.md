@@ -394,15 +394,62 @@ Polishing under 55 over 4 rings gives 47.2 and 40.1, but steps up to 1.77.
 
 **The outline has to be fine enough for the sharpest edge.** At 5,001 even points it
 turned 36 deg between two of them at the radial turbine's leading edge, whose
-radius is under 0.1% of chord, and the grid followed. As many points as keep that
-under 3 deg, from the curvature of the section's own clustered points, is 5,500 to
-19,000 on the axial rows and 43,000 to 88,000 on the radial ones; no refined cell
-then turns more than 13 deg, where 34 was the worst. The mesher as it is has the
+radius is under 0.1% of chord, and the grid followed. With as many even points as
+keep that under 3 deg, 43,000 to 88,000 on the radial rows, no refined cell turns
+more than 13 deg on the 8 cases, where 34 was the worst. The mesher as it is has the
 fault too.
 
-Still poor: the lines across the O block. Their length is whatever the smoothing
-leaves, so with one count for all and the wall cell given, neither the growth rate
-nor the last cell is. The next cell out is from 0.7 to 3 times the last.
+Fewer points do as well: the section's own 4,300, clustered round its edges, never
+turn more than 2.2 deg from one to the next, so stretches of them are halved only
+until each turns under 3 deg and is under a thousandth of the way round. That is
+about 1,500 on any blade. The spacing wanted has still to come from all of them,
+as its curvature is smoothed from point to point.
+
+### Across the O block
+
+The lines across the O block are as long as the smoothing leaves them, from 3 to 15
+times as long at one place as another on the same section, so one count of cells
+cannot give them all the wall cell, the growth and the cell at their end.
+
+- **A third pull, on their lengths** (`--thick`): each is stretched a share of the
+  way towards the length that steady growth from the wall cell to the next cell out
+  would fill. A tenth, for growth of 1.2. More, or for growth of 1.15, folds the
+  radial rows, which have 4 or 5 coarse cells across the O block. Fading it out near
+  the corners leaves the lines that most need it.
+- **Cells that only ever grow outwards.** A line too long grows from the wall cell as
+  fast as it must to the size of the next cell out and then keeps it. One too short
+  starts from a thinner cell, down to half that wanted, and below that its last
+  cell is the one that gives. As few cells, a multiple of four and at least 12, as
+  keep 95% of lines growing at under 1.3.
+
+Meeting the outer cell exactly with no floor on the wall cell left slivers at a
+twentieth of the size wanted, and corners of 13 deg.
+
+### All 64 rows
+
+192 sections, from nothing to refined, in 30 s on 16 cores:
+
+| | |
+|---|---|
+| Settled | all |
+| Coarse worst corner, median, lowest, before the polish [deg] | 52.6, 32.5 |
+| Refined worst corner, median, lowest [deg] | 47.6, 38.1 |
+| Refined cells under 30 deg | none |
+| Step along the blade, median, worst | 1.23, 1.37 |
+| Step anywhere but across the O block, median, worst | 1.35, 1.76 |
+| Growth across the O block, 95% of lines, median, worst section | 1.21, 1.30 |
+| the same, fastest of any line | 1.36 |
+| Next cell out over the last, worst line, median, worst section | 1.5, 3.2 |
+| Wall cell over that wanted, least, typical | 0.44, 0.65 |
+| Most the blade turns in a cell [deg] | 19 |
+| Time a section, one thread, median, longest [s] | 0.8, 2.0 |
+
+Every block is a multiple of four cells each way. The command:
+
+    uv run python bench/ohp_coarse.py turb_008_rotor --extras corner orth \
+        --spacing 3 --spacing-mid 0.3 --counts max --corners mean \
+        --even 0.3 0.3 4 --mesh cor_fac=0.7 --mesh cor_fac_mid=0.7 \
+        --half --polish --mesh polish_below=45.0 --refine --thick 0.1 1.2
 
 ## The bench cases
 
@@ -425,10 +472,16 @@ nearest swept plane before its polish.
 The new figures leave the tip gap out, and are from before the corners were
 evened.
 
-## Next: into the mesher
+## Next: up the span
 
-Refined blocks need only be multiples of four cells, not eight: at most two
-multigrid levels.
+Finish whole sections, refined and all, on a few planes, and interpolate once at the
+very end: each node's place as a smooth curve in span, the blade's nodes by arc
+length and put on the blade, the wall cells moved with it, not stretched. Planes
+added where an interpolated one is not what smoothing it gives. From 5 planes the
+blade's nodes on the 4 between are placed to a quarter of a cell on a typical row,
+5 cells on the worst.
+
+Then:
 
 5. A tip gap. Preferably not matched node for node through the whole passage:
    either improve the gap's own blocks, or show that the interpolated interface

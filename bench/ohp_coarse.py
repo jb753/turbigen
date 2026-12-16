@@ -25,6 +25,7 @@ from pathlib import Path
 import ember.elliptic
 import ember.util
 import numpy as np
+import scipy.ndimage
 import yaml
 from pykdtree.kdtree import KDTree
 from scipy.interpolate import PchipInterpolator
@@ -102,20 +103,33 @@ OUTLINE_TURN = 3.0
 """Most the blade may turn from one sample of its outline to the next [deg]."""
 
 
-def outline_samples(blade, cmap, least):
-    """How many even samples of the blade's outline on `cmap` follow its
-    sharpest edge, at least `least`, from the curvature of the section's own
-    points, which are clustered round the edges."""
-    wall = _closed_wall(blade, cmap)[0]
+def outline(blade, cmap):
+    """The blade's outline on `cmap`, as few of the section's own points as keep
+    it turning by no more than :data:`OUTLINE_TURN` from one to the next, none
+    further apart than a thousandth of the way round: every stretch that breaks
+    either is halved until none does. Also all the points, and the arc length to
+    the leading edge."""
+    wall, _, s_LE = _closed_wall(blade, cmap)
+    ds = np.linalg.norm(np.diff(wall, axis=0), axis=1)
+    keep = np.concatenate(([True], ds > 0.0))
+    wall = wall[keep]
     d = np.diff(wall, axis=0)
-    ds = np.linalg.norm(d, axis=1)
-    d, ds = d[ds > 0.0], ds[ds > 0.0]
-    turn = np.diff(np.unwrap(np.arctan2(d[:, 1], d[:, 0])))
-    # Over three points, as the section is laid out on two sides that meet
-    turn = np.abs(np.convolve(turn, np.ones(3) / 3, "same"))
-    sharp = float((turn / (0.5 * (ds[1:] + ds[:-1]))).max())
-    n = ds.sum() * sharp / np.radians(OUTLINE_TURN)
-    return int(np.clip(n, least, 100_000)) | 1
+    s = np.concatenate(([0.0], np.cumsum(np.linalg.norm(d, axis=1))))
+    # How far the outline has turned, whichever way, up to each point: that at
+    # a point is shared between the stretches it ends and starts
+    at = np.abs(np.diff(np.unwrap(np.arctan2(d[:, 1], d[:, 0]))))
+    turned = np.zeros(len(wall))
+    turned[1:-1] = np.cumsum(at)
+    turned[-1] = turned[-2]
+    most, far = np.radians(OUTLINE_TURN), s[-1] / 1000
+    ends = np.array([0, len(wall) - 1])
+    while True:
+        a, b = ends[:-1], ends[1:]
+        cut = (turned[b] - turned[a] > most) | (s[b] - s[a] > far)
+        cut &= b - a > 1
+        if not cut.any():
+            return wall[ends], wall, s_LE
+        ends = np.sort(np.append(ends, (a[cut] + b[cut]) // 2))
 
 
 def section(machine, mesher, i_row, spf, counts=None, corners=None):
@@ -128,10 +142,6 @@ def section(machine, mesher, i_row, spf, counts=None, corners=None):
     blade = machine.rows[i_row].blade
     lay = mesher.layout(machine, i_row, mesher.wall_spacing(machine), np.array([spf]))
     cmap = ConformalMap(machine.annulus, spf, lay.m_in, lay.m_out)
-    n_wall = outline_samples(blade, cmap, tune.n_wall)
-    if n_wall > tune.n_wall:
-        tune = dataclasses.replace(tune, n_wall=n_wall)
-        mesher = dataclasses.replace(mesher, tune=tune)
     t_O = min(tune.t_O * lay.pitch, tune.t_O_chord * _true_chord(blade, spf))
     Hc = tune.coarse_factor * mesher.ds * _chord(blade, spf)
     lay = dataclasses.replace(lay, t_O=t_O, H_coarse=Hc)
@@ -142,11 +152,21 @@ def section(machine, mesher, i_row, spf, counts=None, corners=None):
         lay = dataclasses.replace(
             lay, H_coarse=2.0 * mesher.ds * _true_chord(blade, spf)
         )
-        density = mesher._wall_half_density(wall, lay, blade, spf)
+        # On an outline that follows the edges, where the even one the mesher
+        # starts the nodes on may not
+        # The spacing wanted is from all the section's points, as it is smoothed
+        # from one to the next, which only evenly changing gaps allow
+        line, points, s_LE = outline(blade, cmap)
+        s = ember.util.cum_arc_length(points)
+        marks = np.asarray(wall[1]) / wall[1][-1] * s[-1]
+        density = mesher._wall_half_density(
+            (points, marks, None, s_LE), lay, blade, spf
+        )
     else:
         density = mesher._wall_coarse_density(wall, lay)
-    s = np.linspace(0.0, wall[1][-1], tune.n_wall)
-    n = [max(1, round(_integral(s, density, a, b))) for a, b in _pairs(wall[1])]
+        line, marks = None, wall[1]
+        s = np.linspace(0.0, marks[-1], tune.n_wall)
+    n = [max(1, round(_integral(s, density, a, b))) for a, b in _pairs(marks)]
     i3, _, i1, _ = lay.i_wall
     n[i3] = n[i1] = max(n[i3], n[i1], tune.n_side_min)
     if HALF:
@@ -163,11 +183,18 @@ def section(machine, mesher, i_row, spf, counts=None, corners=None):
             n_O=max(3, round(tune.o_coarse_factor * t_O / lay.H_coarse)),
         )
     lay = dataclasses.replace(lay, **(counts or {"n_wall": tuple(n)}))
-    plane = mesher.plane(machine, i_row, lay, cmap, wall, density)
+    if line is None:
+        plane = mesher.plane(machine, i_row, lay, cmap, wall, density)
+    else:
+        even_s = np.linspace(0.0, wall[1][-1], tune.n_wall)
+        even = np.interp(even_s / even_s[-1], s / s[-1], density)
+        plane = mesher.plane(machine, i_row, lay, cmap, wall, even)
+        plane["wall"], plane["sigma_LE"] = line, s_LE / s[-1]
     # The cells wanted along the blade, counted from the middle of its trailing
     # edge: the places the nodes would take, spaced as asked, are a step apart
     n = np.cumsum(0.5 * (density[1:] + density[:-1]) * np.diff(s))
-    plane["wanted"] = (s, np.concatenate(([0.0], n)))
+    S = s[-1] if line is None else ember.util.arc_length(line)
+    plane["wanted"] = (s * S / s[-1], np.concatenate(([0.0], n)))
     plane["chord"] = _true_chord(blade, spf)
     return mesher, lay, plane
 
@@ -187,6 +214,7 @@ class Smoother:
         spacing_mid=None,
         like=None,
         even=(0.0, 0.0, 8),
+        thick=None,
     ):
         tune = mesher.tune
         # How the blocks join, found from nodes that coincide, which a badly
@@ -215,6 +243,8 @@ class Smoother:
         self.lines = {}
         self.gid, self.shift = topo.gid[0], topo.shift[0] * pitch
         self.stars = self._stars(int(even[2])) if any(even[:2]) else []
+        self.thick, self.n_fine, self.d_wall = thick, None, lay.d_wall
+        self.outside = self._outside()
         self.line = plane["wall"]
         self.s_line = ember.util.cum_arc_length(self.line)
         s_ref = plane["s_loop"]
@@ -344,7 +374,83 @@ class Smoother:
             )
         return stars
 
+    def _outside(self):
+        """For each node of the O block's outer face, the node next out from it
+        in the block beyond and what brings it beside in `y`, two at a corner,
+        in two blocks, one twice elsewhere."""
+        n, K = len(self.gid) - 1, self.gid.shape[1] - 1
+        out = [[] for _ in range(n)]
+        where = {int(node): i for i, node in enumerate(self.gid[:n, K])}
+        here = self.shift[:n, K]
+        pitch = self.topo.pitch
+        for g, sh in zip(self.topo.gid[1:6], self.topo.shift[1:6]):
+            for edge, inner, far in (
+                (g[0], g[1], (sh[0], sh[1])),
+                (g[-1], g[-2], (sh[-1], sh[-2])),
+                (g[:, 0], g[:, 1], (sh[:, 0], sh[:, 1])),
+                (g[:, -1], g[:, -2], (sh[:, -1], sh[:, -2])),
+            ):
+                hits = [where.get(int(node)) for node in edge]
+                # An edge on the face, not one that only starts from it
+                if sum(h is not None for h in hits) < 2:
+                    continue
+                for h, node, a, b in zip(hits, inner, *far):
+                    if h is not None:
+                        out[h].append((int(node), (b - a) * pitch + here[h]))
+        two = [(o[0], o[-1]) for o in out]
+        return (
+            np.array([[a[0], b[0]] for a, b in two]),
+            np.array([[a[1], b[1]] for a, b in two]),
+        )
+
+    def lengths(self):
+        """The length of each line across the O block, and the length that
+        `self.n_fine` cells growing at one rate from the wall cell to the cell
+        next out, as refined, would fill: `rate` from each to the next."""
+        n, K = len(self.gid) - 1, self.gid.shape[1] - 1
+        P = np.stack([self.wall_points(k)[:n] for k in range(K + 1)], axis=1)
+        L = np.linalg.norm(np.diff(P, axis=1), axis=-1).sum(1)
+        node, dy = self.outside
+        Q = np.asarray(self.X, float)[node]
+        Q[..., 1] += dy
+        h = 0.5 * np.linalg.norm(Q - P[:, None, K], axis=-1).mean(1)
+        r = self.plane["cmap"].xr_from_mp(P[:, 0, 0])[:, 1]
+        d = self.d_wall / r
+        h = np.maximum(h, 1.02 * d)
+        if self.n_fine is None:
+            m = np.log(np.median(h / d)) / np.log(self.thick[1])
+            self.n_fine = 4 * max(2, int(np.ceil(m / 4 - 0.25)))
+        rate = (h / d) ** (1.0 / self.n_fine)
+        return L, (h - d) / (rate - 1.0), rate, P
+
+    def pull_lines(self):
+        """Stretch each line across the O block from its blade node towards the
+        length that suits the cells at both its ends, by the first of `thick` of
+        the way in the logarithm, evened over neighbouring lines."""
+        n, K = len(self.gid) - 1, self.gid.shape[1] - 1
+        L, want, _, P = self.lengths()
+        g = scipy.ndimage.gaussian_filter1d(np.log(want / L), 1.0, mode="wrap")
+        g = np.clip(self.thick[0] * g, -0.2, 0.2)
+        new = P[:, :1] + (P - P[:, :1]) * np.exp(g)[:, None, None]
+        X = np.array(self.X, dtype=float)
+        for k in range(1, K + 1):
+            X[self.gid[:n, k]] = new[:, k] - np.stack(
+                (np.zeros(n), self.shift[:n, k]), axis=-1
+            )
+        self.X = X.astype(self.X.dtype)
+
     def sweep(self, n, each=5):
+        """As :meth:`_settle_sweep`, with `thick` pulling on the lines across
+        the O block too, after every `each`."""
+        if self.thick is None:
+            return self._settle_sweep(n, each)
+        X = np.asarray(self.X, dtype=float)
+        for left in range(n, 0, -each):
+            self._settle_sweep(min(left, each), each)
+            self.pull_lines()
+        return np.linalg.norm(np.asarray(self.X, float) - X, axis=1)
+
+    def _settle_sweep(self, n, each=5):
         """Sweep `n` times, with `spacing` moving the blade nodes, and with
         `even` the grid round the corners, every `each`; return how far each
         node moved.
@@ -550,12 +656,67 @@ def _split(X, breaks=None, axis=0):
     return np.moveaxis(np.concatenate(out), 0, axis)
 
 
-def refine(smoother, lay):
+LEVEL = 1.01
+"""Growth of cells off the blade where a line has no need of more: they only
+ever grow."""
+
+
+THINNEST = 0.5
+"""How thin the wall cell may be for a short line across the O block to meet the
+cell beyond it, over the one wanted."""
+
+
+def _line_cells(L, d, beyond, m):
+    """Return `m` cells along each line off the blade of lengths `L`, (n, m),
+    every one longer than the last, the last just as long as the cell `beyond`
+    its end.
+
+    A line too short to grow steadily from the wall cell `d` to that starts from
+    a thinner cell, and grows steadily from it; down to :data:`THINNEST` of `d`,
+    and then its last cell is what is shorter. One too long grows from `d` as
+    fast as it must to reach that size and then keeps it, the least that its
+    fastest growth can be. One longer than `m` of its last cell has them all
+    scaled up.
+    """
+    up = np.arange(m)
+    last = beyond
+    steady = np.maximum(last / d, LEVEL**m) ** (1.0 / (m - 1))
+    long = (d[:, None] * steady[:, None] ** up).sum(1) < L
+
+    def at_rate(r):
+        back = last[:, None] * r[:, None] ** (up - m + 1.0)
+        grown = d[:, None] * r[:, None] ** up
+        level = last[:, None] * LEVEL ** (up - m + 1.0)
+        return np.where(long[:, None], np.minimum(grown, level), back)
+
+    lo = np.where(long, np.log(steady), np.log(LEVEL))
+    hi = np.full(len(L), np.log(20.0))
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        total = at_rate(np.exp(mid)).sum(1)
+        # Faster is longer for a long line and shorter for a short one
+        more = np.where(long, total < L, total > L)
+        lo, hi = np.where(more, mid, lo), np.where(more, hi, mid)
+    out = at_rate(np.exp(0.5 * (lo + hi)))
+    thin = ~long & (out[:, 0] < THINNEST * d)
+    if thin.any():
+        first = THINNEST * d[thin]
+        lo, hi = np.full(len(first), np.log(LEVEL)), np.full(len(first), np.log(20.0))
+        for _ in range(60):
+            mid = 0.5 * (lo + hi)
+            less = (first[:, None] * np.exp(mid)[:, None] ** up).sum(1) < L[thin]
+            lo, hi = np.where(less, mid, lo), np.where(less, hi, mid)
+        out[thin] = first[:, None] * np.exp(0.5 * (lo + hi))[:, None] ** up
+    return out * (L / out.sum(1))[:, None]
+
+
+def refine(smoother, lay, growth=1.3):
     """Return the blocks of the settled grid refined: every cell split in two
     each way, the blade nodes put back on the blade, and the lines across the O
-    block then spaced from the wall cell at the blade, growing at one rate along
-    each to its outer face. Also how many times its cell inside the next one out
-    is, and those rates."""
+    block then spaced from the wall cell at the blade to the cell beyond its outer
+    face. Also how many times its last cell the next one out is, the most that
+    neighbouring cells differ along each line, and its first cell over the wall
+    cell wanted."""
     B = [np.asarray(b, float) for b in smoother.topo.scatter(smoother.X)][:6]
     O, rest = B[0], [_split(_split(b), axis=1) for b in B[1:]]
     # Round the O block in pieces between its corners, as the blocks outside it
@@ -584,31 +745,23 @@ def refine(smoother, lay):
     split = dataclasses.replace(lay, nf_wall=tuple(2 * x for x in lay.n_wall))
     beyond = _beyond_O([O, *rest], split)
 
-    def rates(m):
-        """Growth rate that fills each line from its wall cell in `m` cells."""
-        lo, hi = np.full(len(L), 0.2), np.full(len(L), 5.0)
-        for _ in range(60):
-            mid = 0.5 * (lo + hi)
-            total = d * (mid[:, None] ** np.arange(m)).sum(1)
-            lo, hi = np.where(total < L, mid, lo), np.where(total < L, hi, mid)
-        return 0.5 * (lo + hi)
-
-    # As many cells, a multiple of four, as end nearest the size of the next
-    tries = {m: rates(m) for m in range(8, 41, 4)}
-    worth = {
-        m: np.median(np.abs(np.log(d * g ** (m - 1) / beyond)))
-        for m, g in tries.items()
-    }
-    m = min(worth, key=worth.get)
-    g = tries[m]
-    at = np.cumsum(d[:, None] * g[:, None] ** np.arange(m), axis=1)
-    at = np.concatenate((np.zeros((len(L), 1)), at), axis=1)
+    some = range(12, 41, 4)
+    tries = [_line_cells(L, d, beyond, m) for m in some]
+    # As few cells as keep all but a twentieth of the lines to `growth`, or if
+    # none do, as keep them lowest
+    worst = [np.percentile(np.exp(np.diff(np.log(c))).max(1), 95) for c in tries]
+    good = [q for q, w in enumerate(worst) if w <= growth]
+    cell = tries[good[0] if good else int(np.argmin(worst))]
+    m = cell.shape[1]
+    at = np.concatenate((np.zeros((len(L), 1)), np.cumsum(cell, axis=1)), axis=1)
     at *= (L / at[:, -1])[:, None]
     new = np.empty((len(L), m + 1, 2))
     for i in range(len(L)):
         for c in (0, 1):
             new[i, :, c] = np.interp(at[i], arc[i], fine[i, :, c])
-    return [new, *rest], beyond / (at[:, -1] - at[:, -2]), g
+    g = np.diff(np.log(cell), axis=1).max(1)
+    assert (np.diff(cell, axis=1) > 0.0).all()
+    return [new, *rest], beyond / cell[:, -1], np.exp(g), cell[:, 0] / d
 
 
 def steps(X, axis):
@@ -742,6 +895,12 @@ def main():
         default=(0.0, 0.0, 8),
         help="even the angles, the lengths, over this many rings, round corners",
     )
+    parser.add_argument(
+        "--thick",
+        type=float,
+        nargs=2,
+        help="pull the O block's lines this much to lengths for this growth",
+    )
     parser.add_argument("--extras", nargs="*", default=[], choices=EXTRAS)
     parser.add_argument(
         "--mesh",
@@ -765,6 +924,7 @@ def main():
     parser.add_argument(
         "--polish", action="store_true", help="polish it before it is refined"
     )
+    parser.add_argument("--growth", type=float, default=1.3, help="off the blade")
     parser.add_argument("--refine", action="store_true", help="refine it after")
     args = parser.parse_args()
     global HALF  # noqa: PLW0603
@@ -810,6 +970,7 @@ def main():
                     args.spacing_mid,
                     like,
                     args.even,
+                    args.thick,
                 )
                 settled = None
                 turn = edge_turn(s)
@@ -825,7 +986,7 @@ def main():
                 polished, n_poor = s.polished(mesher, args.polish)
                 fine = None
                 if args.refine:
-                    F, out, g = refine(s, lay)
+                    F, out, g, wall = refine(s, lay, args.growth)
                     A = [_cell_angles(b) for b in F]
                     w = int(np.argmin([a.min() for a in A]))
                     gap = np.linalg.norm(np.diff(F[0][:, 0], axis=0), axis=-1)
@@ -853,6 +1014,11 @@ def main():
                         "TE": float(gap.min() / plane["chord"]),
                         "largest": float(gap.max() / plane["chord"]),
                         "turn": float(np.degrees(np.abs(np.diff(way)).max())),
+                        "wall": [
+                            float(x) for x in np.percentile(wall, (0, 5, 50, 95, 100))
+                        ],
+                        "over": float(np.mean(np.maximum(g, 1 / g) > 1.3)),
+                        "grow95": float(np.percentile(np.maximum(g, 1 / g), 95)),
                         "shapes": [[q - 1 for q in b.shape[:2]] for b in F],
                     }
                 result = {
