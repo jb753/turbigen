@@ -20,8 +20,12 @@ Usage::
 """
 
 import argparse
+import hashlib
+import importlib
 import itertools
 import pickle
+import subprocess
+import sys
 import time
 import warnings
 from multiprocessing import Pool
@@ -130,17 +134,36 @@ def given(blade, lay, planes, F):
     return out
 
 
-def gap(planes, **how):
+def gap(planes, match=False, **how):
     """The O and H blocks (ni, n_plane, nk, 2) on every one of `planes`, as
     :func:`given` has them, from the corners and numbers best on the first, and
     those, and how many grids were tried."""
     sections = [Section(**p) for p in planes]
-    (_, corners, x), tried = search(sections[0], **how)
-    made = [s.build(corners, x) for s in sections]
+    (_, corners, x), tried = search(sections[0], match=match, **how)
+    made = [s.blocks(corners, x, match) for s in sections]
     if any(m is None for m in made):
         bad = [j for j, m in enumerate(made) if m is None]
         raise ValueError(f"No tip gap from the same numbers on planes {bad} of it.")
     return [np.stack(b, axis=1) for b in zip(*made)], corners, x, tried
+
+
+def kernels():
+    """`ohp_tip.f90` compiled, the first time and whenever it has changed."""
+    source = Path(__file__).with_suffix(".f90")
+    mark = hashlib.sha1(source.read_bytes()).hexdigest()[:10]
+    name = f"ohp_tip_{mark}"
+    if not list(CACHE.glob(f"{name}*.so")):
+        CACHE.mkdir(exist_ok=True)
+        flags = "-O3 -march=native -funroll-loops"
+        subprocess.run(
+            [sys.executable, "-m", "numpy.f2py", "-c", "--backend", "meson"]
+            + [f"--f90flags={flags}", "-m", name, str(source)],
+            cwd=CACHE,
+            check=True,
+            capture_output=True,
+        )
+    sys.path.insert(0, str(CACHE))
+    return importlib.import_module(name)
 
 
 def _ratios(n=N_O, m=400):
@@ -172,9 +195,6 @@ class Section:
         if np.sum(self.inward * (P.mean(0) - P)) < 0.0:
             self.inward = -self.inward
         self.P = P
-        self.r = ohpmesh._inscribed_radius(P, self.inward, wall)
-        self.r[-1] = self.r[0]
-        self.r_max = float(self.r.max())
         camber = 0.5 * (sides[0] + sides[1])
         s = np.linspace(0.0, ember.util.arc_length(camber), 201)
         self.camber = ohpmesh._at_arc(camber, s)
@@ -184,7 +204,27 @@ class Section:
         self.first, self.places = _ratios()
         # How far along the camber the offset face is, at a usual thickness: only
         # to pair the nodes across by, and slow to find for every grid tried
-        self.along = self.level(self.inner(self.grid, START[0]))
+        self.k = kernels()
+        self.r, self.along, self.r_max = self.k.radius_level(
+            P, self.inward, wall, START[0], self.s_camber, self.camber
+        )
+        self.args = (
+            *(np.asfortranarray(a) for a in (W, self.s, self.normal_W, d_wall, P)),
+            *(np.asfortranarray(a) for a in (self.inward, self.r, self.along)),
+            *(self.S, self.r_max, self.first, np.asfortranarray(self.places)),
+        )
+
+    def blocks(self, corners, x, match=False):
+        """As :meth:`build`, compiled."""
+        iA, iB, iC, _ = corners
+        O, H, ok = self.k.gap_blocks(
+            *self.args, corners, x, match, ni=iB - iA + 1, nk=iC - iB + 1
+        )
+        return (O, H) if ok else None
+
+    def score(self, corners, x, match=False, by_step=8.0):
+        """As :func:`score` of :meth:`build`, compiled."""
+        return self.k.gap_score(*self.args, corners, x, match, by_step)
 
     def _at(self, s, values):
         s = np.mod(s, self.S)
@@ -335,16 +375,22 @@ def score(blocks, by_step=8.0):
     return _most(off, 2.0) + by_step * _most(steps, 0.1)
 
 
-def search(section, n_keep=1, n_step=120, n_hop=40):
+def search(section, n_keep=1, n_step=120, n_hop=40, match=False):
     """The best corners and numbers for `section`, and how many grids were tried:
     all choices of corners from the same numbers, then the numbers for the best
-    few of those, then the corners again around the best."""
+    few of those, then the corners again around the best. With `match`, only
+    corners with as many cells between them on either side."""
     n, nose = section.n, section.i_nose
     tried = 0
 
     def legal(c):
         iA, iB, iC, iD = c
-        return 0 < iA < iB - 4 and iC + 4 < iD < n and iC - iB == iA + n - iD
+        return (
+            0 < iA < iB - 4
+            and iC + 4 < iD < n
+            and iC - iB == iA + n - iD
+            and (not match or iB - iA == iD - iC)
+        )
 
     def value(c, x):
         nonlocal tried
@@ -352,7 +398,7 @@ def search(section, n_keep=1, n_step=120, n_hop=40):
         if (x < LOW).any() or (x > HIGH).any():
             off = np.maximum(LOW - x, 0.0) + np.maximum(x - HIGH, 0.0)
             return 1e3 * (1.0 + off.sum())
-        return score(section.build(c, x))
+        return section.score(c, x, match)
 
     def best_for(c, x, steps=n_step):
         start = np.concatenate(
@@ -372,6 +418,12 @@ def search(section, n_keep=1, n_step=120, n_hop=40):
         c = (iA, iB, iB + m, n + iA - m)
         if legal(c):
             some.append((value(c, START), c))
+    if match:
+        for m, iA in itertools.product(ROUND, range(1, max(ROUND))):
+            side = (n - 2 * m) // 2
+            c = (iA, iA + side, iA + side + m, n + iA - m)
+            if legal(c):
+                some.append((value(c, START), c))
     some.sort(key=lambda q: q[0])
     # The best for each count, so that one count does not take every place
     keep = {}
@@ -384,7 +436,11 @@ def search(section, n_keep=1, n_step=120, n_hop=40):
             _, (iA, iB, iC, iD), x = found
             near = [
                 (iA + a, iB + b, iC + b, iD + a)
-                for a, b in ((hop, 0), (-hop, 0), (0, hop), (0, -hop))
+                for a, b in (
+                    ((hop, hop), (-hop, -hop))
+                    if match
+                    else ((hop, 0), (-hop, 0), (0, hop), (0, -hop))
+                )
             ]
             tries = [best_for(c, x, n_hop) for c in near if legal(c)]
             new = min(tries, key=lambda q: q[0])

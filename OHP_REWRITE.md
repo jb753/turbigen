@@ -604,7 +604,8 @@ cell folded:
   20 to 32. Not known to be enough for the leakage.
 - The wall cell is down to 0.1 of that wanted round the edges, where the gap's O block
   is too thin for 8, as in the mesher's.
-- The search takes 3 to 7 s a row with 8 at a time.
+- The search takes 0.4 to 2 s a row: `bench/ohp_tip.f90`, which the bench compiles
+  itself, builds and scores a grid in 0.1 to 0.7 ms, to round-off of the Python.
 - The blocks are built about the cut through the O block, which has to be at the
   trailing edge. The blade's nodes slide, by up to 26 cells, so the cut is moved to the
   node nearest it, in steps of 4.
@@ -613,6 +614,28 @@ cell folded:
 Tried: adding up the worst corners of the two blocks, which makes the H block better
 than it need be at the O block's cost; bowing the H block's ends, which the search
 made almost straight.
+
+## A tip gap that matches all round
+
+For solvers with no interpolated interface. An H block meets the O block node for
+node all round only with as many cells on one side of the blade as the other. The
+blade's nodes come 10 to 26 short of that at the leading edge, whatever spacing is
+asked for along the sides: the passage block, with as many cells on both its sides,
+holds them. A plain H block forced to match is 4 to 30 deg at worst.
+
+`bench/ohp_tip_match.py` takes the cells one side has over the other back out on
+the same side, round two U-turns, by the nose and the tail: five blocks with the O
+block, all node for node whatever the counts, and the main grid untouched. It does
+not fold, but is only 17 to 24 deg on `turb_008_rotor`, the one row searched. The
+surplus builds up all along the blade, not at its ends (7 cells by a tenth of the way
+along, 24 by half, 47 by nine tenths), so lines across the middle lean.
+
+Counted on the plane at the tip, the fewest stretches with the surplus the same along
+each that keep every line across within 45 deg, a bound that leaves nothing for the
+U-turns' own room: two on the three turbine rotors, `comp_002_rotor` and
+`comp_009_rotor`, 4 on `comp_015_rotor`, 6 on the radial compressor and 19 on the
+radial turbine, whose cells are up to twice as long as the blade is thick. Two
+stretches are eight blocks.
 
 ## Next
 
