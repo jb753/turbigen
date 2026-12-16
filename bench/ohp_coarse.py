@@ -62,9 +62,26 @@ POOR = 30.0
 """Worst corner under which a cell is counted as poor [deg]."""
 
 
-def section(machine, mesher, i_row, spf):
+SPANS = (0.02, 0.26, 0.5, 0.74, 0.98)
+"""Span fractions that shared counts are taken over."""
+
+
+def shared_counts(machine, mesher, i_row, how):
+    """Return the coarse counts along each piece of the blade and of the other
+    blocks for every section of row `i_row` to have: the `how` of "max", the
+    most any of :data:`SPANS` asks for along each, or "mid", mid-span's."""
+    spans = SPANS if how == "max" else (0.5,)
+    lays = [section(machine, mesher, i_row, x)[1] for x in spans]
+    counts = {
+        k: max(getattr(lay, k) for lay in lays) for k in ("n_O", "n_P", "n_in", "n_out")
+    }
+    counts["n_wall"] = tuple(max(n) for n in zip(*(lay.n_wall for lay in lays)))
+    return counts
+
+
+def section(machine, mesher, i_row, spf, counts=None):
     """Return the algebraic grid of row `i_row` at `spf`, and its layout, its
-    corners and coarse counts its own."""
+    corners its own, and its coarse counts too unless given as `counts`."""
     tune = dataclasses.replace(
         mesher.tune, corner_ref="spf", spf_corners=float(spf), tip_match=2
     )
@@ -81,7 +98,7 @@ def section(machine, mesher, i_row, spf):
     n = [max(1, round(_integral(s, density, a, b))) for a, b in _pairs(wall[1])]
     i3, _, i1, _ = lay.i_wall
     n[i3] = n[i1] = max(n[i3], n[i1], tune.n_side_min)
-    lay = dataclasses.replace(lay, n_wall=tuple(n))
+    lay = dataclasses.replace(lay, **(counts or {"n_wall": tuple(n)}))
     plane = mesher.plane(machine, i_row, lay, cmap, wall, density)
     # The cells wanted along the blade, counted from the middle of its trailing
     # edge: the places the nodes would take, spaced as asked, are a step apart
@@ -442,6 +459,9 @@ def main():
         metavar="KEY=VALUE",
         help="mesher setting",
     )
+    parser.add_argument(
+        "--counts", choices=("max", "mid"), help="the same counts at every span"
+    )
     parser.add_argument("--slide", type=float, default=1.0)
     parser.add_argument("--relax", type=float, default=0.8)
     parser.add_argument("--configs", type=Path, help="directory of NAME/config.yaml")
@@ -458,9 +478,12 @@ def main():
         config = Config.from_dict(doc)
         machine = config.design()
         i_row = len(machine.rows) - 1
+        counts = None
+        if args.counts:
+            counts = shared_counts(machine, config.mesh, i_row, args.counts)
         for spf in args.spf:
             t = time.perf_counter()
-            mesher, lay, plane = section(machine, config.mesh, i_row, spf)
+            mesher, lay, plane = section(machine, config.mesh, i_row, spf, counts)
             s = Smoother(
                 mesher,
                 lay,

@@ -233,10 +233,37 @@ pushing it outwards soon costs more skew than it is worth.
 Accepted as it is: the cells nearest the wall are square, and the rest is the
 price of matching across the pitch.
 
-## Next: rungs 3 and 4
+## Rung 3: the same cell counts at every span
 
-3. The same cell counts at every span, and the same settings as chosen above.
-4. The same corners at every span. With 3, this is what stacking needs, and shows
+Each section keeps its own corners but shares the coarse counts of its row: the
+most any of five spans asks for along each piece ("max"), or mid-span's ("mid").
+
+| 192 sections | Own counts | Max | Mid |
+|---|---|---|---|
+| Median worst corner [deg] | 43.6 | 43.6 | 43.0 |
+| Under 30 deg | 5 | 5 | 9 |
+| Under 20 deg | 0 | 0 | 2 |
+| Lowest [deg] | 22.4 | 25.8 | 19.6 |
+| Leading edge cell / wanted, worst | 1.39 | 1.34 | 1.35 |
+| Ratio of neighbouring gaps, worst | 1.29 | 1.27 | 1.34 |
+| Lines over 20 deg off square, 2% chord up | 10.6% | 10.2% | 11.1% |
+| Not settled in 20,000 sweeps | 6 | 13 | 6 |
+
+Sharing counts costs nothing, taking the most asked for: 5% more cells round the
+blade on a typical section, 84% at most. Of the 13 sections not settled
+10 are of compressor rotors, and none is under 30 deg. The five that are under 30
+are all the hub sections of stators.
+
+Those five have 1 to 13 cells under 30 deg of about 10,000, all beside an O block
+corner, mostly the one by the leading edge, where five blocks meet and the
+passage is narrow. The mesher's coarse polish as it is clears every one, to 33 to
+35 deg, moving 56 to 231 nodes by at most 0.6 of a cell. That is what the polish
+is for, so a light one stays at the end, and the swept grid is judged by whether
+its poor cells are few and beside a corner, not by having none.
+
+## Next: rung 4
+
+4. The same corners at every span, with shared counts. With those, this is what stacking needs, and shows
    what twist really costs. Measure how far the node at the leading edge moves
    from one plane to the next against the nose radius: too far, and the spanwise
    lines cut the nose into facets.
