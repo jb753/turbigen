@@ -130,10 +130,10 @@ MESH_CASES = {
 
 
 def _cheap(case, **tune):
-    """Return the passage mesh case `case` meshed coarsely and swept briefly,
+    """Return the passage mesh case `case` meshed coarsely,
     with the options `tune`."""
     doc = ohp_mesh.CASES[case]()
-    cheap = {"n_span_smooth": 3, "n_sweep": 600, "slide_warm": 200}
+    cheap = {"n_span_smooth": 9}
     doc["mesh"] = {**doc["mesh"], "dspf_mid": 0.1, "tune": {**cheap, **tune}}
     return doc
 
@@ -141,20 +141,8 @@ def _cheap(case, **tune):
 TUNE_CASES = {
     name: ("ohpmesh", lambda case=case, tune=tune: _cheap(case, **tune))
     for name, case, tune in (
-        ("theta_lean", "cascade", {"theta_even": True, "side_corner_cells": 0.33}),
-        ("theta_axial", "axial", {"theta_even": True, "theta_lean": 0.0}),
-        ("relax_cascade", "cascade", {"relax_pitch": True, "geometric_ends": False}),
-        (
-            "relax_axial",
-            "axial",
-            {"relax_pitch": True, "side_corner_cells": 0.33, "corner_ref": "spf"},
-        ),
         ("gap_match1", "axial_gap", {"tip_match": 1}),
-        (
-            "gap_match2",
-            "axial_gap",
-            {"tip_match": 2, "geometric_ends": False, "o_cap": 3.0},
-        ),
+        ("gap_match2", "axial_gap", {"tip_match": 2}),
     )
 }
 

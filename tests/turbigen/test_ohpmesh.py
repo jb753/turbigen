@@ -12,25 +12,14 @@ main blocks, and a guessed flow turned the wrong way in the blocks whose `i`
 does not run downstream.
 """
 
-import itertools
-
 import ember.patch
 import numpy as np
 import pytest
 from ohp_cases import MESH
 from test_blade import ROUND, blade, build
 
-from turbigen import OHPassage, elliptic, guess, util
-from turbigen.ohpmesh import (
-    ConformalMap,
-    _cell_angles,
-    _lipschitz_nearest,
-    _lipschitz_within,
-    _log_quadratic_many,
-    _ratio_limited,
-    _ratio_spread,
-    _wall_arc,
-)
+from turbigen import OHPassage, guess, util
+from turbigen.ohpplane import ConformalMap, _cell_angles, _wall_arc
 
 @pytest.fixture(scope="module")
 def machine(ohp_case):
@@ -83,9 +72,8 @@ def test_the_gap_outline_is_the_o_block_over_the_gap(grid):
 
 def test_the_gap_h_block_meets_the_o_block_inside_the_outline(grid):
     # Node for node all round, so no non-matching interface joins them: the
-    # default, `tip_match` 0, chooses that for this rotor, whose surfaces'
-    # points at equal fractions of their lengths lie close enough across the
-    # camber line (`tip_match_drift`).
+    # default, `tip_match` 0, chooses that for this rotor, whose sections keep
+    # their corners square enough so (`tip_match_least`).
     # Both sides of each lie on one curve, so every node of the O block's
     # inner face lies on the H block's edges to well within the size of a
     # cell: off the chords between its nodes by no more than their sag.
@@ -117,14 +105,14 @@ def test_the_gap_h_block_meets_the_o_block_inside_the_outline(grid):
 
 
 @pytest.mark.parametrize(
-    "kwargs", [{"tip_match": 2}, {"tip_match": 0, "tip_match_drift": 1e-3}]
+    "kwargs", [{"tip_match": 2}, {"tip_match": 0, "tip_match_least": 59.0}]
 )
 def test_a_gap_not_matched_all_round_meets_its_upper_side_by_a_nonmatch(
     machine, kwargs
 ):
-    # Asked for, or chosen because the drift allowed is less than this
-    # rotor's: the upper side, and only that and perhaps the front, by
-    # non-matching interfaces that all pair.
+    # Asked for, or chosen because the corners wanted are squarer than this
+    # rotor's are matched: the upper side, and only that and perhaps the front,
+    # by non-matching interfaces that all pair.
     grid = OHPassage.from_dict({**MESH, "tune": {**MESH["tune"], **kwargs}}).mesh(
         machine
     )
@@ -218,14 +206,12 @@ def test_rows_with_different_clearances_each_get_their_own():
 @pytest.mark.parametrize(
     "kwargs",
     [
-        {"tune": {"nk_tip_O_min": 5}},
         {"njtip_min": 4},
-        {"tune": {"t_tip_O": 0.5}},
         {"tune": {"tip_match": 3}},
-        {"tune": {"tip_match_drift": 0.0}},
-        {"tune": {"tip_match_from": 1.0}},
-        {"tune": {"tip_end": 0.0}},
-        {"tune": {"tip_blend": -0.1}},
+        {"tune": {"tip_match_least": 60.0}},
+        {"tune": {"n_nose_match": 3}},
+        {"tune": {"n_thread": 0}},
+        {"tune": {"n_span_smooth": 2}},
     ],
 )
 def test_inconsistent_tip_settings_are_refused(kwargs):
@@ -348,35 +334,6 @@ def test_planes_between_the_smoothed_ones_are_as_good_as_they_are():
         xyz = _cartesian(block)
         worst = min(_cell_angles(xyz[:, j]).min() for j in range(block.shape[1]))
         assert worst > 25.0, block.label
-
-
-def test_diverging_corrections_are_given_up_for_plain_sweeps(monkeypatch, caplog):
-    """Corrections that strain the plane more each time are caught before it
-    blows up, said so, and the mesh is the one the sweeps alone make."""
-
-    def mesh(**tune):
-        config = build(
-            blades=[blade(section={"thickness": ROUND})] * 2,
-            mesh={**MESH, "tune": {**MESH["tune"], **tune}},
-        )
-        return config.mesh.mesh(config.design())
-
-    plain = mesh(correct_every=0)
-
-    # Three times the last each time, whichever map and plane it is for
-    real, strain = elliptic.winslow_correction, itertools.count(1)
-
-    def growing(*args):
-        correct = real(*args)
-        return lambda R: (correct(R)[0], 3.0 ** next(strain), 1.0)
-
-    monkeypatch.setattr(elliptic, "winslow_correction", growing)
-    with caplog.at_level("WARNING"):
-        guarded = mesh()
-
-    assert "Corrections diverging" in caplog.text
-    for a, b in zip(plain, guarded):
-        np.testing.assert_array_equal(a.xrt, b.xrt)
 
 
 def test_the_spanwise_lines_do_not_lean_over_along_the_stream(grid):
@@ -613,109 +570,6 @@ def test_a_resolution_factor_resamples_the_mesh_at_one(machine, grid, factor, mu
             assert not any(np.diff(sorted(crit)) % mult), (block.label, "ijk"[d])
     mesh.connectivity.periodic.pair()
     assert len(mesh.connectivity.mixing.pair()) == 2
-
-
-def test_ratio_limited_cells_keep_their_sum_and_stay_within_the_ratio():
-    """Each cell within `er` of the next, round the ends too, the total kept,
-    and cells already within it left alone."""
-    d = np.array([1.0, 1.0, 4.0, 1.0, 1.0, 0.2, 1.0])
-    out = _ratio_limited(d, 1.2)
-    assert np.isclose(out.sum(), d.sum())
-    ratios = out / np.roll(out, 1)
-    assert np.all(ratios <= 1.2 + 1e-9) and np.all(ratios >= 1.0 / 1.2 - 1e-9)
-    even = np.full(6, 0.5)
-    np.testing.assert_allclose(_ratio_limited(even, 1.2), even)
-
-
-def test_ratio_spread_spreads_a_pile_up_and_leaves_the_rest():
-    """Gaps within their limit of the one before, round the ends too, their
-    sum kept, a looser limit taken where it is given, the held nodes where
-    they were, and gaps away from the pile-up, or already within the limit,
-    left alone."""
-    # A pile-up of small gaps, as the slide leaves at the trailing edge, in
-    # an even loop, beside a run of held nodes, as round the leading edge
-    n = 48
-    g = np.ones(n)
-    g[20:24] = 0.02
-    limit = np.full(n, 1.5)
-    limit[19] = 2.0
-    held = np.zeros(n, dtype=bool)
-    held[26:34] = True
-    out = _ratio_spread(g, limit, held)
-    assert np.isclose(out.sum(), g.sum())
-    r = out / np.roll(out, 1)
-    assert np.all(np.maximum(r, 1.0 / r) <= limit * (1.0 + 1e-9))
-    assert np.isclose(r[19], 0.5)
-    s, s_out = np.cumsum(g), np.cumsum(out)
-    np.testing.assert_allclose(s_out[25:33] - s_out[25], s[25:33] - s[25])
-    np.testing.assert_array_equal(out[:16], g[:16])
-    np.testing.assert_array_equal(out[26:], g[26:])
-    np.testing.assert_array_equal(
-        _ratio_spread(np.ones(7), np.full(7, 1.2), held[:7]), 1.0
-    )
-
-
-def test_log_quadratic_lines_fill_the_line_from_first_cell_to_last():
-    """Points from 0 to 1, the first and last cells as asked, and geometric
-    growth reproduced when the ends ask for it."""
-    n = 17
-    f0 = np.array([0.02, 0.03])
-    f1 = np.array([0.12, 0.09])
-    x = _log_quadratic_many(f0, f1, n)
-    assert x.shape == (2, n)
-    np.testing.assert_allclose(x[:, 0], 0.0)
-    np.testing.assert_allclose(x[:, -1], 1.0)
-    np.testing.assert_allclose(np.diff(x, axis=1)[:, 0], f0, rtol=1e-6)
-    np.testing.assert_allclose(np.diff(x, axis=1)[:, -1], f1, rtol=1e-6)
-    # Geometric ends: cells growing by one ratio, so the log is linear
-    q, m = 1.1, n - 1
-    g0 = (q - 1.0) / (q**m - 1.0)
-    cells = np.diff(_log_quadratic_many([g0], [g0 * q ** (m - 1)], n)[0])
-    np.testing.assert_allclose(cells[1:] / cells[:-1], q, rtol=1e-6)
-
-
-def test_lipschitz_nearest_holds_the_bounds_round_the_loop_and_up_the_span():
-    """Neighbours within their bounds, the last line against the first, no
-    further from what was asked than the least the bounds allow, and what
-    was asked returned as it is when it already keeps them."""
-    rng = np.random.default_rng(0)
-    nj, nk = 7, 12
-    g = rng.normal(size=(nj, nk))
-    L_k = rng.uniform(0.01, 0.3, size=(nj, nk))
-    L_j = rng.uniform(0.01, 0.3, size=(nj - 1, nk))
-    h = _lipschitz_nearest(g, L_k, L_j)
-    tol = 1e-12
-    assert np.all(np.abs(np.roll(h, -1, axis=1) - h) <= L_k + tol)
-    assert np.all(np.abs(np.diff(h, axis=0)) <= L_j + tol)
-    # No further from what was asked than the best constant, which keeps
-    # any bounds
-    assert np.abs(h - g).max() <= 0.5 * np.ptp(g) + tol
-    smooth = (
-        0.01 * np.cos(2.0 * np.pi * np.arange(nk) / nk)[None]
-        + 0.001 * np.arange(nj)[:, None]
-    )
-    ones_k, ones_j = np.ones((nj, nk)), np.ones((nj - 1, nk))
-    np.testing.assert_allclose(_lipschitz_nearest(smooth, ones_k, ones_j), smooth)
-
-
-def test_lipschitz_within_scales_least_inside_the_band():
-    """Within the bounds and the band, nought wherever the band allows it,
-    and the band widened only as far as the bounds need."""
-    rng = np.random.default_rng(1)
-    nj, nk = 6, 10
-    g = rng.normal(scale=0.3, size=(nj, nk))
-    L_k = rng.uniform(0.05, 0.3, size=(nj, nk))
-    L_j = rng.uniform(0.05, 0.3, size=(nj - 1, nk))
-    tol = np.log(1.2)
-    h = _lipschitz_within(g, tol, L_k, L_j)
-    width = max(tol, np.abs(_lipschitz_nearest(g, L_k, L_j) - g).max())
-    assert np.all(np.abs(np.roll(h, -1, axis=1) - h) <= L_k + 1e-12)
-    assert np.all(np.abs(np.diff(h, axis=0)) <= L_j + 1e-12)
-    assert np.all(np.abs(h - g) <= width + 1e-12)
-    # Small enough everywhere to need no scaling at all
-    np.testing.assert_array_equal(
-        _lipschitz_within(0.5 * tol * np.tanh(g), tol, L_k, L_j), 0.0
-    )
 
 
 def test_nodes_just_before_the_seam_of_a_blade_outline_stay_there():

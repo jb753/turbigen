@@ -268,7 +268,7 @@ def clear_way(machine):
     and casing, over the pitch; none if they touch."""
     from scipy.spatial import KDTree
 
-    from turbigen.ohpmesh import ConformalMap, _closed_wall
+    from turbigen.ohpplane import ConformalMap, _closed_wall
 
     least = np.inf
     for i, row in enumerate(machine.rows):

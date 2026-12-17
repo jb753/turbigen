@@ -1,16 +1,19 @@
-"""The inlet and outlet blocks of a row, extruded from the rest of it.
+"""The blocks of a passage mesh between a row and the ends of it, extruded.
 
-For `ohp_stack.py`. Every plane of the row at once, so that the lines up the span
-can be brought to the radial direction: each plane is slid round as a whole, by a
-smooth curve that leaves the cut at the angle of the grid there and comes to the
-end of the duct meridional, at the same angle round the machine as the others.
+From the cuts ahead of and behind the blade to the inlet, outlet or mixing plane,
+every plane of the row at once, so that the lines up the span can be brought to the
+radial direction: each plane is slid round as a whole, by a smooth curve that leaves
+the cut at the angle of the grid there and comes to the end of the duct meridional,
+at the same angle round the machine as the others.
 """
 
-import numpy as np
-import scipy.ndimage
-from scipy.optimize import minimize_scalar
+import logging
 
-from turbigen.ohpmesh import _mult, _radius_metric, _single, _smoothstep
+import numpy as np
+
+from turbigen.ohpplane import _mult, _radius_metric, _single, _smoothstep
+
+logger = logging.getLogger("turbigen")
 
 UNTWIST = 20.0
 """Most that sliding the planes round may turn the lines along a duct from
@@ -43,6 +46,8 @@ def stations(D, inside, cmap, lay, mp_cut, mp_end, growth):
     four cells growing at `growth` to the free stream's, then each line's cells
     scaled to start from the last `inside` the cut, evened over lines and planes,
     fading to nothing at the end."""
+    from scipy.ndimage import gaussian_filter1d
+
     j = len(D) // 2
     k, to_mp, w = _radius_metric(cmap, mp_cut, mp_end, lay.r_free)
     L = float(np.median(D[j]))
@@ -52,8 +57,8 @@ def stations(D, inside, cmap, lay, mp_cut, mp_end, growth):
     cell = np.diff(f)[:, None, None]
 
     want = np.log(inside / D)[:, :-1]
-    want = scipy.ndimage.gaussian_filter1d(want, EVEN[0], axis=1, mode="wrap")
-    want = scipy.ndimage.gaussian_filter1d(want, EVEN[1], axis=0, mode="nearest")
+    want = gaussian_filter1d(want, EVEN[0], axis=1, mode="wrap")
+    want = gaussian_filter1d(want, EVEN[1], axis=0, mode="nearest")
     want = np.concatenate((want, want[:, :1]), axis=1)
     fade = (1.0 - np.linspace(0.0, 1.0, len(cell)))[:, None, None]
     g = want - np.log(cell[0])
@@ -71,7 +76,9 @@ def slide(a, D, R, start, cap):
     and from that to none over the last of `D`, the steady slopes such that the
     planes, from `start`, end alike. Those are the least that can, and if any is
     steeper than `cap`, all less by the same share, the planes then ending that
-    much less alike. Also that share, and where each plane ends."""
+    much less alike. Also that share."""
+    from scipy.optimize import minimize_scalar
+
     R = np.minimum(R, 0.5 * D)
     end = LAST * D
     room = D - 0.5 * R - 0.5 * end
@@ -96,13 +103,12 @@ def slide(a, D, R, start, cap):
             - 0.5 * b * late**2 / end
         )
 
-    return at, share, rest + b * room
+    return at, share
 
 
 def extrude(F, planes, lay, tune, inlet, untwist=UNTWIST):
     """The inlet or outlet block beyond the refined planes `F`, (ni, n_plane, nk,
-    2) in the coordinates of each plane, from the upstream end, and what there is
-    to say of it.
+    2) in the coordinates of each plane, from the upstream end.
 
     As the mesher's own, each line leaves the cut along the one it continues, its
     angle that of the pitch on the whole but for what fades before it can cross
@@ -148,25 +154,15 @@ def extrude(F, planes, lay, tune, inlet, untwist=UNTWIST):
 
     start = (theta0 - even)[:, :-1].mean(1)
     way = D[:, :-1].mean(1)
-    at, share, to = slide(
+    at, share = slide(
         a, way, tune.straighten * chord, start, np.tan(np.radians(untwist))
     )
     # Lines a little longer or shorter than the plane's mean go the same way
     theta = theta + at(f[..., :-1].mean(-1) * way)[..., None]
     B = np.stack((face[..., 0] + sense * d, theta), axis=-1)
     B[0] = face
-    still, _, flat = slide(a, way, tune.straighten * chord, start, 0.0)
-    r = np.array([p["cmap"].xr_from_mp(e)[..., 1] for p, e in zip(planes, end)])
-    grow = np.abs(np.diff(np.log(np.diff(f, axis=0)), axis=0))
-    said = {
-        "cells": len(f) - 1,
-        "grow": float(np.exp(grow.max())) if grow.size else 1.0,
-        "share": share,
-        # Hub to casing round the machine, in chords at the end of the duct
-        "twist_cut": float(np.ptp(start) * np.median(1.0 / chord)),
-        "twist_held": float(np.ptp(flat) * np.median(1.0 / chord)),
-        "twist_end": float(np.ptp(to) * np.median(1.0 / chord)),
-        "length": float(np.median(way / chord)),
-        "radius": float(np.median(r)),
-    }
-    return (B[::-1] if inlet else B), said
+    logger.debug(
+        f"{'Inlet' if inlet else 'Outlet'} of {len(f) - 1} cells, "
+        f"{np.median(way / chord):.2f} chords long, {100.0 * share:.0f}% untwisted"
+    )
+    return B[::-1] if inlet else B

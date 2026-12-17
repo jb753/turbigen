@@ -11,7 +11,7 @@ MESH = {
     "type": "ohp",
     "dspf_mid": 0.1,
     "resolution_factor": 1.0,
-    "tune": {"n_span_smooth": 4},
+    "tune": {"n_span_smooth": 9},
 }
 """A coarse mesh, swept on few planes, made as the mesher makes it: at a
 resolution factor of one, which every other factor is resampled from."""

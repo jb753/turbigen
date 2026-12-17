@@ -4,6 +4,13 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* The passage mesher, ``type: ohp``, is rewritten. It smooths sections up the
+  span together, draws the blade's nodes to the edges as it goes, and searches
+  for the best tip gap blocks. No cell is folded and no corner under 30 degrees
+  on 63 random axial rows and stages, in about a third of the time on most
+  rotors. Most of the numbers under ``mesh.tune`` are gone, and a config that
+  sets one is refused. ``tip_match`` 0 now matches a tip gap all round unless
+  the grid that leaves is poor. Block counts are multiples of four
 * The passage mesher's O block is no thicker than 0.09 of true chord,
   ``mesh.tune.t_O_chord``, where blades are more than 0.9 of a chord apart; it
   was a tenth of pitch however far apart they were

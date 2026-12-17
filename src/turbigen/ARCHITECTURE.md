@@ -463,7 +463,7 @@ config --- but four things are dropped:
   statements commented out --- so it went too, and with it the `row_meta` that
   existed to feed it.
 
-### OHP: an O block and a passage block, swept coarse then refined
+### OHP: an O block and a passage block, smoothed coarse then refined
 
 `type: ohp` replaces the old route of writing a geomTurbo file and running
 AutoGrid over ssh. It reads the same three things `h` does --- `evaluate_xr`,
@@ -491,32 +491,33 @@ annulus itself, not an interpolant, so they lie exactly on it.
 `turbigen.elliptic` takes blocks, merges coincident and pitch-shifted nodes,
 and assembles each node's stencil from the four cells round it in whatever
 blocks they are. So block interfaces and periodic lines float with no special
-treatment. The compiled Winslow sweeps in `ember.elliptic` run on those
+treatment. The compiled Winslow sweeps in ember's private `_ohmesh` run on those
 stencils, and `elliptic.polish` squares up the poor cells round the singular
 points by local target-matrix optimisation.
 
-**Smoothed coarse, refined after.** Each plane is built and swept at the cell
-size the free stream needs, and refined only where the flow needs it: along
-the blade to its edges, across the passage towards the O blocks, and in the O
-block to the wall spacing. Only `n_span_smooth` planes are swept. The rest take
-the correction interpolated in span, which is zero on the blade and has no
-streamwise part on the inlet and outlet, so it keeps both.
+**Smoothed coarse and together, refined after** (`ohpsmooth`). Only `n_span_smooth`
+sections up the span are smoothed, with half as many cells each way as the mesh. All
+start from scratch. Over and over, each is swept, which also spaces the nodes on the
+blade and evens the corners of the O block, and then drawn part of the way to the mean
+of its neighbours, with one Anderson mixing for all of them, until none moves. Swept
+apart they come to rest a little differently, and the lines up the span kink. Every
+plane then has its nodes on splines through the sections, each cell is split in two
+each way, and the lines across the O block are spaced to the wall. So counts are
+multiples of four, not eight.
 
-**A tip gap is two more blocks, inside the blade.** Above a spanwise node put
-at the top of the blade, an O block whose outer face is the O block round the
-blade's inner one, node for node, and an H block filling it. Node for node is
-the constraint that shapes it: ember's solver exchanges only across
-point-matched seams, so the gap has to take the blade's own nodes, and those
-do not line up chordwise from one side to the other. The passage block meets
-the O block further back along one side than the other, and joins the two with
-equal counts, so the sides differ in where their nodes lie and often in how
-many there are. The H block's ends take up the difference in count, running
-some way along the side with more, and its lines across the blade lean to take
-up the rest. Built algebraically, the plane at the tip is squared up by
-target-matrix optimisation over all of its nodes, and the correction carried to
-the planes above, whose outline barely changes. The O block round the blade
-carries a periodic patch over the gap instead of a wall, so the blade surface
-cut off it stops at the tip, as an H passage's does.
+**The ducts are extruded** (`ohpends`), to an inlet, an outlet or a mixing plane
+alike, each plane slid round so that the lines up the span come radial by the end.
+
+**A tip gap is two more blocks, inside the blade** (`ohpgap`). Above a spanwise node
+put at the top of the blade, an O block whose outer face is the O block round the
+blade's inner one, node for node, and an H block filling it. Eight numbers and the
+four nodes its corners are at describe both, and are searched for on the plane at the
+top of the blade. The blade's nodes do not line up from one side to the other, so to
+match all round, nodes that face each other are drawn level as the sections are
+smoothed. Where that leaves a section too skewed the row is smoothed again without,
+and the upper side of the H block meets the O block by a non-matching interface. The O
+block round the blade carries a periodic patch over the gap instead of a wall, so the
+blade surface cut off it stops at the tip, as an H passage's does.
 
 ## Rotation: placed by the mesher, valued by the boundary conditions
 

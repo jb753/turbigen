@@ -10,7 +10,7 @@ Block faces that meet are not boundaries. The blocks are merged into one set
 of nodes, and every node whose surroundings are four quadrilaterals gets a
 nine-point stencil assembled from those four cells, whichever blocks they
 belong to and whichever side of a periodic boundary, which the compiled
-Winslow sweeps of :func:`ember.elliptic.winslow_sweeps` smooth with. So
+Winslow sweeps of :func:`ember._ohmesh.settle_sweeps` smooth with. So
 interfaces and periodic lines float: a block boundary is where the bookkeeping
 changes, not where the mesh does. A node with other than four cells round it,
 the corner of an O block in an H block for instance, is a singular point, put
@@ -22,7 +22,7 @@ by :func:`polish`, a local target-matrix optimisation.
 
 import logging
 
-import ember.elliptic
+import ember._ohmesh
 import numpy as np
 from pykdtree.kdtree import KDTree
 
@@ -567,7 +567,7 @@ def polish(
     def fun(z):
         Xc = X64.copy()
         Xc[free] = z * scale
-        f, g = ember.elliptic.polish_cost(
+        f, g = ember._ohmesh.polish_cost(
             Xc, ids, shifts, la, lb, POLISH_EPS, power, w_size
         )
         f, g = f / n_corner, g[free] * scale / n_corner
@@ -641,103 +641,3 @@ def _smoothed_targets(topo, X, n_pass):
         la.append((0.5 * (Li[:, :-1] + Li[:, 1:])).ravel())
         lb.append((0.5 * (Lk[:-1, :] + Lk[1:, :])).ravel())
     return np.concatenate(la), np.concatenate(lb)
-
-
-def winslow_correction(topo, X, held):
-    """Return a function that corrects plane `X` for the error in it that the
-    Winslow sweeps take longest to remove, and says how far it moved it.
-
-    Point-Jacobi sweeps remove the error that varies from node to node in a
-    few sweeps, and the smooth error over thousands: an H block ahead of or
-    behind a blade, periodic across the pitch and held in `y` only through
-    the blade, drifts in `y` long after the cells round the blade have
-    settled. The returned function takes the residual of one plain sweep,
-    where it would move each node, and returns the correction that removes
-    it all at once were the sweep a linear map: the solution of
-    ``(I - M) d = r``, `M` the sweep with the Winslow coefficients frozen at
-    `X`, its singular points and the `y` of its sliding nodes as the sweeps
-    move them, and the nodes `held`, the fixed nodes and those the sweeps
-    have not moved by the map, not corrected. A plane the sweeps leave where
-    it is has no residual, and so no correction: the sweeps converge to the
-    same plane with corrections as without, in far fewer of them.
-
-    The map is factorised once, here, and the function returns with each
-    correction the most it strains the plane: the change it makes to any
-    regular node's differences across its stencil, in `i` or `k`, over their
-    lengths at `X`. Strained much, the coefficients are no longer those the
-    map was frozen at, and a correction by it can overshoot further than the
-    sweeps after it take back: the caller should then make a new one. A
-    correction that moves a block bodily, as the drift it is for does,
-    strains it little; so it returns too the most it moves any regular
-    node, over the shorter of its lengths, which is how far the plane is
-    from converged.
-    """
-    X = np.asarray(X, dtype=float)
-    n = topo.n_node
-    sg, ss = topo.stencil_g, topo.stencil_s
-    P = topo._values(X, sg, ss)  # (n_reg, 9, 2)
-    xi = 0.5 * (P[:, 1] - P[:, 5])
-    eta = 0.5 * (P[:, 3] - P[:, 7])
-    a = np.sum(eta * eta, axis=1)
-    b = np.sum(xi * eta, axis=1)
-    c = np.sum(xi * xi, axis=1)
-    r = 1.0 / (2.0 * (a + c))
-    # Lengths of the differences across each stencil, in i and k
-    L_xi = np.maximum(np.sqrt(c), 1e-300)
-    L_eta = np.maximum(np.sqrt(a), 1e-300)
-    # Weights of E, NE, N, NW, W, SW, S, SE, as the sweeps take them
-    W = np.stack([a * r, -0.5 * b * r, c * r, 0.5 * b * r] * 2, axis=1)
-
-    hold = np.zeros(n, dtype=bool)
-    hold[topo.fixed] = True
-    hold[np.asarray(held, dtype=int)] = True
-
-    rows = [np.repeat(sg[:, 0], 8)]
-    cols = [sg[:, 1:].ravel()]
-    vals = [W.ravel()]
-    W_irr = topo.sweep_irr[0].tocoo()
-    rows.append(topo.irregular[W_irr.row])
-    cols.append(W_irr.col)
-    vals.append(W_irr.data)
-    W_sl = topo.sweep_slide[0].tocoo()
-
-    def factor(rows, cols, vals):
-        import scipy.sparse
-        import scipy.sparse.linalg
-
-        rows, cols, vals = map(np.concatenate, (rows, cols, vals))
-        moved = np.zeros(n, dtype=bool)
-        moved[rows] = True
-        free = moved & ~hold
-        keep = free[rows]
-        M = scipy.sparse.csr_matrix(
-            (vals[keep], (rows[keep], cols[keep])), shape=(n, n)
-        )
-        # Rows not corrected are the identity, their right-hand side zero
-        A = scipy.sparse.identity(n, format="csr") - M
-        # Ordered as for a symmetric matrix, which it nearly is: less fill
-        return scipy.sparse.linalg.splu(A.tocsc(), permc_spec="MMD_AT_PLUS_A"), free
-
-    lu_x, free_x = factor(rows, cols, vals)
-    lu_y, free_y = factor(
-        rows + [topo.slide[W_sl.row]], cols + [W_sl.col], vals + [W_sl.data]
-    )
-
-    def correct(R):
-        R = np.asarray(R, dtype=float)
-        d = np.stack(
-            (
-                lu_x.solve(np.where(free_x, R[:, 0], 0.0)),
-                lu_y.solve(np.where(free_y, R[:, 1], 0.0)),
-            ),
-            axis=1,
-        )
-        D = d[sg]  # pitch shifts drop out of a correction
-        strain = np.maximum(
-            np.linalg.norm(0.5 * (D[:, 1] - D[:, 5]), axis=1) / L_xi,
-            np.linalg.norm(0.5 * (D[:, 3] - D[:, 7]), axis=1) / L_eta,
-        )
-        move = np.linalg.norm(D[:, 0], axis=1) / np.minimum(L_xi, L_eta)
-        return d, float(strain.max(initial=0.0)), float(move.max(initial=0.0))
-
-    return correct

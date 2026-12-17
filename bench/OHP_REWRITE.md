@@ -1,7 +1,10 @@
 # OH passage mesher: rewriting the coarse smoothing
 
-Working notes, 2026-12-16. Nothing here is in the mesher yet: `ohpmesh.py` is as
-committed in `002e04d`. The experiments are in `bench/ohp_coarse.py`.
+Working notes of 2026-12-16 and 17, kept for what was tried and why. What came of them
+is the passage mesher: `ohpmesh.py`, `ohpsmooth.py`, `ohpends.py` and `ohpgap.py` in
+`src/turbigen`, on ember's `_ohmesh`. The scripts named here, `ohp_coarse.py`,
+`ohp_stack.py`, `ohp_ends.py` and `ohp_tip.py`, went when their code moved there, and are
+in the history of `bench`, as "today's" mesher is in that of `ohpmesh.py`.
 
 ## Aim
 
@@ -701,10 +704,8 @@ under 30. Left out is one design whose blades touch at the hub.
 
 ## Next
 
-5. A solve in ember through the tip gap, whose interface along the upper side is
-   interpolated, and whether 12 cells across its H block are enough.
-6. Put the smoothing into the mesher, then see how much of the polish, the held
-   sweeps, the correction, the drift test and `tip_match_from` can go.
+- A solve in ember through the tip gap: whether 12 cells across its H block are enough,
+  and where it does not match, how the interpolated interface does.
 
 ## Tried, and not worth repeating
 
