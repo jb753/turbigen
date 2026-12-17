@@ -1,0 +1,80 @@
+# A compressor stage of 6 blades a row and hub-to-tip ratio 0.26: near the hub the
+# blade twists so fast up the span that the spanwise lines lean by over 70 degrees.
+# From bench/ohp_sweep.py.
+
+annulus:
+  AR_gap:
+  - 1.4685503377804607
+  - 1.4588905700928536
+  - 1.8905538807754159
+  AR_row:
+  - 1.572963960468769
+  - 1.572963960468769
+  type: aspect_ratio
+blades:
+- count:
+    DFL: 0.4290541348978877
+    type: DFL
+  sections:
+  - camber: &id001
+      aft_loading: 0.0
+      type: quadratic
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.1
+    thickness: &id002
+      R_LE: 0.01
+      round_TE: true
+      s_tmax: 0.4
+      t_TE: 0.01
+      t_max: 0.08
+      tanwedge: 0.05
+      type: taylor
+  - camber: *id001
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.5
+    thickness: *id002
+  - camber: *id001
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.9
+    thickness: *id002
+  tip: 0.01
+- count:
+    DFL: 0.4290541348978877
+    type: DFL
+  sections:
+  - camber: &id003
+      aft_loading: 0.0
+      type: quadratic
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.1
+    thickness: *id002
+  - camber: *id003
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.5
+    thickness: *id002
+  - camber: *id003
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.9
+    thickness: *id002
+fluid:
+  cp: 1005.0
+  gamma: 1.4
+  mu: 0.000135129338655316
+  type: perfect
+mean_line:
+  Lam: 0.5158009391278029
+  Ma_blade: 0.5
+  htr: 0.26463764179497956
+  phi: 0.681781205907464
+  psi: 0.3121810268610716
+  rotor: true
+  type: axial_stage
+mesh:
+  type: ohp
+  yplus: 30.0

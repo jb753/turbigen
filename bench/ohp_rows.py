@@ -116,6 +116,21 @@ def judge_gap(O, H, corners=None):
     return out
 
 
+def judge_steps(blocks):
+    """The most any cell of `blocks` (ni, nj, nk, 3) is longer or shorter than the
+    next, along the grid lines on a section and up the span."""
+    out = []
+    for axes in ((0, 2), (1,)):
+        most = 1.0
+        for X in map(cartesian, blocks):
+            for axis in axes:
+                d = np.log(np.linalg.norm(np.diff(X, axis=axis), axis=-1))
+                if d.shape[axis] > 1:
+                    most = max(most, np.exp(np.abs(np.diff(d, axis=axis)).max()))
+        out.append(float(most))
+    return out
+
+
 def judge_row(B, spf):
     """What there is to say of one row's blocks: of the six round the blade, the
     two beyond, and of the tip gap."""
@@ -123,6 +138,7 @@ def judge_row(B, spf):
     for name, some in (("main", B[:6]), ("ends", B[6:8])):
         q = judge_3d(some, spf)
         out[name] = {k: q[k] for k in ("corner", "folded", "bend", "lean", "cells")}
+        out[name]["step"], out[name]["step_span"] = judge_steps(some)
         out[name]["poor"] = int(
             sum(
                 (_cell_angles(X[:, j]) < POOR).sum()
@@ -136,6 +152,7 @@ def judge_row(B, spf):
         out["gap"] = {
             "corner": min(g[k]["corner"] for k in "OH"),
             "folded": g["O"]["folded"] + g["H"]["folded"],
+            "step": max(g[k]["step"][0] for k in "OH"),
         }
     return out
 
