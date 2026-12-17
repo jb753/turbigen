@@ -507,6 +507,8 @@ def main():
     parser.add_argument("--hop", type=int, default=40, help="and from each move")
     parser.add_argument("--jobs", type=int, default=8)
     args = parser.parse_args()
+    # Once, and not by every process at the same time
+    kernels()
     with Pool(min(args.jobs, len(args.cases))) as pool:
         how = {"n_keep": args.keep, "n_step": args.steps, "n_hop": args.hop}
         results = pool.map(run, [(c, how) for c in args.cases], chunksize=1)

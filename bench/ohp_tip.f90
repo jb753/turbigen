@@ -56,8 +56,7 @@ subroutine gap_blocks(W, s, normal, d_wall, P, inward, r, along, S_all, r_max, &
         first, places, c, x, match, O, H, ok, nw, ng, nf, ni, nk)
     ! The O block (nw, 9, 2) and the H block (ni, nk, 2) from corners `c`, counted
     ! from zero, and numbers `x`; `ok` is zero if they are out of order. With
-    ! `match`, the far side's nodes are the O block's own, one to one. With not as
-    ! many cells round the tail as the nose, the O block alone, and `ok` two.
+    ! `match`, the far side's nodes are the O block's own, one to one.
     implicit none
     integer, intent(in) :: nw, ng, nf, ni, nk, c(4), match
     double precision, intent(in) :: W(nw, 2), s(nw), normal(nw, 2), d_wall(nw)
@@ -74,6 +73,7 @@ subroutine gap_blocks(W, s, normal, d_wall, P, inward, r, along, S_all, r_max, &
     integer :: i, j, k, m, lo, hi, n, n_far, nt
     ok = 0
     nt = nw - c(4) + c(1)
+    if (nt /= nk) return
     O = 0.0d0
     H = 0.0d0
     n = nw - 1
@@ -125,10 +125,6 @@ subroutine gap_blocks(W, s, normal, d_wall, P, inward, r, along, S_all, r_max, &
         end do
     end do
 
-    if (nt /= nk) then
-        ok = 2
-        return
-    end if
     n_far = c(4) - c(3) + 1
     do i = 1, ni
         j = c(2) + 2 - i

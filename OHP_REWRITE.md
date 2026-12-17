@@ -623,19 +623,38 @@ blade's nodes come 10 to 26 short of that at the leading edge, whatever spacing 
 asked for along the sides: the passage block, with as many cells on both its sides,
 holds them. A plain H block forced to match is 4 to 30 deg at worst.
 
-`bench/ohp_tip_match.py` takes the cells one side has over the other back out on
-the same side, round two U-turns, by the nose and the tail: five blocks with the O
-block, all node for node whatever the counts, and the main grid untouched. It does
-not fold, but is only 17 to 24 deg on `turb_008_rotor`, the one row searched. The
-surplus builds up all along the blade, not at its ends (7 cells by a tenth of the way
-along, 24 by half, 47 by nine tenths), so lines across the middle lean.
+### Blade nodes brought level towards the casing
 
-Counted on the plane at the tip, the fewest stretches with the surplus the same along
-each that keep every line across within 45 deg, a bound that leaves nothing for the
-U-turns' own room: two on the three turbine rotors, `comp_002_rotor` and
-`comp_009_rotor`, 4 on `comp_015_rotor`, 6 on the radial compressor and 19 on the
-radial turbine, whose cells are up to twice as long as the blade is thick. Two
-stretches are eight blocks.
+`--match` on `bench/ohp_stack.py`. Two blocks again, searched for as without it but
+only among corners with as many cells between them on either side. The blade's nodes
+are paired, `i` with `K - i`, and after every 10 sweeps each pair is drawn together
+along the camber line by what the line joining them leans over 15 deg, evened over 3
+nodes; that limit goes to 90 deg, so nothing, at half span. Nothing is frozen: a pair
+slides along the blade as one, and the sweeps square and space the grid as before. 120
+times over, then the usual 5 rounds linked. Lowest corner [deg], all nodes matched, no
+cell folded; today's with `tip_match` 1:
+
+| Row | Main, today | Main, new | Gap, today | Gap, new |
+|---|---|---|---|---|
+| `turb_005_rotor` | 26 | 33 | 30 | 45 |
+| `turb_008_rotor` | 20 | 33 | 32 | 47 |
+| `turb_012_rotor` | 24 | 35 | 37 | 46 |
+| `comp_002_rotor` | 32 | 43 | 38 | 45 |
+| `comp_009_rotor` | 31 | 37 | 39 | 47 |
+| `comp_015_rotor` | 23 | 30 | 45 | 47 |
+| Radial compressor | 31 | 43 | 36 | 47 |
+| Radial turbine | 29 | 35 | 44 | 40 |
+
+- Against the new grid with no matching the main grid loses 1 to 15 deg, most on the
+  turbines, but for `comp_009_rotor`, 3 better. The lines up the span kink by 1 to
+  17 deg, today's by 22 to 98. Steps along the blade are as without it.
+- Smoothing takes 5 to 8 s more a row. 30 rounds are too few for `comp_015_rotor`,
+  which folds, and 60 leave it at 25 deg; 240 gain 2 deg at most.
+- Distance along the camber stands still round a blunt nose or tail, where a small
+  nudge is then a long way round, and the spacing stepped by 3 to 9 times: the arc
+  is let count for half there.
+- Worse: a nudge that builds up until the limit is met (squashes the main grid);
+  evening over 12 nodes; linking every round (folds the hub of `comp_015_rotor`).
 
 ## Next
 
@@ -646,6 +665,11 @@ stretches are eight blocks.
 
 ## Tried, and not worth repeating
 
+- Matching the tip gap by U-turns inside it, which take back out the cells one side of
+  the blade has over the other: five blocks, 17 to 24 deg on `turb_008_rotor`. The
+  surplus builds up all along the blade, not at its ends, so lines across the middle
+  lean. To keep them within 45 deg takes two pairs of U-turns, eight blocks, on five
+  of the eight rows, and up to 19 on the radial turbine.
 - `tip_match_from` at any one value, or from the node shift over the span
   available: the estimate barely predicts the lean (correlation 0.23), and even
   the best value for each rotor gains 0.8 deg on average.
