@@ -1757,7 +1757,9 @@ class OHPassage(Mesher):
                 f"{row.n_blade} blades, or bring yplus down from {self.yplus:g} to "
                 f"{self.yplus * t_O / (8.0 * dw):.2g} or less."
             )
-        f_O = clusterfunc.single.free(dw / t_O, max(h, dw) / t_O, self.tune.ER_O)
+        # Where just eight cells fit there is only one count to choose from, which
+        # the clustering refuses
+        f_O = _single(dw / t_O, max(h, dw) / t_O, self.tune.ER_O)
 
         layout = _Layout(
             pitch=pitch,
