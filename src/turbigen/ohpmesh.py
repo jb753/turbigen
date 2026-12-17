@@ -1323,12 +1323,7 @@ class OHPassage(Mesher):
             "xy": [blk.astype(DTYPE) for blk in xy],
             "cmap": cmap,
             "wall": g["wall"],
-            # The section's own outline, clustered round the leading edge,
-            # which the refined nodes there are put on: see `_refined`
-            "wall_section": _closed_wall(blade, cmap)[0],
-            "s_loop": g["s_loop"],
             "sigma_LE": g["sigma_LE"],
-            "chord_frac": _chord(blade, spf) / ember.util.arc_length(g["wall"]),
         }
 
     #

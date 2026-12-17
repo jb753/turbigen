@@ -4,24 +4,12 @@ Changelog
 v4.0.0
 ^^^^^^
 
-* The passage mesher, ``type: ohp``, is rewritten. It smooths sections up the
-  span together, draws the blade's nodes to the edges as it goes, and searches
-  for the best tip gap blocks. No cell is folded and no corner under 30 degrees
-  on 63 random axial rows and stages, in about a third of the time on most
-  rotors. Most of the numbers under ``mesh.tune`` are gone, and a config that
-  sets one is refused. ``tip_match`` 0 now matches a tip gap all round unless
-  the grid that leaves is poor. Block counts are multiples of four
-* The passage mesher's O block is no thicker than 0.09 of true chord,
-  ``mesh.tune.t_O_chord``, where blades are more than 0.9 of a chord apart; it
-  was a tenth of pitch however far apart they were
-* The passage mesher keeps the planes between its smoothed ones as good as they
-  are: the cells ahead of and behind the blade are spaced on the smoothed planes
-  and carried between them, as their polish is, and a plane the polish does not
-  fit is polished itself. On compressor rotors with a tip gap not matched all
-  round, such planes came out all but folded
-* The passage mesher no longer fails where the corrections that speed its
-  sweeps diverge, as on widely spaced, highly staggered blades with a thin O
-  block: it warns, and sweeps that plane again without them
+* Add a passage mesher, ``type: ohp``: an O block round each blade and a passage
+  block between neighbours, smoothed on sections up the span together, with
+  the blade's nodes drawn to its edges. It meshes axial and radial rows and
+  stages, with a tip gap matched node for node all round where the grid allows
+  it. Cells along the blade, ``ds``, ``ds_LE`` and ``ds_TE``, are fractions of
+  true chord. Block counts are multiples of four
 * The H mesher's cells grow back from a cusped trailing edge over its blunt end,
   where they were all as fine as the cusp's first
 * Isentropic Mach number is referred to one rothalpy, the row's inlet on the
@@ -52,10 +40,6 @@ v4.0.0
 * The ``ember`` solver's mixing planes relax faster by default: ``rf_mix`` is
   0.05 and ``rf_exchange`` 0.02, in place of ember's 0.01 for both. A config
   with more than one row that set neither needs both at 0.01 to run as before
-* The passage mesher smooths each span plane from its own layout by default,
-  not from the plane next to it, which on some radial turbines drifted until a
-  plane diverged and no mesh was made. Meshing takes longer, and
-  ``mesh.tune.warm_span: true`` restores the old start
 * The inlet boundary's swirl angle is the design flow's at the domain inlet,
   carried back along the inlet duct from the first leading edge, where it was
   the leading edge's own. The two differ where the duct's area or radius
@@ -145,44 +129,6 @@ v4.0.0
   reads the exit plane every other consumer does
 * Remove the ``metrics:`` key and every metric. A config that still has the
   key is refused
-* OHP mesher: new tuning ``slide_ER`` (1.5). Once the blade nodes have slid,
-  before the held sweeps, no gap between them may be more than ``slide_ER``
-  of either neighbour, or the ratio the algebraic plane built there if more:
-  a pile-up the slide left is spread into the gaps either side, and the rest
-  of the blade stays as slid. Before, where a slide of a fixed count of
-  sweeps stopped set the steps along the blade, as far as ``min_gap`` let
-  it: on a fan every gap at the trailing edge corner sat on the floor, the
-  first beyond took up the slack at twice its own, and refinement folded the
-  O block at most y+. ``min_gap`` is again 0.1, a guard only; raising it
-  instead held the fan off at 0.4, but left a 21 deg corner at 0.3 and
-  folded the impeller diffuser test case at 0.5. The fan test case now
-  meshes without a fold from y+ 1.8 to 32, its worst corner 30.0 to 30.7
-  deg, and at y+ 30 for every wall cell count tried, 28.6 deg at worst; the
-  Sobol' sweep's first eight cases are within half a degree
-* OHP mesher: a carried plane's O block repaired round the blade, where
-  rebuilt from offsets its cells fall under ``o_carry_sound``, keeps the
-  repair only when its worst corner is the better for it and nothing
-  folds. Moved layer by layer, the repair left a step against the layers it
-  did not touch, and on planes only just under 30 deg made them worse (a fan
-  OGV's nose, 29 to 24 deg)
-* OHP mesher: new tuning ``hold_fine_min`` (1). The polish of a refined plane
-  holds the first ``hold_fine`` layers off the blade only as far as
-  ``hold_fine_min`` where a cell with a held corner is under
-  ``polish_fine_below``, over those cells and ``polish_fine_rings`` nodes
-  either side, so it can reach a poor cell a few layers off a nose
-* OHP mesher: an extruded inlet or outlet block is spaced per span plane and
-  per line, each line's first cell matched to the cell it continues inside
-  the cut as far as two limits allow, and its stations beyond the match the
-  same on every line. The limits are new tuning: ``extrude_corner`` (45 deg),
-  the least corner the matching may make from the offset it puts between
-  neighbouring lines' stations against the gap between them, across the
-  pitch and the span; and ``extrude_ER_max`` (1.4), the most growth along a
-  line. Within those, a step at the cut up to ``ER_stream`` is left as it
-  is, the least scaling taken. ``extrude_smooth`` is gone. Before, the
-  stations were set at mid-span for every span, and each line's match
-  spread to the inlet or outlet, so lines crowded together off the blade
-  sheared the block (8 deg corners at a small hub radius) while the step at
-  the cut stayed 2.6 at the hub
 * Breaking: thickness is laid out along the camber line. A distribution is
   evaluated against normalised arc length along the camber line rather than
   meridional distance, and its lengths are fractions of the camber line's
@@ -223,78 +169,6 @@ v4.0.0
   ``shapespace.elevate_bernstein`` instead. Configs written before this
   carry ``upsample: false``, which is now refused as an unknown key, so
   delete it from any old config to be rerun
-* Add an elliptic smoothed OH mesh option
-* OH mesh ``ds``, ``ds_LE`` and ``ds_TE`` are fractions of true chord, not
-  meridional, so a staggered blade is resolved along it as an unstaggered
-  one is. Staggered
-  blades get fewer cells at the same settings: 12-28% on the bench cases
-* OH mesh cells across the passage are counted again from the end cells its
-  lines really have, next to the O blocks, so they grow at about ``ER_pitch``;
-  more of them on rows with sharply turning passages
-* OH mesh ``n_width``: at least 15 cells along the stream in a length equal
-  to the pitch or the span, whichever is less, at each point along the
-  blade, so a long, low passage is refined where it is narrow, as at the exit
-  of an impeller; the axial bench cases are unchanged
-* Breaking: OH mesh ``ds_free`` is a multiple of the blade's cells, not a
-  fraction of meridional chord, 2.5 by default as before: of ``ds`` or of the
-  ``n_width`` limit at the narrower edge of the blade. The coarse mesh the sweeps
-  smooth is sized apart from it, by ``coarse_factor``, now a multiple of
-  ``ds`` too
-* OH mesh inlet and outlet: ``cut`` is brought in towards the blade, as far
-  as ``cut_min``, where the duct beyond would hold fewer than eight free
-  stream cells, which crowded the outlet of a short vaneless diffuser
-* OH mesh with a tip gap matched node for node all round: the smoothed
-  planes twice as close in span from ``tip_match_from`` to the casing
-  (``tip_span_factor``), the top of the blade among them; and the change to
-  blade nodes alike on both sides spread over the whole span, with
-  ``tip_match_from`` 0, was 0.7, so the spanwise lines in the passage lean
-  less towards the casing
-* OH mesh tip gap not matched along its upper side: each line across the
-  H block ends where the camber line's normal through its node meets the
-  upper side, eased to the same fraction along it over
-  ``tip_normal_ends`` (0.1) of the camber from each end face, rather than
-  at the same fraction all along, so the lines cross the blade square
-  rather than leaning where the sides differ; a turbine rotor's tip gap
-  worst corner from 14 to 27 degrees
-* OH mesh tip gap not matched along its upper side: the H block's front
-  face turned ``tip_front_square`` (0.1) of the way towards leaving each
-  front corner square to its side, so the corner cell at B is not left a
-  sliver; tip gap worst corner 24.2 to 29.3 and 28.4 to 33.3 degrees on
-  the two sweep bench cases
-* OH mesh coarse cells along the blade turn it by at most ``turn_max`` 10
-  degrees, was 15, so a tight shoulder away from the edges is resolved on
-  the plane the sweeps smooth; a turbine rotor's worst corner near its hub
-  leading edge from 26 to 30 degrees, cascade 32.6 to 35.2
-* OH mesh O block: as many cells across as its lines need to grow
-  geometrically from the wall spacing to the cells beyond, and each line
-  grown from the wall spacing, its outer cell pulled towards the one beyond
-  by 20% at most, so no line shrinks off the wall; never fewer cells than
-  grow at ``ER_O`` across the block as laid out
-* OH mesh blocks ahead of and behind the blade: refined nodes placed by
-  arc length along each line, so they grow from the blade to the free
-  stream as laid out rather than following the coarse nodes; half as many
-  cells along them by default (``ends_factor`` 1, was 2); and a separate
-  ``end_match`` (3) for how far the block ends are matched to their
-  neighbours, leaving ``geometric_O_match`` to the O block's outer cell;
-  19-28% fewer cells on the bench cases
-* OH mesh blocks ahead of and behind the blade: each line grown
-  geometrically, at one ratio all along it, from the cell it continues at
-  the blade, as nearly as keeps neighbouring lines' stations from leaning
-  past ``ends_angle`` (75 degrees), round the pitch and across the span
-  together, smoothed by ``ends_smooth``, and the rest of the step taken up
-  over the first cells, with cells added where the first is too short to
-  reach the free stream's at ``ER_stream``; the
-  factors matching an extruded inlet or outlet to the cells inside the cut
-  smoothed along it by ``extrude_smooth``;
-  and each corner line's first cell, which continues both the O block's
-  outer cell and the passage block's along the blade, a quarter of the
-  way from the first to the second (``ends_corner``)
-* OH mesh tuning: ``o_cap``, a ceiling on the O block's cells through the
-  sweeps beside ``o_hold``'s floor; ``corner_gap``, the clearance of the O
-  block's corners from the edges; ``relax_pitch``, relaxing the lines
-  across the pitch round each edge towards their smoothest spacing within
-  ``ER_pitch``; and the shorter rear piece of the blade rounded to the
-  nearest multiple of eight cells, not up
 * Replace ``annulus.m_inviscid`` with ``mesh.endwalls``, inviscid or
   stationary stretches of the inlet and outlet duct walls
 * Add a radial compressor mean-line design and example, with an impeller
