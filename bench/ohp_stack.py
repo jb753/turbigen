@@ -27,6 +27,7 @@ import ohp_tip
 import yaml
 from ohp_coarse import POOR, Smoother, load, refine, section, set_option, steps
 from scipy.interpolate import CubicSpline, PchipInterpolator, make_lsq_spline
+from scipy.spatial import KDTree
 
 from turbigen.config import Config
 from turbigen.ohpmesh import LABELS, _at_arc, _cell_angles, _closed_wall, _surfaces
@@ -47,10 +48,6 @@ SMOOTH = {
 N_NOSE = 4
 """Coarse cells more round the nose for a row whose tip gap is to match, so that the
 lines across the passage can lean with no need for the blade's nodes to move."""
-
-AFRESH = 30.0
-"""Lowest corner [deg] of a section, before its polish, under which it is smoothed
-from scratch as well as from the section before, and the better kept."""
 
 LEAST = 30.0
 """Lowest corner [deg] of the smoothed sections for a tip gap to be matched."""
@@ -79,63 +76,87 @@ class Row:
         mesher, lay, plane = self._section(spf)
         return Smoother(mesher, lay, plane, like=self.like, **SMOOTH), lay, mesher
 
-    def smooth_all(self, spf, warm=True, link=(5, 20), threads=4):
-        """Every section of `spf` smoothed and polished, its layout and how it
+    def smooth_all(self, spf, threads=4):
+        """Every section of `spf` smoothed and polished, its layout and how they
         settled.
 
-        First out from the middle one either way, each started from the one
-        before, in about half the sweeps it would take from scratch. Each still
-        comes to rest a little apart from the next, and the lines up the span
-        kink. So then `link[0]` times over, all are swept `link[1]` times and
-        each is put half way to the mean of those either side of it, which
-        leaves what changes steadily up the span alone. On a row to `match`, blade
-        nodes are drawn level first, as :func:`level_pairs`. `threads` at a time."""
+        All from scratch and together: swept :data:`CHUNK` times each, `threads`
+        at a time, then each drawn :data:`PULL` of the way to the mean of those
+        either side, over and over until nothing moves. What changes steadily up
+        the span is left alone. How many cells the O block needs across, and on a
+        row to `match` which blade nodes face each other, are found after the
+        first :data:`FIRST` sweeps."""
         made = [self.start(x) for x in spf]
         W = [s for s, _, _ in made]
-        mid, how = len(W) // 2, {}
-        W[mid].settle()
-        # The lines across the O block go to the length that suits four cells
-        # fewer than it is refined to, on every section: to that for as many,
-        # they crowd the corners outside it
-        self.across = fewest_across([made[mid]])
-        for s in W:
-            s.n_fine = self.across - 4
-        how[mid] = W[mid].settle(start=50)
-
-        def march(way):
-            last = mid
-            for j in way:
-                if warm:
-                    put(W[j], *places(W[last]))
-                how[j] = W[j].settle(start=50 if warm else 300)
-                low = W[j].quality()[0]
-                if warm and low < AFRESH:
-                    # Where the blade changes fast up the span, the grid of the
-                    # section before can lead to a bad one that is settled too
-                    s = self.start(spf[j])[0]
-                    s.n_fine = W[j].n_fine
-                    done = s.settle()
-                    if s.quality()[0] > low:
-                        W[j].X, how[j] = s.X, done
-                        W[j].reseed()
-                    W[j].n_done += s.n_done
-                last = j
-
         with ThreadPoolExecutor(threads) as pool:
-            list(pool.map(march, (range(mid + 1, len(W)), range(mid - 1, -1, -1))))
+
+            def sweep(n):
+                list(pool.map(lambda s: s.sweep(n), W))
+
+            sweep(FIRST)
+            # The lines across the O block go to the length that suits four cells
+            # fewer than it is refined to, on every section: to that for as many,
+            # they crowd the corners outside it
+            self.across = fewest_across([made[len(W) // 2]])
+            for s in W:
+                s.n_fine = self.across - 4
             if self.match:
-                self.pairs, drawn = level_pairs(self, W, spf, pool)
-                how.update(drawn)
-            for _ in range(link[0]):
-                for s, at in zip(W, linked([places(s) for s in W])):
-                    put(s, *at)
-                list(pool.map(lambda s: s.sweep(link[1]), W))
-        if link[0]:
-            for s, at in zip(W, linked([places(s) for s in W])):
-                put(s, *at)
+                self.pairs = level_pairs(self, W, spf)
+            how = settle(W, sweep)
         for s, _, mesher in made:
             s.polished(mesher, keep=True)
-        return [(s, lay, how[j]) for j, (s, lay, _) in enumerate(made)]
+        return [(s, lay, how) for s, lay, _ in made]
+
+
+FIRST, CHUNK = 300, 50
+"""Sweeps before anything is measured on the sections, and between one pull towards
+each other and the next."""
+
+PULL = 0.3
+"""How far each pull takes a section to the mean of those either side of it. At half
+way it flattens blades that change fast by the hub, down to folding their grid; at a
+tenth the lines up the span kink twice as much."""
+
+
+def settle(W, sweep, depth=10, tol=1e-4, stall=20, floor=1e-3, n_max=8000):
+    """Sweep sections `W` with `sweep` and draw them together until they settle, as
+    :meth:`ohp_coarse.Smoother.settle` does one: Anderson mixing of the last `depth`
+    steps of all of them at once."""
+    n = W[0].X.size
+    h = np.repeat([s.h for s in W], n)
+
+    def state(near=None):
+        parts = [None] * len(W) if near is None else near.reshape(len(W), n)
+        return np.concatenate([s._state(x) for s, x in zip(W, parts)])
+
+    G, F, best, least, since = [], [], np.inf, np.inf, 0
+    while W[0].n_done < n_max:
+        x = state()
+        sweep(CHUNK)
+        for s, at in zip(W, linked([places(s) for s in W], PULL)):
+            put(s, *at)
+        g = state(x)
+        f = (g - x) / h
+        move = np.abs(f).max() / CHUNK
+        if move < tol:
+            return "settled"
+        since = 0 if move < 0.9 * least else since + 1
+        least = min(least, move)
+        if since >= stall and least < floor:
+            return "stalled"
+        if move > 2.0 * best:
+            G, F, best = [], [], np.inf
+        best = min(best, move)
+        G, F = [*G, g][-depth - 1 :], [*F, f][-depth - 1 :]
+        if len(G) < 2:
+            continue
+        dG, dF = np.diff(G, axis=0).T, np.diff(F, axis=0).T
+        step = -dG @ np.linalg.lstsq(dF, f, rcond=1e-8)[0]
+        step *= min(1.0, 1.5 / max(np.abs(step / h).max(), 1e-300))
+        for s, v in zip(W, (g + step).reshape(len(W), n)):
+            s._set_state(v)
+            s.reseed()
+    return "not settled"
 
 
 LEAN, WEIGHT = 15.0, 3.0
@@ -143,22 +164,22 @@ LEAN, WEIGHT = 15.0, 3.0
 ends are drawn level, and how hard, against one for squareness to the blade."""
 
 
-def smooth_row(machine, mesher, spf, *how, match="never", i_row=0):
-    """Row `i_row` and its sections at `spf` smoothed, as :meth:`Row.smooth_all` with
-    `how`: for a tip gap that matches all round if `match` is "always", for one
+def smooth_row(machine, mesher, spf, threads=4, match="never", i_row=0):
+    """Row `i_row` and its sections at `spf` smoothed, as :meth:`Row.smooth_all`:
+    for a tip gap that matches all round if `match` is "always", for one
     that does not if "never", and if "auto" for one that does unless a section is
     then left with a corner under :data:`LEAST`, when it is smoothed again for one
     that does not."""
     if match != "never" and machine.rows[i_row].tip_gap:
         row = Row(machine, mesher, i_row, match=True)
-        done = row.smooth_all(spf, *how)
+        done = row.smooth_all(spf, threads)
         low = min(s.quality()[0] for s, _, _ in done)
         if match == "always" or low >= LEAST:
             print(f"  tip gap to match all round, sections {low:.1f} deg at worst")
             return row, done
         print(f"  tip gap not to match: sections would be {low:.1f} deg at worst")
     row = Row(machine, mesher, i_row)
-    return row, row.smooth_all(spf, *how)
+    return row, row.smooth_all(spf, threads)
 
 
 def levels(s, blade):
@@ -170,11 +191,14 @@ def levels(s, blade):
     a, b = _surfaces(blade, cmap, cmap.spf)
     camber = 0.5 * (a + b)
     along = ember.util.cum_arc_length(camber)
+    # On the nearer of the stretches either side of the nearest point of it
     seg = np.diff(camber, axis=0)
-    rel = line[:, None] - camber[None, :-1]
-    u = np.clip((rel * seg).sum(-1) / (seg**2).sum(-1), 0.0, 1.0)
-    k = ((rel - u[..., None] * seg) ** 2).sum(-1).argmin(1)
-    level = along[k] + u[np.arange(len(k)), k] * np.diff(along)[k]
+    i = KDTree(camber).query(line)[1]
+    k = np.clip(np.stack((i - 1, i)), 0, len(seg) - 1)
+    rel = line - camber[k]
+    u = np.clip((rel * seg[k]).sum(-1) / (seg[k] ** 2).sum(-1), 0.0, 1.0)
+    side = ((rel - u[..., None] * seg[k]) ** 2).sum(-1).argmin(0)
+    level = (along[k] + u * np.diff(along)[k])[side, np.arange(len(line))]
     # Rising all the way: round a blunt edge the level itself stands still
     rate = np.maximum(np.abs(np.diff(level)) / np.diff(arc), 0.05)
     at = np.concatenate(([0.0], np.cumsum(rate * np.diff(arc))))
@@ -185,13 +209,13 @@ def levels(s, blade):
     return at, np.interp(np.abs(at), along, np.linalg.norm(a - b, axis=1))
 
 
-def level_pairs(row, W, spf, pool, start=0.5):
-    """Settle sections `W` again with blade nodes that face each other across the
-    blade drawn level, until lines between them lean no more than :data:`LEAN` at
+def level_pairs(row, W, spf, start=0.5):
+    """Have the sweeps of sections `W` draw blade nodes that face each other across
+    the blade level, until lines between them lean no more than :data:`LEAN` at
     the casing, and further below it, to any at span fraction `start`. Returns
-    which face which, node `i` node `K - i`, and how each section settled."""
+    which face which: node `i`, node `K - i`."""
     blade = row.args[0].rows[row.args[2]].blade
-    made = list(pool.map(lambda s: levels(s, blade), W))
+    made = [levels(s, blade) for s in W]
 
     # The pairing nearest level already at the casing
     s, (level, _) = W[-1], made[-1]
@@ -202,12 +226,10 @@ def level_pairs(row, W, spf, pool, start=0.5):
 
     up = np.clip((spf - start) / (1.0 - start), 0.0, 1.0)
     lean = 90.0 - (90.0 - LEAN) * up * up * (3.0 - 2.0 * up)
-    moving = [j for j in range(len(W)) if up[j] > 0.0]
-    for j in moving:
+    for j in np.flatnonzero(up > 0.0):
         level, thick = made[j]
         W[j].pairs = (K, level, np.tan(np.radians(lean[j])) * thick, WEIGHT)
-    how = pool.map(lambda j: W[j].settle(start=50), moving)
-    return K, dict(zip(moving, how))
+    return K
 
 
 def fewest_across(made, growth=1.3):
@@ -219,7 +241,7 @@ def fewest_across(made, growth=1.3):
     return m
 
 
-def linked(at, share=0.5):
+def linked(at, share):
     """The places `at` of evenly spaced sections, as :func:`places` gives them,
     but for the first and last taken `share` of the way to the mean of those
     either side."""
@@ -418,11 +440,7 @@ def mesh_rows(machine, mesher, planes=17, match="auto", threads=4):
     sections = np.linspace(0.0, 1.0, planes)
     rows, said = [], []
     for i_row, what in enumerate(machine.rows):
-        row, done = smooth_row(
-            *(machine, mesher, sections, True, (5, 20), threads),
-            match=match,
-            i_row=i_row,
-        )
+        row, done = smooth_row(machine, mesher, sections, threads, match, i_row)
         blocks, ends = stack(
             row,
             spf,
@@ -581,17 +599,6 @@ def main():
     parser.add_argument("--planes", type=int, default=17, help="sections smoothed")
     parser.add_argument("--every", type=int, default=2, help="keep one in this many")
     parser.add_argument(
-        "--cold", action="store_true", help="smooth every section from scratch"
-    )
-    parser.add_argument(
-        "--link",
-        type=int,
-        nargs=2,
-        default=(5, 20),
-        metavar=("TIMES", "SWEEPS"),
-        help="smooth the sections together, after each by itself; 0 0 not to",
-    )
-    parser.add_argument(
         "--untwist",
         type=float,
         default=ohp_ends.UNTWIST,
@@ -622,9 +629,9 @@ def main():
         config = Config.from_dict(doc)
         t = time.perf_counter()
         spf = np.linspace(0.0, 1.0, args.planes)
-        how = not args.cold, args.link, args.threads
         match = args.match if args.tip else "never"
-        row, done = smooth_row(config.design(), config.mesh, spf, *how, match=match)
+        machine = config.design()
+        row, done = smooth_row(machine, config.mesh, spf, args.threads, match)
         n = [s.n_done for s, _, _ in done]
         print(f"{Path(name).stem}: {sum(n)} sweeps, {max(n)} at most in a section")
         t_smooth = time.perf_counter() - t

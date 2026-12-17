@@ -486,9 +486,16 @@ own span grid refined, and the row compared in 3D with the mesher's own.
 - Each section comes to rest a little apart from the next, by a quarter of a cell or
   so, and the lines up the span kink: by 60 deg in the radial compressor. Settling 50
   times tighter leaves it. A third of it is the ring of blade nodes turning as one.
-- **The cure is to link the sections.** After each has settled by itself, 5 times over:
-  20 sweeps of every section, then each put half way to the mean of those either side.
-  What changes steadily up the span, such as twist, is left alone.
+- **The cure is to sweep the sections together.** All start from scratch; over and
+  over, each is swept 50 times and then put 30% of the way to the mean of those either
+  side, with one Anderson mixing for all, until none moves. What changes steadily up the
+  span, such as twist, is left alone. 50% flattens blades that change fast by the hub:
+  `comp_015_rotor` goes to 27 deg and the rotor of `comp_022_stage` to 8; at 10% the
+  lines up the span of `turb_008_rotor` kink twice as much; 20% is much as 30%.
+- Before, they were settled one at a time, each from the one before, out from mid-span,
+  and linked for 100 sweeps at the end. By the hub of `comp_022_stage` each section
+  then settled worse than the last, to a fold, where from scratch they do not. The new
+  way is 2 deg lower on the median rotor.
 - The lines across the O block go to the length that suits 4 cells fewer than it is
   refined to, the same on every section. When each section chose its own count, the
   lines jumped between sections (an 11 deg kink in `comp_002_rotor`, now under 1);
@@ -633,8 +640,7 @@ are paired, `i` with `K - i`, and where a line joining a pair leans over 15 deg 
 pulled level along the camber line, in the same balance that spaces them and squares
 the grid to the blade: a third pull in ember's `settle_sweeps`, its `pairs`. The limit
 goes to 90 deg, so no pull, at half span. Nothing is frozen, and a pair slides along
-the blade as one. The sections above half span are settled again with it, to the same
-test as before, then all are linked. A matched row has 4 coarse cells more round the
+the blade as one. It is there from the start but for the first 300 sweeps. A matched row has 4 coarse cells more round the
 nose, 8 once refined: the passage block has as many cells on both its sides, so level
 nodes run its lines straight across the pitch, where the channel slopes, and those
 let them lean. Lowest corner [deg], all nodes matched, no cell
@@ -684,6 +690,14 @@ Lowest corner on each row [deg], as median and lowest over the 16 rows. No cell 
   now 34. Cells round the tail or along the sides: better on some rows, worse on others.
 - Lines let lean 20 deg and not 15 gain under 1 deg in the main grid for 5 in the gap;
   25 to 30 take the gap to 30. Pulling less by the nose or tail takes it to 10 to 29.
+
+### Rows and stages at random
+
+`bench/ohp_rows.py`: half of the designs a stage, half one of its rows, with ducts and
+gaps of 0.4 to 1.6 chords. The inlet and outlet blocks do as they are for the blocks to a
+mixing plane, whose nodes meet those of the next row's to round-off. 63 cases, 89 rows:
+none folded, lowest corner 33 deg, all 44 tip gaps matched; today's has 19 of its 88 rows
+under 30. Left out is one design whose blades touch at the hub.
 
 ## Next
 

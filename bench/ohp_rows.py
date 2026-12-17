@@ -181,6 +181,7 @@ def main():
     parser.add_argument("--who", nargs="+", default=("now", "new"))
     parser.add_argument("-j", "--jobs", type=int, default=16)
     parser.add_argument("-o", type=Path, default=OUT)
+    parser.add_argument("--pull", type=float, default=ohp_stack.PULL)
     parser.add_argument("--again", action="store_true", help="even if there")
     parser.add_argument("--summary", action="store_true", help="make none")
     args = parser.parse_args()
@@ -195,6 +196,7 @@ def main():
     if args.summary:
         jobs = [j for j in jobs if (args.o / f"{j[0]}.{j[2]}.json").exists()]
     ohp_tip.kernels()
+    ohp_stack.PULL = args.pull
     results = []
     with Pool(min(args.jobs, max(len(jobs), 1))) as pool:
         for r in pool.imap_unordered(job, jobs, chunksize=1):
