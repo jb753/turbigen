@@ -233,6 +233,7 @@ class Smoother:
         # A length to measure moves by: the passage block's usual cell
         self.h = float(np.median(np.linalg.norm(np.diff(P, axis=0), axis=-1)))
         self.n_done = 0
+        self.pairs = None
         none = np.zeros(0, dtype=int)
         self.corner = (none, none, np.zeros(0), np.zeros(0))
         pitch = topo.pitch
@@ -428,7 +429,8 @@ class Smoother:
     def sweep(self, n, each=5):
         """Sweep `n` times, with `spacing` moving the blade nodes, with `even`
         the grid round the corners and with `thick` pulling on the lines across
-        the O block, every `each`; return how far each node moved.
+        the O block, every `each`; return how far each node moved. With `pairs`,
+        blade nodes are drawn level with those they face, too.
 
         Blade nodes balance a pull to the foot of the perpendicular from the
         node outside each, which squares the grid to the blade, with one to
@@ -490,6 +492,7 @@ class Smoother:
             stars=stars,
             every=each,
             lines=lines,
+            pairs=self.pairs,
         )
         moved = np.linalg.norm(np.asarray(X, float) - np.asarray(self.X, float), axis=1)
         self.X, self.seg = X, tuple(seg)

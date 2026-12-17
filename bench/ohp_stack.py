@@ -26,7 +26,6 @@ import ohp_ends
 import ohp_tip
 import yaml
 from ohp_coarse import POOR, Smoother, load, refine, section, set_option, steps
-from scipy.ndimage import gaussian_filter1d
 from scipy.interpolate import CubicSpline, PchipInterpolator, make_lsq_spline
 
 from turbigen.config import Config
@@ -53,6 +52,7 @@ class Row:
         self.corners = ohp_coarse.shared_corners(*self.args, "mean")
         self.counts = ohp_coarse.shared_counts(*self.args, "max", self.corners)
         self.like = self._section(0.5)[2]
+        self.pairs = None
 
     def _section(self, spf):
         return section(*self.args, spf, self.counts, self.corners)
@@ -62,7 +62,7 @@ class Row:
         mesher, lay, plane = self._section(spf)
         return Smoother(mesher, lay, plane, like=self.like, **SMOOTH), lay, mesher
 
-    def smooth_all(self, spf, warm=True, link=(5, 20), threads=4, pair=None):
+    def smooth_all(self, spf, warm=True, link=(5, 20), threads=4, match=False):
         """Every section of `spf` smoothed and polished, its layout and how it
         settled.
 
@@ -71,7 +71,8 @@ class Row:
         comes to rest a little apart from the next, and the lines up the span
         kink. So then `link[0]` times over, all are swept `link[1]` times and
         each is put half way to the mean of those either side of it, which
-        leaves what changes steadily up the span alone. `threads` at a time."""
+        leaves what changes steadily up the span alone. With `match`, blade nodes
+        are drawn level first, as :func:`level_pairs`. `threads` at a time."""
         made = [self.start(x) for x in spf]
         W = [s for s, _, _ in made]
         mid, how = len(W) // 2, {}
@@ -94,12 +95,13 @@ class Row:
 
         with ThreadPoolExecutor(threads) as pool:
             list(pool.map(march, (range(mid + 1, len(W)), range(mid - 1, -1, -1))))
-            for _ in range(link[0] if pair is None else 0):
+            if match:
+                self.pairs, drawn = level_pairs(self, W, spf, pool)
+                how.update(drawn)
+            for _ in range(link[0]):
                 for s, at in zip(W, linked([places(s) for s in W])):
                     put(s, *at)
                 list(pool.map(lambda s: s.sweep(link[1]), W))
-            if pair is not None:
-                self.pairs = level_pairs(self, W, spf, pool, link, **pair)
         if link[0]:
             for s, at in zip(W, linked([places(s) for s in W])):
                 put(s, *at)
@@ -108,123 +110,58 @@ class Row:
         return [(s, lay, how[j]) for j, (s, lay, _) in enumerate(made)]
 
 
-class Pairs:
-    """Which of a section's blade nodes face each other across it, and how to bring
-    them level along its camber line.
-
-    Places round the blade are measured along the camber line from the leading
-    edge, less than nothing on the side the outline starts along: so two nodes are
-    level if theirs add up to nothing."""
-
-    def __init__(self, s, blade):
-        cmap, line = s.plane["cmap"], np.asarray(s.line, dtype=float)
-        a, b = _surfaces(blade, cmap, cmap.spf)
-        camber = 0.5 * (a + b)
-        along = ember.util.cum_arc_length(camber)
-        self.length = along[-1]
-        seg = np.diff(camber, axis=0)
-        rel = line[:, None] - camber[None, :-1]
-        u = np.clip((rel * seg).sum(-1) / (seg**2).sum(-1), 0.0, 1.0)
-        k = ((rel - u[..., None] * seg) ** 2).sum(-1).argmin(1)
-        level = along[k] + u[np.arange(len(k)), k] * np.diff(along)[k]
-        arc, S = s.s_line, s.s_line[-1]
-        LE = s.plane["sigma_LE"] * S
-        # Rising all the way, at no less than half the rate of the arc: round a
-        # blunt edge the level stands still, and a little of it would be a long
-        # way round. Both sides as long as each other
-        rate = np.maximum(np.abs(np.diff(level)) / np.diff(arc), 0.5)
-        at = np.concatenate(([0.0], np.cumsum(rate * np.diff(arc))))
-        nose = np.interp(LE, arc, at)
-        low, high = at[arc < LE], at[arc >= LE]
-        self.arc = np.concatenate((arc[arc < LE], [LE], arc[arc >= LE]))
-        self.at = self.length * np.concatenate(
-            (low / nose - 1.0, [0.0], (high - nose) / (at[-1] - nose))
-        )
-        self.at += 1e-12 * np.arange(len(self.at))
-        self.turn = self.at[-1] - self.at[0]
-        self.thick = along, np.linalg.norm(a - b, axis=1)
-        self.S = S
-
-    def place(self, arc):
-        turns = np.floor(arc / self.S)
-        return np.interp(arc - turns * self.S, self.arc, self.at) + turns * self.turn
-
-    def back(self, at):
-        turns = np.floor((at - self.at[0]) / self.turn)
-        return np.interp(at - turns * self.turn, self.at, self.arc) + turns * self.S
-
-    def excess(self, at, K, lean):
-        """How much more than lines leaning `lean` [deg] would leave it each of
-        nodes `at`, (n,), is out of level with the one it faces, node `K` less its
-        own."""
-        n = len(at)
-        other = K - np.arange(n)
-        out = at + at[other % n] + (other // n) * self.turn
-        room = np.tan(np.radians(lean)) * np.interp(np.abs(at), *self.thick)
-        return np.sign(out) * np.maximum(np.abs(out) - room, 0.0)
+LEAN, WEIGHT = 15.0, 3.0
+"""How far lines across the tip gap may lean [deg] before the blade nodes at their
+ends are drawn level, and how hard, against one for squareness to the blade."""
 
 
-def level_pairs(
-    row,
-    W,
-    spf,
-    pool,
-    link,
-    lean=15.0,
-    start=0.5,
-    rounds=120,
-    sweeps=10,
-    share=1.0,
-    even=3.0,
-):
-    """Sweep sections `W` on, linked, with blade nodes facing each other across the
-    blade brought level but for lines leaning `lean` [deg] at the casing, and more
-    below it to any at span fraction `start`. Returns which face which: node `i`,
-    node `K - i`; and how far from level they end at the casing, in thicknesses."""
+def levels(s, blade):
+    """How far along the camber line from the leading edge places round section `s`
+    are, less than nothing on the side the outline starts along, so that two are
+    level if theirs add up to nothing; and the blade's thickness there. At the arc
+    lengths its cells wanted are given at."""
+    cmap, line, arc = s.plane["cmap"], np.asarray(s.line, dtype=float), s.s_line
+    a, b = _surfaces(blade, cmap, cmap.spf)
+    camber = 0.5 * (a + b)
+    along = ember.util.cum_arc_length(camber)
+    seg = np.diff(camber, axis=0)
+    rel = line[:, None] - camber[None, :-1]
+    u = np.clip((rel * seg).sum(-1) / (seg**2).sum(-1), 0.0, 1.0)
+    k = ((rel - u[..., None] * seg) ** 2).sum(-1).argmin(1)
+    level = along[k] + u[np.arange(len(k)), k] * np.diff(along)[k]
+    # Rising all the way: round a blunt edge the level itself stands still
+    rate = np.maximum(np.abs(np.diff(level)) / np.diff(arc), 0.05)
+    at = np.concatenate(([0.0], np.cumsum(rate * np.diff(arc))))
+    # Both sides as long as each other
+    nose = np.interp(s.plane["sigma_LE"] * arc[-1], arc, at)
+    at = np.where(at < nose, at / nose - 1.0, (at - nose) / (at[-1] - nose))
+    at = np.interp(s.plane["wanted"][0], arc, along[-1] * at)
+    return at, np.interp(np.abs(at), along, np.linalg.norm(a - b, axis=1))
+
+
+def level_pairs(row, W, spf, pool, start=0.5):
+    """Settle sections `W` again with blade nodes that face each other across the
+    blade drawn level, until lines between them lean no more than :data:`LEAN` at
+    the casing, and further below it, to any at span fraction `start`. Returns
+    which face which, node `i` node `K - i`, and how each section settled."""
     blade = row.args[0].rows[row.args[2]].blade
-    P = list(pool.map(lambda s: Pairs(s, blade), W))
-    tip, n = P[-1], len(W[-1].gid) - 1
-    at = tip.place(W[-1].arcs()[0][:n])
-    # The nodes nearest the leading edge, and half way round from it
-    over = [np.abs(tip.excess(at, K, 0.0)).max() for K in range(n)]
-    K = int(np.argmin(over))
-    if start > 0.0:
-        up = np.clip((spf - start) / (1.0 - start), 0.0, 1.0)
-        leans = 90.0 - (90.0 - lean) * up * up * (3.0 - 2.0 * up)
-    else:
-        leans = np.full(len(spf), lean)
+    made = list(pool.map(lambda s: levels(s, blade), W))
 
-    def go(j):
-        s, p = W[j], P[j]
-        s.sweep(sweeps)
-        if leans[j] > 89.0:
-            return
-        where, arc = places(s)
-        turned = p.place((arc + s.plane["sigma_LE"]) * p.S)
-        e = p.excess(turned[:n], K, leans[j])
-        # Evened over the nodes beside, or the spacing steps
-        e = gaussian_filter1d(share * e, even, mode="wrap")
-        new = turned[:n] - 0.5 * e
-        # Never past each other
-        new = np.maximum.accumulate(new + 0.0)
-        new = np.append(new, new[0] + p.turn)
-        put(s, where, p.back(new) / p.S - s.plane["sigma_LE"])
+    # The pairing nearest level already at the casing
+    s, (level, _) = W[-1], made[-1]
+    turn, n = level[-1] - level[0], len(s.gid) - 1
+    at = np.interp(s.arcs()[0][:n] % s.s_line[-1], s.plane["wanted"][0], level)
+    out = [at + at[(K - np.arange(n)) % n] for K in range(n)]
+    K = int(np.argmin([np.abs(x - turn * np.round(x / turn)).max() for x in out]))
 
-    # Linked only towards the end, as often as with nothing to bring level, and
-    # those far from the casing left alone till then: where the blade twists fast
-    # every link costs a little
-    moving = [j for j in range(len(W)) if leans[j] <= 89.0]
-    every = max(1, link[1] // sweeps)
-    last = link[0] * every
-    for k in range(rounds + last):
-        linking = k >= rounds
-        if linking and (k - rounds) % every == 0:
-            for s, to in zip(W, linked([places(s) for s in W])):
-                put(s, *to)
-        list(pool.map(go, range(len(W)) if linking else moving))
-    at = tip.place(W[-1].arcs()[0][:n])
-    left = np.abs(tip.excess(at, K, lean)).max()
-    return {"K": K, "first": min(over), "left": left, "thick": tip.thick[1].max()}
+    up = np.clip((spf - start) / (1.0 - start), 0.0, 1.0)
+    lean = 90.0 - (90.0 - LEAN) * up * up * (3.0 - 2.0 * up)
+    moving = [j for j in range(len(W)) if up[j] > 0.0]
+    for j in moving:
+        level, thick = made[j]
+        W[j].pairs = (K, level, np.tan(np.radians(lean[j])) * thick, WEIGHT)
+    how = pool.map(lambda j: W[j].settle(start=50), moving)
+    return K, dict(zip(moving, how))
 
 
 def fewest_across(made, growth=1.3):
@@ -346,9 +283,7 @@ def tip_gap_searched(row, mesher, lay, planes, F, jtip):
     blade = row.args[0].rows[row.args[2]].blade
     t = time.perf_counter()
     given = ohp_tip.given(blade, lay, planes[jtip:], F[jtip:])
-    blocks, corners, _, tried = ohp_tip.gap(
-        given, match=bool(getattr(row, "pairs", None))
-    )
+    blocks, corners, _, tried = ohp_tip.gap(given, match=row.pairs is not None)
     print(f"  tip gap: {tried} grids tried, {time.perf_counter() - t:.1f} s")
     return blocks, corners, corners[0]
 
@@ -614,8 +549,7 @@ def main():
         t = time.perf_counter()
         row = Row(config.design(), config.mesh)
         spf = np.linspace(0.0, 1.0, args.planes)
-        pair = {} if args.match else None
-        done = row.smooth_all(spf, not args.cold, args.link, args.threads, pair)
+        done = row.smooth_all(spf, not args.cold, args.link, args.threads, args.match)
         n = [s.n_done for s, _, _ in done]
         print(f"{Path(name).stem}: {sum(n)} sweeps, {max(n)} at most in a section")
         t_smooth = time.perf_counter() - t
