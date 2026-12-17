@@ -44,13 +44,26 @@ SMOOTH = {
 """How :class:`ohp_coarse.Smoother` smooths them."""
 
 
+N_NOSE = 4
+"""Coarse cells more round the nose for a row whose tip gap is to match, so that the
+lines across the passage can lean with no need for the blade's nodes to move."""
+
+LEAST = 30.0
+"""Lowest corner [deg] of the smoothed sections for a tip gap to be matched."""
+
+
 class Row:
     """One row's sections, sharing their counts and where their corners start."""
 
-    def __init__(self, machine, mesher, i_row=0):
+    def __init__(self, machine, mesher, i_row=0, match=False):
         self.args = machine, mesher, i_row
+        self.match = match
         self.corners = ohp_coarse.shared_corners(*self.args, "mean")
         self.counts = ohp_coarse.shared_counts(*self.args, "max", self.corners)
+        if match:
+            n = list(self.counts["n_wall"])
+            n[2] += N_NOSE
+            self.counts["n_wall"] = tuple(n)
         self.like = self._section(0.5)[2]
         self.pairs = None
 
@@ -62,7 +75,7 @@ class Row:
         mesher, lay, plane = self._section(spf)
         return Smoother(mesher, lay, plane, like=self.like, **SMOOTH), lay, mesher
 
-    def smooth_all(self, spf, warm=True, link=(5, 20), threads=4, match=False):
+    def smooth_all(self, spf, warm=True, link=(5, 20), threads=4):
         """Every section of `spf` smoothed and polished, its layout and how it
         settled.
 
@@ -71,8 +84,8 @@ class Row:
         comes to rest a little apart from the next, and the lines up the span
         kink. So then `link[0]` times over, all are swept `link[1]` times and
         each is put half way to the mean of those either side of it, which
-        leaves what changes steadily up the span alone. With `match`, blade nodes
-        are drawn level first, as :func:`level_pairs`. `threads` at a time."""
+        leaves what changes steadily up the span alone. On a row to `match`, blade
+        nodes are drawn level first, as :func:`level_pairs`. `threads` at a time."""
         made = [self.start(x) for x in spf]
         W = [s for s, _, _ in made]
         mid, how = len(W) // 2, {}
@@ -95,7 +108,7 @@ class Row:
 
         with ThreadPoolExecutor(threads) as pool:
             list(pool.map(march, (range(mid + 1, len(W)), range(mid - 1, -1, -1))))
-            if match:
+            if self.match:
                 self.pairs, drawn = level_pairs(self, W, spf, pool)
                 how.update(drawn)
             for _ in range(link[0]):
@@ -113,6 +126,24 @@ class Row:
 LEAN, WEIGHT = 15.0, 3.0
 """How far lines across the tip gap may lean [deg] before the blade nodes at their
 ends are drawn level, and how hard, against one for squareness to the blade."""
+
+
+def smooth_row(machine, mesher, spf, *how, match="never"):
+    """A row and its sections at `spf` smoothed, as :meth:`Row.smooth_all` with
+    `how`: for a tip gap that matches all round if `match` is "always", for one
+    that does not if "never", and if "auto" for one that does unless a section is
+    then left with a corner under :data:`LEAST`, when it is smoothed again for one
+    that does not."""
+    if match != "never" and machine.rows[0].tip_gap:
+        row = Row(machine, mesher, match=True)
+        done = row.smooth_all(spf, *how)
+        low = min(s.quality()[0] for s, _, _ in done)
+        if match == "always" or low >= LEAST:
+            print(f"  tip gap to match all round, sections {low:.1f} deg at worst")
+            return row, done
+        print(f"  tip gap not to match: sections would be {low:.1f} deg at worst")
+    row = Row(machine, mesher)
+    return row, row.smooth_all(spf, *how)
 
 
 def levels(s, blade):
@@ -528,7 +559,10 @@ def main():
     )
     parser.add_argument("--tip", action="store_true", help="with its tip gap")
     parser.add_argument(
-        "--match", action="store_true", help="the gap's blocks node for node all round"
+        "--match",
+        choices=("never", "auto", "always"),
+        default="auto",
+        help="the gap's blocks node for node all round; auto, if the grid allows it",
     )
     parser.add_argument("--threads", type=int, default=4, help="sections at a time")
     parser.add_argument("--curve", default="spline", help="spline, pchip or a number")
@@ -547,9 +581,10 @@ def main():
             set_option(doc["mesh"], key, value)
         config = Config.from_dict(doc)
         t = time.perf_counter()
-        row = Row(config.design(), config.mesh)
         spf = np.linspace(0.0, 1.0, args.planes)
-        done = row.smooth_all(spf, not args.cold, args.link, args.threads, args.match)
+        how = not args.cold, args.link, args.threads
+        match = args.match if args.tip else "never"
+        row, done = smooth_row(config.design(), config.mesh, spf, *how, match=match)
         n = [s.n_done for s, _, _ in done]
         print(f"{Path(name).stem}: {sum(n)} sweeps, {max(n)} at most in a section")
         t_smooth = time.perf_counter() - t

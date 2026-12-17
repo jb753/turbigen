@@ -625,26 +625,31 @@ holds them. A plain H block forced to match is 4 to 30 deg at worst.
 
 ### Blade nodes brought level towards the casing
 
-`--match` on `bench/ohp_stack.py`. Two blocks again, searched for as without it but
+`--match` on `bench/ohp_stack.py`, `always`, `never` or by default `auto`, which is
+matched unless that leaves a corner under 30 deg on the smoothed sections, and then
+smoothed again with no matching. Two blocks again, searched for as without it but
 only among corners with as many cells between them on either side. The blade's nodes
 are paired, `i` with `K - i`, and where a line joining a pair leans over 15 deg both are
 pulled level along the camber line, in the same balance that spaces them and squares
 the grid to the blade: a third pull in ember's `settle_sweeps`, its `pairs`. The limit
 goes to 90 deg, so no pull, at half span. Nothing is frozen, and a pair slides along
 the blade as one. The sections above half span are settled again with it, to the same
-test as before, then all are linked. Lowest corner [deg], all nodes matched, no cell
+test as before, then all are linked. A matched row has 4 coarse cells more round the
+nose, 8 once refined: the passage block has as many cells on both its sides, so level
+nodes run its lines straight across the pitch, where the channel slopes, and those
+let them lean. Lowest corner [deg], all nodes matched, no cell
 folded; today's with `tip_match` 1:
 
 | Row | Main, today | Main, new | Gap, today | Gap, new |
 |---|---|---|---|---|
-| `turb_005_rotor` | 26 | 39 | 30 | 46 |
-| `turb_008_rotor` | 20 | 39 | 32 | 48 |
-| `turb_012_rotor` | 24 | 37 | 37 | 47 |
-| `comp_002_rotor` | 32 | 44 | 38 | 49 |
-| `comp_009_rotor` | 31 | 38 | 39 | 46 |
-| `comp_015_rotor` | 23 | 34 | 45 | 43 |
+| `turb_005_rotor` | 26 | 39 | 30 | 47 |
+| `turb_008_rotor` | 20 | 39 | 32 | 50 |
+| `turb_012_rotor` | 24 | 42 | 37 | 49 |
+| `comp_002_rotor` | 32 | 45 | 38 | 47 |
+| `comp_009_rotor` | 31 | 38 | 39 | 45 |
+| `comp_015_rotor` | 23 | 34 | 45 | 45 |
 | Radial compressor | 31 | 43 | 36 | 46 |
-| Radial turbine | 29 | 36 | 44 | 45 |
+| Radial turbine | 29 | 37 | 44 | 46 |
 
 - The lines up the span kink by 2 to 18 deg, today's by 22 to 98.
 - Settles in 700 to 900 more sweeps on most sections, 2 to 3 s a row.
@@ -656,6 +661,29 @@ folded; today's with `tip_match` 1:
 - Before, nodes were nudged level between sweeps, outside the kernel: 120 rounds that
   could not tell when they had settled, folding `comp_015_rotor` at 30, with the main
   grid 1 to 6 deg worse on every row.
+
+### All 64 Sobol rows
+
+Lowest corner on each row [deg], as median and lowest over the 16 rows. No cell folded.
+
+| | Main, today | Main, new | Main, matched | Gap, today | Gap, new | Gap, matched |
+|---|---|---|---|---|---|---|
+| Compressor rotors | 31, 23 | 46, 34 | 42, 34 | 39, 36 | 51, 44 | 47, 41 |
+| Turbine rotors | 30, 20 | 46, 42 | 38, 23 | 34, 23 | 53, 51 | 48, 45 |
+| Compressor stators | 37, 29 | 40, 37 | | | | |
+| Turbine stators | 31, 24 | 46, 39 | | | | |
+
+- Today's leaves the gap of five turbine rotors unmatched, by `tip_match` 0.
+- With no matching the main grid is better than today's on 58 rows, with no corner under
+  30 deg. The other six are compressor stators, 2 to 5 deg worse, none under 36.
+- `--match auto` matches 31 of the 32 rotors, the lowest corner 34 deg. The other is
+  `turb_007_rotor`, 8 cells across the passage: 23 deg matched, and 25 by today's, but
+  42 not matched. The smoothed sections of it are 24 deg at worst, and 36 or more on
+  every other, so the choice between is clear.
+- With no cells more round the nose `turb_007_rotor` was 3 deg and `turb_014_rotor` 28,
+  now 34. Cells round the tail or along the sides: better on some rows, worse on others.
+- Lines let lean 20 deg and not 15 gain under 1 deg in the main grid for 5 in the gap;
+  25 to 30 take the gap to 30. Pulling less by the nose or tail takes it to 10 to 29.
 
 ## Next
 
