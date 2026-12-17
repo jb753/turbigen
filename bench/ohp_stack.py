@@ -25,12 +25,19 @@ import ohp_coarse
 import ohp_ends
 import ohp_tip
 import yaml
-from ohp_coarse import POOR, Smoother, load, refine, section, set_option, steps
+from ohp_coarse import POOR, Smoother, load, outline, refine, section, set_option, steps
 from scipy.interpolate import CubicSpline, PchipInterpolator, make_lsq_spline
 from scipy.spatial import KDTree
 
 from turbigen.config import Config
-from turbigen.ohpmesh import LABELS, _at_arc, _cell_angles, _closed_wall, _surfaces
+from turbigen.ohpmesh import (
+    LABELS,
+    ConformalMap,
+    _at_arc,
+    _cell_angles,
+    _closed_wall,
+    _surfaces,
+)
 
 SETTINGS = {"cor_fac": 0.7, "cor_fac_mid": 0.7, "polish_below": 45.0}
 """Mesher settings the sections are smoothed with."""
@@ -65,16 +72,32 @@ class Row:
             n = list(self.counts["n_wall"])
             n[2] += N_NOSE
             self.counts["n_wall"] = tuple(n)
-        self.like = self._section(0.5)[2]
+        # What does not change up the span, found once at the middle of it
+        self.lay = self.first = None
+        self.first, self.lay, self.mesher = self.start(0.5)
         self.pairs = None
 
     def _section(self, spf):
-        return section(*self.args, spf, self.counts, self.corners)
+        return section(*self.args, spf, self.counts, self.corners, self.lay)
 
     def start(self, spf):
         """A section's smoother, not yet swept, and its layout and mesher."""
         mesher, lay, plane = self._section(spf)
-        return Smoother(mesher, lay, plane, like=self.like, **SMOOTH), lay, mesher
+        return Smoother(mesher, lay, plane, same=self.first, **SMOOTH), lay, mesher
+
+    def bare(self, spf):
+        """As :meth:`start`, with the grid that of mid-span: for nodes that are to be
+        put somewhere, not swept."""
+        machine, _, i_row = self.args
+        blade = machine.rows[i_row].blade
+        cmap = ConformalMap(machine.annulus, spf, self.lay.m_in, self.lay.m_out)
+        line, points, s_LE = outline(blade, cmap)
+        plane = {k: self.first.plane[k] for k in ("xy", "s_loop", "wanted")}
+        plane.update(
+            cmap=cmap, wall=line, sigma_LE=s_LE / ember.util.arc_length(points)
+        )
+        s = Smoother(self.mesher, self.lay, plane, same=self.first, **SMOOTH)
+        return s, self.lay, self.mesher
 
     def smooth_all(self, spf, threads=4):
         """Every section of `spf` smoothed and polished, its layout and how they
@@ -264,7 +287,7 @@ def places(s):
     from its leading edge, as a fraction of the way round."""
     X = np.asarray(s.X, float)
     m = s.plane["cmap"].m_from_mp(X[:, 0])
-    arc = s.arcs()[0] / s.s_line[-1] - s.plane["sigma_LE"]
+    arc = s.places_round() / s.s_line[-1] - s.plane["sigma_LE"]
     return np.stack((m, X[:, 1]), axis=-1), arc
 
 
@@ -402,7 +425,7 @@ def stack(
     at = between(np.array(list(done)), [places(s) for s in done.values()], curve)
     planes, F = [], []
     for x in spf:
-        s, lay, mesher = row.start(x)
+        s, lay, mesher = row.bare(x)
         put(s, *at(x))
         F.append(refine(s, lay, across=across)[0])
         planes.append(s.plane)

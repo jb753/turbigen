@@ -132,15 +132,18 @@ def outline(blade, cmap):
         ends = np.sort(np.append(ends, (a[cut] + b[cut]) // 2))
 
 
-def section(machine, mesher, i_row, spf, counts=None, corners=None):
+def section(machine, mesher, i_row, spf, counts=None, corners=None, lay=None):
     """Return the algebraic grid of row `i_row` at `spf`, and its layout, its
-    corners and its coarse counts its own unless given."""
+    corners and its coarse counts its own unless given. Those both given, what is
+    left of a layout does not change with span, and `lay` can be that of another."""
     tune = dataclasses.replace(
         mesher.tune, corner_ref="spf", spf_corners=float(spf), tip_match=2
     )
     mesher = dataclasses.replace(mesher, tune=tune)
     blade = machine.rows[i_row].blade
-    lay = mesher.layout(machine, i_row, mesher.wall_spacing(machine), np.array([spf]))
+    if lay is None:
+        spacing = mesher.wall_spacing(machine)
+        lay = mesher.layout(machine, i_row, spacing, np.array([spf]))
     cmap = ConformalMap(machine.annulus, spf, lay.m_in, lay.m_out)
     t_O = min(tune.t_O * lay.pitch, tune.t_O_chord * _true_chord(blade, spf))
     Hc = tune.coarse_factor * mesher.ds * _chord(blade, spf)
@@ -213,6 +216,7 @@ class Smoother:
         spacing=None,
         spacing_mid=None,
         like=None,
+        same=None,
         even=(0.0, 0.0, 8),
         thick=None,
     ):
@@ -220,8 +224,14 @@ class Smoother:
         # How the blocks join, found from nodes that coincide, which a badly
         # folded grid can have more of than it should: from plane `like`
         # instead, of the same counts, if given
-        self.topo = _plane_topology((like or plane)["xy"], lay.pitch)
-        topo = mesher._sweep_operators(self.topo, lay.corners)
+        # All of it the same as that of smoother `same`, if given, of as many
+        # cells: a tenth of a second not to find again
+        if same:
+            self.topo = same.topo
+        else:
+            self.topo = _plane_topology((like or plane)["xy"], lay.pitch)
+            mesher._sweep_operators(self.topo, lay.corners)
+        topo = self.topo
         self.X = topo.gather(plane["xy"])
         self.slide, self.relax = slide, relax
         self.plane, self.spacing = plane, spacing
@@ -243,9 +253,12 @@ class Smoother:
         self.orth = tune.orth if "orth" in extras else 0.0
         self.lines = {}
         self.gid, self.shift = topo.gid[0], topo.shift[0] * pitch
-        self.stars = self._stars(int(even[2])) if any(even[:2]) else []
+        if same:
+            self.stars = same.stars
+        else:
+            self.stars = self._stars(int(even[2])) if any(even[:2]) else []
         self.thick, self.n_fine, self.d_wall = thick, None, lay.d_wall
-        self.outside = self._outside()
+        self.outside = same.outside if same else self._outside()
         self.line = plane["wall"]
         self.d_line = lay.d_wall / plane["cmap"].xr_from_mp(self.line[:-1, 0])[:, 1]
         self.s_line = ember.util.cum_arc_length(self.line)
@@ -304,13 +317,19 @@ class Smoother:
             np.asarray(self.X, float), self.gid[:, k], self.topo.shift[0][:, k]
         )
 
+    def places_round(self):
+        """Where the blade nodes lie round it, as arc lengths rising past the
+        start."""
+        S = self.s_line[-1]
+        s0 = np.unwrap(_wall_arc(self.plane, self.wall_points()), period=S)
+        s0[-1] = s0[0] + S
+        return s0
+
     def arcs(self):
         """Where the blade nodes lie round it, and the feet of the
         perpendiculars from the nodes outside them, as arc lengths rising
         past the start."""
-        S = self.s_line[-1]
-        s0 = np.unwrap(_wall_arc(self.plane, self.wall_points()), period=S)
-        s0[-1] = s0[0] + S
+        S, s0 = self.s_line[-1], self.places_round()
         s1 = _wall_arc(self.plane, self.wall_points(1))
         return s0, s0 + (s1 - s0 + 0.5 * S) % S - 0.5 * S
 
@@ -590,7 +609,7 @@ class Smoother:
         nearest those of state `near`."""
         X = np.array(self.X, dtype=float)
         wall = self.gid[:-1, 0]
-        s, S = self.arcs()[0][:-1], self.s_line[-1]
+        s, S = self.places_round()[:-1], self.s_line[-1]
         if near is not None:
             s = s - np.round((s - near.reshape(-1, 2)[wall, 0]) / S) * S
         X[wall, 0], X[wall, 1] = s, 0.0
@@ -624,6 +643,22 @@ class Smoother:
         )
 
 
+def _midway(X):
+    """Half way between each of evenly spaced nodes `X` (n, ...) and the next, by the
+    monotone cubic through them, as :class:`scipy.interpolate.PchipInterpolator`."""
+    m = np.diff(X, axis=0)
+    a, b = m[:-1], m[1:]
+    same = a * b > 0.0
+    d = np.zeros_like(X)
+    d[1:-1] = np.where(same, 2.0 * a * b / np.where(same, a + b, 1.0), 0.0)
+    for i, (p, q) in ((0, (m[0], m[1])), (-1, (m[-1], m[-2]))):
+        end = 0.5 * (3.0 * p - q)
+        end = np.where(np.sign(end) != np.sign(p), 0.0, end)
+        over = (np.sign(p) != np.sign(q)) & (np.abs(end) > 3.0 * np.abs(p))
+        d[i] = np.where(over, 3.0 * p, end)
+    return 0.5 * (X[1:] + X[:-1]) + 0.125 * (d[:-1] - d[1:])
+
+
 def _split(X, breaks=None, axis=0):
     """Nodes `X` with another between each along `axis`, by a monotone cubic
     through the node numbers, in pieces between `breaks`."""
@@ -632,12 +667,11 @@ def _split(X, breaks=None, axis=0):
     out = [X[:1]]
     for a, b in itertools.pairwise(ends):
         if b > a:
-            n = np.arange(a, b + 1)
-            at = np.arange(2 * a + 1, 2 * b + 1) / 2
-            if b - a > 1:
-                out.append(PchipInterpolator(n, X[a : b + 1], axis=0)(at))
-            else:
-                out.append(X[a] + (at - a)[:, None, None] * (X[b] - X[a]))
+            half = X[a : b + 1]
+            mid = _midway(half) if b - a > 1 else half[:1] + 0.5 * (half[1:] - half[:1])
+            both = np.empty((2 * (b - a), *X.shape[1:]))
+            both[::2], both[1::2] = mid, half[1:]
+            out.append(both)
     return np.moveaxis(np.concatenate(out), 0, axis)
 
 
@@ -679,7 +713,7 @@ def _line_cells(L, d, beyond, m):
 
     lo = np.where(long, np.log(steady), np.log(LEVEL))
     hi = np.full(len(L), np.log(20.0))
-    for _ in range(60):
+    for _ in range(40):
         mid = 0.5 * (lo + hi)
         total = at_rate(np.exp(mid)).sum(1)
         # Faster is longer for a long line and shorter for a short one
@@ -692,7 +726,7 @@ def _line_cells(L, d, beyond, m):
     if thin.any():
         first = np.maximum(np.where(over, level, 0.0), THINNEST * d)[thin]
         lo, hi = np.full(len(first), np.log(LEVEL)), np.full(len(first), np.log(20.0))
-        for _ in range(60):
+        for _ in range(40):
             mid = 0.5 * (lo + hi)
             less = (first[:, None] * np.exp(mid)[:, None] ** up).sum(1) < L[thin]
             lo, hi = np.where(less, mid, lo), np.where(less, hi, mid)
@@ -726,7 +760,7 @@ def refine(smoother, lay, growth=1.3, across=None):
     O = _split(O, [i4 - i3, i1 - i3, i2 - i3])
     O = np.concatenate((O[2 * (n - i3) : -1], O[: 2 * (n - i3) + 1]))
     # On the blade, at arc lengths between those of the nodes either side
-    s = smoother.arcs()[0]
+    s = smoother.places_round()
     S, pad = smoother.s_line[-1], 4
     wide = np.concatenate((s[-1 - pad : -1] - S, s, s[1 : 1 + pad] + S))
     s = PchipInterpolator(np.arange(len(wide)) - pad, wide)(np.arange(2 * n + 1) / 2)
@@ -756,8 +790,10 @@ def refine(smoother, lay, growth=1.3, across=None):
     at *= (L / at[:, -1])[:, None]
     new = np.empty((len(L), m + 1, 2))
     for i in range(len(L)):
-        for c in (0, 1):
-            new[i, :, c] = np.interp(at[i], arc[i], fine[i, :, c])
+        # Both coordinates at once
+        new[i] = (
+            np.interp(at[i], arc[i], fine[i] @ (1.0, 1j)).view(float).reshape(-1, 2)
+        )
     g = np.diff(np.log(cell), axis=1).max(1)
     assert (np.diff(cell, axis=1) > 0.0).all()
     return [new, *rest], beyond / cell[:, -1], np.exp(g), cell[:, 0] / d
