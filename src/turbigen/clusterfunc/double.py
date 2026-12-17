@@ -335,6 +335,14 @@ def _unit_fixed(dx0, dx1, N, rtol=1e-2):
     return x
 
 
+def _least_length(dx0, dx1, ER, n):
+    """The shortest length `n` cells can fill, from `dx0` at one end and `dx1` at
+    the other, none more than `ER` times shorter than the next. Adding cells only
+    makes it longer."""
+    i = np.arange(n)
+    return np.maximum(dx0 * ER**-i, dx1 * ER ** (i - n + 1.0)).sum()
+
+
 def _unit_free(dx0, dx1, dmax, ERmax, mult=8, rtol=1e-2):
     """General double-side clustering with free number of points"""
     n = 1
@@ -347,6 +355,10 @@ def _unit_free(dx0, dx1, dmax, ERmax, mult=8, rtol=1e-2):
             if N < 4:
                 n += 1
                 continue
+            # Too many cells for the interval, as any more would be. The end
+            # spacings are only met to within `rtol`
+            if (1.0 - rtol) * _least_length(dx0, dx1, ERmax, N - 1) > 1.0:
+                break
             try:
                 x = _unit_fixed(dx0, dx1, N, rtol)
             except RuntimeWarning:
