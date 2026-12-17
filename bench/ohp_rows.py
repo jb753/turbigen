@@ -131,6 +131,21 @@ def judge_steps(blocks):
     return out
 
 
+def judge_wall(O, d_wall):
+    """How long the first cells off the blade are over the `d_wall` wanted, at the
+    middle, and the share within a fifth of it; the growth across the O block `O` that all
+    but a twentieth of its lines keep to; and the cells across it."""
+    d = np.linalg.norm(np.diff(cartesian(O), axis=2), axis=-1)
+    first = d[..., 0] / d_wall
+    grow = np.abs(np.diff(np.log(d), axis=2)).max(2)
+    return {
+        "first": float(np.median(first)),
+        "near": float(((first > 0.79) & (first < 1.21)).mean()),
+        "grow": float(np.exp(np.percentile(grow, 95))),
+        "across": d.shape[2],
+    }
+
+
 def judge_row(B, spf):
     """What there is to say of one row's blocks: of the six round the blade, the
     two beyond, and of the tip gap."""
@@ -198,6 +213,8 @@ def job(args):
             rows.append(flat[:m])
             flat = flat[m:]
         out["rows"] = [judge_row(B, spf) for B in rows]
+        for row, B, d in zip(out["rows"], rows, spacing.surface):
+            row["wall"] = judge_wall(B[0], float(d))
         out["mixing"] = [judge_mixing(a, b) for a, b in zip(rows[:-1], rows[1:])]
     except (Exception, ClusteringException) as e:
         # A clustering failure is a BaseException, which would end this process and

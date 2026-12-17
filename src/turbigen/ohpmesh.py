@@ -296,12 +296,12 @@ class _Tune(Node):
     `tip_match_least`, else 2.
 
     Matched all round, blade nodes that face each other across the blade are drawn
-    level along the camber line as the sections are smoothed, from half span up and
-    fully at the casing: see :func:`~turbigen.ohpsmooth.level_pairs`."""
+    level along the camber line as the sections are smoothed, more from the hub to
+    the casing: see :func:`~turbigen.ohpsmooth.level_pairs`."""
 
     tip_match_least: float = 30.0
-    """Lowest corner of a smoothed section, in degrees, for `tip_match` 0 to match a
-    tip gap all round."""
+    """Lowest corner of a section, in degrees, smoothed and refined, for `tip_match` 0 to
+    match a tip gap all round. If neither way reaches it, the better is kept."""
 
     n_nose_match: int = 4
     """Coarse cells more round the nose for a row whose tip gap is to match all round,
@@ -471,7 +471,7 @@ class OHPassage(Mesher):
     same mapping sampled finer or coarser. Spacings scale with it, the first
     cell at a wall included, and stretching goes as an expansion ratio to
     the power of one over it; see :meth:`ember.grid.Grid.resample`. Each
-    segment between block junctions is made a multiple of eight cells, and
+    segment between block junctions is made a multiple of four cells, and
     stays one at a factor of one or more; below one it is halved with the
     factor, so has a multigrid level fewer for each halving, and the tip gap
     fewer than :attr:`njtip_min` nodes. Every other setting describes the
@@ -599,14 +599,14 @@ class OHPassage(Mesher):
     def _resample(self, grid, factor):
         """Return `grid` resampled by `factor`.
 
-        Every segment between block junctions is made a multiple of eight
-        cells, and is resampled to a multiple of eight at a factor of one or
+        Every segment between block junctions is made a multiple of four
+        cells, and is resampled to a multiple of four at a factor of one or
         more, and of half as many for each halving below one: coarsening by
         two costs a multigrid level whatever is done, and a segment held at
-        eight while its neighbours halve would step in spacing where they
+        four while its neighbours halve would step in spacing where they
         meet. Coarsening by a power of two then halves every segment exactly.
         """
-        mult = 8 if factor >= 1.0 else max(1, 2 ** int(np.floor(np.log2(8 * factor))))
+        mult = 4 if factor >= 1.0 else max(1, 2 ** int(np.floor(np.log2(4 * factor))))
         fine = grid.resample(factor, mult=mult)
         fine.connectivity.periodic.pair()
         return fine
@@ -1435,7 +1435,9 @@ class OHPassage(Mesher):
         free = self.layout(machine, i_row, spacing, spf)
         # With a gap to match all round if the grid allows it
         tries = {0: (True, False), 1: (True,), 2: (False,)}[self.tune.tip_match]
-        for match in (False,) if jtip is None else tries:
+        tries = (False,) if jtip is None else tries
+        best = None
+        for match in tries:
             lay = free
             if match:
                 lower, side, nose, *upper = lay.n_wall
@@ -1444,16 +1446,23 @@ class OHPassage(Mesher):
             first = self.section(machine, i_row, lay, 0.5)
             made = [self.section(machine, i_row, lay, x, first) for x in spans]
             across, how = ohpsmooth.smooth(
-                made, machine.rows[i_row].blade, spans, match, self.tune.n_thread
+                made,
+                machine.rows[i_row].blade,
+                spans,
+                match,
+                self.tune.n_thread,
             )
-            low = min(s.worst() for s in made)
+            low = min(s.worst(across) for s in made)
             logger.info(
-                f"Row {i_row} {how} after {made[0].n_done} sweeps, sections "
-                f"{low:.1f} deg at worst"
+                f"Row {i_row} {how} after {made[0].n_done} sweeps, {across} cells "
+                f"across the O block, sections {low:.1f} deg at worst"
                 + (", tip gap to match all round" if match else "")
             )
+            if best is None or low > best[0]:
+                best = low, match, lay, first, made, across
             if low >= self.tune.tip_match_least:
                 break
+        _, match, lay, first, made, across = best
 
         # Every plane with its nodes on curves up the span through the sections
         at = ohpsmooth.between(spans, [ohpsmooth.places(s) for s in made])

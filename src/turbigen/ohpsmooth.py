@@ -46,12 +46,18 @@ STRETCH = 0.1
 """How far, each time, the lines across the O block are taken to the length that cells
 growing at one rate from the wall fill."""
 
-GROWTH = 1.3
-"""Growth across the O block that all but a twentieth of the lines are kept to, by
-more cells if need be."""
+GROWTH, LINES = 1.3, 80.0
+"""Growth across the O block that so many per cent of the lines are kept to, by more
+cells if need be. Not all of them: the few by its corners grow faster whatever the count,
+and cells for their sake thicken the block, and crowd a tight passage."""
 
-ACROSS = (12, 16)
+ACROSS = (8, 12, 16, 20, 24, 28, 32, 40, 48)
 """Cells across the O block to choose from."""
+
+WALL = (0.8, 1.2)
+"""Least and most the first cell off the blade may be, over the one wanted. The O block
+is sized for the least, as a thicker one crowds the corners outside it, and lines with
+room for more start from a longer cell."""
 
 EDGE = 0.08
 """How far from the leading and trailing edges the blade's nodes are drawn to
@@ -59,6 +65,9 @@ the spacing wanted by the full pull, as a fraction of its perimeter."""
 FIRST, CHUNK = 300, 50
 """Sweeps before anything is measured on the sections, and between one pull towards
 each other and the next."""
+TRIAL = 100
+"""Sweeps of the middle section for each count of cells across the O block tried."""
+
 PULL = 0.3
 """How far each pull takes a section to the mean of those either side of it. At half
 way it flattens blades that change fast by the hub, down to folding their grid; at a
@@ -69,9 +78,6 @@ ends are drawn level, and how hard, against one for squareness to the blade."""
 LEVEL = 1.01
 """Growth of cells off the blade where a line has no need of more: they only
 ever grow."""
-THINNEST = 0.5
-"""How thin the wall cell may be for a short line across the O block to meet the
-cell beyond it, over the one wanted."""
 
 
 class Section:
@@ -298,7 +304,7 @@ class Section:
             every=each,
             lines=(
                 *(gid[:-1], shift[:-1], *self.outside),
-                *(self.d_line, self.n_fine, STRETCH),
+                *(WALL[0] * self.d_line, self.n_fine, STRETCH),
             ),
             pairs=self.pairs,
         )
@@ -338,10 +344,10 @@ class Section:
         X[wall] = P - np.stack((np.zeros(len(wall)), self.shift[:-1, 0]), axis=-1)
         self.X = X.astype(self.X.dtype)
 
-    def worst(self):
-        """The worst corner of any cell [deg]."""
-        blocks = self.topo.scatter(self.X)
-        return min(float(_cell_angles(np.asarray(B, float)).min()) for B in blocks)
+    def worst(self, across):
+        """The worst corner of any cell once refined [deg], the O block `across` cells:
+        as smoothed, one can be good that is not once its lines are spaced."""
+        return min(float(_cell_angles(B).min()) for B in refine(self, across)[0])
 
 
 def smooth(made, blade, spf, match, n_thread):
@@ -356,12 +362,9 @@ def smooth(made, blade, spf, match, n_thread):
             list(pool.map(lambda s: s.sweep(n), made))
 
         sweep(FIRST)
-        # The lines across the O block go to the length that suits four cells
-        # fewer than it is refined to, on every section: to that for as many,
-        # they crowd the corners outside it
         across = fewest_across(made[len(made) // 2])
         for s in made:
-            s.n_fine = across - 4
+            s.n_fine = across
         if match:
             level_pairs(made, blade, spf)
         how = settle(made, sweep)
@@ -447,10 +450,11 @@ def levels(s, blade):
     return at, np.interp(np.abs(at), along, np.linalg.norm(a - b, axis=1))
 
 
-def level_pairs(W, blade, spf, start=0.5):
-    """Have the sweeps of sections `W` draw blade nodes that face each other across
-    the blade level, until lines between them lean no more than :data:`LEAN` at
-    the casing, and further below it, to any at span fraction `start`."""
+def level_pairs(W, blade, spf):
+    """Have the sweeps of sections `W`, at `spf`, draw blade nodes that face each other
+    across the blade level, until lines between them lean no more than :data:`LEAN` at
+    the casing, and further below it, to any at the hub: begun further up, the same
+    shift is squeezed into less span, and skews and kinks the grid there."""
     made = [levels(s, blade) for s in W]
 
     # The pairing nearest level already at the casing
@@ -460,18 +464,20 @@ def level_pairs(W, blade, spf, start=0.5):
     out = [at + at[(K - np.arange(n)) % n] for K in range(n)]
     K = int(np.argmin([np.abs(x - turn * np.round(x / turn)).max() for x in out]))
 
-    up = np.clip((spf - start) / (1.0 - start), 0.0, 1.0)
-    lean = 90.0 - (90.0 - LEAN) * up * up * (3.0 - 2.0 * up)
-    for j in np.flatnonzero(up > 0.0):
+    lean = 90.0 - (90.0 - LEAN) * spf * spf * (3.0 - 2.0 * spf)
+    for j in np.flatnonzero(spf > 0.0):
         level, thick = made[j]
         W[j].pairs = (K, level, np.tan(np.radians(lean[j])) * thick, WEIGHT)
 
 
 def fewest_across(s):
-    """The fewest of :data:`ACROSS` cells across the O block that keep all but a
-    twentieth of the lines of section `s` to :data:`GROWTH`; else the most."""
-    for m in ACROSS[:-1]:
-        if np.percentile(refine(s, m)[1], 95) <= GROWTH:
+    """The fewest of :data:`ACROSS` cells across the O block that keep
+    :data:`LINES` per cent of the lines of section `s` to :data:`GROWTH`, with the block sized
+    for them; else the most. The section is swept on a little for each."""
+    for m in ACROSS:
+        s.n_fine = m
+        s.sweep(TRIAL)
+        if np.percentile(refine(s, m)[1], LINES) <= GROWTH:
             return m
     return ACROSS[-1]
 
@@ -567,51 +573,56 @@ def _split(X, breaks=None, axis=0):
 
 
 def _line_cells(L, d, beyond, m):
-    """Return `m` cells along each line off the blade of lengths `L`, (n, m),
-    every one longer than the last, the last just as long as the cell `beyond`
-    its end.
+    """Return `m` cells along each line off the blade of lengths `L`, (n, m), every one
+    longer than the last, the last just as long as the cell `beyond` its end.
 
-    A line too short to grow steadily from the wall cell `d` to that starts from
-    a thinner cell, and grows steadily from it; down to :data:`THINNEST` of `d`,
-    and then its last cell is what is shorter. One too long grows from `d` as
-    fast as it must to reach that size and then keeps it, the least that its
-    fastest growth can be. One longer than `m` of its last cell keeps the first
-    and grows past the last, or if that first is over `d`, has them all scaled up.
+    They grow at one rate, from as near the wall cell `d` as fills the line, within
+    :data:`WALL` of it. A line too short for the least grows from that as it can, and its
+    last cell is what is shorter. One too long for the most grows as fast as it must to
+    reach the size beyond and then keeps it, the least that its fastest growth can be; if
+    that is over :data:`GROWTH`, it goes past that size by as many times as it is over.
 
-    Each way meets the next where one gives over to it, or of two lines side by
-    side that are nearly alike one would be spaced unlike the other.
+    Each way meets the next where one gives over to it, or of two lines side by side that
+    are nearly alike one would be spaced unlike the other.
     """
-    up = np.arange(m)
-    last = beyond
-    steady = np.maximum(last / d, LEVEL**m) ** (1.0 / (m - 1))
-    long = (d[:, None] * steady[:, None] ** up).sum(1) < L
+    up, last = np.arange(m), beyond
 
-    def at_rate(r):
-        back = last[:, None] * r[:, None] ** (up - m + 1.0)
-        grown = d[:, None] * r[:, None] ** up
-        level = last[:, None] * LEVEL ** (up - m + 1.0)
-        return np.where(long[:, None], np.minimum(grown, level), back)
-
-    lo = np.where(long, np.log(steady), np.log(LEVEL))
-    hi = np.full(len(L), np.log(20.0))
-    for _ in range(40):
-        mid = 0.5 * (lo + hi)
-        total = at_rate(np.exp(mid)).sum(1)
-        # Faster is longer for a long line and shorter for a short one
-        more = np.where(long, total < L, total > L)
-        lo, hi = np.where(more, mid, lo), np.where(more, hi, mid)
-    out = at_rate(np.exp(0.5 * (lo + hi)))
-    level = last * LEVEL ** (1.0 - m)
-    over = (out.sum(1) < L * (1.0 - 1e-9)) & (level < d)
-    thin = over | (~long & (out[:, 0] < THINNEST * d))
-    if thin.any():
-        first = np.maximum(np.where(over, level, 0.0), THINNEST * d)[thin]
-        lo, hi = np.full(len(first), np.log(LEVEL)), np.full(len(first), np.log(20.0))
+    def bisect(lo, hi, less):
+        """Where `less`, of logarithms between `lo` and `hi`, stops."""
         for _ in range(40):
             mid = 0.5 * (lo + hi)
-            less = (first[:, None] * np.exp(mid)[:, None] ** up).sum(1) < L[thin]
-            lo, hi = np.where(less, mid, lo), np.where(less, hi, mid)
-        out[thin] = first[:, None] * np.exp(0.5 * (lo + hi))[:, None] ** up
+            lo, hi = np.where(less(mid), mid, lo), np.where(less(mid), hi, mid)
+        return np.exp(0.5 * (lo + hi))
+
+    def steady(x):
+        rate = np.maximum(last / x, LEVEL ** (m - 1)) ** (1.0 / (m - 1))
+        return x[:, None] * rate[:, None] ** up
+
+    n = len(L)
+    least, most = (np.full(n, np.log(w)) for w in WALL)
+    first = d * bisect(least, most, lambda q: steady(d * np.exp(q)).sum(1) < L)
+    out = steady(first)
+    slow, fast = np.full(n, np.log(LEVEL)), np.full(n, np.log(20.0))
+
+    short = out.sum(1) > L * (1.0 + 1e-6)
+    if short.any():
+        x = first[short, None]
+        rate = bisect(
+            slow[short],
+            fast[short],
+            lambda q: (x * np.exp(q)[:, None] ** up).sum(1) < L[short],
+        )
+        out[short] = x * rate[:, None] ** up
+    long = out.sum(1) < L * (1.0 - 1e-6)
+    if long.any():
+        x, level = first[long, None], last[long, None] * LEVEL ** (up - m + 1.0)
+
+        def grown(q):
+            rate = np.exp(q)[:, None]
+            return np.minimum(x * rate**up, level * np.maximum(rate / GROWTH, 1.0))
+
+        rate = bisect(slow[long], fast[long], lambda q: grown(q).sum(1) < L[long])
+        out[long] = grown(np.log(rate))
     return out * (L / out.sum(1))[:, None]
 
 

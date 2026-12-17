@@ -546,11 +546,11 @@ def test_the_radial_example_diffuser_hub_stands_still_from_the_trailing_edge():
     assert hub.ien in (-1, dn.shape[0] - 1)
 
 
-@pytest.mark.parametrize("factor, mult", [(1.5, 8), (0.5, 4)])
+@pytest.mark.parametrize("factor, mult", [(1.5, 4), (0.5, 2)])
 def test_a_resolution_factor_resamples_the_mesh_at_one(machine, grid, factor, mult):
     """Meshes at different resolution factors are one family: the mesh at
     one, resampled. Every segment between block junctions keeps a multiple of
-    eight cells at a factor of one or more, and of four once halved, each
+    four cells at a factor of one or more, and of two once halved, each
     exactly halved, and the seams, periodic and across the mixing plane,
     still match."""
     mesh = OHPassage.from_dict({**MESH, "resolution_factor": factor}).mesh(machine)
