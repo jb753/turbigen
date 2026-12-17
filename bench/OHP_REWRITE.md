@@ -6,6 +6,44 @@ is the passage mesher: `ohpmesh.py`, `ohpsmooth.py`, `ohpends.py` and `ohpgap.py
 `ohp_stack.py`, `ohp_ends.py` and `ohp_tip.py`, went when their code moved there, and are
 in the history of `bench`, as "today's" mesher is in that of `ohpmesh.py`.
 
+## Where it stands
+
+What the mesher does, in order. Where the notes further down differ, this is right.
+
+1. One layout a row: corners and cell counts from five spans, used at every one.
+2. 17 sections, each with half as many cells each way as the mesh, all from scratch.
+   Over and over, each is swept 50 times and drawn 30% of the way to the mean of its
+   neighbours, with one Anderson mixing for all, until none moves. In the sweeps, the
+   blade's nodes are spaced, squared to the blade and, for a tip gap, drawn level; the
+   corners of the O block are evened; and its lines go to the length its cells fill.
+3. Then a polish of the cells under 45 deg. A row with a tip gap is smoothed again with
+   no matching if a section, refined, has a corner under 30 deg.
+4. Every plane's nodes on splines through the sections, each cell split in two each way,
+   and the O block's lines spaced to the wall.
+5. Ducts extruded to the inlet, outlet or mixing plane; tip gap blocks searched for.
+
+`bench/ohp_rows.py -n 96` on 2026-12-17, y+ 30: 185 random rows and stages, 272 rows, two
+in three of them never seen while it was tuned. Seven more designs are left out, whose
+blades come within 5% of a pitch of each other.
+
+| Of each row | Tuned on, 89 rows | Never seen, 183 rows |
+|---|---|---|
+| Worst corner, median and lowest [deg] | 41, 32 | 41, 22 |
+| Rows under 30 deg | 0 | 3 |
+| Share of wall cells within 20%, median and least | 0.98, 0.87 | 0.98, 0.88 |
+| Growth off the blade, 95% of lines, median and most | 1.25, 1.40 | 1.24, 1.44 |
+| Largest step between cells, median and most | 1.6, 2.6 | 1.6, 3.1 |
+| Sharpest kink up the span, median and most [deg] | 2, 11 | 2, 17 |
+| Worst corner in the tip gap, lowest [deg] | 44 | 43 |
+
+No cell is folded, and all 64 rows of `bench/ohp_sweep.py` pass too. The 22 deg is
+`comp_068_stator`, in the lowest 3% of span, where the pitch is a quarter of a chord. A
+rotor takes 9 to 13 s, where the mesher before took 35 to 60.
+
+`tests/turbigen/test_ohpmesh_quality.py` holds five hard cases to what they are now, in all
+of these measures. Any comparison wants all of them: on 2026-12-17 a wall cell half the
+size asked for, and then steps of 3.5, each went unseen while only corners were looked at.
+
 ## Aim
 
 The coarse blade-to-blade grid should be good when the smoothing ends, not
@@ -412,7 +450,8 @@ as its curvature is smoothed from point to point.
 
 The lines across the O block are as long as the smoothing leaves them, from 3 to 15
 times as long at one place as another on the same section, so one count of cells
-cannot give them all the wall cell, the growth and the cell at their end.
+cannot give them all the wall cell, the growth and the cell at their end. What is done
+about it now is under "The wall cell" below; this is how it was first.
 
 - **A third pull, on their lengths** (`--thick`): each is stretched a share of the
   way towards the length that steady growth from the wall cell to the next cell out
@@ -427,6 +466,27 @@ cannot give them all the wall cell, the growth and the cell at their end.
 
 Meeting the outer cell exactly with no floor on the wall cell left slivers at a
 twentieth of the size wanted, and corners of 13 deg.
+
+### The wall cell, to within a fifth
+
+The lines were sized for four cells fewer than they were given, 12 or 16, as thicker O
+blocks crowd the corners outside them. So the first cell was 0.50 to 0.55 of that asked
+for on most of the blade, and at y+ 1, 16 cells grew by 47% each. Wall cell, growth and
+skew trade against each other, through the count: for the same wall cell and cell
+outside, fewer cells grow faster and make a thinner block.
+
+- **Sized for its own count, from 0.8 of the wall cell**, and each line then starting from
+  0.8 to 1.2 of it, whichever fills it at one rate. Sized from the whole wall cell, corners
+  are 1 to 3 deg worse and the hub of `comp_022_stage` kinks by 26 deg.
+- **The count by trial** on the middle section, swept 100 times for each: the fewest, from
+  8 to 48, with 80% of lines growing by under 1.3. Asking it of 95% gives turbine stators
+  12 cells growing at 1.17 and not 8, and corners of 30 to 33 deg and not 42 to 44, for the
+  sake of a few lines by the corners.
+- **Long lines** grew as fast as they must to the size of the next cell out and kept it: by
+  3.5 times in one step, with 8 cells. Past 1.3 they now go over that size by as many times
+  as their growth is over 1.3. Steps over 2.5 went from 10 of 89 rows to 1.
+
+At y+ 1, 24 cells growing by 26 to 30%.
 
 ### All 64 rows
 
@@ -642,12 +702,13 @@ only among corners with as many cells between them on either side. The blade's n
 are paired, `i` with `K - i`, and where a line joining a pair leans over 15 deg both are
 pulled level along the camber line, in the same balance that spaces them and squares
 the grid to the blade: a third pull in ember's `settle_sweeps`, its `pairs`. The limit
-goes to 90 deg, so no pull, at half span. Nothing is frozen, and a pair slides along
+goes to 90 deg, so no pull, at the hub. Nothing is frozen, and a pair slides along
 the blade as one. It is there from the start but for the first 300 sweeps. A matched row has 4 coarse cells more round the
 nose, 8 once refined: the passage block has as many cells on both its sides, so level
 nodes run its lines straight across the pitch, where the channel slopes, and those
 let them lean. Lowest corner [deg], all nodes matched, no cell
-folded; today's with `tip_match` 1:
+folded, from before the wall cell was put right and with the pull from half span up;
+today's with `tip_match` 1:
 
 | Row | Main, today | Main, new | Gap, today | Gap, new |
 |---|---|---|---|---|
@@ -661,6 +722,9 @@ folded; today's with `tip_match` 1:
 | Radial turbine | 29 | 37 | 44 | 46 |
 
 - The lines up the span kink by 2 to 18 deg, today's by 22 to 98.
+- Pulled from the hub up and not from half span, the same shift is spread further: the
+  median rotor kinks by 3.2 deg and not 4.4, `turb_022_stage` goes from 29 to 33 deg and
+  the radial compressor from 36 to 41. One of 45 loses, `turb_026_stage`, 42 to 31.
 - Settles in 700 to 900 more sweeps on most sections, 2 to 3 s a row.
 - The weight, 3 against 1 for squareness, matters little from 1 to 10, but at 10 a
   section of `turb_012_rotor` stalls and is 20 deg. At 1 the gap is 1 to 11 deg worse
@@ -698,14 +762,14 @@ Lowest corner on each row [deg], as median and lowest over the 16 rows. No cell 
 
 `bench/ohp_rows.py`: half of the designs a stage, half one of its rows, with ducts and
 gaps of 0.4 to 1.6 chords. The inlet and outlet blocks do as they are for the blocks to a
-mixing plane, whose nodes meet those of the next row's to round-off. 63 cases, 89 rows:
-none folded, lowest corner 33 deg, all 44 tip gaps matched; today's has 19 of its 88 rows
-under 30. Left out is one design whose blades touch at the hub.
+mixing plane, whose nodes meet those of the next row's to round-off. Of the first 63
+cases, 89 rows, today's has 19 of its 88 under 30 deg. Results now are at the top.
 
 ## Next
 
 - A solve in ember through the tip gap: whether 12 cells across its H block are enough,
-  and where it does not match, how the interpolated interface does.
+  and where it does not match, how the interpolated interface does. No flow has been
+  solved on these meshes yet.
 
 ## Tried, and not worth repeating
 
@@ -714,6 +778,11 @@ under 30. Left out is one design whose blades touch at the hub.
   surplus builds up all along the blade, not at its ends, so lines across the middle
   lean. To keep them within 45 deg takes two pairs of U-turns, eight blocks, on five
   of the eight rows, and up to 19 on the radial turbine.
+- The H block's corners on multiples of 4, for `resolution_factor` to scale the stretches
+  between them evenly: steps of 4 to 6 at 1.25 and 0.5 go, but the gap's worst corner
+  falls from 44 to 12 deg on the radial turbine and 45 to 31 on `comp_001_stage`. Use 2.
+- More of the wall cell's tolerance for `turb_022_stage`: 29 to 34 deg whatever the count
+  and thickness of the O block. Matching its tip gap is what holds it; 44 with none.
 - `tip_match_from` at any one value, or from the node shift over the span
   available: the estimate barely predicts the lean (correlation 0.23), and even
   the best value for each rotor gains 0.8 deg on average.
