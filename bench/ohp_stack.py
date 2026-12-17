@@ -48,6 +48,10 @@ N_NOSE = 4
 """Coarse cells more round the nose for a row whose tip gap is to match, so that the
 lines across the passage can lean with no need for the blade's nodes to move."""
 
+AFRESH = 30.0
+"""Lowest corner [deg] of a section, before its polish, under which it is smoothed
+from scratch as well as from the section before, and the better kept."""
+
 LEAST = 30.0
 """Lowest corner [deg] of the smoothed sections for a tip gap to be matched."""
 
@@ -104,6 +108,17 @@ class Row:
                 if warm:
                     put(W[j], *places(W[last]))
                 how[j] = W[j].settle(start=50 if warm else 300)
+                low = W[j].quality()[0]
+                if warm and low < AFRESH:
+                    # Where the blade changes fast up the span, the grid of the
+                    # section before can lead to a bad one that is settled too
+                    s = self.start(spf[j])[0]
+                    s.n_fine = W[j].n_fine
+                    done = s.settle()
+                    if s.quality()[0] > low:
+                        W[j].X, how[j] = s.X, done
+                        W[j].reseed()
+                    W[j].n_done += s.n_done
                 last = j
 
         with ThreadPoolExecutor(threads) as pool:
@@ -128,21 +143,21 @@ LEAN, WEIGHT = 15.0, 3.0
 ends are drawn level, and how hard, against one for squareness to the blade."""
 
 
-def smooth_row(machine, mesher, spf, *how, match="never"):
-    """A row and its sections at `spf` smoothed, as :meth:`Row.smooth_all` with
+def smooth_row(machine, mesher, spf, *how, match="never", i_row=0):
+    """Row `i_row` and its sections at `spf` smoothed, as :meth:`Row.smooth_all` with
     `how`: for a tip gap that matches all round if `match` is "always", for one
     that does not if "never", and if "auto" for one that does unless a section is
     then left with a corner under :data:`LEAST`, when it is smoothed again for one
     that does not."""
-    if match != "never" and machine.rows[0].tip_gap:
-        row = Row(machine, mesher, match=True)
+    if match != "never" and machine.rows[i_row].tip_gap:
+        row = Row(machine, mesher, i_row, match=True)
         done = row.smooth_all(spf, *how)
         low = min(s.quality()[0] for s, _, _ in done)
         if match == "always" or low >= LEAST:
             print(f"  tip gap to match all round, sections {low:.1f} deg at worst")
             return row, done
         print(f"  tip gap not to match: sections would be {low:.1f} deg at worst")
-    row = Row(machine, mesher)
+    row = Row(machine, mesher, i_row)
     return row, row.smooth_all(spf, *how)
 
 
@@ -393,6 +408,31 @@ def stack(
     if jtip is not None:
         blocks = to_clearance(row, mesher, lay, blocks, spf, jtip)
     return blocks, said
+
+
+def mesh_rows(machine, mesher, planes=17, match="auto", threads=4):
+    """The blocks of every row of `machine`, as :func:`stack` has them, with the gap
+    over those with one; the span fractions they are on; and of each row, whether
+    its gap matches all round and what there is to say of its ends."""
+    spf, jtip = mesher._span_grid(machine, mesher.wall_spacing(machine))
+    sections = np.linspace(0.0, 1.0, planes)
+    rows, said = [], []
+    for i_row, what in enumerate(machine.rows):
+        row, done = smooth_row(
+            *(machine, mesher, sections, True, (5, 20), threads),
+            match=match,
+            i_row=i_row,
+        )
+        blocks, ends = stack(
+            row,
+            spf,
+            dict(zip(sections, [s for s, _, _ in done])),
+            row.across,
+            jtip=jtip if what.tip_gap else None,
+        )
+        rows.append(blocks)
+        said.append({"match": row.match, "ends": {k: ends[k] for k in ("in", "out")}})
+    return rows, spf, said
 
 
 def judge_3d(blocks, spf):

@@ -232,7 +232,7 @@ def hold_Re(doc):
     from turbigen.config import Config
 
     machine = Config.from_dict(doc).design()
-    Re = float(machine.Re_surf()[0])
+    Re = float(np.mean(machine.Re_surf()))
     doc["fluid"] = dict(doc["fluid"], mu=doc["fluid"]["mu"] * Re / RE_SURF)
     return doc
 
@@ -252,6 +252,69 @@ def cases(n, seed):
 #
 # One case, in its own process
 #
+
+
+GAPS = (0.4, 1.6)
+"""Least and greatest length of the inlet and outlet ducts and of the gap between
+the rows of a stage, in meridional chords, for :func:`mixed`."""
+
+
+CLEAR = 0.05
+"""Least way between neighbouring blades, over the pitch, for :func:`mixed`."""
+
+
+def clear_way(machine):
+    """The narrowest way between neighbouring blades of any row at the hub, mid-span
+    and casing, over the pitch; none if they touch."""
+    from scipy.spatial import KDTree
+
+    from turbigen.ohpmesh import ConformalMap, _closed_wall
+
+    least = np.inf
+    for i, row in enumerate(machine.rows):
+        for spf in (0.0, 0.5, 1.0):
+            cmap = ConformalMap(machine.annulus, spf, 2.0 * i + 0.5, 2.0 * i + 2.5)
+            wall = np.asarray(_closed_wall(row.blade, cmap)[0], dtype=float)
+            near = KDTree(wall).query(wall + [0.0, row.pitch])[0].min()
+            least = min(least, float(near / row.pitch))
+    return least
+
+
+def mixed(n, seed):
+    """As :func:`cases`, but each design at random a stage or one of its rows, half
+    of them stages, with every duct and gap a random length within :data:`GAPS`.
+    Those whose blades come within :data:`CLEAR` of each other are left out."""
+    import ohp_stage  # noqa: F401, PLC0415
+
+    from turbigen.config import Config
+
+    out = {}
+    for i_machine, machine in enumerate(MACHINES):
+        for i, p in enumerate(designs(machine, n, seed)):
+            # Of its own, so that more designs do not change those before
+            rng = np.random.default_rng([seed, i_machine, i])
+            stage, rotor = (bool(x) for x in rng.random(2) < 0.5)
+            kind = "stage" if stage else "rotor" if rotor else "stator"
+            gaps = [float(x) for x in rng.uniform(*GAPS, 3 if stage else 2)]
+            doc = config(machine, p, rotor)
+            if stage:
+                doc["mean_line"].update(type="axial_stage", rotor=True)
+                doc["blades"] = [
+                    config(machine, p, turns)["blades"][0]
+                    for turns in ((True, False) if machine == "comp" else (False, True))
+                ]
+            doc["annulus"] = {
+                "type": "aspect_ratio",
+                "AR_row": [p["AR"]] * len(doc["blades"]),
+                "AR_gap": [p["AR"] / g for g in gaps],
+            }
+            if clear_way(Config.from_dict(doc).design()) < CLEAR:
+                continue
+            out[f"{machine}_{i:03d}_{kind}"] = {
+                "doc": hold_Re(doc),
+                "design": dict(p, gaps=gaps),
+            }
+    return out
 
 
 def geometry(machine):
