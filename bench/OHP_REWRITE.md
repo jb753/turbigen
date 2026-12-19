@@ -681,6 +681,12 @@ cell folded:
   node nearest it, in steps of 4.
 - The lines up the span of the main grid kink by 1 to 12 deg, today's by 22 to 129.
 
+In the mesher, the H block is also a multiple of 4 cells long, so multigrid can halve it
+twice like every other block. If the gap matches all round, that only takes a multiple
+of 8 cells round the blade, wherever the corners are: rows short of it get 4 more round
+the nose. If not, the search keeps to corners that give it, which costs up to 4 deg on
+the 63 random rows and stages and `turb_007_rotor`, where the length was odd before.
+
 Tried: adding up the worst corners of the two blocks, which makes the H block better
 than it need be at the O block's cost; bowing the H block's ends, which the search
 made almost straight.

@@ -99,6 +99,8 @@ def search(outline, match, n_step=120, n_hop=40):
             and iC + 4 < iD < n
             and iC - iB == iA + n - iD
             and (not match or iB - iA == iD - iC)
+            # The H block's length, for multigrid to halve twice
+            and not (iB - iA) % 4
         )
 
     def value(c, x):
@@ -120,7 +122,7 @@ def search(outline, match, n_step=120, n_hop=40):
         return out.fun, c, out.x
 
     some = []
-    for m, a, b in itertools.product(ROUND, range(-6, 7, 2), range(-6, 7, 2)):
+    for m, a, b in itertools.product(ROUND, range(-6, 7), range(-6, 7)):
         iA, iB = m // 2 + a, nose - m // 2 + b
         c = (iA, iB, iB + m, n + iA - m)
         if legal(c):
@@ -142,7 +144,7 @@ def search(outline, match, n_step=120, n_hop=40):
                 for a, b in (
                     ((hop, hop), (-hop, -hop))
                     if match
-                    else ((hop, 0), (-hop, 0), (0, hop), (0, -hop))
+                    else ((hop, hop), (-hop, -hop), (4, 0), (-4, 0), (0, 4), (0, -4))
                 )
             ]
             tries = [best_for(c, x, n_hop) for c in near if legal(c)]

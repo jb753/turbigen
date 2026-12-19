@@ -71,7 +71,7 @@ WAS = {
         {
             "main": {"corner": 42.0, "bend": 1.1, "step": 1.58, "step_span": 1.12},
             "ends": {"corner": 84.2, "bend": 0.1, "step": 1.08, "step_span": 1.12},
-            "gap": {"corner": 56.3, "step": 1.78},
+            "gap": {"corner": 52.9, "step": 2.05},
             "wall": {"near": 0.99, "grow": 1.24},
             "cut": 1.06,
         },

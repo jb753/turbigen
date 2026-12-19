@@ -424,7 +424,10 @@ class _Tune(Node):
             "polish_below": (lambda v: 0.0 <= v < 90.0, "from zero to 90 degrees"),
             "tip_match": (lambda v: v in (0, 1, 2), "0, 1 or 2"),
             "tip_match_least": (lambda v: 0.0 <= v < 60.0, "from zero to 60 degrees"),
-            "n_nose_match": (lambda v: v >= 0 and not v % 2, "even, zero or more"),
+            "n_nose_match": (
+                lambda v: v >= 0 and not v % 4,
+                "a multiple of four, zero or more",
+            ),
             "n_thread": (lambda v: v >= 1, "at least one"),
             "polish_max_iter": (lambda v: v >= 1, "at least one"),
             "polish_gtol": (positive, "positive"),
@@ -1108,9 +1111,15 @@ class OHPassage(Mesher):
             n[i3] = n[i1] = max(n[i3], n[i1], self.tune.n_side_min)
             n_wall.append([_up_even(k) for k in n])
             n_O.append(round(self.tune.o_coarse_factor * lay.t_O / lay.H_coarse))
+        n_wall = [max(k) for k in zip(*n_wall)]
+        if row.tip_gap and sum(n_wall) % 4:
+            # Eight times as many round the blade once refined, so that however a
+            # gap that matches all round is laid out, its H block is a multiple of
+            # four long: half of what is left of them past its nose and tail
+            n_wall[2] += 2
         layout = dataclasses.replace(
             layout,
-            n_wall=tuple(max(k) for k in zip(*n_wall)),
+            n_wall=tuple(n_wall),
             n_O=max(3, *n_O),
         )
         logger.debug(
@@ -1604,11 +1613,6 @@ class OHPassage(Mesher):
             block.set_r(xrt[..., 1])
             block.set_t(xrt[..., 2])
             for dim, n in zip("ijk", block.shape):
-                # The tip gap's H block is as long as the blade has nodes
-                # between its corners, and as wide as round its tail, not
-                # counts multigrid can halve
-                if name == "tipH" and dim in "ik":
-                    continue
                 assert not (n - 1) % 4, f"{name}: n{dim}-1={n - 1} not divisible by 4"
             blocks.append(block)
         return blocks
