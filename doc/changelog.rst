@@ -34,9 +34,15 @@ v4.0.0
   choose one mean line and see its design and results
 * The ``ember`` solver smooths by its pressure sensor by default, and limits a
   cell's five changes together: ``adaptive_smoothing`` and ``damp_shared`` are
-  on, with ``sf2`` 0.5, ``sf2_max`` 0.3 and ``sf4`` 0.005. A config that set
-  none of them ran with both off, ``sf2`` 0.002, ``sf2_max`` infinite and
-  ``sf4`` 0.008, and needs all five to run as before
+  on, with ``sf2`` 0.5 and ``sf4`` 0.005. A config that set none of them ran with
+  both off, ``sf2`` 0.002 and ``sf4`` 0.008, and needs all four to run as before
+* The ``ember`` solver no longer has ``sf2_max``, ``mix_reflective``,
+  ``mix_endwall_span`` or ``mix_endwall_rf``, and refuses a config that names one:
+  delete those lines. The smoother's local factor is always kept to what is stable
+* The ``ohp`` mesher no longer refuses sound tip gaps for how near the joints of the
+  camber line some nodes lie, its gap's O block has as many cells across as the one
+  round the blade, where it had eight however fine the wall, and a mesh at another
+  ``resolution_factor`` has its gap's corners where resampling keeps its spacing
 * The ``ember`` solver's mixing planes relax faster by default: ``rf_mix`` is
   0.05 and ``rf_exchange`` 0.02, in place of ember's 0.01 for both. A config
   with more than one row that set neither needs both at 0.01 to run as before

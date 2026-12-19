@@ -146,7 +146,6 @@ solver:
   # sf2 * cfl * sensor capped at 0.3, under the 0.5 at which the smoother's
   # block-face rows amplify
   sf2: 0.5
-  sf2_max: 0.3
   sf4: 0.005
   rf_inlet: 0.1
   rf_outlet: 0.1

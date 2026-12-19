@@ -194,7 +194,6 @@ solver:
   sensor_mgrid: 0.002
   sf2: 0.5
   sf2_T: null
-  sf2_max: 0.3
   sf4: 0.005
   sf_resid: 1.0
   type: ember
