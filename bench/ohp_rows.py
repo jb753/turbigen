@@ -1,7 +1,8 @@
 """Mesh random rows and stages with the passage mesher, and say how good they are.
 
 The cases are those of :func:`ohp_sweep.mixed`: each a stage or a single row, with
-ducts and a gap between rows of random lengths. What is found of each mesh is kept
+ducts and a gap between rows of random lengths; and those of :func:`ohp_sweep.edges`:
+rotors with noses and trailing edges from thick to thin. What is found of each mesh is kept
 in a file of its own, and not made again if it is there.
 
 Usage::
@@ -168,6 +169,7 @@ def judge_row(B, spf):
             "corner": min(g[k]["corner"] for k in "OH"),
             "folded": g["O"]["folded"] + g["H"]["folded"],
             "step": max(g[k]["step"][0] for k in "OH"),
+            "grow": g["O"]["step"][1],
         }
     return out
 
@@ -226,7 +228,7 @@ def job(args):
 
 def summary(results):
     """Print what there is to say of all the results together."""
-    for kind in ("rotor", "stator", "stage"):
+    for kind in ("rotor", "stator", "stage", "edges"):
         q = [r for r in results if r["case"].endswith(kind)]
         bad = [r for r in q if "error" in r]
         rows = [x for r in q if "error" not in r for x in r["rows"]]
@@ -251,7 +253,11 @@ def summary(results):
         )
         gap = of("gap", "corner")
         if len(gap):
-            text += f"gap {np.median(gap):.0f}, {gap.min():.0f} | "
+            grow = of("gap", "grow")
+            text += (
+                f"gap {np.median(gap):.0f}, {gap.min():.0f}, growth off the edge "
+                f"{np.median(grow):.2f}, {grow.max():.2f} | "
+            )
         mix = [m for r in q if "error" not in r for m in r["mixing"]]
         if mix:
             step = [m["step"] for m in mix]
@@ -277,7 +283,7 @@ def main():
     parser.add_argument("--summary", action="store_true", help="make none")
     args = parser.parse_args()
     args.o.mkdir(parents=True, exist_ok=True)
-    cases = ohp_sweep.mixed(args.n, args.seed)
+    cases = ohp_sweep.mixed(args.n, args.seed) | ohp_sweep.edges(args.n, args.seed)
     if args.only:
         cases = {k: cases[k] for k in args.only}
     jobs = [(k, c, args.o) for k, c in cases.items()]

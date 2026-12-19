@@ -565,9 +565,13 @@ class OHPassage(Mesher):
         if self.resolution_factor != 1.0:
             base = dataclasses.replace(self, resolution_factor=1.0)
             return base._resample(
-                base.forward(machine, spacing), self.resolution_factor
+                base._mesh(machine, spacing, resampled=True), self.resolution_factor
             )
+        return self._mesh(machine, spacing)
 
+    def _mesh(self, machine, spacing, resampled=False):
+        """Return the grid at a :attr:`resolution_factor` of one, `resampled` if it is to
+        be, which the tip gaps are laid out for."""
         for i_row, row in enumerate(machine.rows):
             if not row.blade.round_TE:
                 raise ValueError(
@@ -588,7 +592,7 @@ class OHPassage(Mesher):
         blocks = []
         for i_row, row in enumerate(machine.rows):
             j = jtip if row.tip_gap else None
-            blocks.append(self.mesh_row(machine, i_row, spacing, spf, j))
+            blocks.append(self.mesh_row(machine, i_row, spacing, spf, j, resampled))
 
         _stitch_mixing_planes(
             [row[: len(self.labels)] for row in blocks],
@@ -1438,8 +1442,9 @@ class OHPassage(Mesher):
                             out["f"].append(fc[a, b])
         return {k: np.array(v) for k, v in out.items()}
 
-    def mesh_row(self, machine, i_row, spacing, spf, jtip=None):
-        """Return the ember blocks of one row, with a tip gap from `jtip`."""
+    def mesh_row(self, machine, i_row, spacing, spf, jtip=None, resampled=False):
+        """Return the ember blocks of one row, with a tip gap from `jtip`, for a mesh to
+        be `resampled` or not."""
         spans = np.linspace(0.0, 1.0, self.tune.n_span_smooth)
         free = self.layout(machine, i_row, spacing, spf)
         # With a gap to match all round if the grid allows it
@@ -1491,6 +1496,10 @@ class OHPassage(Mesher):
                 [p["cmap"] for p in planes[jtip:]],
                 [xy[0][:, 0] for xy in per_plane[jtip:]],
                 match,
+                # As many cells in from the edge of the blade as out from it, to grow as
+                # gently from as fine a first one
+                per_plane[0][0].shape[1] - 1,
+                resampled,
             )
             gap = (*gap, match)
         ends = [

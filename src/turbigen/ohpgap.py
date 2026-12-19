@@ -37,8 +37,9 @@ HIGH = np.array([0.45, 1.5, 1.5, 1.5, 1.5, 2.0, 1.0, 1.0])
 kept between: see :mod:`ember._ohmesh` for what they are."""
 
 
-def _outline(blade, cmap, W, d_wall):
-    """What the kernels need of the blade on one plane, with nodes `W` on it."""
+def _outline(blade, cmap, W, d_wall, n_O):
+    """What the kernels need of the blade on one plane, with nodes `W` on it, for `n_O`
+    cells across the O block."""
     wall = _closed_wall(blade, cmap)[0]
     sides = _surfaces(blade, cmap, cmap.spf)
     wall = _at_arc(wall, np.linspace(0.0, ember.util.arc_length(wall), 2001))
@@ -57,21 +58,23 @@ def _outline(blade, cmap, W, d_wall):
     d = d_wall / cmap.xr_from_mp(W[:, 0])[:, 1]
     along = ember.util.cum_arc_length(camber)
     return ember._ohmesh.gap_outline(
-        W, s, normal, d, P, inward, S, wall, camber, along, START[0]
+        W, s, normal, d, P, inward, S, wall, camber, along, START[0], n_O
     )
 
 
-def tip_gap(blade, d_wall, cmaps, nodes, match):
+def tip_gap(blade, d_wall, cmaps, nodes, match, n_O, even=False):
     """Return the O and H blocks, (ni, n_plane, nk, 2) each, of the gap over `blade` on
     the planes of `cmaps`, the first at its top, inside the blade faces `nodes` of the
-    O block round it; and which of those nodes the H block's corners are at, A and B
+    O block round it, the O block `n_O` cells across; and which of those nodes the H block's corners are at, A and B
     along the lower side, C and D along the upper. With `match`, which takes nodes
-    that are level across the blade, they meet node for node on every side."""
+    that are level across the blade, they meet node for node on every side. With `even`,
+    for a mesh to be resampled, corners are at every fourth node only: each stretch
+    between them is resampled to a round count, and an odd one jumps in spacing."""
     planes = [
-        _outline(blade, c, np.asarray(W, dtype=float), d_wall)
+        _outline(blade, c, np.asarray(W, dtype=float), d_wall, n_O)
         for c, W in zip(cmaps, nodes)
     ]
-    score, corners, x = search(planes[0], match)
+    score, corners, x = search(planes[0], match, even)
     made = [ember._ohmesh.gap_blocks(p, corners, x, match) for p in planes]
     bad = [c.spf for c, m in zip(cmaps, made) if m is None]
     if bad:
@@ -83,11 +86,11 @@ def tip_gap(blade, d_wall, cmaps, nodes, match):
     return [np.stack(b, axis=1) for b in zip(*made)], corners
 
 
-def search(outline, match, n_step=120, n_hop=40):
+def search(outline, match, even=False, n_step=120, n_hop=40):
     """Return the best score, corners and numbers for `outline`: all choices of corners
     from the same numbers, then the numbers for the best of those, then the corners
     again around it. With `match`, only corners with as many cells between them on
-    either side."""
+    either side; with `even`, only those at every fourth node."""
     from scipy.optimize import minimize
 
     n, nose = len(outline.nodes) - 1, int(np.argmin(outline.nodes[:, 0]))
@@ -101,6 +104,7 @@ def search(outline, match, n_step=120, n_hop=40):
             and (not match or iB - iA == iD - iC)
             # The H block's length, for multigrid to halve twice
             and not (iB - iA) % 4
+            and not (even and (iA % 4 or iC % 4 or iD % 4))
         )
 
     def value(c, x):
@@ -136,7 +140,7 @@ def search(outline, match, n_step=120, n_hop=40):
     if not some:
         raise ValueError(f"No corners for a tip gap among {n} nodes round the blade.")
     found = best_for(min(some, key=lambda q: q[0])[1], START)
-    for hop in (2, 1):
+    for hop in (4,) if even else (2, 1):
         for _ in range(6):
             _, (iA, iB, iC, iD), x = found
             near = [

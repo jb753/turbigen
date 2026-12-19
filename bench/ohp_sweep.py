@@ -112,6 +112,25 @@ MACHINES = {
     },
 }
 
+EDGES = {
+    "comp": {
+        "R_LE": (0.005, 0.02),
+        "t_TE": (0.004, 0.02),
+        "t_max": (0.05, 0.1),
+        "tanwedge": (0.015, 0.1),
+    },
+    "turb": {
+        "R_LE": (0.03, 0.13),
+        "t_TE": (0.006, 0.04),
+        "t_max": (0.15, 0.28),
+        "tanwedge": (0.04, 0.25),
+    },
+}
+"""Least and greatest of the blade thicknesses :func:`edges` draws, as fractions of the
+camber line's length, and of the tangent of the wedge angle. The rest of the sweep has one
+shape of each machine, so misses what comes of a thick nose and a slender tail: the H block
+of a tip gap has as many cells across one as the other."""
+
 SPF_SECTIONS = (0.1, 0.5, 0.9)
 """Span fractions of the blade sections."""
 
@@ -313,6 +332,38 @@ def mixed(n, seed):
             out[f"{machine}_{i:03d}_{kind}"] = {
                 "doc": hold_Re(doc),
                 "design": dict(p, gaps=gaps),
+            }
+    return out
+
+
+def edges(n, seed):
+    """The rotors of the first `n` designs of :func:`designs` for each machine, all with
+    tip gaps, their thicknesses spread evenly in logarithm over :data:`EDGES`. Those
+    too blunt for their thickness to be a blade are left out."""
+    from turbigen.config import Config
+
+    out = {}
+    for i_machine, (machine, bounds) in enumerate(EDGES.items()):
+        lo, hi = np.log(np.array(list(bounds.values())).T)
+        sobol = qmc.Sobol(len(bounds), scramble=True, seed=seed + i_machine)
+        x = np.exp(qmc.scale(sobol.random_base2(int(np.ceil(np.log2(n)))), lo, hi))
+        for i, (p, drawn) in enumerate(zip(designs(machine, n, seed), x)):
+            shape = dict(zip(bounds, (float(v) for v in drawn)))
+            # A nose no thicker than the blade
+            shape["t_max"] = max(shape["t_max"], 2.1 * shape["R_LE"])
+            doc = config(machine, p, True)
+            for section in doc["blades"][0]["sections"]:
+                section["thickness"] = dict(section["thickness"], **shape)
+            try:
+                clear = clear_way(Config.from_dict(doc).design())
+            except ValueError as exc:
+                logger.info(f"{machine} {i} {shape}: no such blade, {exc}")
+                continue
+            if clear < CLEAR:
+                continue
+            out[f"{machine}_{i:03d}_edges"] = {
+                "doc": hold_Re(doc),
+                "design": dict(p, **shape, gaps=[1.0, 1.0]),
             }
     return out
 
