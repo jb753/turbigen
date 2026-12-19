@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 import yaml
 
+from turbigen import ohpgap
 from turbigen.config import Config
 
 REPO = Path(__file__).resolve().parents[2]
@@ -102,6 +103,9 @@ whose first cell off it is within a fifth of that asked for, and the growth from
 all but a twentieth of the lines keep to; and the step where the blocks out to the ends
 start, at 95% of the nodes."""
 
+GAP_GROWTH = 1.8
+"""Most a cell across the O block of a tip gap may be longer than the one outside it."""
+
 UNMATCHED = {"turb_007_rotor"}
 """Cases whose tip gap is too skewed if matched all round."""
 
@@ -119,7 +123,14 @@ def bench():
 
 
 @pytest.mark.parametrize("name", WAS)
-def test_a_hard_case_is_meshed_as_well_as_it_was(bench, name):
+def test_a_hard_case_is_meshed_as_well_as_it_was(bench, name, monkeypatch):
+    search, outlines = ohpgap.search, []
+
+    def spy(outline, match, even=False):
+        outlines.append((outline, match))
+        return search(outline, match, even)
+
+    monkeypatch.setattr(ohpgap, "search", spy)
     path = next(p for d in CASES if (p := d / f"{name}.yaml").is_file())
     config = Config.from_dict(yaml.safe_load(path.read_text()))
     machine, mesher = config.design(), config.mesh
@@ -135,6 +146,18 @@ def test_a_hard_case_is_meshed_as_well_as_it_was(bench, name):
     got = [bench.judge_row(blocks, spf) for blocks in rows]
     for row, blocks, d_wall in zip(got, rows, spacing.surface, strict=True):
         row["wall"] = bench.judge_wall(blocks[0], d_wall)
+        if "gap" in row:
+            assert 8 < blocks[8].shape[2] <= blocks[0].shape[2]
+            assert row["gap"]["grow"] < GAP_GROWTH
+
+    # For a mesh to be resampled, corners where a stretch between them halves twice
+    for outline, match in outlines:
+        _, corners, _ = search(outline, match, even=True)
+        assert not any(c % 4 for c in corners)
+        # And for a finer wall more cells across the gap, not ones that grow faster
+        fine = outline._replace(d_wall=outline.d_wall / 100.0)
+        assert 12 <= ohpgap.cells_across(fine, 48) > ohpgap.cells_across(outline, 48)
+        assert ohpgap.cells_across(fine, 12) == 12
 
     worse = []
     for i, (now, was) in enumerate(zip(got, WAS[name], strict=True)):

@@ -1496,8 +1496,7 @@ class OHPassage(Mesher):
                 [p["cmap"] for p in planes[jtip:]],
                 [xy[0][:, 0] for xy in per_plane[jtip:]],
                 match,
-                # As many cells in from the edge of the blade as out from it, to grow as
-                # gently from as fine a first one
+                # No more cells in from the edge of the blade than out from it
                 per_plane[0][0].shape[1] - 1,
                 resampled,
             )

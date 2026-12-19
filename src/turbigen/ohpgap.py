@@ -23,6 +23,7 @@ import ember.util
 import numpy as np
 
 from turbigen.ohpplane import _at_arc, _closed_wall, _surfaces, _wall_arc
+from turbigen.ohpsmooth import GROWTH, LINES
 
 logger = logging.getLogger("turbigen")
 
@@ -62,14 +63,31 @@ def _outline(blade, cmap, W, d_wall, n_O):
     )
 
 
+def cells_across(outline, most):
+    """The fewest cells across the O block, a multiple of four from eight to `most`, that
+    need grow by no more than :data:`~turbigen.ohpsmooth.GROWTH` from the wall cell on
+    :data:`~turbigen.ohpsmooth.LINES` per cent of its lines, as the block round the
+    blade is given. A thin blade's are short, and more would only be finer than the wall."""
+    r = np.interp(
+        outline.s / outline.S % 1.0, np.linspace(0, 1, len(outline.r)), outline.r
+    )
+    # As thick as the kernels make it from the first numbers tried
+    L = ((2.0 * START[0] * outline.r_max) ** -4 + (0.5 * r) ** -4) ** -0.25
+    n = np.log1p(L * (GROWTH - 1.0) / outline.d_wall) / np.log(GROWTH)
+    return int(np.clip(4 * np.ceil(np.percentile(n, LINES) / 4), 8, most))
+
+
 def tip_gap(blade, d_wall, cmaps, nodes, match, n_O, even=False):
     """Return the O and H blocks, (ni, n_plane, nk, 2) each, of the gap over `blade` on
     the planes of `cmaps`, the first at its top, inside the blade faces `nodes` of the
-    O block round it, the O block `n_O` cells across; and which of those nodes the H block's corners are at, A and B
-    along the lower side, C and D along the upper. With `match`, which takes nodes
+    O block round it, the O block `n_O` cells across at most; and which of those nodes
+    the H block's corners are at, A and B along the lower side, C and D along the upper.
+    With `match`, which takes nodes
     that are level across the blade, they meet node for node on every side. With `even`,
     for a mesh to be resampled, corners are at every fourth node only: each stretch
     between them is resampled to a round count, and an odd one jumps in spacing."""
+    W = np.asarray(nodes[0], dtype=float)
+    n_O = cells_across(_outline(blade, cmaps[0], W, d_wall, n_O), n_O)
     planes = [
         _outline(blade, c, np.asarray(W, dtype=float), d_wall, n_O)
         for c, W in zip(cmaps, nodes)
