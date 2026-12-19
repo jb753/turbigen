@@ -342,9 +342,6 @@ solver:
   gain_filt: 0.0
   inviscid: false
   lag_mgrid: true
-  mix_endwall_rf: 0.1
-  mix_endwall_span: 0.0
-  mix_reflective: false
   n_levels: 2
   n_stage: 4
   n_step: 500
