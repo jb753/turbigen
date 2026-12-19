@@ -333,7 +333,6 @@ restart: null
 solver:
   adaptive_smoothing: true
   cfl: 4.0
-  damp_shared: true
   dampin: 25.0
   delta_filt: 1.0
   expon_mgrid: 2.0

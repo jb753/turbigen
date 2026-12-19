@@ -140,7 +140,6 @@ solver:
   # The change limiter clips all five conserved variables of a cell by one
   # factor, so it cannot keep a node's momentum change and cut its energy's
   dampin: 25.0
-  damp_shared: true
   adaptive_smoothing: true
   # More smoothing where the pressure sensor is high, but each cell's
   # sf2 * cfl * sensor capped at 0.3, under the 0.5 at which the smoother's

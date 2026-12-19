@@ -15,11 +15,8 @@ def test_mixing_planes_relax_at_the_rates_they_were_proved_at():
     assert Ember(n_step=1, rf_mix=0.01).rf_mix == 0.01
 
 
-def test_what_ember_has_on_by_default_is_off():
-    """The limiter and the filter are for a config to ask for."""
-    default = Ember(n_step=1)
-    assert (default.dampin, default.gain_filt) == (0.0, 0.0)
-    assert (default.delta_filt, default.n_step_dt) == (1.0, 5)
+def test_the_change_limiter_is_for_a_config_to_ask_for():
+    assert Ember(n_step=1).dampin == 0.0
 
 
 def test_smoothing_follows_the_pressure_sensor():
@@ -27,5 +24,4 @@ def test_smoothing_follows_the_pressure_sensor():
     a constant, the sensor would smooth next to nothing."""
     default = Ember(n_step=1)
     assert default.adaptive_smoothing
-    assert default.damp_shared
     assert (default.sf2, default.sf4) == (0.5, 0.005)

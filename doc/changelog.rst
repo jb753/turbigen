@@ -33,10 +33,9 @@ v4.0.0
   Among runs of different mean lines it shows only those, with a menu to
   choose one mean line and see its design and results
 * The ``ember`` solver smooths by its pressure sensor by default, and limits a
-  cell's five changes together: ``adaptive_smoothing`` and ``damp_shared`` are
-  on, with ``sf2`` 0.5 and ``sf4`` 0.005. A config that set none of them ran with
+  cell's five changes together: ``adaptive_smoothing`` is on, with ``sf2`` 0.5 and ``sf4`` 0.005. A config that set none of them ran with
   both off, ``sf2`` 0.002 and ``sf4`` 0.008, and needs all four to run as before
-* The ``ember`` solver no longer has ``sf2_max``, ``mix_reflective``,
+* The ``ember`` solver no longer has ``sf2_max``, ``damp_shared``, ``mix_reflective``,
   ``mix_endwall_span`` or ``mix_endwall_rf``, and refuses a config that names one:
   delete those lines. The smoother's local factor is always kept to what is stable
 * The ``ohp`` mesher no longer refuses sound tip gaps for how near the joints of the
