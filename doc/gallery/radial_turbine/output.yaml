@@ -251,7 +251,7 @@ solver:
   fac_visc: 1.0
   gain_filt: 0.0
   inviscid: false
-  lag_mgrid: true
+  lag_mgrid: 1.0
   n_levels: 2
   n_stage: 4
   n_step: 1000
