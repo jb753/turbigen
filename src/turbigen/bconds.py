@@ -743,11 +743,10 @@ def design_inlet(machine):
     a tenth short. So the flow is carried back along the duct as
     :func:`design_exit` carries it on to the outlet. A constant-area,
     constant-radius duct gives back the leading edge's state, as does a
-    machine with no annulus.
+    machine with no annulus. Computed once per machine and kept,
+    :attr:`Machine.design_inlet`.
     """
-    if machine.annulus is None:
-        return machine.mean_line.inlet
-    return machine.mean_line.interpolate_to(machine.annulus, [0.0])[0]
+    return machine.design_inlet
 
 
 def design_exit(machine):
@@ -762,8 +761,11 @@ def design_exit(machine):
     enthalpy, angular momentum and entropy, by
     :meth:`~turbigen.meanline.MeanLine.interpolate_to`. A constant-area,
     constant-radius duct gives back the trailing edge's state.
+
+    Computed once per machine and kept, :attr:`Machine.design_exit`, since
+    :func:`design_DP`, :func:`exit_pressure` and :func:`apply` each ask.
     """
-    return exit_flow(machine.mean_line, machine.annulus)
+    return machine.design_exit
 
 
 def exit_flow(mean_line, annulus):

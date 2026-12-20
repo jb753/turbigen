@@ -74,6 +74,27 @@ class Machine:
             limits.append((float(edges[:, 0].min()), float(edges[:, 1].max())))
         return tuple(limits)
 
+    @functools.cached_property
+    def design_inlet(self):
+        """The design's flow at the domain inlet, a scalar mean line: the first
+        station carried back along the inlet duct, conserving mass, stagnation
+        enthalpy, angular momentum and entropy. See
+        :func:`turbigen.bconds.design_inlet`. Cached, because the boundary
+        conditions ask for it more than once and each answer is a solve."""
+        if self.annulus is None:
+            return self.mean_line.inlet
+        return self.mean_line.interpolate_to(self.annulus, [0.0])[0]
+
+    @functools.cached_property
+    def design_exit(self):
+        """The design's flow at the domain exit, a scalar mean line: the last
+        station carried on along the exit duct. See
+        :func:`turbigen.bconds.design_exit`. Cached for the same reason as
+        :attr:`design_inlet`."""
+        if self.annulus is None:
+            return self.mean_line.outlet
+        return self.mean_line.interpolate_to(self.annulus, [self.annulus.m_max])[0]
+
     def cut_planes(self, offset=None):
         """Return the meridional cut curve at each design station.
 
