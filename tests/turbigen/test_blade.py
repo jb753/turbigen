@@ -62,6 +62,8 @@ ANNULUS = {
     "type": "fixed_axial_chord",
     "cx_row": [0.04, 0.04],
     "cx_gap": [0.06, 0.02, 0.08],
+    # Through every station, as the tests here take it to be
+    "merge_weight": 0.0,
 }
 SPF = (0.2, 0.5, 0.8)
 CAMBER = {"type": "quadratic", "aft_loading": 0.0}

@@ -870,13 +870,14 @@ class PchipAnnulus(AnnulusDesign):
     nozzle_start: float = 0.5
     """Fraction of the outlet duct's length at constant area [--]."""
 
-    merge_weight: float = 0.0
+    merge_weight: float = 1.0
     """Blend towards a curve fitted through the endpoints only [--].
 
-    At 0 the hub and casing pass through every station. At 1 they follow a
-    curve fitted through the first and last segments alone, which smooths
-    curvature across the rows at the cost of missing the intermediate
-    stations. Values between blend the two.
+    At 1 the hub and casing follow a curve fitted through the first and last
+    segments alone, which is smooth across the rows at the cost of missing the
+    mean line's area, by a few per cent, at the stations between. At 0 they pass
+    through every station. Values between blend the two. All are the same on
+    an annulus of one row, which has no stations between.
     """
 
     def segment_lengths(self, span_avg, cos_Beta_avg):
@@ -1116,6 +1117,9 @@ class ImpellerAnnulus(AspectRatio):
 
     nozzle_start: float = 0.0
     """Fraction of the outlet duct's length at constant area [--]."""
+
+    merge_weight: float = 0.0
+    """Zero, the only value an impeller annulus takes [--]."""
 
     def __post_init__(self):
         super().__post_init__()

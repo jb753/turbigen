@@ -108,7 +108,7 @@ unique to `Smooth` — `rcout_offset` and the boolean `smooth` — are used zero
 times.
 
 Merging is not a type: `merge_weight` is a continuous blend in `[0, 1]` that
-defaults to `0.0`, and at zero the result is identical to the unmerged fit. So
+defaults to `1.0`, and at zero the result is identical to the unmerged fit. So
 `fixed_axial_chord` is `merged_fixed_axial_chord` with `merge_weight=0`, and
 the distinction costs an entire duplicated class — the old code says as much,
 noting that the fitting and blending in `MergedFixedAxialChord` are "identical"
@@ -132,7 +132,7 @@ a body and differ by a method returning that one array:
 ```python
 class PchipAnnulus(AnnulusDesign):        # no type: not selectable
     nozzle_ratio: float = 1.0
-    merge_weight: float = 0.0
+    merge_weight: float = 1.0
 
     def segment_lengths(self, span_avg, cos_Beta_avg)   # the author writes this
     def forward(self, mean_line) -> Annulus             # shared, ~50 lines

@@ -8,10 +8,10 @@
   published version's picker current without a rebuild.
 
   Shows the version as plain text when versions.json is unreachable, which is
-  the case for a plain local `make doc` build.
+  the case for a plain local `make doc` build, without the commit it was made at.
 #}
 <div class="turbigen-versions navbar-item">
-    <span class="turbigen-version">{{ turbigen_version_slug }}</span>
+    <span class="turbigen-version" title="{{ turbigen_version_slug }}">{{ turbigen_version_slug.split("+")[0] }}</span>
     <select class="form-select form-select-sm" aria-label="Documentation version" hidden></select>
 </div>
 <script>

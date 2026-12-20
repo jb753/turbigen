@@ -3,6 +3,7 @@
 # From bench/ohp_sweep.py.
 
 annulus:
+  merge_weight: 0.0
   AR_gap:
   - 1.4685503377804607
   - 1.4588905700928536

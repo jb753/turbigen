@@ -63,6 +63,25 @@ def test_a_cut_landing_on_a_gridline_is_found_on_every_line(grid):
     np.testing.assert_allclose(j_cut, j_node, atol=1e-9)
 
 
+@pytest.mark.parametrize("nudge", [-1e-16, -1e-18, 1e-18, 1e-16])
+def test_a_cut_on_a_gridline_is_found_however_it_is_rounded(nudge):
+    """A crossing a rounding error off a node is off the end of both segments
+    that meet there, or was: whole sections went missing by it."""
+    rng = np.random.default_rng(0)
+    ni, nj = 400, 9
+    r = np.sort(rng.uniform(0.9, 1.0, (ni, nj)), axis=1)
+    x = np.linspace(0.0, 0.1, ni)[:, None] + rng.uniform(-1e-3, 1e-3, (ni, nj))
+    face = ember.block.Block(shape=(ni, nj))
+    face.set_xrt(np.stack([x, r, np.zeros_like(x)], axis=-1))
+
+    # Through a node of every line, as near as it can be written
+    xr = np.asarray(face.xrt[:, nj // 2, :2], dtype=float) + nudge
+    xr = xr[np.argsort(xr[:, 0])]
+    (r_cut,) = util._span_cut(face, xr, face.r)
+
+    assert np.isfinite(r_cut).all()
+
+
 def test_hub_and_casing_are_one_per_block(grid):
     """One list per row of each, a piece of hub and of casing per block."""
     hub, casing = util.cut_hub_casing(grid)

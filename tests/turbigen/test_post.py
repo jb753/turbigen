@@ -978,6 +978,23 @@ def test_the_iteration_plot_draws_a_page_for_each_iterator(iterating):
     ]
 
 
+def test_an_iterator_closed_on_the_design_alone_is_left_out(iterating):
+    """It is converged before every march, so has nothing to show."""
+    config, _ = iterating
+    reynolds = iterate.SurfaceReynolds(target=4e5)
+    correct = (reynolds, *config.iterate.correct)
+    config = dataclasses.replace(
+        config, iterate=dataclasses.replace(config.iterate, correct=correct)
+    )
+    names = list(iterate.unknowns(config))
+
+    data = IterationPlot().extract(trajectory_of(config, names, 3))
+
+    kinds = [group.iterator for group in data.groups]
+    assert reynolds.type not in kinds
+    assert kinds == [iterator.type for iterator in correct[1:]]
+
+
 def test_one_iteration_is_not_a_history(iterating):
     """Nothing to draw from a single design, as a march with no records draws
     no convergence plot."""

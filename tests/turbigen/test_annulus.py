@@ -39,11 +39,14 @@ ANNULUS = {
     "type": "fixed_axial_chord",
     "cx_row": [0.04, 0.04],
     "cx_gap": [0.06, 0.02, 0.08],
+    # Through every station, as the tests here take it to be
+    "merge_weight": 0.0,
 }
 ANNULUS_AR = {
     "type": "aspect_ratio",
     "AR_row": [1.6, 1.6],
     "AR_gap": [1.0, 3.0, 0.8],
+    "merge_weight": 0.0,
 }
 
 ATOL_REF = 1e-6
@@ -420,10 +423,12 @@ def test_an_impeller_annulus_takes_a_radial_inlet_and_axial_exit():
 
 
 def test_annulus_defaults_are_written_out():
-    dumped = build().to_dict()["annulus"]
+    stated = {k: v for k, v in ANNULUS.items() if k != "merge_weight"}
+    data = {"fluid": FLUID, "mean_line": MEAN_LINE, "annulus": stated}
+    dumped = Config.from_dict(data).to_dict()["annulus"]
 
     assert dumped["nozzle_ratio"] == 1.0
-    assert dumped["merge_weight"] == 0.0
+    assert dumped["merge_weight"] == 1.0
     assert dumped["type"] == "fixed_axial_chord"
 
 
@@ -642,11 +647,13 @@ def test_config_with_an_aspect_ratio_annulus_round_trips():
 
 
 def test_aspect_ratio_defaults_are_written_out():
-    dumped = build_AR().to_dict()["annulus"]
+    stated = {k: v for k, v in ANNULUS_AR.items() if k != "merge_weight"}
+    data = {"fluid": FLUID, "mean_line": MEAN_LINE, "annulus": stated}
+    dumped = Config.from_dict(data).to_dict()["annulus"]
 
     assert dumped["type"] == "aspect_ratio"
     assert dumped["nozzle_ratio"] == 1.0
-    assert dumped["merge_weight"] == 0.0
+    assert dumped["merge_weight"] == 1.0
     assert "cx_row" not in dumped
 
 

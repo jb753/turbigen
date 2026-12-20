@@ -592,15 +592,25 @@ function convergenceFigures(series) {
 // darker the further out; a hard step at one, since crossing it is what
 // converged means. Grey, the plot's background, is no data: a knob with no
 // tolerance, or one not measured that iteration.
-const TOLERANCE_SCALE = [[0, "#2166ac"], [0.5, "#d1e5f0"], [0.5, "#fddbc7"], [1, "#b2182b"]];
+// Pale, for black figures to read on them
+const TOLERANCE_SCALE = [[0, "#94bfe0"], [0.5, "#eaf3f9"], [0.5, "#fdeee6"], [1, "#ec9c90"]];
 const NO_DATA = "#efefef";
-const ROW = Math.round(1.4 * TEXT);  // px, the height of a knob's row, room for its name
-const CELL_ASPECT = 3;   // the widest a cell is, in row heights
+const ROW = Math.round(2.2 * TEXT);  // px, the height of a knob's row
+const CELL_WIDTH = Math.round(5.4 * TEXT);  // px, the widest a cell is, room for an error and a dot
+const CELL_TEXT = Math.round(4.2 * TEXT);  // px, the narrowest that an error fits in
 const RIGHT = Math.round(16.5 * TEXT);  // px, for the brackets, the iterators' names and the colour bar
+
+// An error to three figures in as few characters as it takes
+function shortError(e) {
+  const size = Math.abs(e);
+  if (size > 0 && (size < 0.001 || size >= 10000)) return e.toExponential(1).replace("e+", "e");
+  return String(Number(e.toPrecision(3)));
+}
 
 // One run's loop at a glance: a row per knob, grouped by iterator, a column
 // per iteration, shaded by |error| / tolerance on a log scale from 0.01 to
-// 100, with a dot where the step taken from that iteration was clipped
+// 100 with the error itself written in, in the knob's own units, and a dot in
+// the corner where the step taken from that iteration was clipped
 function iterationHeatmap(s, one) {
   const rows = [];
   const groups = [];
@@ -613,12 +623,16 @@ function iterationHeatmap(s, one) {
   }
   const n = s.data.n;
   const iterations = Array.from({ length: n }, (_, i) => i);
-  const z = [], text = [];
+  const z = [], text = [], errors = [];
   for (const row of rows) {
     z.push(iterations.map((i) => {
       const e = row.error[i];
       if (e === null || e === undefined || !row.tolerance) return null;
       return Math.min(Math.max(Math.log10(Math.max(Math.abs(e) / row.tolerance, 1e-12)), -2), 2);
+    }));
+    errors.push(iterations.map((i) => {
+      const e = row.error[i];
+      return e === null || e === undefined ? "" : shortError(e);
     }));
     text.push(iterations.map((i) => {
       const e = row.error[i];
@@ -631,10 +645,17 @@ function iterationHeatmap(s, one) {
     }));
   }
 
+  // The knob names set the left margin, measured as the axis will draw them.
+  // A long run's cells are as narrow as the page makes them, and its errors
+  // are then left to the hover text
+  const left = widest(rows.map((r) => r.name), "body") + 20;
+  const fits = (plotWidth - left - RIGHT) / n >= CELL_TEXT;
+
   const traces = [{
-    type: "heatmap", x: iterations, y: rows.map((_, k) => k), z, text,
+    type: "heatmap", x: iterations, y: rows.map((_, k) => k), z, text: errors, customdata: text,
+    ...(fits ? { texttemplate: "%{text}", textfont: { size: TEXT, color: "black" } } : {}),
     zmin: -2, zmax: 2, colorscale: TOLERANCE_SCALE, xgap: 1, ygap: 1,
-    hovertemplate: "%{text}<extra></extra>", hoverongaps: false,
+    hovertemplate: "%{customdata}<extra></extra>", hoverongaps: false,
     // At the figure's right edge, beyond the iterators' names
     colorbar: { title: { text: `|${EPSILON}| / tolerance`, side: "right" },
       tickvals: [-2, -1, 0, 1, 2], ticktext: ["0.01", "0.1", "1", "10", "100"],
@@ -643,8 +664,8 @@ function iterationHeatmap(s, one) {
   }];
   const clipped = rows.flatMap((row, k) => iterations.filter((i) => row.clipped[i]).map((i) => [i, k]));
   if (clipped.length) {
-    traces.push({ type: "scatter", mode: "markers", x: clipped.map((c) => c[0]),
-      y: clipped.map((c) => c[1]), name: "step clipped", hoverinfo: "skip",
+    traces.push({ type: "scatter", mode: "markers", x: clipped.map((c) => c[0] + 0.42),
+      y: clipped.map((c) => c[1] - 0.3), name: "step clipped", hoverinfo: "skip",
       marker: { color: "black", size: 5 } });
   }
 
@@ -670,12 +691,10 @@ function iterationHeatmap(s, one) {
   ];
   layout.annotations = groups.map((g) => ({ text: g.name, xref: "paper", x: 1.02, xanchor: "left",
     y: (g.first + g.last) / 2, yref: "y", showarrow: false }));
-  // Cells no wider than CELL_ASPECT times their height: a short run is a
-  // compact block, not a few long smears across the page. The knob names
-  // set the left margin, measured as the axis will draw them.
-  const left = widest(rows.map((r) => r.name), "body") + 20;
+  // Cells no wider than they need: a short run is a compact block, not a few
+  // long smears across the page
   layout.margin.l = left;
-  const width = left + RIGHT + n * CELL_ASPECT * ROW;
+  const width = left + RIGHT + n * CELL_WIDTH;
   return { traces, layout, wide: true, width, height: 90 + (one ? 0 : 20) + ROW * rows.length };
 }
 

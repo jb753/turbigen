@@ -2891,6 +2891,10 @@ class IterationPlot(PostChain):
     rule at one: below it is converged. The per-iterator pages give the same
     errors in their own units, one line per knob and one page per tolerance,
     with a filled circle where the step taken from that iteration was clipped.
+
+    **Only the iterators that read the CFD.** One that closes on the design
+    alone, such as ``Re_surf``, is converged to rounding before each march and
+    has nothing to show.
     """
 
     data_class = IterationData
@@ -2903,8 +2907,10 @@ class IterationPlot(PostChain):
             return None
 
         config = trajectory[-1][0]
-        if not config.iterate.correct:
-            logger.info("Nothing was being corrected, skipping the iteration plot.")
+        if not iterate.selected(config, True).iterate.correct:
+            logger.info(
+                "Nothing was corrected from the CFD, skipping the iteration plot."
+            )
             return None
 
         # Read once for every page below. A knob missing from an iteration is
@@ -2934,7 +2940,7 @@ class IterationPlot(PostChain):
                         clipped.setdefault(name, np.zeros(n, dtype=bool))[i] = True
 
         groups = []
-        for iterator in config.iterate.correct:
+        for iterator in iterate.selected(config, True).iterate.correct:
             tolerances = iterator.tolerances(config)
             overview = [
                 IterationOverview(name=name, error=errors[name], tolerance=tolerance)

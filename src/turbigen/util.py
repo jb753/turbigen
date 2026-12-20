@@ -990,6 +990,14 @@ mesh's, not the curve's.
 """
 
 
+_JOINT_TOL = 1e-9
+"""Overlap of the segments :func:`_span_cut` intersects, as a fraction of one.
+
+Rounding can place a crossing on a node just off the end of both segments that
+meet there. Far over rounding and far under anything a mesh resolves.
+"""
+
+
 def _span_cut(surface, xr_cut, *fields):
     """Interpolate `fields` to where each spanwise line of `surface` meets a curve.
 
@@ -998,8 +1006,9 @@ def _span_cut(surface, xr_cut, *fields):
     carried on straight past both ends along its end segments so a curve
     ending at the leading or trailing edge still catches the lines just
     beyond it. Found by intersecting the segments directly, so there is no
-    distance field to sign: a crossing exactly on a node is found once, on
-    the segment that starts there.
+    distance field to sign. Segments overlap by :data:`_JOINT_TOL` where they
+    meet, so a crossing on a node is on at least one of them however it is
+    rounded; on both, it is the same place.
 
     Parameters
     ----------
@@ -1037,19 +1046,15 @@ def _span_cut(surface, xr_cut, *fields):
         u = cross(w, dP) / denom
 
     # The end segments of the curve run on as rays past its ends.
-    u_lo = np.zeros(len(Q0))
-    u_hi = np.ones(len(Q0))
+    u_lo = np.full(len(Q0), -_JOINT_TOL)
+    u_hi = np.full(len(Q0), 1.0 + _JOINT_TOL)
     u_lo[0] = -np.inf
     u_hi[-1] = np.inf
 
-    # Half-open in t, so a crossing on a node belongs to the segment it
-    # starts, except at the last node, which starts none.
-    t_hi = np.ones(nj - 1)
-    t_hi[-1] = np.nextafter(1.0, 2.0)
     hit = (
         (denom != 0.0)
-        & (t >= 0.0)
-        & (t < t_hi[None, :, None])
+        & (t >= -_JOINT_TOL)
+        & (t <= 1.0 + _JOINT_TOL)
         & (u >= u_lo)
         & (u <= u_hi)
     )
@@ -1058,8 +1063,8 @@ def _span_cut(surface, xr_cut, *fields):
     pos = np.where(hit, np.arange(nj - 1)[None, :, None] + t, np.inf).min(axis=(1, 2))
     found = np.isfinite(pos)
     i = np.arange(ni)
-    j = np.where(found, np.minimum(np.floor(pos), nj - 2), 0).astype(int)
-    frac = np.where(found, pos - j, np.nan)
+    j = np.where(found, np.clip(np.floor(pos), 0, nj - 2), 0).astype(int)
+    frac = np.where(found, np.clip(pos - j, 0.0, 1.0), np.nan)
 
     out = []
     for field in fields:

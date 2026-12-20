@@ -238,6 +238,8 @@ html_theme = "pydata_sphinx_theme"
 # the run browser also uses, taken from the package so there is one copy.
 html_static_path = [
     "_static",
+    "turbigen-logo.svg",
+    "turbigen-logo-dark.svg",
     "../src/turbigen/serve/static/turbigen-brand.css",
     "../src/turbigen/serve/static/plots.css",
     "../src/turbigen/serve/static/plots.js",
@@ -250,13 +252,26 @@ html_logo = "turbigen-logo.svg"
 html_favicon = "turbigen-logo.svg"
 
 html_theme_options = {
-    # The version picker, then the theme's light and dark switch, at the right
-    # of the top bar on every page; the theme's own switcher wants a version
-    # list of another shape, built in at build time
-    "navbar_end": ["versions.html", "theme-switcher"],
+    # The version picker, the theme's light and dark switch, then the link to
+    # the source, at the right of the top bar on every page; the theme's own
+    # version switcher wants a list of another shape, built in at build time
+    "navbar_end": ["versions.html", "theme-switcher", "navbar-icon-links"],
     "show_toc_level": 2,
     "navigation_with_keys": False,
-    "logo": {"alt_text": "turbigen"},
+    # The dark page's has the logo's slate a pale grey, all but the fan's hub, which
+    # stays dark on the white disc as it is in the light one
+    "logo": {
+        "alt_text": "turbigen",
+        "image_light": "turbigen-logo.svg",
+        "image_dark": "turbigen-logo-dark.svg",
+    },
+    "icon_links": [
+        {
+            "name": "Source code on GitHub",
+            "url": "https://github.com/jb753/turbigen",
+            "icon": "fa-brands fa-github",
+        }
+    ],
 }
 
 # Docs are published as one directory per version, so a build has to know the

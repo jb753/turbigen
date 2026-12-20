@@ -35,9 +35,6 @@ annulus:
   type: fixed_axial_chord
   cx_row: [0.1, 0.1]
   cx_gap: [0.1, 0.06, 0.2]
-  # Smooth walls from inlet to outlet, not held to the mean line's area at each
-  # edge between
-  merge_weight: 1.0
 
 blades:
   # Stator: turning the flow from axial into the rotor.

@@ -340,6 +340,8 @@ def test_the_plots_need_nothing_of_the_browser_s():
         if re.search(rf"(?<![.\w]){name}{r'\b' if name.isupper() else '[(]'}", code)
     ]
     assert not borrowed
+    # One page has both, and a name declared twice stops the second script
+    assert not set(top.findall(browser)) & set(top.findall(plots))
 
 
 def test_the_browser_loads_the_plotly_the_documentation_does():

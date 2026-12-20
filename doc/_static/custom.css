@@ -83,3 +83,21 @@ details.turbigen-log pre {
     max-height: 40em;
     overflow-y: auto;
 }
+
+/* The logo is a mark over a word, which the theme's bar is too low to read */
+html {
+    --pst-header-height: 5rem;
+}
+.bd-header .navbar-brand {
+    padding: 0.4rem 0;
+}
+
+/* The front page's logo, with room under it before the introduction */
+img.front-logo {
+    margin-bottom: 3rem;
+}
+
+/* The front page's title, which its logo says already */
+section.front-title > h1 {
+    display: none;
+}

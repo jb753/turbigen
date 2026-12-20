@@ -30,6 +30,7 @@ mean_line:
 # Dimensional chords, rather than aspect ratios, because the duty above already
 # fixes the annulus radius: the gaps are inlet duct, interspace, exit duct.
 annulus:
+  merge_weight: 0.0
   type: fixed_axial_chord
   cx_row: [0.1, 0.1]
   cx_gap: [0.1, 0.06, 0.2]
