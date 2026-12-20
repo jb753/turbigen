@@ -41,12 +41,13 @@ from pathlib import Path
 
 import pytest
 
-from turbigen import Config, plugins
+from turbigen import Config
+from turbigen._run import plugins
 
 RUN_TURBIGEN = [
     sys.executable,
     "-c",
-    "from turbigen.cli import main; raise SystemExit(main())",
+    "from turbigen.main import main; raise SystemExit(main())",
 ]
 """Invoke the CLI in a fresh interpreter; there is no ``turbigen.__main__``."""
 

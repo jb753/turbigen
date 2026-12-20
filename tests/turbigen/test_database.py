@@ -53,7 +53,9 @@ import dataclasses
 import pytest
 from test_blade import build
 
-from turbigen import Config, Database, Result, bconds, case, database, iterate
+from turbigen import Config, Result, bconds, case, iterate
+from turbigen._run.database import Database
+from turbigen._run import database
 
 ITERATORS = (iterate.Deviation(), iterate.Incidence())
 """What every config here iterates, query and sample alike."""
@@ -155,7 +157,7 @@ def test_an_iterated_knob_is_not_a_variable(runs):
 
 def test_solver_settings_are_not_variables(tmp_path):
     """A machine run for longer is the same machine."""
-    from turbigen import Ember
+    from turbigen.solver import Ember
 
     for i_run, (psi, dchi_TE) in enumerate(SPREAD):
         config = make(psi, dchi_TE, solver=Ember(n_step=100 * (i_run + 1)))

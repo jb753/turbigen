@@ -30,7 +30,7 @@ import numpy as np
 import pytest
 from test_mixout import CASCADE
 
-from turbigen import pipeline, restart
+from turbigen._run import pipeline, restart
 from turbigen.config import Config
 
 

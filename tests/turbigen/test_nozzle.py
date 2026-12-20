@@ -44,7 +44,10 @@ import pytest
 from test_bconds import meshed
 from test_blade import build
 
-from turbigen import Chic, bconds, chic, loop, nozzle
+from turbigen import bconds
+from turbigen._run.chic import Chic
+from turbigen._mesh import nozzle
+from turbigen._run import chic, loop
 from turbigen.bconds import OperatingPoint
 from turbigen.solver import Ember
 
@@ -520,7 +523,8 @@ def beside(monkeypatch):
     """Stand in for the output.yaml and stamp beside a restart field: a
     converged design point at DP_adjust=0.1, stamped as `config`'s, unless
     told otherwise."""
-    from turbigen import Result, restart
+    from turbigen import Result
+    from turbigen._run import restart
 
     config = chic_config(solve_datum=False)
     stored = dataclasses.replace(config, operating_point=OperatingPoint(DP_adjust=0.1))

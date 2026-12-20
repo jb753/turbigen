@@ -67,28 +67,3 @@ def build_once(tmp_path_factory):
         return held[name]
 
     return get
-
-
-@pytest.fixture(scope="session")
-def ohp_case(build_once):
-    """The shared OHP case, :func:`ohp_cases.config`: its config, its
-    machine, and its grid, built once per run."""
-    import ohp_cases
-
-    config = ohp_cases.config()
-    machine = config.design()
-    grid = build_once("ohp_case", lambda: config.mesh.mesh(machine))
-    return config, machine, grid
-
-
-@pytest.fixture(scope="session")
-def ohp_guessed(ohp_case):
-    """The shared OHP case with a flow in it: a copy of its grid given its
-    boundary conditions and the meridional guess, as a run prepares one."""
-    from turbigen import bconds, guess
-
-    config, machine, grid = ohp_case
-    grid = grid.copy()
-    bconds.apply(grid, machine)
-    guess.apply(grid, machine)
-    return config, machine, grid

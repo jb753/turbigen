@@ -58,7 +58,8 @@ import numpy as np
 import pytest
 from test_blade import blade, build
 
-from turbigen import bconds, guess
+from turbigen import bconds
+from turbigen._run import guess
 from turbigen.config import Config
 
 MESH = {"type": "h", "resolution_factor": 0.5, "dspf_mid": 0.1}
@@ -298,6 +299,8 @@ class Stub:
         self.mean_line = type("M", (), {"inlet": end(Po_in), "outlet": end(P_out)})()
         # No annulus, so the exit is the last station as given
         self.annulus = None
+        self.design_inlet = self.mean_line.inlet
+        self.design_exit = self.mean_line.outlet
 
 
 def test_no_operating_point_is_the_design_point(shrouded):
@@ -389,7 +392,7 @@ def test_the_operating_point_round_trips():
 def test_the_operating_point_is_not_a_design_variable():
     """Outside `database.SUBTREE`, so two runs of one machine at different back
     pressures are one design run twice rather than two designs."""
-    from turbigen import database
+    from turbigen._run import database
 
     assert "operating_point" not in database.SUBTREE
 
@@ -545,7 +548,7 @@ def test_the_throttle_round_trips():
 def test_a_characteristic_sweep_takes_the_throttle_off():
     """A swept point is a pressure, so the controller comes off at each one:
     left on, it would hold one mass flow and tabulate it as a map."""
-    from turbigen import chic
+    from turbigen._run import chic
 
     config = dataclasses.replace(
         build(mesh=MESH),
@@ -561,7 +564,8 @@ def test_a_characteristic_sweep_takes_the_throttle_off():
 def test_each_iteration_starts_from_where_the_last_settled(tmp_path, monkeypatch):
     """A pass whose throttle recorded nothing leaves the last pressure standing,
     and what an iteration's input states is what it started from."""
-    from turbigen import Result, loop
+    from turbigen import Result
+    from turbigen._run import loop
 
     point = bconds.OperatingPoint(DP_adjust=0.05, mdot_adjust=0.0)
     config = dataclasses.replace(build(mesh=MESH), operating_point=point)
@@ -604,7 +608,8 @@ def test_each_iteration_starts_from_where_the_last_settled(tmp_path, monkeypatch
 def test_a_restart_starts_the_throttle_from_the_run_beside_it(
     monkeypatch, point, stored, converged, expected
 ):
-    from turbigen import Result, loop
+    from turbigen import Result
+    from turbigen._run import loop
 
     DP_adjust, mdot_adjust = point
     config = dataclasses.replace(
@@ -975,7 +980,8 @@ def test_the_profile_is_not_part_of_the_operating_point():
 def test_a_profile_survives_a_characteristic_sweep():
     """`chic` replaces the operating point alone, so a top-level profile is
     carried through untouched -- by design now, rather than by luck."""
-    from turbigen import Chic, chic
+    from turbigen._run.chic import Chic
+    from turbigen._run import chic
 
     config = dataclasses.replace(
         build(mesh=MESH),

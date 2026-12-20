@@ -11,7 +11,7 @@ import json
 import numpy as np
 import pytest
 
-from turbigen.plotdata import PlotData, from_plain, to_plain
+from turbigen._plotdata import PlotData, from_plain, to_plain
 
 
 class Leaf(PlotData):

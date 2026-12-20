@@ -469,7 +469,7 @@ def test_a_mapping_field_is_frozen_and_hashable():
 
 def test_a_mapping_default_is_frozen_too():
     """A default bypasses the conversion from a file, so it must start frozen."""
-    from turbigen.batch import Batch
+    from turbigen._run.batch import Batch
     from turbigen.node import FrozenDict
 
     assert isinstance(Config.from_dict(CASE).notes, FrozenDict)

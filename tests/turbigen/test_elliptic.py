@@ -5,7 +5,7 @@ Analytic grids only, which separates the numerics from any turbomachinery.
 
 import numpy as np
 
-from turbigen import elliptic
+from turbigen._mesh import elliptic
 
 
 def rectangle(ni, nk, x0=0.0, x1=1.0, y0=0.0, y1=1.0):

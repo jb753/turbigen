@@ -19,8 +19,10 @@ import turbigen_ref.geometry
 import turbigen_ref.hmesh
 from test_blade import ANNULUS, blade, build
 
-import turbigen.clusterfunc
-from turbigen import H, Mesher, WallSpacing
+import turbigen._mesh.clusterfunc
+from turbigen import Mesher
+from turbigen._mesh.hmesh import H
+from turbigen.mesh import WallSpacing
 from turbigen.config import Config
 from turbigen.mesh import InviscidStretch, StationaryStretch
 
@@ -373,7 +375,7 @@ def vinokur(monkeypatch):
     patches --- compared exactly, which is what these tests are for. The
     clustering itself is pinned in `test_clusterfunc_plateau.py`.
     """
-    cf = turbigen.clusterfunc
+    cf = turbigen._mesh.clusterfunc
 
     def single_free(dmin, dmax, ERmax, x0=0.0, x1=1.0, mult=8, width=None):
         return cf.single.free(dmin, dmax, ERmax, x0, x1, mult)

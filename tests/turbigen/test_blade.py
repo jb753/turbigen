@@ -30,9 +30,9 @@ from turbigen.blade import (
     ReferenceLength,
     Row,
     SectionDesign,
-    Taylor,
-    ThicknessDesign,
 )
+from turbigen.camber import CircularArc, IntrinsicCamber, Quadratic
+from turbigen.thickness import Taylor
 from turbigen.blade import _interpolate, to_xrrt
 
 

@@ -23,7 +23,9 @@ import numpy as np
 from test_blade import build
 from test_mesh import MESH
 
-from turbigen import cuts, guess, mixout, restart, warm_field
+from turbigen import mixout
+from turbigen import _cuts as cuts
+from turbigen._run import guess, restart, warm_field
 
 
 def _config(psi):

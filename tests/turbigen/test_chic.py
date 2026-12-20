@@ -40,7 +40,9 @@ from types import SimpleNamespace
 import pytest
 from test_blade import build
 
-from turbigen import Chic, Config, Result, chic, loop
+from turbigen import Config, Result
+from turbigen._run.chic import Chic
+from turbigen._run import chic, loop
 from turbigen.bconds import OperatingPoint
 
 LIMIT = 0.17

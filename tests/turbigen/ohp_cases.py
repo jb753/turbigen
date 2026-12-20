@@ -1,8 +1,8 @@
-"""The OHP mesh case several test modules share.
+"""A small OHP case: two rows, the second with a gridded tip gap.
 
-Meshing it is the slowest thing many of them do, so it is built once per run,
-by the ``ohp_case`` fixture in ``conftest.py``, and read by every worker that
-wants it.
+Cheap to design, and meshed only by tests that need a mesh with settings of
+their own; what every OHP grid must be is checked of the regression cases in
+``test_ohpmesh_quality.py``.
 """
 
 from test_blade import ROUND, blade, build

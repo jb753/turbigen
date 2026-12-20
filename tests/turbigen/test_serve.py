@@ -20,7 +20,8 @@ from pathlib import Path
 import pytest
 from test_runs import answer, make, solved, unsolved
 
-from turbigen import case, post, restart, serve
+from turbigen import case, post, serve
+from turbigen._run import restart
 
 
 def report(directory, text="plots"):

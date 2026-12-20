@@ -12,7 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from turbigen import cli, job
+from turbigen import job
+from turbigen import _cli as cli
+from turbigen import main
 
 CASE = """
 fluid:
@@ -105,7 +107,7 @@ def test_a_config_without_a_job_has_none(tmp_path):
 
 def test_a_job_is_not_a_design_variable():
     """Which queue a run used says nothing about the machine it designed."""
-    from turbigen import database
+    from turbigen._run import database
 
     assert "job" not in database.SUBTREE
 
@@ -346,7 +348,7 @@ def test_a_missing_tsp_names_the_package(batch, monkeypatch):
 def test_queue_submits_and_runs_nothing(batch, calls):
     argv = ["run", *[str(path) for path in batch], "--queue"]
 
-    assert cli.main(argv) == 0
+    assert main.main(argv) == 0
 
     ((called, _),) = calls
     assert called[0].endswith("sbatch")
@@ -359,7 +361,7 @@ def test_queue_submits_and_runs_nothing(batch, calls):
 def test_parsable_prints_each_job_and_its_directory(batch, calls, capsys):
     argv = ["run", *[str(path) for path in batch], "--queue", "--parsable"]
 
-    assert cli.main(argv) == 0
+    assert main.main(argv) == 0
 
     lines = capsys.readouterr().out.splitlines()
     assert lines == [
@@ -369,7 +371,7 @@ def test_parsable_prints_each_job_and_its_directory(batch, calls, capsys):
 
 @pytest.mark.parametrize("flag", [["--parsable"], ["--after", "4812290"]])
 def test_parsable_and_after_need_the_queue(batch, calls, capsys, flag):
-    assert cli.main(["run", str(batch[0]), *flag]) == 1
+    assert main.main(["run", str(batch[0]), *flag, "--no-report"]) == 1
 
     assert "needs -Q" in capsys.readouterr().err
     assert not calls
@@ -378,7 +380,7 @@ def test_parsable_and_after_need_the_queue(batch, calls, capsys, flag):
 def test_after_may_be_repeated_or_comma_separated(batch, calls):
     argv = ["run", str(batch[0]), "-Q", "--after", "4812290,4812291_2"]
 
-    assert cli.main([*argv, "--after", "4812292"]) == 0
+    assert main.main([*argv, "--after", "4812292"]) == 0
 
     ((called, _),) = calls
     assert "--dependency=afterok:4812290:4812291_2:4812292" in called
@@ -391,10 +393,10 @@ def test_a_job_that_waits_may_restart_from_a_field_to_come(batch, calls, tmp_pat
     argv = ["run", str(batch[0]), "-o", str(tmp_path / "runs" / "%"), "-Q"]
     argv += ["-s", f"restart={later}"]
 
-    assert cli.main(argv) == 1
+    assert main.main(argv) == 1
     assert not calls
 
-    assert cli.main([*argv, "--after", "4812290"]) == 0
+    assert main.main([*argv, "--after", "4812290"]) == 0
     ((called, _),) = calls
     assert "--dependency=afterok:4812290" in called
 
@@ -403,7 +405,7 @@ def test_queue_without_a_job_section_says_so(tmp_path, capsys):
     path = tmp_path / "input.yaml"
     path.write_text(CASE.split("job:")[0])
 
-    assert cli.main(["run", str(path), "--queue"]) == 1
+    assert main.main(["run", str(path), "--queue", "--no-report"]) == 1
 
     assert "job: section" in capsys.readouterr().err
 
@@ -497,6 +499,14 @@ def test_a_submitted_invocation_carries_grid(batch, verb):
     assert "--grid" in cli.task_options(args)
 
 
+@pytest.mark.parametrize("verb", ["run", "iterate", "chic"])
+def test_a_submitted_invocation_carries_no_report(batch, verb):
+    """Whether anyone will open the figures holds wherever the run happens."""
+    args = cli._make_parser().parse_args([verb, str(batch[0]), "--no-report", "-Q"])
+
+    assert "--no-report" in cli.task_options(args)
+
+
 def test_a_submitted_restart_names_the_same_field(batch, tmp_path, monkeypatch):
     """`-s restart=` is relative to where it was typed, and a queued job runs
     somewhere else, so it goes to the queue absolute."""
@@ -572,7 +582,7 @@ def datum(tmp_path):
 def test_batch_writes_members_and_submits_them(datum, calls):
     path = datum(iterating=False)
 
-    assert cli.main(["batch", str(path), "-n", "2", "--queue"]) == 0
+    assert main.main(["batch", str(path), "-n", "2", "--queue"]) == 0
 
     # Written first, so a submission that fails still leaves the batch.
     members = sorted((path.parent / "batch_0000").glob("*/input.yaml"))
@@ -591,7 +601,7 @@ def test_a_parsable_batch_prints_only_its_members(datum, calls, capsys):
     would be a line of another shape."""
     path = datum(iterating=False)
 
-    assert cli.main(["batch", str(path), "-n", "2", "--queue", "--parsable"]) == 0
+    assert main.main(["batch", str(path), "-n", "2", "--queue", "--parsable"]) == 0
 
     members = sorted((path.parent / "batch_0000").glob("*/input.yaml"))
     lines = capsys.readouterr().out.splitlines()
@@ -603,7 +613,7 @@ def test_a_parsable_batch_prints_only_its_members(datum, calls, capsys):
 def test_a_batch_is_submitted_as_run_without_an_iterate_section(datum, calls):
     path = datum(iterating=False)
 
-    cli.main(["batch", str(path), "-n", "2", "--queue"])
+    main.main(["batch", str(path), "-n", "2", "--queue"])
 
     assert " run " in (path.parent / "batch_0000" / job.SCRIPT_NAME).read_text()
 
@@ -617,7 +627,7 @@ def test_a_batch_is_submitted_as_iterate_when_the_datum_iterates(datum, calls):
     """
     path = datum(iterating=True)
 
-    cli.main(["batch", str(path), "-n", "2", "--queue"])
+    main.main(["batch", str(path), "-n", "2", "--queue"])
 
     assert " iterate " in (path.parent / "batch_0000" / job.SCRIPT_NAME).read_text()
 
@@ -630,7 +640,7 @@ def test_a_submitted_batch_carries_no_options(datum, calls):
     """
     path = datum(iterating=False)
 
-    cli.main(["batch", str(path), "-n", "2", "-s", "mean_line.mdot=17.0", "--queue"])
+    main.main(["batch", str(path), "-n", "2", "-s", "mean_line.mdot=17.0", "--queue"])
 
     script = (path.parent / "batch_0000" / job.SCRIPT_NAME).read_text()
     assert "-s" not in script
@@ -646,7 +656,7 @@ def test_sampling_without_a_job_section_says_so(tmp_path, capsys):
     # Everything but the job: section, which sits between the two halves.
     path.write_text(CASE.split("job:")[0] + BATCH_CASE.split(CASE)[1])
 
-    assert cli.main(["batch", str(path), "-n", "2", "--queue"]) == 1
+    assert main.main(["batch", str(path), "-n", "2", "--queue"]) == 1
 
     assert "job: section" in capsys.readouterr().err
 
@@ -664,7 +674,7 @@ def test_several_targets_refuse_to_overwrite_an_answer(batch, capsys):
     """A batch is cluster hours whose loss is discovered a day later."""
     (batch[1].parent / cli.OUTPUT_NAME).write_text("{}\n")
 
-    assert cli.main(["run", *[str(path) for path in batch]]) == 1
+    assert main.main(["run", *[str(path) for path in batch], "--no-report"]) == 1
 
     assert "already records an answer" in capsys.readouterr().err
 
@@ -672,7 +682,15 @@ def test_several_targets_refuse_to_overwrite_an_answer(batch, capsys):
 def test_force_overwrites_several_targets(batch, calls):
     (batch[1].parent / cli.OUTPUT_NAME).write_text("{}\n")
 
-    assert cli.main(["run", *[str(p) for p in batch], "--queue", "--force"]) == 0
+    assert main.main(
+        [
+            "run",
+            *[str(p) for p in batch],
+            "--queue",
+            "--force",
+            "--no-report",
+        ]
+    ) == 0
 
 
 def test_one_target_refuses_too(batch, calls):

@@ -32,7 +32,8 @@ Test cases:
 
 import pytest
 
-from turbigen import case, include
+from turbigen import case
+from turbigen._run import include
 
 
 def write(tmp_path, **files):

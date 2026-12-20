@@ -15,14 +15,9 @@ import pytest
 import yaml
 import turbigen_ref.annulus
 
-from turbigen import (
-    Annulus,
-    AspectRatio,
-    Config,
-    FixedAxialChord,
-    ImpellerAnnulus,
-    Machine,
-)
+from turbigen import Config
+from turbigen.annulus import Annulus, AspectRatio, FixedAxialChord, ImpellerAnnulus
+from turbigen.machine import Machine
 
 FLUID = {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5}
 MEAN_LINE = {

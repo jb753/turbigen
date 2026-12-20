@@ -30,14 +30,14 @@ import pytest
 from scipy.optimize import linprog
 from test_database import SPREAD, make, write
 
-from turbigen import surrogate
-from turbigen.batch import Batch
+from turbigen import _surrogate as surrogate
+from turbigen._run.batch import Batch
 
 RNG = np.random.default_rng(0)
 
 
 def table(x, lo, hi, **y):
-    """Return a :class:`~turbigen.surrogate.Table` of synthetic data."""
+    """Return a :class:`~turbigen._surrogate.Table` of synthetic data."""
     return surrogate.Table(
         paths=tuple(f"x{i}" for i in range(x.shape[1])),
         lo=np.asarray(lo, float),

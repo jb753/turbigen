@@ -47,7 +47,8 @@ import numpy as np
 import pytest
 from test_blade import SPF, blade, build
 
-from turbigen import DesignError, Result, guess, iterate, node, post, restart, spanwise
+from turbigen import DesignError, Result, iterate, node, post, spanwise
+from turbigen._run import guess, restart
 
 VM_SHAPE = (0.9, 1.08, 0.95)
 """A meridional velocity shape that is not uniform, one value per section."""

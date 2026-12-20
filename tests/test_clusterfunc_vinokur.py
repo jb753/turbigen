@@ -1,4 +1,4 @@
-"""Single-sided Vinokur clustering, ``turbigen.clusterfunc.single.vinokur``.
+"""Single-sided Vinokur clustering, ``turbigen._mesh.clusterfunc.single.vinokur``.
 
 Only the start spacing is prescribed, so the properties pinned here are the
 ones a caller relies on: the ends are met, the start spacing is met, the
@@ -10,8 +10,8 @@ for want of points.
 import numpy as np
 import pytest
 
-from turbigen.clusterfunc import single
-from turbigen.clusterfunc.exceptions import ClusteringException
+from turbigen._mesh.clusterfunc import single
+from turbigen._mesh.clusterfunc.exceptions import ClusteringException
 
 CASES = [
     (N, dmin)

@@ -16,7 +16,8 @@ Test cases:
 import numpy as np
 import pytest
 
-from turbigen import bconds, pod
+from turbigen import bconds
+from turbigen import _pod as pod
 
 N_SPAN = 60
 N_RUN = 12

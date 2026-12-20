@@ -14,8 +14,10 @@ import pytest
 from test_blade import SPF, blade, build
 
 import turbigen.blade
-import turbigen.util
-from turbigen import ClarkThickness, Impeller, ThicknessDesign, shapespace
+import turbigen._util
+from turbigen import ThicknessDesign
+from turbigen.thickness import ClarkThickness, Impeller
+from turbigen import _shapespace as shapespace
 
 CLARK = {
     "type": "clark",

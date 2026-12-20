@@ -25,30 +25,25 @@ from test_blade import build
 from test_cli import ITERATE_CASE, RUN_CASE
 from test_mesh import MESH, TIP
 
-from turbigen import (
+from turbigen import Config, Post, Result, iterate, mixout, post
+from turbigen.post import (
     AnnulusPlot,
     CamberPlot,
-    Config,
-    SpanContourPlot,
     ConvergencePlot,
     MeshPlot,
-    Post,
-    Result,
     SectionsPlot,
+    SpanContourPlot,
     SpanwisePlot,
-    TraverseContourPlot,
     SurfacePlot,
     ThicknessPlot,
+    TraverseContourPlot,
     VelocityTrianglePlot,
     YplusPlot,
-    cli,
-    iterate,
-    mixout,
-    pipeline,
-    post,
 )
-from turbigen.cuts import Cuts, CutSpec, span_curve
-from turbigen.plotdata import PlotData, from_plain, to_plain
+from turbigen import main
+from turbigen._run import pipeline
+from turbigen._cuts import Cuts, CutSpec, span_curve
+from turbigen._plotdata import PlotData, from_plain, to_plain
 from turbigen.post import IterationPlot, ShapeFactorPlot
 
 FLUID = {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5}
@@ -829,7 +824,7 @@ def test_pdf_is_written_beside_the_config(tmp_path):
     case = tmp_path / "case.yaml"
     case.write_text(CASE)
 
-    assert cli.main(["report", str(case)]) == 0
+    assert main.main(["report", str(case)]) == 0
 
     pdf = tmp_path / "post.pdf"
     assert pdf.is_file()
@@ -841,7 +836,7 @@ def test_writing_nothing_means_no_pdf(tmp_path):
     case.write_text(CASE)
     before = set(tmp_path.iterdir())
 
-    assert cli.main(["design", str(case)]) == 0
+    assert main.main(["design", str(case)]) == 0
 
     assert set(tmp_path.iterdir()) == before
 
@@ -855,7 +850,7 @@ def test_a_report_is_written_without_any_post_processors(tmp_path):
     case = tmp_path / "case.yaml"
     case.write_text(f"fluid: {FLUID}\nmean_line: {MEAN_LINE}\nannulus: {ANNULUS}\n")
 
-    assert cli.main(["report", str(case)]) == 0
+    assert main.main(["report", str(case)]) == 0
 
     assert (tmp_path / "post.pdf").is_file()
 
@@ -868,7 +863,7 @@ def test_a_mean_line_only_report_still_draws_its_triangles(tmp_path):
         f"fluid: {FLUID}\nmean_line: {MEAN_LINE}\npost_process: [{{type: triangle}}]\n"
     )
 
-    assert cli.main(["report", str(case)]) == 0
+    assert main.main(["report", str(case)]) == 0
 
     assert (tmp_path / "post.pdf").is_file()
 
@@ -879,7 +874,7 @@ def test_an_empty_document_is_not_written(tmp_path, monkeypatch):
     case = tmp_path / "case.yaml"
     case.write_text(f"fluid: {FLUID}\nmean_line: {MEAN_LINE}\n")
 
-    assert cli.main(["report", str(case)]) == 0
+    assert main.main(["report", str(case)]) == 0
 
     assert not (tmp_path / "post.pdf").exists()
 
@@ -899,7 +894,7 @@ def test_a_failing_post_processor_is_not_swallowed(tmp_path, monkeypatch):
     case = tmp_path / "case.yaml"
     case.write_text(CASE)
 
-    assert cli.main(["report", str(case)]) == 1
+    assert main.main(["report", str(case)]) == 1
 
 
 #
@@ -1114,11 +1109,11 @@ def test_station_contour_plot_without_a_grid_is_empty(config, result):
 
 def test_shape_factor_on_an_h_mesh_matches_the_blade_surface(solved_grid):
     """One value per node of the surface the distributions are drawn on."""
-    import turbigen.util
+    import turbigen._util
 
     _, grid, _ = solved_grid
-    (H,) = turbigen.util.blade_shape_factor(grid)
-    (surface,) = turbigen.util.cut_blade_surfs(grid)
+    (H,) = turbigen._util.blade_shape_factor(grid)
+    (surface,) = turbigen._util.cut_blade_surfs(grid)
     assert H[0].shape == surface[0].shape
     # Mostly measurable, however briefly the march ran
     assert np.isfinite(H[0]).mean() > 0.5
@@ -1183,20 +1178,6 @@ def test_mesh_plot_draws_the_cut_surfaces(bladed, meshed):
     x, r = piece.x[:, 0], piece.r[:, 0]
     dm = np.hypot(np.diff(x), np.diff(r))
     np.testing.assert_allclose(np.diff(mp), dm / (0.5 * (r[1:] + r[:-1])), rtol=0.02)
-
-
-def test_mesh_plot_draws_the_periodic_surface_of_an_ohp_mesh(ohp_guessed):
-    """One surface per row from inlet to outlet, every grid line of it."""
-    from turbigen import util
-
-    config, machine, grid = ohp_guessed
-    cut = Cuts.from_grid(grid, machine, config.cuts)
-    meridional, *_ = MeshPlot().report(config, Result(machine=machine, cuts=cut))
-
-    surfaces = [surface for row in util.cut_periodic(grid) for surface in row]
-    assert len(surfaces) == 2
-    assert meridional.axes[0].get_title() == "Meridional Grid, Periodic Surface"
-    assert len(meridional.axes[0].lines) == sum(sum(s.shape) for s in surfaces)
 
 
 def test_mesh_plot_closes_in_on_each_edge_of_each_row(bladed, meshed):
@@ -1556,7 +1537,7 @@ def test_a_report_saves_what_it_plotted(bladed, solved, tmp_path):
 
 
 def test_saved_plot_data_is_stamped_with_the_design(bladed, solved, tmp_path):
-    from turbigen import restart
+    from turbigen._run import restart
 
     post.write_report([(bladed, solved)], tmp_path)
 
@@ -1689,7 +1670,7 @@ def test_a_report_with_nothing_extracted_saves_no_data(tmp_path, monkeypatch):
     case = tmp_path / "case.yaml"
     case.write_text(f"fluid: {FLUID}\nmean_line: {MEAN_LINE}\n")
 
-    assert cli.main(["report", str(case)]) == 0
+    assert main.main(["report", str(case)]) == 0
 
     assert not (tmp_path / post.POST_DATA_NAME).exists()
 

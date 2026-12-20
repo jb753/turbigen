@@ -23,8 +23,13 @@ from test_blade import build
 from test_cli import RUN_CASE
 from test_mesh import MESH, TIP
 
-from turbigen import H, bconds, cli, guess, pipeline, restart, util
-from turbigen.cuts import CUTS_NAME, CutSpec, Cuts, load_beside, span_curve
+from turbigen import bconds
+from turbigen._mesh.hmesh import H
+from turbigen import _cli as cli
+from turbigen import main
+from turbigen import _util as util
+from turbigen._run import guess, pipeline, restart
+from turbigen._cuts import CUTS_NAME, CutSpec, Cuts, load_beside, span_curve
 
 
 @pytest.fixture(scope="module")
@@ -192,30 +197,13 @@ def test_a_section_wall_is_the_blade_surface(case, cuts):
         assert np.all(np.isfinite(yplus)) and np.all(yplus > 0.0)
 
 
-def test_a_section_wall_wraps_an_ohp_blade(ohp_guessed):
-    config, machine, grid = ohp_guessed
-    cut = Cuts.from_grid(grid, machine, config.cuts)
-    annulus = machine.annulus
-    section = cut.section[0]
-
-    walls = util.section_walls(
-        section.pieces, span_curve(annulus, section.spf), annulus, cut.edges
-    )
-
-    assert cut.edges == [None, None]
-    for i_row, (wall, yplus, _) in enumerate(walls):
-        (surface,) = cut.blade[i_row]
-        assert wall.shape == (surface.shape[0], 1)
-        assert np.all(np.isfinite(yplus))
-
-
 def test_a_run_saves_its_cuts_and_a_report_reads_them(tmp_path, monkeypatch):
     directory = tmp_path / "cascade"
     directory.mkdir()
     path = directory / "case.yaml"
     path.write_text(RUN_CASE)
 
-    assert cli.main(["run", str(path)]) == 0
+    assert main.main(["run", str(path)]) == 0
     saved = directory / CUTS_NAME
     assert saved.is_file()
     assert Cuts.read_stamp(saved) == restart.read_stamp(directory / cli.RESTART_NAME)
@@ -226,5 +214,5 @@ def test_a_run_saves_its_cuts_and_a_report_reads_them(tmp_path, monkeypatch):
 
     monkeypatch.setattr(pipeline, "prepare", unmeshed)
     (directory / "post.pdf").unlink()
-    assert cli.main(["report", str(path)]) == 0
+    assert main.main(["report", str(path)]) == 0
     assert (directory / "post.pdf").is_file()

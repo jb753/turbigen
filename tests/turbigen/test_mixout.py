@@ -32,7 +32,9 @@ import ember.cut
 import numpy as np
 import pytest
 
-from turbigen import cuts, mixout, pipeline
+from turbigen import mixout
+from turbigen import _cuts as cuts
+from turbigen._run import pipeline
 from turbigen.config import Config
 
 CASCADE = {

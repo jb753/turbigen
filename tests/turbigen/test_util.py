@@ -17,7 +17,10 @@ import pytest
 from test_blade import build
 from test_mesh import CUSP, MESH, TIP
 
-from turbigen import H, bconds, guess, util
+from turbigen import bconds
+from turbigen._mesh.hmesh import H
+from turbigen import _util as util
+from turbigen._run import guess
 
 
 @pytest.fixture(scope="module")

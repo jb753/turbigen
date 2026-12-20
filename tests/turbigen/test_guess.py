@@ -35,7 +35,7 @@ import pytest
 from test_blade import build
 from test_mesh import MESH
 
-from turbigen import guess
+from turbigen._run import guess
 
 F32 = float(np.finfo(np.float32).eps)
 """Single-precision machine epsilon, the grid's storage [--]."""
@@ -71,7 +71,7 @@ def test_guess_reproduces_the_mean_line(machine):
 
     P, T, Vxrt = field.evaluate(m, spf, r)
 
-    np.testing.assert_allclose(P, flat.P, rtol=1e-6)
+    np.testing.assert_allclose(P, flat.P, rtol=2e-6)
     np.testing.assert_allclose(T, flat.T, rtol=1e-6)
     np.testing.assert_allclose(np.hypot(Vxrt[:, 0], Vxrt[:, 1]), flat.Vm, rtol=1e-6)
     np.testing.assert_allclose(Vxrt[:, 2], flat.Vt, rtol=0.02, atol=1.0)

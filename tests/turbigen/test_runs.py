@@ -15,7 +15,8 @@ import numpy as np
 import pytest
 from test_blade import build
 
-from turbigen import Result, case, iterate, node, post, restart, runs
+from turbigen import Result, case, iterate, node, post, runs
+from turbigen._run import restart
 from turbigen.runs import Status
 
 ITERATORS = (iterate.Deviation(), iterate.Incidence())

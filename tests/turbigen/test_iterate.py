@@ -42,10 +42,11 @@ import numpy as np
 import pytest
 from test_blade import FLUID, MEAN_LINE, blade, build
 
-import turbigen.loading
-import turbigen.util
-from turbigen import Config, DesignError, Result, bconds, iterate, node, shapespace
-from turbigen.cuts import CutSpec
+import turbigen._loading
+import turbigen._util
+from turbigen import Config, DesignError, Result, bconds, iterate, node
+from turbigen import _shapespace as shapespace
+from turbigen._cuts import CutSpec
 
 NO_BLADES = types.SimpleNamespace(blade=[None, None])
 """Cuts of a two-row grid on which neither blade was found, for iterators
@@ -1132,7 +1133,7 @@ def test_the_fit_recovers_blockage_but_not_the_wall():
 # THE CLARK PROFILE
 #
 # Both surfaces at once, driven by thickness rather than camber, against the
-# distribution `turbigen.clark` draws. `measure_clark_profile` stands in for
+# distribution `turbigen._clark` draws. `measure_clark_profile` stands in for
 # the CFD, as `measure` does above.
 #
 
@@ -1180,7 +1181,7 @@ def measured_as(z, fac, ratio=1.0, Co=None):
     z, fac = np.asarray(z, dtype=float), np.asarray(fac, dtype=float)
     if Co is None:
         Co = float(np.trapezoid(fac[0], z[0]) - ratio * np.trapezoid(fac[1], z[1]))
-    return turbigen.loading.ClarkMeasurement(z=z, fac=fac, Co=Co, length_ratio=ratio)
+    return turbigen._loading.ClarkMeasurement(z=z, fac=fac, Co=Co, length_ratio=ratio)
 
 
 def target_loop(iterator, machine, ratio):
@@ -1450,7 +1451,7 @@ def test_clark_off_the_level_still_takes_it_off_the_shape(spans, monkeypatch):
     reads as converged in every knob it has, the level being another's.
     """
     ratio = 0.6
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
     hub = spans.iterate.correct[0]
     machine = spans.design()
 
@@ -1458,7 +1459,7 @@ def test_clark_off_the_level_still_takes_it_off_the_shape(spans, monkeypatch):
     d = 0.1
     fac = hub._target(z, machine, d)
     measured = measured_as(z, fac, ratio, hub._loop(machine, ratio, d))
-    monkeypatch.setattr(turbigen.loading, "measure_clark_profile", lambda *a: measured)
+    monkeypatch.setattr(turbigen._loading, "measure_clark_profile", lambda *a: measured)
     errors = hub.error(spans, Result(machine=machine, cuts=object()))
 
     assert "Co[0]" not in errors
@@ -1484,10 +1485,10 @@ def test_clark_splits_the_level_from_the_shape(clark, monkeypatch):
     two surfaces in the loop is pinned rather than cancelling.
     """
     ratio = 0.8
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
     z = np.array([[0.2, 0.5, 0.7, 0.9], [0.2, 0.5, 0.7, 0.9]])
     measured = measured_as(z, np.zeros((2, 4)), ratio, Co=0.5)
-    monkeypatch.setattr(turbigen.loading, "measure_clark_profile", lambda *a: measured)
+    monkeypatch.setattr(turbigen._loading, "measure_clark_profile", lambda *a: measured)
 
     iterator = clark.iterate.correct[0]
     machine = clark.design()
@@ -1518,8 +1519,8 @@ def test_clark_morph_meets_the_circulation_asked(clark, monkeypatch):
     moved by `d` times the Mach ratio each carries draws the same curve.
     """
     ratio = 0.8
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.5)
-    monkeypatch.setattr(turbigen.loading, "mach_ratio_axial", lambda *a: 2.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.5)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio_axial", lambda *a: 2.0)
     iterator = clark.iterate.correct[0]
     machine = clark.design()
 
@@ -1547,7 +1548,7 @@ def test_clark_morph_leaves_the_peak_and_trailing_edge_alone(clark, monkeypatch)
     the plateau, which is where a change of blade count moves a Clark curve,
     and not at a trailing edge every target pins to one.
     """
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
     iterator = clark.iterate.correct[0]
     machine = clark.design()
 
@@ -1564,7 +1565,7 @@ def test_clark_morph_leaves_the_peak_and_trailing_edge_alone(clark, monkeypatch)
 
 def test_clark_clamps_a_morph_the_curve_cannot_take(clark, monkeypatch):
     """A level too large to morph is held at a valid curve, not refused."""
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
     iterator = clark.iterate.correct[0]
     machine = clark.design()
 
@@ -1591,7 +1592,7 @@ def test_clark_cannot_see_an_antisymmetric_trailing_edge_error(clark, monkeypatc
     the exit angle --- see `ClarkThickness.tanwedge`. Kept as a test because
     the blind spot is a cost that should be visible, not a detail.
     """
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
 
     z = np.array([[0.2, 0.5, 0.7, 0.9], [0.2, 0.5, 0.7, 0.9]])
     iterator = clark.iterate.correct[0]
@@ -1604,7 +1605,7 @@ def test_clark_cannot_see_an_antisymmetric_trailing_edge_error(clark, monkeypatc
     fac = iterator.target(z, machine) + skew
     loop = target_loop(iterator, machine, 1.0)
     monkeypatch.setattr(
-        turbigen.loading,
+        turbigen._loading,
         "measure_clark_profile",
         lambda *a: measured_as(z, fac, Co=loop),
     )
@@ -1628,7 +1629,7 @@ def test_clark_takes_the_whole_level_off_the_shape(clark, monkeypatch):
     its error lands on the count and every shape knob reads zero.
     """
     ratio = 0.6
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
 
     z = np.array([[0.2, 0.5, 0.7, 0.9], [0.2, 0.5, 0.7, 0.9]])
     iterator = clark.iterate.correct[0]
@@ -1638,7 +1639,7 @@ def test_clark_takes_the_whole_level_off_the_shape(clark, monkeypatch):
     fac = iterator._target(z, machine, d)
     loop = iterator._loop(machine, ratio, d)
     monkeypatch.setattr(
-        turbigen.loading,
+        turbigen._loading,
         "measure_clark_profile",
         lambda *a: measured_as(z, fac, ratio, Co=loop),
     )
@@ -1661,7 +1662,7 @@ def test_clark_measures_a_level_the_curve_order_cannot_move(monkeypatch):
     design variable reading differently because of how the thickness happened
     to be written down. Measured over the cut, the order cannot reach it.
     """
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
 
     levels, orders = [], []
     for coeff in ([[0.0, 0.0], [0.0, 0.0]], [[0.0] * 4, [0.0] * 4]):
@@ -1682,7 +1683,7 @@ def test_clark_measures_a_level_the_curve_order_cannot_move(monkeypatch):
         s_ctl = config.blades[0].sections[0].thickness.s_ctl
         z = np.stack((s_ctl, s_ctl))
         monkeypatch.setattr(
-            turbigen.loading,
+            turbigen._loading,
             "measure_clark_profile",
             lambda *a, zz=z, it=iterator, mc=machine: measured_as(
                 zz, it.target(zz, mc), 1.0, Co=0.7
@@ -1747,7 +1748,7 @@ def test_clark_leaves_a_nose_inside_its_bounds_alone(clark):
 def _nose_error_at(clark, R_LE, offset, monkeypatch):
     """Return row 0's `tau_LE` error with its nose at `R_LE`, both surfaces
     running `offset` fast at the first station and on target elsewhere."""
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
     iterator = clark.iterate.correct[0]
 
     def at(section):
@@ -1773,7 +1774,7 @@ def _nose_error_at(clark, R_LE, offset, monkeypatch):
     )
     loop = target_loop(iterator, machine, 1.0)
     monkeypatch.setattr(
-        turbigen.loading,
+        turbigen._loading,
         "measure_clark_profile",
         lambda *a: measured_as(z, fac, Co=loop),
     )
@@ -1881,7 +1882,7 @@ def test_clark_recambers_every_section_together(clark):
 
 def _nose_loading_error(clark, i_row, skew, monkeypatch):
     """Return the `dchi_LE` error of row `i_row` for a nose skewed by `skew`."""
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
     config = dataclasses.replace(
         clark,
         iterate=iterate.Iteration(correct=(iterate.ClarkProfile(i_row=i_row),)),
@@ -1897,7 +1898,7 @@ def _nose_loading_error(clark, i_row, skew, monkeypatch):
     # whole.
     loop = target_loop(iterator, machine, 1.0)
     monkeypatch.setattr(
-        turbigen.loading,
+        turbigen._loading,
         "measure_clark_profile",
         lambda *a: measured_as(z, fac, Co=loop),
     )

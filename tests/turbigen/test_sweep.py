@@ -59,9 +59,10 @@ from test_mesh import MESH
 from test_ohpmesh import MESH as MESH_OHP
 
 import turbigen.blade
-import turbigen.guess
-import turbigen.util
-from turbigen import OHPassage, guess
+import turbigen._run.guess
+import turbigen._util
+from turbigen._mesh.ohpmesh import OHPassage
+from turbigen._run import guess
 from turbigen.mesh import Mesher
 
 SWEEP = {"dm_LE": 0.1, "dm_TE": -0.05}
@@ -402,7 +403,7 @@ def twisted():
 
 
 def _rVt(machine, m, spf):
-    return turbigen.guess._Field(machine).rVt(m, np.full_like(m, spf))
+    return turbigen._run.guess._Field(machine).rVt(m, np.full_like(m, spf))
 
 
 def test_interpolated_maps_follow_the_exact_ones(twisted):
@@ -447,7 +448,7 @@ def test_the_guess_holds_its_inflow_up_to_a_swept_leading_edge(pinched):
 
 def test_the_guess_bridges_the_gap_from_a_swept_trailing_edge(pinched):
     """From the swept trailing edge, not the station, to the next row."""
-    field = turbigen.guess._Field(pinched)
+    field = turbigen._run.guess._Field(pinched)
     a = 1.0 + pinched.rows[0].blade.evaluate_swept_m(1.0, 0.5)
     b = 3.0
     assert a < 1.8
@@ -481,7 +482,7 @@ def test_a_swept_surface_is_at_the_edge_of_its_passage(pinched):
 
 
 def test_the_blend_is_confined_to_the_swept_blade(pinched):
-    field = turbigen.guess._Field(pinched)
+    field = turbigen._run.guess._Field(pinched)
     m = np.linspace(0.9, 2.1, 241)
     spf = np.full_like(m, 0.5)
     r = pinched.annulus.evaluate_xr(m, spf)[..., 1]
@@ -494,7 +495,7 @@ def test_the_blend_is_confined_to_the_swept_blade(pinched):
 
 
 def test_the_guess_of_a_swept_machine_is_finite(pinched):
-    field = turbigen.guess._Field(pinched)
+    field = turbigen._run.guess._Field(pinched)
     rng = np.random.default_rng(2)
     m = rng.uniform(0.0, pinched.annulus.m_max, 5000)
     spf = rng.uniform(0.0, 1.0, 5000)
@@ -503,7 +504,7 @@ def test_the_guess_of_a_swept_machine_is_finite(pinched):
     P, T, V = field.evaluate(m, spf, r)
     for i in range(2):
         passage = field.passage(i, m, spf, r, t)
-        turbigen.guess._blend(V, passage)
+        turbigen._run.guess._blend(V, passage)
     assert np.isfinite(P).all() and np.isfinite(T).all() and np.isfinite(V).all()
 
 

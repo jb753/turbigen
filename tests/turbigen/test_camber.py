@@ -52,14 +52,14 @@ import scipy.integrate
 import scipy.interpolate
 import turbigen_ref.new_geometry
 
-from turbigen import (
+from turbigen.camber import (
     BernsteinCamber,
     CircularArc,
     ClarkCamber,
     IntrinsicCamber,
     Quadratic,
-    shapespace,
 )
+from turbigen import _shapespace as shapespace
 from turbigen.blade import CHORD_FRACTION
 from turbigen.camber import N_SIGMA, BernsteinShape, CamberDesign, CamberLine
 
