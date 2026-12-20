@@ -133,10 +133,6 @@ solver:
   # Two levels settle the loss in about 25% fewer steps than none, and a
   # third buys nothing here
   n_levels: 2
-  # Turn multigrid down where the pressure field is sharply curved, round the
-  # tip over the inducer leading edge and the hub corner of the round
-  # trailing edge, where the block-sum correction otherwise grows unstable
-  sensor_mgrid: 0.002
   # The change limiter clips all five conserved variables of a cell by one
   # factor, so it cannot keep a node's momentum change and cut its energy's
   dampin: 25.0

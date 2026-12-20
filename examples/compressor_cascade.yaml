@@ -26,8 +26,6 @@ mean_line:
   # About 10% above the loss the design settles to, 0.0030, so the iterators
   # below have something to correct
   Ys: 0.0034
-  Po1: 1.0e5
-  To1: 300.0
   # Parallel endwalls, as in a linear cascade
   AVDR: 1.0
 
@@ -50,7 +48,6 @@ blades:
         dchi_TE: -13.0
         camber:
           type: quadratic
-          aft_loading: 0.0
         thickness:
           # Close to a NACA 65 of 10% thickness, t_max being half of that, with
           # its trailing edge thickened to 1%
@@ -60,13 +57,11 @@ blades:
           s_tmax: 0.4
           kappa_max: -0.4
           t_TE: 0.01
-          tanwedge: 0.0
           # The OH passage mesher wraps an O block round the trailing edge
           round_TE: true
 
 mesh:
   type: ohp
-  yplus: 30.0
   # Quasi-2D: the hub and casing only bound a slab of span, so they are slip
   # walls with no boundary layer, and the spanwise grid is uniform and coarse
   inviscid_endwalls: true
@@ -84,7 +79,6 @@ iterate:
       target: 1.0e6
     - type: deviation
       gain: 1.0
-      tolerance: 0.5
       clip: 2.0
     - type: mean_line
       variables: [Ys]

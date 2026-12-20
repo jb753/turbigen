@@ -161,7 +161,6 @@ solver:
   rf_inlet: 0.05
   rf_mix: 0.1
   rf_outlet: 0.05
-  sensor_mgrid: 0.0
   sf2: 1.0
   sf2_T: null
   sf4: 0.005

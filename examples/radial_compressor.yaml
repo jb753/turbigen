@@ -20,8 +20,6 @@ mean_line:
   type: radial_compressor
   # Duty
   mdot: 5.0
-  Po1: 1.0e5
-  To1: 300.0
   PR_tt: 2.0
   # Aerodynamics
   phi1: 0.6
@@ -75,9 +73,6 @@ blades:
         thickness: &thickness
           type: impeller
           t_max: 0.04
-          ellipse_ratio: 4.0
-          s_taper: 0.6
-          TE_ratio: 0.35
       - spf: 0.5
         dchi_LE: 2.5
         dchi_TE: 11.2
@@ -96,15 +91,11 @@ post_process:
   - type: traverse_contour
   - type: mesh
 
-# Throttle the outlet to the design mass flow. A small integral gain: the
-# flow answers a change in exit pressure slowly, so a larger one overshoots
-# and leaves the exit pressure swinging for thousands of steps
+# Throttle the outlet to the design mass flow
 operating_point:
   mdot_adjust: 0.0
   # Close to the exit pressure it settles at
   DP_adjust: 0.07
-  throttle_Kp: 0.5
-  throttle_Ki: 0.002
 
 iterate:
   correct:
@@ -121,12 +112,9 @@ iterate:
     # third of a degree of exit angle
     - type: deviation
       gain: 2.5
-      tolerance: 0.5
       clip: 5.0
-    # Up to 20% of Ys per iteration
     - type: mean_line
       variables: [Ys]
-      clip: 0.2
       tolerance: 0.05
 
 solver:
@@ -150,7 +138,6 @@ batch:
     blades[0].count.Co: [0.4, 1.0]
 mesh:
   type: h
-  yplus: 30.0
   # A little coarser than the default across mid-span, to keep the mesh to
   # about one and a half million nodes
   dspf_mid: 0.04

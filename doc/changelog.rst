@@ -42,8 +42,8 @@ v4.0.0
   and needs these to run as before: ``n_stage`` 0, ``cfl`` 0.4, ``n_levels`` 0,
   ``fac_mgrid`` 0, ``sf_resid`` 0, ``dampin`` 0, ``adaptive_smoothing`` off, ``sf2`` 0.002,
   ``sf4`` 0.008, ``rf_mix`` 0.01 and ``rf_exchange`` 0.01
-* The ``ember`` solver no longer has ``sf2_max``, ``damp_shared``, ``mix_reflective``,
-  ``mix_endwall_span`` or ``mix_endwall_rf``, and refuses a config that names one:
+* The ``ember`` solver no longer has ``sensor_mgrid``, ``sf2_max``, ``damp_shared``,
+  ``mix_reflective``, ``mix_endwall_span`` or ``mix_endwall_rf``, and refuses a config that names one:
   delete those lines. The smoother's local factor is always kept to what is stable
 * The ``ohp`` mesher no longer refuses sound tip gaps for how near the joints of the
   camber line some nodes lie, its gap's O block has as many cells across as growing

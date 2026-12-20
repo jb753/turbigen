@@ -25,7 +25,6 @@ mean_line:
   phi2: 0.7
   Ma2: 0.7
   fac_Ma3_rel: 1.0
-  dzeta: 0.0
   # Close to the loss the CFD settles to; the mean_line iterator below keeps it
   # in step with the solution
   Ys: [0.024, 0.074]
@@ -112,7 +111,6 @@ spanwise:
 
 mesh:
   type: h
-  yplus: 30.0
 
 # Mach number between the blades, loss over the cut at each row's exit,
 # and the mesh, as well as the standard plots
@@ -132,12 +130,9 @@ iterate:
     - type: incidence
     - type: deviation
       gain: 1.0
-      tolerance: 0.5
       clip: 2.0
-    # Up to 20% of Ys per iteration
     - type: mean_line
       variables: [Ys]
-      clip: 0.2
       tolerance: 0.05
 
 solver:

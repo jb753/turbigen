@@ -31,7 +31,6 @@ mean_line:
   # steeper swirl angle, 72 degrees here and 77 at 2.5
   DH: 1.8
   Alpha1_rel: -25.0
-  Alpha2: 0.0
   # Loss the CFD settled on; the mean_line iterator below keeps it in step
   # with the solution
   Ys: 0.058
@@ -67,13 +66,9 @@ blades:
         dchi_TE: -2.1
         camber: &camber
           type: quadratic
-          aft_loading: 0.0
         thickness: &thickness
           type: impeller
           t_max: 0.05
-          ellipse_ratio: 4.0
-          s_taper: 0.6
-          TE_ratio: 0.35
           round_TE: true
       - spf: 0.5
         dchi_LE: 25.0
@@ -100,14 +95,12 @@ iterate:
     - type: Re_surf
       target: 1.0e6
     - type: deviation
-      tolerance: 0.5
       clip: 2.0
     - type: mean_line
       variables: [Ys]
       # All of the error each time: the loss takes a few iterations to develop
       # and half of it is always behind
       gain: 1.0
-      clip: 0.2
       tolerance: 0.05
 
 solver:
@@ -122,7 +115,6 @@ solver:
 
 mesh:
   type: ohp
-  yplus: 30.0
   # A little coarser than the default across mid-span, as the radial compressor
   dspf_mid: 0.04
   # The vaneless space's walls are slip walls to the leading edge, so the swirl
