@@ -38,6 +38,12 @@ SPACING, SPACING_MID = 3.0, 1.0
 """How hard the cells along the blade are held to the spacing wanted, by its edges and
 between them, against one for squareness to the blade."""
 
+LEAST = 0.5
+"""The least a cell along the blade may be, over the one wanted. A trailing edge thin
+against the wall cell is the nearest of the blade to a whole fan of nodes off it, and
+squareness gathers as many on it: :data:`SPACING` has no more to say against a gap of
+nothing than one a little short. Higher, and the grid is skewed to keep to it."""
+
 EVEN, RINGS = 0.3, 4
 """How far, each time, the lines out of a corner of the O block are taken to even
 angles and lengths, and over how many rings of nodes that fades."""
@@ -307,6 +313,7 @@ class Section:
                 *(WALL[0] * self.d_line, self.n_fine, STRETCH),
             ),
             pairs=self.pairs,
+            least=LEAST,
         )
         self.X, self.seg = X, tuple(seg)
         self.n_done += n

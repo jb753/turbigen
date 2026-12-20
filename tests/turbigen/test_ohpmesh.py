@@ -373,7 +373,7 @@ def test_the_guess_follows_the_mean_line_in_every_block(machine, grid):
 def test_outlet_relaxation_moves_every_block_past_it_alike(machine, grid):
     """Relaxed from just past the trailing edge, through the blocks round it
     and the outlet block: interfaces still match, cells stay positive, nodes
-    upstream stay exactly put, and the outlet is evenly spaced in span."""
+    upstream stay put, and the outlet is evenly spaced in span."""
     annulus = machine.annulus
     m_relax = annulus.m_max - 0.95
     mesh = {**MESH, "m_relax_out": m_relax, "frac_relax_out": 1.0}
@@ -382,8 +382,9 @@ def test_outlet_relaxation_moves_every_block_past_it_alike(machine, grid):
     for before, after in zip(grid, relaxed):
         m, _ = annulus.evaluate_mspf(before.xrt[..., :2])
         up = m < m_relax
-        np.testing.assert_array_equal(after.x[up], before.x[up])
-        np.testing.assert_array_equal(after.r[up], before.r[up])
+        # Of two meshes, which may differ by round-off if made in two processes
+        np.testing.assert_allclose(after.x[up], before.x[up], rtol=0.0, atol=2e-6)
+        np.testing.assert_allclose(after.r[up], before.r[up], rtol=0.0, atol=2e-6)
         assert (after.vol_nd > 0.0).all()
     pairs = relaxed.connectivity.periodic.pair()
     assert len(pairs) == sum(len(block.patches.periodic) for block in relaxed)
@@ -493,19 +494,36 @@ def test_the_radial_turbine_meshes_with_a_stationary_inlet_hub():
     assert hub.ien == up.shape[0] - 2
 
 
-def test_the_radial_turbine_example_meshes_with_slip_inlet_walls():
+def test_the_radial_turbine_example_meshes_with_slip_inlet_walls(monkeypatch):
     """The radial turbine example meshes with positive volumes, its inlet
     duct's hub and casing slip walls from the inlet to the grid line nearest
-    the leading edge the inlet block allows."""
+    the leading edge the inlet block allows. Its trailing edge is as thin as two wall
+    cells, and its nodes are not crowded there: no cell along the blade is much
+    shorter than half the one wanted."""
     from pathlib import Path
 
     import yaml
 
+    from turbigen import ohpsmooth
     from turbigen.config import Config
+
+    smooth, shortest = ohpsmooth.smooth, []
+
+    def spy(made, *args):
+        out = smooth(made, *args)
+        for section in made:
+            s, wanted = section.plane["wanted"]
+            at, S = section.places_round(), section.s_line[-1]
+            c = np.interp(at % S, s, wanted) + np.floor(at / S) * wanted[-1]
+            shortest.append(np.diff(c).min() * (len(c) - 1) / wanted[-1])
+        return out
+
+    monkeypatch.setattr(ohpsmooth, "smooth", spy)
 
     example = Path(__file__).resolve().parents[2] / "examples/radial_turbine.yaml"
     config = Config.from_dict(yaml.safe_load(example.read_text()))
     grid = config.mesh.mesh(config.design())
+    assert min(shortest) > 0.4
     for block in grid:
         assert (block.vol > 0.0).all(), block.label
     up = grid["row0_up"]
