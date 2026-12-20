@@ -531,10 +531,11 @@ class MeanLine(ember.block.Block):
 
         The end with the higher relative velocity --- the inlet of a
         compressor row, which decelerates the relative flow, or the outlet
-        of a turbine row, which accelerates it. Used to scale quantities
-        derived from the mean flow, such as the wall spacing target and the
-        surface Reynolds number, that need one representative station per
-        row rather than a spatially varying one.
+        of a turbine row, which accelerates it. Used for the velocity and
+        dynamic head a row's plots and losses are scaled by, which pass
+        smoothly from one end to the other where the two velocities are equal.
+        Density does not, so a Reynolds number is not to be taken at this
+        station: see :meth:`get_unit_Reynolds`.
 
         Parameters
         ----------
@@ -580,6 +581,25 @@ class MeanLine(ember.block.Block):
             P_dtm=self.P.mean(),
             T_dtm=(self.T + (self.P / self.rho + self.halfVsq) / self.cv).mean(),
         )
+
+    def get_unit_Reynolds(self, i_row):
+        """Return the Reynolds number per unit length of blade row `i_row` [1/m].
+
+        Of the relative flow, at whichever end of the row it is higher. That is
+        the larger of two smooth functions of the design, so it has no jump.
+        Taken at the end with the higher velocity it has one, by the ratio of
+        densities, at a row whose relative velocity is the same at both ends: a
+        radial compressor with a de Haller number of one changed viscosity by
+        44 per cent on the last digit of a velocity.
+
+        Parameters
+        ----------
+        i_row : int
+            Row index.
+
+        """
+        row = self[:, i_row]
+        return float(np.max(row.rho * row.V_rel / row.mu))
 
     #
     # OTHER PUBLIC METHODS

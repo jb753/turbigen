@@ -152,17 +152,16 @@ class Machine:
         """Return the surface Reynolds number of each blade row [--].
 
         A property of the design and nothing else: a surface length off the
-        blade, a characteristic state off the mean line, no grid and no
-        solution. It sat on the mesher until an iterator wanted it too, which
-        is the usual sign that a quantity belongs to the thing it is measured
-        from rather than to its first consumer.
+        blade, the higher of the unit Reynolds numbers at the row's two ends
+        off the mean line, no grid and no solution. It sat on the mesher until
+        an iterator wanted it too, which is the usual sign that a quantity
+        belongs to the thing it is measured from rather than to its first
+        consumer.
         """
         ell = np.array([row.blade.evaluate_surface_length(0.5)[0] for row in self.rows])
-        stations = [
-            self.mean_line.get_characteristic_station(i) for i in range(len(self.rows))
+        return ell * [
+            self.mean_line.get_unit_Reynolds(i) for i in range(len(self.rows))
         ]
-        L_visc = np.array([st.mu / st.rho / st.V_rel for st in stations])
-        return ell / L_visc
 
     def blade_string(self):
         """Tabular string representation of the blade rows."""

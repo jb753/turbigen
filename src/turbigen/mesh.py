@@ -569,21 +569,15 @@ class Mesher(Node):
         Re_surf = machine.Re_surf()
         logger.debug(f"Surface Reynolds numbers: {Re_surf}")
 
-        stations = [
-            machine.mean_line.get_characteristic_station(i)
-            for i in range(len(machine.rows))
-        ]
-        rho = np.array([st.rho for st in stations])
-        mu = np.array([st.mu for st in stations])
-        V_rel = np.array([st.V_rel for st in stations])
-
         # Flat plate skin friction correlation
         Cf = (2.0 * np.log10(Re_surf) - 0.65) ** -2.3
         logger.debug(f"Skin friction coefficients: {Cf}")
 
-        tau_wall = Cf * 0.5 * rho * V_rel**2.0
-        V_tau = np.sqrt(tau_wall / rho)
-        L_visc = mu / rho / V_tau * NOT_FLAT_PLATE
+        # The viscous length mu / (rho V_tau), where V_tau = V sqrt(Cf / 2)
+        unit_Re = np.array(
+            [machine.mean_line.get_unit_Reynolds(i) for i in range(len(machine.rows))]
+        )
+        L_visc = NOT_FLAT_PLATE / (unit_Re * np.sqrt(0.5 * Cf))
         logger.debug(f"Viscous length scales: {L_visc}")
 
         d_surf = self.yplus * L_visc

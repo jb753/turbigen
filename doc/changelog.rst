@@ -49,6 +49,12 @@ v4.0.0
   camber line some nodes lie, its gap's O block has as many cells across as growing
   gently from the wall takes, where it had eight however fine the wall, and a mesh at another
   ``resolution_factor`` has its gap's corners where resampling keeps its spacing
+* A row's surface Reynolds number is taken at whichever end it is higher, where it
+  was the end with the higher relative velocity, and the mesh's wall spacing with it.
+  Across a de Haller number of one the old choice jumped by the ratio of densities,
+  so a radial compressor held to a Reynolds number could have either of two
+  viscosities 44% apart. Rows that slow the flow by less than the density rises now
+  have their number at the exit, and so a higher viscosity for the same target
 * The inlet boundary's swirl angle is the design flow's at the domain inlet,
   carried back along the inlet duct from the first leading edge, where it was
   the leading edge's own. The two differ where the duct's area or radius
