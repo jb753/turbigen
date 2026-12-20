@@ -4,6 +4,10 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* Add a mean line for an axial compressor stage, ``type: axial_compressor``, a
+  rotor and a stator set by flow coefficient, the rotor's de Haller number and
+  reaction, the stage loading an outcome. ``examples/axial_compressor.yaml``
+  designs one with C4 blades on circular-arc camber lines
 * Add a passage mesher, ``type: ohp``: an O block round each blade and a passage
   block between neighbours, smoothed on sections up the span together, with
   the blade's nodes drawn to its edges. It meshes axial and radial rows and

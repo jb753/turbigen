@@ -1,0 +1,166 @@
+# Axial compressor
+#
+# One repeating stage of an axial compressor: a rotor and a stator with a mixing
+# plane between them, a tip gap over the rotor, and three sections stacked up
+# the span. At 50% reaction the two rows share the diffusion equally, and the
+# flow arrives with the swirl the stage upstream would leave in it.
+#
+# The blades are the classic British subsonic section: C4 thickness on a
+# circular-arc camber line, twisted to a free vortex.
+
+fluid:
+  type: perfect
+  cp: 1005.0
+  gamma: 1.4
+  mu: 1.8e-5
+
+mean_line:
+  type: axial_compressor
+  # Duty
+  mdot: 20.0
+  # Aerodynamics. The stage loading follows from the first three, here 0.41
+  phi1: 0.6
+  DH: 0.72
+  Lam: 0.5
+  Ma1_rel: 0.7
+  htr1: 0.8
+  # Close to the loss the CFD settles to; the mean_line iterator below keeps it
+  # in step with the solution
+  Ys: [0.018, 0.032]
+
+annulus:
+  type: aspect_ratio
+  # Span over axial chord of rotor and stator, then of the inlet duct,
+  # interspace and exit duct
+  AR_row: [1.5, 1.5]
+  AR_gap: [1.0, 3.0, 0.7]
+
+# Thicknesses are fractions of the mid-span axial chord, while a C4 is laid out on
+# true chord, longer by the stagger. t_max is half the maximum thickness.
+#
+# Each taylor distribution below is within 0.03% of chord of the C4's ordinates:
+# thickest at 30% chord, round at both ends.
+#
+# Recambers are close to where the iterators below settle. Carter's rule for the
+# deviation of a circular arc gives trailing edges within 2 degrees of these.
+blades:
+  # Rotor: 10% thick near the hub, 8% at mid-span, 6% near the tip
+  - count:
+      # Pitch to chord from the Lieblein diffusion factor
+      type: DFL
+      DFL: 0.45
+    tip: 0.01
+    sections:
+      - spf: 0.1
+        dchi_LE: -1.0
+        dchi_TE: 10.1
+        camber: &camber
+          type: circular_arc
+        thickness:
+          type: taylor
+          R_LE: 0.0121
+          t_max: 0.0548
+          s_tmax: 0.3
+          kappa_max: 0.286
+          t_TE: 0.0132
+          tanwedge: 0.0892
+          round_TE: true
+      - spf: 0.5
+        dchi_LE: 0.3
+        dchi_TE: 9.1
+        camber: *camber
+        thickness:
+          type: taylor
+          R_LE: 0.0084
+          t_max: 0.0478
+          s_tmax: 0.3
+          kappa_max: 0.249
+          t_TE: 0.0119
+          tanwedge: 0.0714
+          round_TE: true
+      - spf: 0.9
+        dchi_LE: 0.2
+        dchi_TE: 7.9
+        camber: *camber
+        thickness:
+          type: taylor
+          R_LE: 0.0053
+          t_max: 0.0396
+          s_tmax: 0.3
+          kappa_max: 0.207
+          # Thicker than a C4's, 1% of chord, for the mesh round it
+          t_TE: 0.0132
+          tanwedge: 0.0535
+          round_TE: true
+
+  # Stator: 10% thick throughout
+  - count:
+      type: DFL
+      DFL: 0.45
+    sections:
+      - spf: 0.1
+        dchi_LE: -1.7
+        dchi_TE: -9.4
+        camber: *camber
+        thickness: &stator
+          type: taylor
+          R_LE: 0.0133
+          t_max: 0.0600
+          s_tmax: 0.3
+          kappa_max: 0.313
+          t_TE: 0.0144
+          tanwedge: 0.0892
+          round_TE: true
+      - spf: 0.5
+        dchi_LE: -1.2
+        dchi_TE: -9.7
+        camber: *camber
+        thickness: *stator
+      - spf: 0.9
+        dchi_LE: 0.7
+        dchi_TE: -10.0
+        camber: *camber
+        thickness: *stator
+
+# The passage mesher, which takes a round trailing edge
+mesh:
+  type: ohp
+
+# Throttle the outlet to the design mass flow
+operating_point:
+  mdot_adjust: 0.0
+  # Close to the exit pressure it settles at
+  DP_adjust: -0.13
+
+# Mach number between the blades, loss over the cut at each row's exit,
+# and the mesh, as well as the standard plots
+post_process:
+  - type: span_contour
+  - type: traverse_contour
+    station: [1, 3]
+  - type: mesh
+
+iterate:
+  correct:
+    # Viscosity set to hold the first row's surface Reynolds number, the same
+    # in every example
+    - type: Re_surf
+      target: 1.0e6
+    # Leading-edge recamber onto the stagnation point
+    - type: incidence
+    - type: deviation
+      gain: 1.0
+      clip: 2.0
+    - type: mean_line
+      variables: [Ys]
+      tolerance: 0.05
+
+solver:
+  type: ember
+  n_step: 1000
+  n_step_avg: 250
+  n_step_log: 100
+  # A detuned march first, and once more for any later iteration that
+  # diverges, to carry the start through
+  n_step_soft: 500
+  n_step_retry: 500
