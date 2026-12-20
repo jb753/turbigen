@@ -1,7 +1,7 @@
 *** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
 Starting at 2026-12-20T16:49:49
-Output directory: /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor
-Iteration 0 in /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0000
+Output directory: radial_compressor
+Iteration 0 in radial_compressor/iter_0000
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           1.000   2.000
@@ -134,9 +134,9 @@ Step  900:
   m ho s:  ε=0.0005  ψ=2.9015  ζ=0.0692
   Rows  :  row0 ε=+0.0005
   Resid :  2.06e-09  2.89e-09  2.73e-09  3.01e-09  5.38e-09
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0000/restart.npz
+Wrote the flow field to radial_compressor/iter_0000/restart.npz
 Outlet: area-averaged Ma_m=0.2771
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0000/cuts.npz
+Wrote the cuts to radial_compressor/iter_0000/cuts.npz
 The leading edge of row 0 at spf=0.10 turns 57.7 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
 The leading edge of row 0 at spf=0.50 turns 58.3 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
 The leading edge of row 0 at spf=0.90 turns 38.3 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
@@ -182,10 +182,10 @@ psi             0.5183      0.5563      -0.038     -7.33
 Ma_U2            1.069       1.068    2.84e-05      0.00
 eta_tt          0.9253       0.927    -0.00167     -0.18
 eta_ts          0.5963      0.6101     -0.0138     -2.32
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0000/output.yaml
+Wrote resolved configuration to radial_compressor/iter_0000/output.yaml
 Fewer than two iterations, so there is no history to draw.
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0000/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0000/post.pdf
+Wrote what the report plotted to radial_compressor/iter_0000/post.json.gz
+Wrote report to radial_compressor/iter_0000/post.pdf
 Iteration 0:
 name                            value       error        tol  ok
 dchi_LE[0][0]                    -4.1      -2.513          8  y
@@ -194,7 +194,7 @@ dchi_LE[0][2]                     6.5       -36.7          8  n
 dchi_TE[0]                       11.2     -0.2061        0.5  y
 mean_line.Ys                    0.072   -0.002521     0.0036  y
 operating_point.DP_adjust      0.0676    -0.01833       0.01  n
-Iteration 1 in /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0001
+Iteration 1 in radial_compressor/iter_0001
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           1.000   2.000
@@ -220,7 +220,7 @@ Re_s/1e5         10.00
 Mesh: n_block=1, n_cell/1e6=1.27
 Operating point: DP=-75550 Pa against a design -70767 Pa, so exit P=1.7555e+05 Pa against a design 1.7077e+05 Pa.
 Operating point: throttling to mdot=5 kg/s against a design 5 kg/s.
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0000/restart.npz
+Started from the restart field in radial_compressor/iter_0000/restart.npz
 Step    0:
   Timing: insufficient data
   In/Out:  To=300.0/376.0 K  Po=99.990/205.719 kPa
@@ -291,9 +291,9 @@ Step  900:
   m ho s:  ε=-0.0044  ψ=2.8984  ζ=0.0720
   Rows  :  row0 ε=-0.0044
   Resid :  1.64e-09  2.54e-09  2.28e-09  2.29e-09  3.36e-09
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0001/restart.npz
+Wrote the flow field to radial_compressor/iter_0001/restart.npz
 Outlet: area-averaged Ma_m=0.2831
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0001/cuts.npz
+Wrote the cuts to radial_compressor/iter_0001/cuts.npz
 The leading edge of row 0 at spf=0.10 turns 57.7 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
 The leading edge of row 0 at spf=0.50 turns 58.3 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
 The leading edge of row 0 at spf=0.90 turns 59.7 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
@@ -338,9 +338,9 @@ psi             0.5185      0.5541     -0.0356     -6.87
 Ma_U2            1.069       1.069    9.74e-05      0.01
 eta_tt          0.9241      0.9238    0.000243      0.03
 eta_ts          0.5952      0.6068     -0.0116     -1.96
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0001/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0001/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0001/post.pdf
+Wrote resolved configuration to radial_compressor/iter_0001/output.yaml
+Wrote what the report plotted to radial_compressor/iter_0001/post.json.gz
+Wrote report to radial_compressor/iter_0001/post.pdf
 Iteration 1:
 name                            value       error        tol  ok
 dchi_LE[0][0]                   -4.15       1.018          8  y
@@ -349,7 +349,7 @@ dchi_LE[0][2]                   5.766       18.32          8  n
 dchi_TE[0]                      11.72      0.1252        0.5  y
 mean_line.Ys                  0.07326   -0.004284    0.00366  n
 operating_point.DP_adjust     0.06438   0.0008362       0.01  y
-Iteration 2 in /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0002
+Iteration 2 in radial_compressor/iter_0002
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           1.000   2.000
@@ -375,7 +375,7 @@ Re_s/1e5         10.00
 Mesh: n_block=1, n_cell/1e6=1.27
 Operating point: DP=-75275 Pa against a design -70722 Pa, so exit P=1.7528e+05 Pa against a design 1.7072e+05 Pa.
 Operating point: throttling to mdot=5 kg/s against a design 5 kg/s.
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0001/restart.npz
+Started from the restart field in radial_compressor/iter_0001/restart.npz
 Step    0:
   Timing: insufficient data
   In/Out:  To=300.0/376.0 K  Po=100.001/205.032 kPa
@@ -446,9 +446,9 @@ Step  900:
   m ho s:  ε=-0.0042  ψ=2.8933  ζ=0.0728
   Rows  :  row0 ε=-0.0042
   Resid :  1.63e-09  2.52e-09  2.27e-09  2.26e-09  3.13e-09
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0002/restart.npz
+Wrote the flow field to radial_compressor/iter_0002/restart.npz
 Outlet: area-averaged Ma_m=0.2827
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0002/cuts.npz
+Wrote the cuts to radial_compressor/iter_0002/cuts.npz
 The leading edge of row 0 at spf=0.10 turns 57.7 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
 The leading edge of row 0 at spf=0.50 turns 58.3 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
 The leading edge of row 0 at spf=0.90 turns 59.6 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
@@ -493,9 +493,9 @@ psi             0.5189      0.5526     -0.0338     -6.51
 Ma_U2             1.07        1.07    8.86e-05      0.01
 eta_tt           0.922      0.9236     -0.0016     -0.17
 eta_ts          0.5932      0.6074     -0.0142     -2.39
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0002/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0002/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/iter_0002/post.pdf
+Wrote resolved configuration to radial_compressor/iter_0002/output.yaml
+Wrote what the report plotted to radial_compressor/iter_0002/post.json.gz
+Wrote report to radial_compressor/iter_0002/post.pdf
 Iteration 2:
 name                            value       error        tol  ok
 dchi_LE[0][0]                   -4.13      0.1635          8  y
@@ -505,8 +505,8 @@ dchi_TE[0]                       11.4    -0.01067        0.5  y
 mean_line.Ys                   0.0754   -0.002299    0.00377  y
 operating_point.DP_adjust     0.06337  -0.0002898       0.01  y
 Converged after 3 iteration(s).
-Wrote the settled design's config over /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor/input.yaml
-Moved the settled design's artefacts to /home/jb753/python/turbigen/runs/gallery_mg/radial_compressor
+Wrote the settled design's config over radial_compressor/input.yaml
+Moved the settled design's artefacts to radial_compressor
 Removed 8 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
 Mean line:          Row 0
                  Inlet  Outlet

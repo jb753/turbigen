@@ -6,7 +6,8 @@ into a work directory, and of every directory of the run -- its own and each
 laid out as the run was. That is the run's config, which is how
 :func:`turbigen.runs.find` recognises a run, and the files the browser reads,
 :data:`turbigen.serve.SERVED`: tens of kilobytes, against the megabytes of a
-field, a grid and the cuts. ``doc/gallery`` is committed; the docs build
+field, a grid and the cuts. Where the run was on this machine is taken out of
+them, its directory being written as the example's name. ``doc/gallery`` is committed; the docs build
 exports it into the site with :func:`turbigen.serve.export`.
 
 Usage::
@@ -64,10 +65,24 @@ def run(name, work):
     return out
 
 
+def localise(text, source, name):
+    """Return `text` with the directory `source` of a run written as `name`.
+
+    Raises ValueError if it has any other path of this machine's left, as the
+    files are published.
+    """
+    text = text.replace(str(source), name)
+    for directory in (REPO, Path.home(), tempfile.gettempdir()):
+        if f"{directory}/" in text:
+            raise ValueError(f"{name} names a file under {directory}.")
+    # As the repository's hooks leave a file, so that they have nothing to do
+    return "".join(f"{line.rstrip()}\n" for line in text.splitlines())
+
+
 def keep(name, source):
     """Copy :data:`KEEP` of every directory of the run at `source` into the
     gallery under `name`, replacing what was there."""
-    source = Path(source)
+    source = Path(source).resolve()
     target = GALLERY / name
     if target.exists():
         shutil.rmtree(target)
@@ -79,7 +94,11 @@ def keep(name, source):
             if path.is_file():
                 destination = target / directory.relative_to(source) / file
                 destination.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(path, destination)
+                if path.suffix == ".gz":
+                    shutil.copy2(path, destination)
+                else:
+                    text = path.read_text(encoding="utf-8")
+                    destination.write_text(localise(text, source, name), "utf-8")
                 copied += 1
     print(f"{name}: kept {copied} files from {source}")
 

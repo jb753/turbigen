@@ -1,7 +1,7 @@
 *** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
 Starting at 2026-12-20T16:56:41
-Output directory: /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade
-Iteration 0 in /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000
+Output directory: turbine_cascade
+Iteration 0 in turbine_cascade/iter_0000
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           1.000   0.991
@@ -85,9 +85,9 @@ Step  450:
   m ho s:  ε=-0.0012  ψ=0.0003  ζ=0.0079
   Rows  :  row0 ε=-0.0012
   Resid :  6.57e-08  2.19e-07  2.68e-08  2.44e-07  3.13e-07
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000/restart.npz
+Wrote the flow field to turbine_cascade/iter_0000/restart.npz
 Outlet: area-averaged Ma_m=0.2503
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000/cuts.npz
+Wrote the cuts to turbine_cascade/iter_0000/cuts.npz
 Solver: converged
 Mean line:          Row 0
                  Inlet  Outlet
@@ -118,15 +118,15 @@ Ma_rel[0]         0.2776      0.2759     0.00165      0.60
 Ma_rel[1]         0.5994      0.5982     0.00116      0.19
 DH                 2.102        2.11     -0.0086     -0.41
 htr2                0.99        0.99           0      0.00
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000/output.yaml
+Wrote resolved configuration to turbine_cascade/iter_0000/output.yaml
 Fewer than two iterations, so there is no history to draw.
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000/post.pdf
+Wrote what the report plotted to turbine_cascade/iter_0000/post.json.gz
+Wrote report to turbine_cascade/iter_0000/post.pdf
 Iteration 0:
 name               value       error        tol  ok
 dchi_TE[0]           0.5      0.1658        0.5  y
 mean_line.Ys      0.0126    0.001321    0.00063  n
-Iteration 1 in /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001
+Iteration 1 in turbine_cascade/iter_0001
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           1.000   0.992
@@ -150,7 +150,7 @@ Gap/m           0.0000
 s/cm             0.980
 Re_s/1e5         10.00
 Mesh: n_block=1, n_cell/1e6=0.13
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000/restart.npz
+Started from the restart field in turbine_cascade/iter_0000/restart.npz
 Step    0:
   Timing: insufficient data
   In/Out:  To=300.0/300.0 K  Po=100.004/99.212 kPa
@@ -211,9 +211,9 @@ Step  450:
   m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
   Rows  :  row0 ε=-0.0004
   Resid :  4.78e-08  1.07e-07  2.08e-09  6.33e-08  5.73e-08
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001/restart.npz
+Wrote the flow field to turbine_cascade/iter_0001/restart.npz
 Outlet: area-averaged Ma_m=0.2506
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001/cuts.npz
+Wrote the cuts to turbine_cascade/iter_0001/cuts.npz
 Solver: converged
 Mean line:          Row 0
                  Inlet  Outlet
@@ -244,14 +244,14 @@ Ma_rel[0]         0.2776      0.2763     0.00126      0.45
 Ma_rel[1]         0.5993      0.5972     0.00218      0.36
 DH                 2.102       2.104    -0.00222     -0.11
 htr2                0.99        0.99           0      0.00
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001/post.pdf
+Wrote resolved configuration to turbine_cascade/iter_0001/output.yaml
+Wrote what the report plotted to turbine_cascade/iter_0001/post.json.gz
+Wrote report to turbine_cascade/iter_0001/post.pdf
 Iteration 1:
 name               value       error        tol  ok
 dchi_TE[0]        0.4171     0.07572        0.5  y
 mean_line.Ys     0.01194   0.0006835   0.000597  n
-Iteration 2 in /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0002
+Iteration 2 in turbine_cascade/iter_0002
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           1.000   0.992
@@ -275,7 +275,7 @@ Gap/m           0.0000
 s/cm             0.980
 Re_s/1e5         10.00
 Mesh: n_block=1, n_cell/1e6=0.13
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001/restart.npz
+Started from the restart field in turbine_cascade/iter_0001/restart.npz
 Step    0:
   Timing: insufficient data
   In/Out:  To=300.0/300.0 K  Po=100.000/99.201 kPa
@@ -336,9 +336,9 @@ Step  450:
   m ho s:  ε=-0.0004  ψ=-0.0007  ζ=0.0078
   Rows  :  row0 ε=-0.0004
   Resid :  4.89e-08  1.13e-07  8.37e-09  8.03e-08  7.40e-08
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0002/restart.npz
+Wrote the flow field to turbine_cascade/iter_0002/restart.npz
 Outlet: area-averaged Ma_m=0.2509
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0002/cuts.npz
+Wrote the cuts to turbine_cascade/iter_0002/cuts.npz
 Solver: converged
 Mean line:          Row 0
                  Inlet  Outlet
@@ -369,16 +369,16 @@ Ma_rel[0]         0.2776      0.2768    0.000797      0.29
 Ma_rel[1]         0.5993      0.5969     0.00243      0.41
 DH                 2.101       2.099     0.00204      0.10
 htr2                0.99        0.99           0      0.00
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0002/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0002/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0002/post.pdf
+Wrote resolved configuration to turbine_cascade/iter_0002/output.yaml
+Wrote what the report plotted to turbine_cascade/iter_0002/post.json.gz
+Wrote report to turbine_cascade/iter_0002/post.pdf
 Iteration 2:
 name               value       error        tol  ok
 dchi_TE[0]        0.3792     0.02101        0.5  y
 mean_line.Ys      0.0116   0.0004363    0.00058  y
 Converged after 3 iteration(s).
-Wrote the settled design's config over /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/input.yaml
-Moved the settled design's artefacts to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade
+Wrote the settled design's config over turbine_cascade/input.yaml
+Moved the settled design's artefacts to turbine_cascade
 Removed 8 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
 Mean line:          Row 0
                  Inlet  Outlet

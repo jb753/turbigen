@@ -1,7 +1,7 @@
 *** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
 Starting at 2026-12-20T16:56:04
-Output directory: /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade
-Iteration 0 in /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0000
+Output directory: compressor_cascade
+Iteration 0 in compressor_cascade/iter_0000
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           1.000   0.998
@@ -88,9 +88,9 @@ Step  450:
   m ho s:  ε=0.0000  ψ=-0.0005  ζ=0.0021
   Rows  :  row0 ε=+0.0000
   Resid :  9.50e-09  3.69e-08  3.68e-09  4.80e-08  3.92e-08
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0000/restart.npz
+Wrote the flow field to compressor_cascade/iter_0000/restart.npz
 Outlet: area-averaged Ma_m=0.2910
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0000/cuts.npz
+Wrote the cuts to compressor_cascade/iter_0000/cuts.npz
 Solver: converged
 Mean line:          Row 0
                  Inlet  Outlet
@@ -121,15 +121,15 @@ Ma_rel[0]         0.4941      0.4989    -0.00482     -0.97
 Ma_rel[1]         0.3663      0.3653     0.00101      0.28
 DH                0.7492      0.7403     0.00889      1.19
 htr2                0.99        0.99           0      0.00
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0000/output.yaml
+Wrote resolved configuration to compressor_cascade/iter_0000/output.yaml
 Fewer than two iterations, so there is no history to draw.
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0000/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0000/post.pdf
+Wrote what the report plotted to compressor_cascade/iter_0000/post.json.gz
+Wrote report to compressor_cascade/iter_0000/post.pdf
 Iteration 0:
 name               value       error        tol  ok
 dchi_TE[0]           -13     -0.6964        0.5  n
 mean_line.Ys      0.0034   0.0003028    0.00017  n
-Iteration 1 in /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0001
+Iteration 1 in compressor_cascade/iter_0001
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           1.000   0.998
@@ -155,7 +155,7 @@ Re_s/1e5         10.00
 Row 0 settled after 1150 sweeps, 16 cells across the O block, sections 48.8 deg at worst
 Row 0 worst cell corner 48.8 deg, in O at spf=0.000; by block: O 48.8, P 74.4, LE 61.2, Pin 63.4, TE 59.7, Pout 58.0, up 82.2, dn 80.0
 Mesh: n_block=8, n_cell/1e6=0.23
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0000/restart.npz
+Started from the restart field in compressor_cascade/iter_0000/restart.npz
 Block 1 has (12, 16, 32) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
 Step    0:
   Timing: insufficient data
@@ -217,9 +217,9 @@ Step  450:
   m ho s:  ε=-0.0000  ψ=0.0003  ζ=0.0021
   Rows  :  row0 ε=-0.0000
   Resid :  7.24e-09  1.78e-08  7.10e-10  1.48e-08  1.14e-08
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0001/restart.npz
+Wrote the flow field to compressor_cascade/iter_0001/restart.npz
 Outlet: area-averaged Ma_m=0.2895
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0001/cuts.npz
+Wrote the cuts to compressor_cascade/iter_0001/cuts.npz
 Solver: converged
 Mean line:          Row 0
                  Inlet  Outlet
@@ -250,16 +250,16 @@ Ma_rel[0]         0.4941      0.4958    -0.00168     -0.34
 Ma_rel[1]         0.3663      0.3653    0.000939      0.26
 DH                0.7491      0.7448     0.00429      0.57
 htr2                0.99        0.99           0      0.00
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0001/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0001/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/iter_0001/post.pdf
+Wrote resolved configuration to compressor_cascade/iter_0001/output.yaml
+Wrote what the report plotted to compressor_cascade/iter_0001/post.json.gz
+Wrote report to compressor_cascade/iter_0001/post.pdf
 Iteration 1:
 name               value       error        tol  ok
 dchi_TE[0]         -12.3     -0.3301        0.5  y
 mean_line.Ys    0.003097  -6.065e-07   0.000155  y
 Converged after 2 iteration(s).
-Wrote the settled design's config over /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade/input.yaml
-Moved the settled design's artefacts to /home/jb753/python/turbigen/runs/gallery_mg/compressor_cascade
+Wrote the settled design's config over compressor_cascade/input.yaml
+Moved the settled design's artefacts to compressor_cascade
 Removed 4 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
 Mean line:          Row 0
                  Inlet  Outlet

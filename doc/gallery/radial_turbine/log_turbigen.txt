@@ -1,7 +1,7 @@
 *** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
 Starting at 2026-12-20T18:09:05
-Output directory: /home/jb753/python/turbigen/runs/gallery_mg2/radial_turbine
-Iteration 0 in /home/jb753/python/turbigen/runs/gallery_mg2/radial_turbine/iter_0000
+Output directory: radial_turbine
+Iteration 0 in radial_turbine/iter_0000
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           2.000   1.111
@@ -194,9 +194,9 @@ Step 1900:
   m ho s:  ε=-0.0035  ψ=-2.3491  ζ=0.0423
   Rows  :  row0 ε=-0.0035
   Resid :  4.97e-09  1.01e-08  1.05e-08  1.28e-08  1.42e-08
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_mg2/radial_turbine/iter_0000/restart.npz
+Wrote the flow field to radial_turbine/iter_0000/restart.npz
 Outlet: area-averaged Ma_m=0.2073
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_mg2/radial_turbine/iter_0000/cuts.npz
+Wrote the cuts to radial_turbine/iter_0000/cuts.npz
 Solver: converged
 Mean line:          Row 0
                  Inlet  Outlet
@@ -240,17 +240,17 @@ U1_C0           0.7188       0.722    -0.00318     -0.44
 Ma_U1           0.6463      0.6463    9.83e-06      0.00
 eta_tt          0.9362      0.9334     0.00284      0.30
 eta_ts          0.8951      0.8919     0.00316      0.35
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_mg2/radial_turbine/iter_0000/output.yaml
+Wrote resolved configuration to radial_turbine/iter_0000/output.yaml
 Fewer than two iterations, so there is no history to draw.
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_mg2/radial_turbine/iter_0000/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery_mg2/radial_turbine/iter_0000/post.pdf
+Wrote what the report plotted to radial_turbine/iter_0000/post.json.gz
+Wrote report to radial_turbine/iter_0000/post.pdf
 Iteration 0:
 name               value       error        tol  ok
 dchi_TE[0]          -2.1     0.05299        0.5  y
 mean_line.Ys       0.058     -0.0019     0.0029  y
 Converged after 1 iteration(s).
-Wrote the settled design's config over /home/jb753/python/turbigen/runs/gallery_mg2/radial_turbine/input.yaml
-Moved the settled design's artefacts to /home/jb753/python/turbigen/runs/gallery_mg2/radial_turbine
+Wrote the settled design's config over radial_turbine/input.yaml
+Moved the settled design's artefacts to radial_turbine
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           1.998   1.116
