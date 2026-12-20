@@ -3250,7 +3250,7 @@ def read_report_data(path):
     return entries
 
 
-def write_report(trajectory, out_dir, svg=False, history=None):
+def write_report(trajectory, out_dir, svg=False, history=None, draw=True):
     """Run the post-processors and collect their figures into one PDF.
 
     `trajectory` is the sequence of ``(config, result)`` pairs the run has been
@@ -3280,8 +3280,32 @@ def write_report(trajectory, out_dir, svg=False, history=None):
     `post.json.gz`, stamped with the design as the cuts are, so the figures can be
     drawn again without the run: see :func:`read_report_data`. A plain
     :class:`Post`, without one, is only drawn.
+
+    `draw` False, as ``--no-report`` asks, saves that data, draws nothing.
     """
-    import turbigen.restart
+    import turbigen._run.restart
+
+    config, result = trajectory[-1]
+    path = out_dir / "post.pdf"
+
+    if not draw:
+        # Not left beside a field it was not drawn from
+        path.unlink(missing_ok=True)
+        entries = {}
+        for processor in processors(config):
+            _extract_into(entries, processor, config, result)
+        for processor in STANDARD_CHAIN:
+            _extract_into(
+                entries, processor, trajectory if history is None else history
+            )
+        if entries:
+            data_path = out_dir / POST_DATA_NAME
+            _save_report_data(
+                data_path, entries, turbigen._run.restart.design_stamp(config)
+            )
+            run_log.info(f"Wrote what the report would plot to {data_path}")
+        run_log.info("No report drawn, as asked.")
+        return None
 
     # Imported here so that the CLI does not pay for matplotlib until there is
     # something to plot.
@@ -3295,8 +3319,6 @@ def write_report(trajectory, out_dir, svg=False, history=None):
 
     from matplotlib.backends.backend_pdf import PdfPages
 
-    config, result = trajectory[-1]
-
     entries = {}
 
     def figures(processor, *args):
@@ -3309,7 +3331,6 @@ def write_report(trajectory, out_dir, svg=False, history=None):
         entries[data_key(processor)] = (processor, data)
         return processor.draw(data)
 
-    path = out_dir / "post.pdf"
     n_page = 0
     # styled() spans figure creation, not just savefig: rcParams are read as
     # artists are built. The user's own matplotlibrc still wins inside it.
@@ -3350,6 +3371,16 @@ def write_report(trajectory, out_dir, svg=False, history=None):
 
     run_log.info(f"Wrote report to {path}")
     return path
+
+
+def _extract_into(entries, processor, *args):
+    """Keep in `entries` what `processor` extracts from `args`, if it extracts
+    anything: what :func:`write_report` saves when it draws nothing."""
+    if getattr(processor, "data_class", None) is None:
+        return
+    data = processor.extract(*args)
+    if data is not None:
+        entries[data_key(processor)] = (processor, data)
 
 
 def _save_figures(pdf, figures, svg_stem=None):

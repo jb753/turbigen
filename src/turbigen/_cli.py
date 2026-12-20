@@ -886,6 +886,9 @@ def task_options(args):
     if getattr(args, "grid", False):
         options.append("--grid")
 
+    if getattr(args, "no_report", False):
+        options.append("--no-report")
+
     # In place of `-o`, so a queued iterate or chic still promotes its settled
     # design's config over the copy, as it would have run here.
     if is_copy(args):
@@ -1173,6 +1176,11 @@ def _run_one(args, config_path):
 
         require(config, args.command)
 
+        if args.svg and args.no_report:
+            raise ValueError(
+                "--svg writes figures and --no-report draws none; give one or the other."
+            )
+
         result = pipeline.solve(
             config,
             out_dir,
@@ -1181,6 +1189,7 @@ def _run_one(args, config_path):
             soft=True,
             retry=True,
             keep_grid=args.grid,
+            report=not args.no_report,
         )
 
     # Non-zero on a failed solve, so a script driving a sweep can tell without
@@ -1204,6 +1213,7 @@ def _iterate_one(args, config_path):
             resolve_restart(config),
             promote_input=is_copy(args),
             keep_grid=args.grid,
+            report=not args.no_report,
         )
 
         # The answer, on a console that has been shown only the iteration
@@ -1228,7 +1238,13 @@ def _chic_one(args, config_path):
         if design is None and not config.chic.solve_datum:
             config, design = loop.restarted_design(config, previous)
         points, _ = loop.characteristic(
-            config, out_dir, previous, design, is_copy(args), keep_grid=args.grid
+            config,
+            out_dir,
+            previous,
+            design,
+            is_copy(args),
+            keep_grid=args.grid,
+            report=not args.no_report,
         )
 
     # The sweep did its job whenever it bracketed something, which is what the
@@ -1643,6 +1659,26 @@ def _add_svg_argument(parser):
     )
 
 
+def _add_report_argument(parser):
+    """Add --no-report, for the verbs that solve.
+
+    A flag rather than a config key for the same reason as --svg: whether
+    anyone will open the figures is a property of who is running the case, not
+    of the machine. Drawing is most of what a report costs on a small case, and
+    a sweep or a script reading `output.yaml` needs none of it. What the plots
+    would show is still saved, so `report` or the run browser can draw them
+    later without solving again.
+    """
+    parser.add_argument(
+        "--no-report",
+        action="store_true",
+        help=(
+            "draw no post.pdf, saving only what it would plot to "
+            f"{post.POST_DATA_NAME}; 'report' draws it later"
+        ),
+    )
+
+
 def _add_grid_argument(parser):
     """Add --grid, for the verbs that solve.
 
@@ -1778,6 +1814,7 @@ VERBS = (
             _add_queue_argument,
             _add_svg_argument,
             _add_grid_argument,
+            _add_report_argument,
         ),
         needs=("solver",),
     ),
@@ -1798,6 +1835,7 @@ VERBS = (
             _add_out_dir_argument,
             _add_queue_argument,
             _add_grid_argument,
+            _add_report_argument,
         ),
         needs=("solver", "iterate"),
         quiet=True,
@@ -1824,6 +1862,7 @@ VERBS = (
             _add_out_dir_argument,
             _add_queue_argument,
             _add_grid_argument,
+            _add_report_argument,
         ),
         needs=("solver", "chic"),
         quiet=True,

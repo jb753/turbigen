@@ -114,6 +114,10 @@ v4.0.0
 * Allow for soft starts, and retrying a diverged run with soft settings
 * Fix incidence iterator to recamber all sections
 * Fix bug with restart file paths on Windows
+* Skip drawing the report with ``--no-report`` on ``run``, ``iterate`` and
+  ``chic``; what it would plot is still saved, for ``report`` to draw later
+* The OH passage mesher smooths ``OMP_NUM_THREADS`` sections at a time, one
+  if it is unset, in place of the removed ``tune.n_thread``
 
 v3.0.0
 ^^^^^^

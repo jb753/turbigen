@@ -615,6 +615,7 @@ def solve(
     soft=False,
     retry=False,
     keep_grid=False,
+    report=True,
 ):
     """Design, mesh and solve `config`, writing everything into `out_dir`.
 
@@ -665,7 +666,9 @@ def solve(
     config, result = _measure(config, machine, grid, history, out_dir)
     result = dataclasses.replace(result, run=run_record(started, clock))
     _log_answer(config, result)
-    _write_output(config, result, out_dir, svg=svg, trajectory=trajectory)
+    _write_output(
+        config, result, out_dir, svg=svg, trajectory=trajectory, report=report
+    )
     return result
 
 
@@ -717,7 +720,7 @@ def _installed_commit():
     return commit
 
 
-def _write_output(config, result, out_dir, svg=False, trajectory=()):
+def _write_output(config, result, out_dir, svg=False, trajectory=(), report=True):
     """Write what a run achieved, and draw it.
 
     Only the verbs that solve call this, and that is what makes it safe:
@@ -731,7 +734,7 @@ def _write_output(config, result, out_dir, svg=False, trajectory=()):
     case.write(config_path, config, result)
     run_log.info(f"Wrote resolved configuration to {config_path}")
 
-    post.write_report([*trajectory, (config, result)], out_dir, svg=svg)
+    post.write_report([*trajectory, (config, result)], out_dir, svg=svg, draw=report)
 
 
 def grid_string(grid):

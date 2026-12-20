@@ -231,6 +231,10 @@ class _Chain:
     """Write every iteration's whole grid, as ``--grid`` asks; only the settled
     one's survives the prune."""
 
+    report: bool = True
+    """Draw each iteration's report; False, as ``--no-report`` asks, saves only
+    what it would plot."""
+
     def __call__(self, config_now, i_iter):
         iter_dir = self.out_dir / f"iter_{i_iter:04d}"
         iter_dir.mkdir(parents=True, exist_ok=True)
@@ -273,6 +277,7 @@ class _Chain:
             soft=first,
             retry=True,
             keep_grid=self.keep_grid,
+            report=self.report,
         )
         self.previous = iter_dir / RESTART_NAME
 
@@ -290,7 +295,7 @@ class _Chain:
 
 
 def converge_design(
-    config, out_dir, previous=None, promote_input=False, keep_grid=False
+    config, out_dir, previous=None, promote_input=False, keep_grid=False, report=True
 ):
     """Iterate `config` to convergence, keeping every iteration under `out_dir`.
 
@@ -311,8 +316,9 @@ def converge_design(
     copy, made by ``-o``, and so may be replaced by the settled design's: see
     :func:`promote_final`.
 
-    `keep_grid` writes each iteration's grid, as :func:`turbigen.pipeline.solve`
+    `keep_grid` writes each iteration's grid, as :func:`turbigen._run.pipeline.solve`
     does; the settled one is promoted with the field and the rest pruned.
+    `report` False draws no iteration's report, as it does there.
 
     Returns
     -------
@@ -357,6 +363,7 @@ def converge_design(
         warm=seed(config),
         DP_adjust=_field_DP_adjust(config, previous),
         keep_grid=keep_grid,
+        report=report,
     )
 
     if config.iterate.correct:
@@ -653,7 +660,13 @@ def _prune_iterations(out_dir):
 
 
 def characteristic(
-    config, out_dir, previous=None, design=None, promote_input=False, keep_grid=False
+    config,
+    out_dir,
+    previous=None,
+    design=None,
+    promote_input=False,
+    keep_grid=False,
+    report=True,
 ):
     """Converge the design unless it has settled, then sweep it into
     ``chic_NNNN``.
@@ -695,7 +708,7 @@ def characteristic(
     # redesigned is a characteristic of no machine in particular.
     if design is None:
         config, design, converged, previous = converge_design(
-            config, out_dir, previous, promote_input, keep_grid
+            config, out_dir, previous, promote_input, keep_grid, report
         )
         if not converged:
             raise ValueError(
@@ -723,7 +736,12 @@ def characteristic(
         # converging at all: the smallest perturbation from a field that
         # worked.
         result = pipeline.solve(
-            config_now, point_dir, previous, soft=soft, keep_grid=keep_grid
+            config_now,
+            point_dir,
+            previous,
+            soft=soft,
+            keep_grid=keep_grid,
+            report=report,
         )
         if result.converged:
             # A diverged point is not somewhere to start the next one
