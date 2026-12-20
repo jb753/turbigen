@@ -105,7 +105,8 @@ iterate:
 
 solver:
   type: ember
-  n_step: 1000
+  # The loss is still climbing at 1000
+  n_step: 2000
   n_step_avg: 250
   n_step_log: 100
   # A detuned march first, and once more for any later iteration that
