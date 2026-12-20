@@ -12,6 +12,7 @@ doc/runs/
 tags*
 __pycache__
 doc/_build
+doc/_doctrees
 .idea
 *.pyc
 run/*

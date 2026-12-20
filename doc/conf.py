@@ -6,12 +6,18 @@
 
 import datetime
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+from docutils import nodes
+from sphinx.util import logging
+
 import turbigen
+
+logger = logging.getLogger(__name__)
 
 # -- Tutorial figures --------------------------------------------------------
 # The Plotting section of the tutorial embeds the plots from step 5's report.
@@ -29,11 +35,20 @@ TUTORIAL_FIGURES = {
 }
 
 
+# What a report writes beside its case, beyond the figures
+TUTORIAL_OUTPUT = ("output.yaml", "log_turbigen.txt", "post.json.gz", "post.pdf")
+
+
 def _render_tutorial_figures():
     here = Path(__file__).parent
     step5 = here.parent / "tutorial" / "step5"
     static = here / "_static"
     static.mkdir(exist_ok=True)
+
+    # A report says so when it finds an answer it cannot read, left by an older
+    # build, and the page shows what it says
+    for name in TUTORIAL_OUTPUT:
+        (step5 / name).unlink(missing_ok=True)
 
     subprocess.run(
         [
@@ -106,7 +121,34 @@ def _load_plots(app, pagename, templatename, context, doctree):
         app.add_js_file("plots.js", loading_method="defer")
 
 
+# -- Paths of the machine that builds -----------------------------------------
+# The tutorial shows what commands print, which names where they ran.
+
+TUTORIAL = Path(__file__).resolve().parents[1] / "tutorial"
+READER = "/home/you/tutorial"
+"""Where the reader has the tutorial's case, which is one directory to them."""
+
+
+def _as_the_reader_s(app, doctree):
+    for block in doctree.findall(nodes.literal_block):
+        text = re.sub(rf"{re.escape(str(TUTORIAL))}/step\d+", READER, block.astext())
+        if text != block.astext():
+            block.rawsource = text
+            block.children = [nodes.Text(text)]
+            block.children[0].parent = block
+
+
+def _refuse_local_paths(app, pagename, templatename, context, doctree):
+    """Warn, which fails the build, of a page naming this machine's directories."""
+    for directory in (TUTORIAL.parent, Path.home()):
+        if f"{directory}/" in context.get("body", ""):
+            logger.warning(f"{pagename} names a path under {directory}")
+
+
 def setup(app):
+    # After sphinxcontrib.programoutput puts the output in, at the default 500
+    app.connect("doctree-read", _as_the_reader_s, priority=600)
+    app.connect("html-page-context", _refuse_local_paths)
     app.connect("builder-inited", _write_snippets)
     app.connect("html-page-context", _load_plots)
     app.connect("build-finished", _export_gallery)
@@ -177,7 +219,14 @@ templates_path = ["_templates"]
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path.
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "gallery", "_generated"]
+exclude_patterns = [
+    "_build",
+    "_doctrees",
+    "Thumbs.db",
+    ".DS_Store",
+    "gallery",
+    "_generated",
+]
 
 # -- Options for HTML output -------------------------------------------------
 

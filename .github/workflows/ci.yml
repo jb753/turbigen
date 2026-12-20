@@ -93,11 +93,11 @@ jobs:
         run: |
           uv venv --python 3.13
           uv pip install --only-binary ember-cfd . \
-            sphinx sphinx-argparse sphinxcontrib-programoutput \
+            sphinx pydata-sphinx-theme sphinx-argparse sphinxcontrib-programoutput \
             sphinxcontrib-bibtex 'setuptools<81' snowballstemmer==2.2.0
 
       - name: Build
-        run: uv run --no-project sphinx-build -W doc doc/_build
+        run: uv run --no-project sphinx-build -W -d doc/_doctrees doc doc/_build
 
       - name: Keep the built site
         uses: actions/upload-artifact@v4
