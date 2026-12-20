@@ -1,7 +1,7 @@
 *** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
-Starting at 2026-12-20T09:44:55
-Output directory: /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade
-Iteration 0 in /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0000
+Starting at 2026-12-20T16:56:41
+Output directory: /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade
+Iteration 0 in /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           1.000   0.991
@@ -32,226 +32,101 @@ Step    0:
   Rows  :  row0 ε=-0.0002
   Resid :  3.68e-06  6.31e-06  1.52e-07  7.29e-06  2.04e-06
 Step   50:
-  Timing:  tpnps=0.262 µs  Elapsed/Remaining=0.0/0.2 min
-  In/Out:  To=300.1/300.6 K  Po=100.060/99.709 kPa
-  m ho s:  ε=0.1300  ψ=0.0252  ζ=0.0100
-  Rows  :  row0 ε=+0.1300
-  Resid :  3.04e-06  5.66e-06  1.44e-07  6.72e-06  7.49e-06
+  Timing:  tpnps=0.241 µs  Elapsed/Remaining=0.0/0.2 min
+  In/Out:  To=299.2/301.0 K  Po=99.066/99.957 kPa
+  m ho s:  ε=0.0755  ψ=0.0844  ζ=0.0126
+  Rows  :  row0 ε=+0.0755
+  Resid :  2.56e-06  5.08e-06  1.45e-07  5.24e-06  6.32e-06
 Step  100:
-  Timing:  tpnps=0.244 µs  Elapsed/Remaining=0.1/0.2 min
-  In/Out:  To=299.0/299.6 K  Po=98.794/98.319 kPa
-  m ho s:  ε=-0.1049  ψ=0.0309  ζ=0.0127
-  Rows  :  row0 ε=-0.1049
-  Resid :  1.65e-06  3.75e-06  2.01e-07  4.63e-06  5.40e-06
+  Timing:  tpnps=0.230 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=299.9/299.7 K  Po=99.923/98.727 kPa
+  m ho s:  ε=-0.0095  ψ=-0.0121  ζ=0.0090
+  Rows  :  row0 ε=-0.0095
+  Resid :  1.18e-06  2.83e-06  1.56e-07  3.53e-06  4.37e-06
 Step  150:
-  Timing:  tpnps=0.247 µs  Elapsed/Remaining=0.1/0.2 min
-  In/Out:  To=300.3/298.8 K  Po=100.341/97.938 kPa
-  m ho s:  ε=0.0396  ψ=-0.0672  ζ=0.0070
-  Rows  :  row0 ε=+0.0396
-  Resid :  8.49e-07  2.20e-06  2.29e-07  2.95e-06  3.64e-06
+  Timing:  tpnps=0.240 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=299.9/298.5 K  Po=99.928/97.499 kPa
+  m ho s:  ε=0.0077  ψ=-0.0655  ζ=0.0078
+  Rows  :  row0 ε=+0.0077
+  Resid :  5.91e-07  1.80e-06  1.52e-07  2.28e-06  2.93e-06
 Step  200:
-  Timing:  tpnps=0.251 µs  Elapsed/Remaining=0.1/0.2 min
-  In/Out:  To=299.7/297.2 K  Po=99.693/96.236 kPa
-  m ho s:  ε=0.0007  ψ=-0.1153  ζ=0.0057
-  Rows  :  row0 ε=+0.0007
-  Resid :  4.84e-07  1.55e-06  1.89e-07  1.85e-06  2.51e-06
+  Timing:  tpnps=0.233 µs  Elapsed/Remaining=0.1/0.1 min
+  In/Out:  To=300.0/299.4 K  Po=99.990/98.409 kPa
+  m ho s:  ε=-0.0016  ψ=-0.0288  ζ=0.0086
+  Rows  :  row0 ε=-0.0016
+  Resid :  3.09e-07  1.18e-06  1.27e-07  1.33e-06  1.90e-06
 Step  250:
-  Timing:  tpnps=0.249 µs  Elapsed/Remaining=0.1/0.1 min
-  In/Out:  To=300.0/299.1 K  Po=100.036/98.156 kPa
-  m ho s:  ε=-0.0077  ψ=-0.0422  ζ=0.0082
-  Rows  :  row0 ε=-0.0077
-  Resid :  2.91e-07  1.01e-06  1.35e-07  1.24e-06  1.71e-06
+  Timing:  tpnps=0.236 µs  Elapsed/Remaining=0.1/0.1 min
+  In/Out:  To=300.0/299.2 K  Po=100.033/98.277 kPa
+  m ho s:  ε=0.0049  ψ=-0.0379  ζ=0.0080
+  Rows  :  row0 ε=+0.0049
+  Resid :  1.88e-07  7.39e-07  9.06e-08  8.73e-07  1.22e-06
 Step  300:
-  Timing:  tpnps=0.244 µs  Elapsed/Remaining=0.2/0.1 min
-  In/Out:  To=300.0/299.2 K  Po=99.975/98.170 kPa
-  m ho s:  ε=0.0053  ψ=-0.0376  ζ=0.0086
-  Rows  :  row0 ε=+0.0053
-  Resid :  2.07e-07  7.47e-07  1.01e-07  8.95e-07  1.28e-06
+  Timing:  tpnps=0.237 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/299.8 K  Po=100.016/98.929 kPa
+  m ho s:  ε=-0.0027  ψ=-0.0098  ζ=0.0084
+  Rows  :  row0 ε=-0.0027
+  Resid :  1.30e-07  5.36e-07  6.55e-08  6.05e-07  8.63e-07
 Step  350:
-  Timing:  tpnps=0.240 µs  Elapsed/Remaining=0.2/0.1 min
-  In/Out:  To=300.0/299.6 K  Po=100.008/98.758 kPa
-  m ho s:  ε=0.0013  ψ=-0.0195  ζ=0.0076
-  Rows  :  row0 ε=+0.0013
-  Resid :  1.41e-07  5.47e-07  7.51e-08  6.64e-07  9.28e-07
+  Timing:  tpnps=0.239 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/299.9 K  Po=100.016/99.039 kPa
+  m ho s:  ε=-0.0011  ψ=-0.0062  ζ=0.0082
+  Rows  :  row0 ε=-0.0011
+  Resid :  9.33e-08  3.85e-07  5.18e-08  4.56e-07  6.15e-07
 Step  400:
-  Timing:  tpnps=0.236 µs  Elapsed/Remaining=0.2/0.0 min
-  In/Out:  To=300.0/299.8 K  Po=99.985/99.029 kPa
-  m ho s:  ε=-0.0010  ψ=-0.0064  ζ=0.0080
-  Rows  :  row0 ε=-0.0010
-  Resid :  1.13e-07  4.13e-07  6.00e-08  5.00e-07  6.96e-07
+  Timing:  tpnps=0.228 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.009/99.165 kPa
+  m ho s:  ε=-0.0016  ψ=-0.0025  ζ=0.0078
+  Rows  :  row0 ε=-0.0016
+  Resid :  7.85e-08  2.87e-07  3.78e-08  3.40e-07  4.64e-07
 Step  450:
   Timing:  tpnps=0.240 µs  Elapsed/Remaining=0.2/0.0 min
-  In/Out:  To=300.0/300.0 K  Po=100.022/99.194 kPa
-  m ho s:  ε=0.0016  ψ=-0.0008  ζ=0.0081
-  Rows  :  row0 ε=+0.0016
-  Resid :  8.79e-08  3.14e-07  4.32e-08  3.76e-07  5.02e-07
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0000/restart.npz
-Outlet: area-averaged Ma_m=0.2508
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0000/cuts.npz
+  In/Out:  To=300.0/300.0 K  Po=100.001/99.226 kPa
+  m ho s:  ε=-0.0012  ψ=0.0003  ζ=0.0079
+  Rows  :  row0 ε=-0.0012
+  Resid :  6.57e-08  2.19e-07  2.68e-08  2.44e-07  3.13e-07
+Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000/restart.npz
+Outlet: area-averaged Ma_m=0.2503
+Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000/cuts.npz
 Solver: converged
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           1.000   0.992
-To/K            300.03  300.01
-Ma               0.277   0.598
-Ma_rel           0.277   0.598
-Alpha/deg        -40.1    65.2
-Alpha_rel/deg    -40.1    65.2
+To/K            300.01  300.02
+Ma               0.276   0.598
+Ma_rel           0.276   0.598
+Alpha/deg        -40.0    65.3
+Alpha_rel/deg    -40.0    65.3
 Design variables:
 name             nominal      actual         err     err/%
 ----------------------------------------------------------
-phi               0.6062      0.6036     0.00265      0.44
-psi               -2.017      -2.014    -0.00285      0.14
-Lam                  0.5      0.5002   -0.000175     -0.04
+phi               0.6062      0.6025     0.00371      0.61
+psi               -2.017      -2.014    -0.00351      0.17
+Lam                  0.5      0.4989     0.00105      0.21
 Ma_blade          0.3481      0.3481           0      0.00
 htr                 0.99        0.99           0      0.00
 rotor                  0           0           0        --
 r_rms                  5           5           0      0.00
-Ys                0.0126     0.01134     0.00125      9.96
-Po1                1e+05       1e+05       -39.6     -0.04
-To1                  300         300     -0.0319     -0.01
-AVDR                   1      0.9993    0.000704      0.07
+Ys                0.0126     0.01128     0.00132     10.48
+Po1                1e+05       1e+05       -17.1     -0.02
+To1                  300         300     -0.0128     -0.00
+AVDR                   1      0.9992    0.000752      0.08
 ----------------------------------------------------------
-Alpha_rel[0]         -40      -40.05       0.054     -0.14
-Alpha_rel[1]        65.1       65.22      -0.113     -0.17
-Ma_rel[0]         0.2776      0.2766     0.00101      0.36
-Ma_rel[1]         0.5994      0.5982     0.00125      0.21
-DH                 2.102       2.105    -0.00339     -0.16
+Alpha_rel[0]         -40      -40.02      0.0171     -0.04
+Alpha_rel[1]        65.1       65.27      -0.166     -0.25
+Ma_rel[0]         0.2776      0.2759     0.00165      0.60
+Ma_rel[1]         0.5994      0.5982     0.00116      0.19
+DH                 2.102        2.11     -0.0086     -0.41
 htr2                0.99        0.99           0      0.00
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0000/output.yaml
+Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000/output.yaml
 Fewer than two iterations, so there is no history to draw.
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0000/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0000/post.pdf
+Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000/post.json.gz
+Wrote report to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000/post.pdf
 Iteration 0:
 name               value       error        tol  ok
-dchi_TE[0]           0.5      0.1127        0.5  y
-mean_line.Ys      0.0126    0.001255    0.00063  n
-Iteration 1 in /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0001
-Mean line:          Row 0
-                 Inlet  Outlet
-Po/bar           1.000   0.992
-To/K            300.00  300.00
-Ma               0.278   0.599
-Ma_rel           0.278   0.599
-Alpha/deg        -40.0    65.1
-Alpha_rel/deg    -40.0    65.1
-Annulus:            Row 0
-                 Inlet  Outlet
-r_rms/m         5.0000  5.0000
-r_hub/m         4.9748  4.9748
-r_tip/m         5.0251  5.0251
-Am/m2           1.5786  1.5786
-htr             0.9900  0.9900
-cx/m               0.0503
-AR                 1.0000
-Blades:          Row 0
-N_blade            659
-Gap/m           0.0000
-s/cm             0.982
-Re_s/1e5         10.00
-Mesh: n_block=1, n_cell/1e6=0.13
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0000/restart.npz
-Step    0:
-  Timing: insufficient data
-  In/Out:  To=300.0/299.9 K  Po=100.013/99.129 kPa
-  m ho s:  ε=-0.0005  ψ=-0.0033  ζ=0.0081
-  Rows  :  row0 ε=-0.0005
-  Resid :  8.64e-08  1.53e-07  7.31e-09  1.21e-07  1.16e-07
-Step   50:
-  Timing:  tpnps=0.255 µs  Elapsed/Remaining=0.0/0.2 min
-  In/Out:  To=300.0/300.0 K  Po=99.987/99.241 kPa
-  m ho s:  ε=-0.0018  ψ=0.0020  ζ=0.0080
-  Rows  :  row0 ε=-0.0018
-  Resid :  5.88e-08  1.29e-07  6.30e-09  9.65e-08  1.06e-07
-Step  100:
-  Timing:  tpnps=0.248 µs  Elapsed/Remaining=0.1/0.2 min
-  In/Out:  To=300.0/300.0 K  Po=100.010/99.231 kPa
-  m ho s:  ε=0.0000  ψ=0.0006  ζ=0.0080
-  Rows  :  row0 ε=+0.0000
-  Resid :  5.05e-08  1.17e-07  4.85e-09  8.13e-08  8.97e-08
-Step  150:
-  Timing:  tpnps=0.256 µs  Elapsed/Remaining=0.1/0.2 min
-  In/Out:  To=300.0/300.0 K  Po=99.999/99.207 kPa
-  m ho s:  ε=-0.0005  ψ=-0.0001  ζ=0.0079
-  Rows  :  row0 ε=-0.0005
-  Resid :  4.86e-08  1.12e-07  3.84e-09  7.35e-08  7.60e-08
-Step  200:
-  Timing:  tpnps=0.258 µs  Elapsed/Remaining=0.1/0.2 min
-  In/Out:  To=300.0/300.0 K  Po=100.001/99.220 kPa
-  m ho s:  ε=-0.0005  ψ=0.0003  ζ=0.0079
-  Rows  :  row0 ε=-0.0005
-  Resid :  4.77e-08  1.09e-07  3.30e-09  6.90e-08  6.98e-08
-Step  250:
-  Timing:  tpnps=0.272 µs  Elapsed/Remaining=0.1/0.1 min
-  In/Out:  To=300.0/300.0 K  Po=100.001/99.215 kPa
-  m ho s:  ε=-0.0003  ψ=0.0000  ζ=0.0079
-  Rows  :  row0 ε=-0.0003
-  Resid :  4.75e-08  1.08e-07  2.75e-09  6.71e-08  6.60e-08
-Step  300:
-  Timing:  tpnps=0.254 µs  Elapsed/Remaining=0.2/0.1 min
-  In/Out:  To=300.0/300.0 K  Po=100.000/99.210 kPa
-  m ho s:  ε=-0.0004  ψ=-0.0001  ζ=0.0079
-  Rows  :  row0 ε=-0.0004
-  Resid :  4.73e-08  1.06e-07  2.43e-09  6.59e-08  6.34e-08
-Step  350:
-  Timing:  tpnps=0.249 µs  Elapsed/Remaining=0.2/0.1 min
-  In/Out:  To=300.0/300.0 K  Po=100.000/99.208 kPa
-  m ho s:  ε=-0.0004  ψ=-0.0002  ζ=0.0079
-  Rows  :  row0 ε=-0.0004
-  Resid :  4.73e-08  1.06e-07  2.28e-09  6.51e-08  6.15e-08
-Step  400:
-  Timing:  tpnps=0.268 µs  Elapsed/Remaining=0.2/0.1 min
-  In/Out:  To=300.0/300.0 K  Po=100.000/99.205 kPa
-  m ho s:  ε=-0.0004  ψ=-0.0004  ζ=0.0079
-  Rows  :  row0 ε=-0.0004
-  Resid :  4.73e-08  1.06e-07  2.16e-09  6.47e-08  6.08e-08
-Step  450:
-  Timing:  tpnps=0.280 µs  Elapsed/Remaining=0.2/0.0 min
-  In/Out:  To=300.0/300.0 K  Po=100.000/99.203 kPa
-  m ho s:  ε=-0.0004  ψ=-0.0005  ζ=0.0079
-  Rows  :  row0 ε=-0.0004
-  Resid :  4.72e-08  1.06e-07  2.11e-09  6.46e-08  6.02e-08
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0001/restart.npz
-Outlet: area-averaged Ma_m=0.2504
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0001/cuts.npz
-Solver: converged
-Mean line:          Row 0
-                 Inlet  Outlet
-Po/bar           1.000   0.992
-To/K            300.00  300.00
-Ma               0.276   0.597
-Ma_rel           0.276   0.597
-Alpha/deg        -40.0    65.2
-Alpha_rel/deg    -40.0    65.2
-Design variables:
-name             nominal      actual         err     err/%
-----------------------------------------------------------
-phi               0.6062      0.6031     0.00306      0.51
-psi               -2.017      -2.011    -0.00659      0.33
-Lam                  0.5      0.5006   -0.000598     -0.12
-Ma_blade          0.3481      0.3481           0      0.00
-htr                 0.99        0.99           0      0.00
-rotor                  0           0           0        --
-r_rms                  5           5           0      0.00
-Ys               0.01197     0.01126    0.000709      5.92
-Po1                1e+05       1e+05       -6.97     -0.01
-To1                  300         300    -0.00443     -0.00
-AVDR                   1      0.9994     0.00064      0.06
-----------------------------------------------------------
-Alpha_rel[0]         -40      -39.99    -0.00717      0.02
-Alpha_rel[1]       65.12       65.21     -0.0949     -0.15
-Ma_rel[0]         0.2776      0.2761     0.00145      0.52
-Ma_rel[1]         0.5993      0.5972     0.00214      0.36
-DH                 2.102       2.105    -0.00383     -0.18
-htr2                0.99        0.99           0      0.00
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0001/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0001/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0001/post.pdf
-Iteration 1:
-name               value       error        tol  ok
-dchi_TE[0]        0.4436     0.09492        0.5  y
-mean_line.Ys     0.01197   0.0007086   0.000599  n
-Iteration 2 in /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0002
+dchi_TE[0]           0.5      0.1658        0.5  y
+mean_line.Ys      0.0126    0.001321    0.00063  n
+Iteration 1 in /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001
 Mean line:          Row 0
                  Inlet  Outlet
 Po/bar           1.000   0.992
@@ -275,70 +150,195 @@ Gap/m           0.0000
 s/cm             0.980
 Re_s/1e5         10.00
 Mesh: n_block=1, n_cell/1e6=0.13
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0001/restart.npz
+Started from the restart field in /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0000/restart.npz
 Step    0:
   Timing: insufficient data
-  In/Out:  To=300.0/300.0 K  Po=100.000/99.203 kPa
-  m ho s:  ε=-0.0004  ψ=-0.0004  ζ=0.0079
-  Rows  :  row0 ε=-0.0004
-  Resid :  4.09e-07  2.98e-07  2.36e-09  3.03e-07  5.74e-08
+  In/Out:  To=300.0/300.0 K  Po=100.004/99.212 kPa
+  m ho s:  ε=-0.0006  ψ=0.0002  ζ=0.0080
+  Rows  :  row0 ε=-0.0006
+  Resid :  1.08e-07  1.55e-07  5.40e-09  1.19e-07  8.49e-08
 Step   50:
-  Timing:  tpnps=0.264 µs  Elapsed/Remaining=0.0/0.3 min
-  In/Out:  To=299.9/300.0 K  Po=99.906/99.261 kPa
-  m ho s:  ε=-0.0008  ψ=0.0055  ζ=0.0079
-  Rows  :  row0 ε=-0.0008
-  Resid :  2.81e-07  5.64e-07  1.99e-08  5.59e-07  4.61e-07
+  Timing:  tpnps=0.238 µs  Elapsed/Remaining=0.0/0.2 min
+  In/Out:  To=300.0/300.1 K  Po=99.990/99.283 kPa
+  m ho s:  ε=-0.0015  ψ=0.0032  ζ=0.0079
+  Rows  :  row0 ε=-0.0015
+  Resid :  6.02e-08  1.30e-07  5.31e-09  9.82e-08  1.02e-07
 Step  100:
-  Timing:  tpnps=0.257 µs  Elapsed/Remaining=0.1/0.2 min
-  In/Out:  To=300.0/300.0 K  Po=100.042/99.156 kPa
-  m ho s:  ε=-0.0001  ψ=-0.0039  ζ=0.0079
-  Rows  :  row0 ε=-0.0001
-  Resid :  1.81e-07  3.66e-07  2.11e-08  3.71e-07  4.06e-07
+  Timing:  tpnps=0.230 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.002/99.170 kPa
+  m ho s:  ε=0.0000  ψ=-0.0018  ζ=0.0079
+  Rows  :  row0 ε=+0.0000
+  Resid :  5.01e-08  1.17e-07  4.15e-09  7.82e-08  8.27e-08
 Step  150:
-  Timing:  tpnps=0.264 µs  Elapsed/Remaining=0.1/0.2 min
-  In/Out:  To=300.0/300.0 K  Po=100.000/99.218 kPa
-  m ho s:  ε=0.0005  ψ=-0.0000  ζ=0.0078
-  Rows  :  row0 ε=+0.0005
-  Resid :  1.00e-07  2.76e-07  1.74e-08  2.96e-07  3.26e-07
+  Timing:  tpnps=0.258 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.205 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0003  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.86e-08  1.12e-07  3.31e-09  7.17e-08  7.29e-08
 Step  200:
-  Timing:  tpnps=0.271 µs  Elapsed/Remaining=0.1/0.2 min
-  In/Out:  To=300.0/300.0 K  Po=99.995/99.220 kPa
-  m ho s:  ε=-0.0012  ψ=0.0009  ζ=0.0080
-  Rows  :  row0 ε=-0.0012
-  Resid :  7.30e-08  2.30e-07  1.61e-08  2.52e-07  2.83e-07
-Step  250:
-  Timing:  tpnps=0.270 µs  Elapsed/Remaining=0.1/0.1 min
-  In/Out:  To=300.0/300.0 K  Po=100.000/99.173 kPa
-  m ho s:  ε=-0.0009  ψ=-0.0009  ζ=0.0081
-  Rows  :  row0 ε=-0.0009
-  Resid :  6.05e-08  1.81e-07  1.51e-08  1.88e-07  2.27e-07
-Step  300:
-  Timing:  tpnps=0.246 µs  Elapsed/Remaining=0.2/0.1 min
-  In/Out:  To=300.0/300.0 K  Po=99.999/99.183 kPa
-  m ho s:  ε=-0.0007  ψ=-0.0009  ζ=0.0080
-  Rows  :  row0 ε=-0.0007
-  Resid :  5.58e-08  1.55e-07  1.36e-08  1.49e-07  1.72e-07
-Step  350:
-  Timing:  tpnps=0.256 µs  Elapsed/Remaining=0.2/0.1 min
-  In/Out:  To=300.0/300.0 K  Po=99.995/99.193 kPa
-  m ho s:  ε=-0.0005  ψ=-0.0009  ζ=0.0078
-  Rows  :  row0 ε=-0.0005
-  Resid :  5.20e-08  1.32e-07  1.18e-08  1.14e-07  1.26e-07
-Step  400:
-  Timing:  tpnps=0.270 µs  Elapsed/Remaining=0.2/0.1 min
-  In/Out:  To=300.0/300.0 K  Po=100.000/99.209 kPa
-  m ho s:  ε=-0.0002  ψ=-0.0006  ζ=0.0078
-  Rows  :  row0 ε=-0.0002
-  Resid :  4.99e-08  1.25e-07  9.88e-09  1.01e-07  1.09e-07
-Step  450:
-  Timing:  tpnps=0.314 µs  Elapsed/Remaining=0.3/0.0 min
-  In/Out:  To=300.0/300.0 K  Po=99.999/99.206 kPa
-  m ho s:  ε=-0.0003  ψ=-0.0005  ζ=0.0078
+  Timing:  tpnps=0.239 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.203 kPa
+  m ho s:  ε=-0.0003  ψ=-0.0005  ζ=0.0079
   Rows  :  row0 ε=-0.0003
-  Resid :  4.89e-08  1.17e-07  8.27e-09  8.94e-08  8.69e-08
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0002/restart.npz
-Outlet: area-averaged Ma_m=0.2507
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0002/cuts.npz
+  Resid :  4.81e-08  1.10e-07  2.87e-09  6.76e-08  6.63e-08
+Step  250:
+  Timing:  tpnps=0.230 µs  Elapsed/Remaining=0.1/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.201 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.79e-08  1.08e-07  2.50e-09  6.57e-08  6.29e-08
+Step  300:
+  Timing:  tpnps=0.231 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.201 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.78e-08  1.07e-07  2.33e-09  6.45e-08  5.98e-08
+Step  350:
+  Timing:  tpnps=0.246 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.200 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.78e-08  1.07e-07  2.24e-09  6.40e-08  5.84e-08
+Step  400:
+  Timing:  tpnps=0.230 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.200 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.78e-08  1.07e-07  2.14e-09  6.36e-08  5.75e-08
+Step  450:
+  Timing:  tpnps=0.234 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.200 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.78e-08  1.07e-07  2.08e-09  6.33e-08  5.73e-08
+Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001/restart.npz
+Outlet: area-averaged Ma_m=0.2506
+Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.00  299.99
+Ma               0.276   0.597
+Ma_rel           0.276   0.597
+Alpha/deg        -40.0    65.2
+Alpha_rel/deg    -40.0    65.2
+Design variables:
+name             nominal      actual         err     err/%
+----------------------------------------------------------
+phi               0.6062      0.6036     0.00264      0.44
+psi               -2.017      -2.011    -0.00659      0.33
+Lam                  0.5      0.5009   -0.000941     -0.19
+Ma_blade          0.3481      0.3481           0      0.00
+htr                 0.99        0.99           0      0.00
+rotor                  0           0           0        --
+r_rms                  5           5           0      0.00
+Ys               0.01194     0.01126    0.000683      5.72
+Po1                1e+05       1e+05       -6.95     -0.01
+To1                  300         300    -0.00449     -0.00
+AVDR                   1      0.9994    0.000635      0.06
+----------------------------------------------------------
+Alpha_rel[0]         -40      -39.99    -0.00747      0.02
+Alpha_rel[1]       65.12       65.19     -0.0757     -0.12
+Ma_rel[0]         0.2776      0.2763     0.00126      0.45
+Ma_rel[1]         0.5993      0.5972     0.00218      0.36
+DH                 2.102       2.104    -0.00222     -0.11
+htr2                0.99        0.99           0      0.00
+Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001/output.yaml
+Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001/post.json.gz
+Wrote report to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001/post.pdf
+Iteration 1:
+name               value       error        tol  ok
+dchi_TE[0]        0.4171     0.07572        0.5  y
+mean_line.Ys     0.01194   0.0006835   0.000597  n
+Iteration 2 in /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0002
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.00  300.00
+Ma               0.278   0.599
+Ma_rel           0.278   0.599
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         5.0000  5.0000
+r_hub/m         4.9748  4.9748
+r_tip/m         5.0251  5.0251
+Am/m2           1.5786  1.5786
+htr             0.9900  0.9900
+cx/m               0.0503
+AR                 1.0000
+Blades:          Row 0
+N_blade            660
+Gap/m           0.0000
+s/cm             0.980
+Re_s/1e5         10.00
+Mesh: n_block=1, n_cell/1e6=0.13
+Started from the restart field in /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0001/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.201 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.02e-07  2.95e-07  2.36e-09  3.00e-07  5.73e-08
+Step   50:
+  Timing:  tpnps=0.248 µs  Elapsed/Remaining=0.0/0.2 min
+  In/Out:  To=299.9/300.0 K  Po=99.895/99.226 kPa
+  m ho s:  ε=-0.0053  ψ=0.0045  ζ=0.0079
+  Rows  :  row0 ε=-0.0053
+  Resid :  2.31e-07  4.58e-07  2.04e-08  4.34e-07  3.95e-07
+Step  100:
+  Timing:  tpnps=0.243 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/299.9 K  Po=99.989/99.158 kPa
+  m ho s:  ε=-0.0010  ψ=-0.0019  ζ=0.0078
+  Rows  :  row0 ε=-0.0010
+  Resid :  1.18e-07  3.06e-07  1.79e-08  2.81e-07  3.39e-07
+Step  150:
+  Timing:  tpnps=0.240 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.003/99.202 kPa
+  m ho s:  ε=0.0002  ψ=-0.0017  ζ=0.0076
+  Rows  :  row0 ε=+0.0002
+  Resid :  7.95e-08  2.49e-07  1.63e-08  2.58e-07  2.87e-07
+Step  200:
+  Timing:  tpnps=0.255 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.206 kPa
+  m ho s:  ε=-0.0001  ψ=-0.0007  ζ=0.0078
+  Rows  :  row0 ε=-0.0001
+  Resid :  6.13e-08  1.99e-07  1.48e-08  2.11e-07  2.48e-07
+Step  250:
+  Timing:  tpnps=0.246 µs  Elapsed/Remaining=0.1/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.203 kPa
+  m ho s:  ε=-0.0000  ψ=-0.0010  ζ=0.0077
+  Rows  :  row0 ε=-0.0000
+  Resid :  5.42e-08  1.57e-07  1.43e-08  1.54e-07  1.89e-07
+Step  300:
+  Timing:  tpnps=0.245 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.003/99.199 kPa
+  m ho s:  ε=-0.0003  ψ=-0.0009  ζ=0.0078
+  Rows  :  row0 ε=-0.0003
+  Resid :  5.17e-08  1.35e-07  1.25e-08  1.19e-07  1.36e-07
+Step  350:
+  Timing:  tpnps=0.241 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.003/99.198 kPa
+  m ho s:  ε=-0.0006  ψ=-0.0009  ζ=0.0079
+  Rows  :  row0 ε=-0.0006
+  Resid :  5.08e-08  1.25e-07  1.11e-08  9.98e-08  1.08e-07
+Step  400:
+  Timing:  tpnps=0.235 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.001/99.201 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0008  ζ=0.0078
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.95e-08  1.18e-07  9.76e-09  8.83e-08  8.44e-08
+Step  450:
+  Timing:  tpnps=0.239 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.001/99.202 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0007  ζ=0.0078
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.89e-08  1.13e-07  8.37e-09  8.03e-08  7.40e-08
+Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0002/restart.npz
+Outlet: area-averaged Ma_m=0.2509
+Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0002/cuts.npz
 Solver: converged
 Mean line:          Row 0
                  Inlet  Outlet
@@ -346,39 +346,39 @@ Po/bar           1.000   0.992
 To/K            300.00  300.00
 Ma               0.277   0.597
 Ma_rel           0.277   0.597
-Alpha/deg        -40.0    65.2
-Alpha_rel/deg    -40.0    65.2
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
 Design variables:
 name             nominal      actual         err     err/%
 ----------------------------------------------------------
-phi               0.6062      0.6039     0.00235      0.39
-psi               -2.017       -2.01    -0.00695      0.34
-Lam                  0.5      0.5017    -0.00166     -0.33
+phi               0.6062      0.6044     0.00179      0.29
+psi               -2.017       -2.01    -0.00682      0.34
+Lam                  0.5      0.5021    -0.00206     -0.41
 Ma_blade          0.3481      0.3481           0      0.00
 htr                 0.99        0.99           0      0.00
 rotor                  0           0           0        --
 r_rms                  5           5           0      0.00
-Ys               0.01162     0.01116    0.000461      3.97
-Po1                1e+05       1e+05        1.73      0.00
-To1                  300         300   -0.000793     -0.00
-AVDR                   1      0.9998    0.000244      0.02
+Ys                0.0116     0.01116    0.000436      3.76
+Po1                1e+05       1e+05        2.07      0.00
+To1                  300         300   -0.000549     -0.00
+AVDR                   1      0.9998    0.000236      0.02
 ----------------------------------------------------------
-Alpha_rel[0]         -40      -40.01     0.00896     -0.02
-Alpha_rel[1]       65.12       65.17     -0.0448     -0.07
-Ma_rel[0]         0.2776      0.2765     0.00105      0.38
-Ma_rel[1]         0.5993      0.5969     0.00241      0.40
-DH                 2.101       2.101    5.25e-05      0.00
+Alpha_rel[0]         -40      -40.01     0.00805     -0.02
+Alpha_rel[1]       65.12       65.14      -0.021     -0.03
+Ma_rel[0]         0.2776      0.2768    0.000797      0.29
+Ma_rel[1]         0.5993      0.5969     0.00243      0.41
+DH                 2.101       2.099     0.00204      0.10
 htr2                0.99        0.99           0      0.00
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0002/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0002/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/iter_0002/post.pdf
+Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0002/output.yaml
+Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0002/post.json.gz
+Wrote report to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/iter_0002/post.pdf
 Iteration 2:
 name               value       error        tol  ok
-dchi_TE[0]        0.3962     0.04478        0.5  y
-mean_line.Ys     0.01162   0.0004615   0.000581  y
+dchi_TE[0]        0.3792     0.02101        0.5  y
+mean_line.Ys      0.0116   0.0004363    0.00058  y
 Converged after 3 iteration(s).
-Wrote the settled design's config over /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade/input.yaml
-Moved the settled design's artefacts to /home/jb753/python/turbigen/runs/gallery_new/turbine_cascade
+Wrote the settled design's config over /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade/input.yaml
+Moved the settled design's artefacts to /home/jb753/python/turbigen/runs/gallery_mg/turbine_cascade
 Removed 8 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
 Mean line:          Row 0
                  Inlet  Outlet
@@ -386,5 +386,5 @@ Po/bar           1.000   0.992
 To/K            300.00  300.00
 Ma               0.277   0.597
 Ma_rel           0.277   0.597
-Alpha/deg        -40.0    65.2
-Alpha_rel/deg    -40.0    65.2
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1

@@ -38,7 +38,7 @@ v4.0.0
   choose one mean line and see its design and results
 * The ``ember`` solver's defaults are ember's own, where turbigen had changed
   several to a slow single-grid march. A config that set none of them now
-  marches by four-stage Runge--Kutta at ``cfl`` 4 with two levels of multigrid,
+  marches by four-stage Runge--Kutta at ``cfl`` 4 with three levels of multigrid,
   and needs these to run as before: ``n_stage`` 0, ``cfl`` 0.4, ``n_levels`` 0,
   ``fac_mgrid`` 0, ``sf_resid`` 0, ``dampin`` 0, ``adaptive_smoothing`` off, ``sf2`` 0.002,
   ``sf4`` 0.008, ``rf_mix`` 0.01 and ``rf_exchange`` 0.01

@@ -34,6 +34,7 @@ EXAMPLES = (
     "compressor_cascade",
     "turbine_cascade",
     "axial_turbine",
+    "axial_compressor",
     "radial_compressor",
     "radial_turbine",
 )

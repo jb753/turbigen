@@ -48,8 +48,8 @@ blades:
   - camber:
       aft_loading: -0.5
       type: quadratic
-    dchi_LE: -4.151955232790264
-    dchi_TE: 11.28258819580078
+    dchi_LE: -4.1298842733435555
+    dchi_TE: 11.402274322509765
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -65,8 +65,8 @@ blades:
   - camber:
       aft_loading: -0.5
       type: quadratic
-    dchi_LE: 2.453710373607011
-    dchi_TE: 11.28258819580078
+    dchi_LE: 2.493124194364294
+    dchi_TE: 11.402274322509765
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -82,8 +82,8 @@ blades:
   - camber:
       aft_loading: -0.5
       type: quadratic
-    dchi_LE: 6.106088825046228
-    dchi_TE: 11.28258819580078
+    dchi_LE: 6.132379849834992
+    dchi_TE: 11.402274322509765
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -141,7 +141,7 @@ mean_line:
   PR_tt: 2.0
   Po1: 100000.0
   To1: 300.0
-  Ys: 0.07133604104816914
+  Ys: 0.07540235559642315
   htr1: 0.5
   mdot: 5.0
   phi1: 0.6
@@ -186,7 +186,7 @@ mesh:
   yplus: 30.0
 notes: {}
 operating_point:
-  DP_adjust: 0.07675858051953988
+  DP_adjust: 0.06438105199038002
   mdot_adjust: 0.0
   nozzle_Ma: 1.1
   nozzle_area: null
@@ -224,12 +224,12 @@ solver:
   dampin: 25.0
   delta_filt: 0.1
   expon_mgrid: 2.0
-  fac_mgrid: 0.2
+  fac_mgrid: 0.25
   fac_visc: 1.0
   gain_filt: 0.0
   inviscid: false
   lag_mgrid: 0.5
-  n_levels: 2
+  n_levels: 3
   n_stage: 4
   n_step: 1000
   n_step_avg: 250

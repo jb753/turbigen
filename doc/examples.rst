@@ -1,15 +1,15 @@
 Examples
 ========
 
-Five worked examples, each a complete input file in the ``examples/``
+Six worked examples, each a complete input file in the ``examples/``
 directory of the repository, run through ``turbigen iterate`` until its design
 settles on its own solution. Two are single axial rows on the ``axial_row``
-mean line, a compressor and a turbine cascade; one is a stage of an axial
-turbine; two are radial rotors on the ``impeller`` annulus, a compressor and a
-turbine. All are at a surface Reynolds number of one million.
+mean line, a compressor and a turbine cascade; two are axial stages, a turbine
+and a compressor; two are radial rotors on the ``impeller`` annulus, a
+compressor and a turbine. All are at a surface Reynolds number of one million.
 
 The turbine cascade, the axial turbine and the radial compressor are on H
-meshes, the other two on OH meshes.
+meshes, the other three on OH meshes.
 
 The results of each, its design variables, the convergence of its design loop,
 its mesh and the plots of its report:
@@ -17,6 +17,7 @@ its mesh and the plots of its report:
 * `Compressor cascade <runs/index.html#run/compressor_cascade>`__
 * `Turbine cascade <runs/index.html#run/turbine_cascade>`__
 * `Axial turbine <runs/index.html#run/axial_turbine>`__
+* `Axial compressor <runs/index.html#run/axial_compressor>`__
 * `Radial compressor <runs/index.html#run/radial_compressor>`__
 * `Radial turbine <runs/index.html#run/radial_turbine>`__
 
@@ -65,6 +66,20 @@ mesh, its blunt trailing edges closed by cusps.
 .. literalinclude:: ../examples/axial_turbine.yaml
    :language: yaml
    :caption: examples/axial_turbine.yaml
+
+Axial compressor
+----------------
+
+A rotor and a stator of a repeating stage, set by the rotor's de Haller number,
+the limit on how far its flow may be slowed, with the stage loading an outcome.
+C4 blades on circular-arc camber lines, their number from the Lieblein diffusion
+factor, with a tip gap over the rotor. Meshed by the OH passage mesher, and
+throttled to its design mass flow.
+`Open in the run browser <runs/index.html#run/axial_compressor>`__.
+
+.. literalinclude:: ../examples/axial_compressor.yaml
+   :language: yaml
+   :caption: examples/axial_compressor.yaml
 
 Radial compressor
 -----------------

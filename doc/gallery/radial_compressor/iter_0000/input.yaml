@@ -224,12 +224,12 @@ solver:
   dampin: 25.0
   delta_filt: 0.1
   expon_mgrid: 2.0
-  fac_mgrid: 0.2
+  fac_mgrid: 0.25
   fac_visc: 1.0
   gain_filt: 0.0
   inviscid: false
   lag_mgrid: 0.5
-  n_levels: 2
+  n_levels: 3
   n_stage: 4
   n_step: 1000
   n_step_avg: 250

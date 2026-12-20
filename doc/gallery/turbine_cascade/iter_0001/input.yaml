@@ -26,7 +26,7 @@ blades:
       aft_loading: 0.0
       type: quadratic
     dchi_LE: -10.0
-    dchi_TE: 0.4436454772949219
+    dchi_TE: 0.4171104431152344
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -81,7 +81,7 @@ mean_line:
   Ma_blade: 0.3481
   Po1: 100000.0
   To1: 300.0
-  Ys: 0.011972473460435867
+  Ys: 0.011939452021569014
   htr: 0.99
   phi: 0.6062
   psi: -2.0173
@@ -144,12 +144,12 @@ solver:
   dampin: 25.0
   delta_filt: 0.1
   expon_mgrid: 2.0
-  fac_mgrid: 0.2
+  fac_mgrid: 0.25
   fac_visc: 1.0
   gain_filt: 0.0
   inviscid: false
   lag_mgrid: 0.5
-  n_levels: 2
+  n_levels: 3
   n_stage: 4
   n_step: 500
   n_step_avg: 100
