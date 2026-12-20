@@ -758,7 +758,7 @@ def convergence_string(converged):
     return f"Solver: {verdict}"
 
 
-def _design_variable_rows(config, result):
+def design_variable_rows(config, result):
     """Yield ``(name, nominal, actual, is_variable)`` for every inverted key.
 
     **Both columns come from the same `backward()`**, one applied to the
@@ -833,7 +833,7 @@ def design_variable_string(config, result):
     :meth:`turbigen.iterate.MeanLine.error` already uses, so a row here and a
     row of the iteration table describe one number the same way round.
     """
-    rows = list(_design_variable_rows(config, result))
+    rows = list(design_variable_rows(config, result))
     if not rows:
         return "Design variables: nothing that backward() returns can be compared."
 

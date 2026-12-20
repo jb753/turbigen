@@ -7,9 +7,11 @@ C4 blades on circular-arc camber lines, their number from the Lieblein diffusion
 factor, with a tip gap over the rotor. Meshed by the OH passage mesher, and
 throttled to its design mass flow.
 
-`Results in the run browser <../runs/index.html#run/axial_compressor>`__: its design
-variables, flow, convergence, mesh and log.
+Input file
+----------
 
 .. literalinclude:: ../../examples/axial_compressor.yaml
    :language: yaml
    :caption: examples/axial_compressor.yaml
+
+.. include:: ../_generated/axial_compressor.rst

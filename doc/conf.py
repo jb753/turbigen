@@ -68,8 +68,9 @@ def _render_tutorial_figures():
 _render_tutorial_figures()
 
 # -- Example gallery ----------------------------------------------------------
-# The examples page links to the run browser, `turbigen.serve` exported into the
-# built site. The runs it reads are committed under doc/gallery, kept there by
+# Each example's page includes its results, a snippet `turbigen.serve` writes into
+# GALLERY_RST as the build starts, whose plots the run browser's own script draws.
+# The browser itself is exported into the built site too. The runs they read are committed under doc/gallery, kept there by
 # bin/gallery_runs.py: each example's configs and the files the browser reads,
 # never a field. Exported once the HTML is written, into GALLERY_OUT beside the
 # pages, so the page and its script come from the package, as the live browser
@@ -77,6 +78,7 @@ _render_tutorial_figures()
 
 GALLERY = Path(__file__).parent / "gallery"
 GALLERY_OUT = "runs"
+GALLERY_RST = Path(__file__).parent / "_generated"
 
 
 def _export_gallery(app, exception):
@@ -88,7 +90,25 @@ def _export_gallery(app, exception):
     serve.export(GALLERY, Path(app.outdir) / GALLERY_OUT, embed=True)
 
 
+def _write_snippets(app):
+    from turbigen import serve
+
+    serve.export_rst(GALLERY, GALLERY_RST)
+
+
+def _load_plots(app, pagename, templatename, context, doctree):
+    """The scripts that draw a run's plots, on the pages that have some."""
+    if "turbigen-plots" in context.get("body", ""):
+        from turbigen import serve
+
+        # Deferred, which keeps them in order and runs them on the whole page
+        app.add_js_file(serve.PLOTLY, loading_method="defer")
+        app.add_js_file("plots.js", loading_method="defer")
+
+
 def setup(app):
+    app.connect("builder-inited", _write_snippets)
+    app.connect("html-page-context", _load_plots)
     app.connect("build-finished", _export_gallery)
 
 
@@ -157,7 +177,7 @@ templates_path = ["_templates"]
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path.
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "gallery"]
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "gallery", "_generated"]
 
 # -- Options for HTML output -------------------------------------------------
 
@@ -165,15 +185,17 @@ exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "gallery"]
 # so the two share a top bar, a font and the colours in turbigen-brand.css.
 html_theme = "pydata_sphinx_theme"
 
-# Static files copied into the build: our own, and the colours and fonts the
-# run browser also uses, taken from the package so there is one copy.
+# Static files copied into the build: our own, and the colours, fonts and plots
+# the run browser also uses, taken from the package so there is one copy.
 html_static_path = [
     "_static",
     "../src/turbigen/serve/static/turbigen-brand.css",
+    "../src/turbigen/serve/static/plots.css",
+    "../src/turbigen/serve/static/plots.js",
 ]
 
 # Loaded after the theme, so they can override it; the names first.
-html_css_files = ["turbigen-brand.css", "custom.css"]
+html_css_files = ["turbigen-brand.css", "plots.css", "custom.css"]
 
 html_logo = "turbigen-logo.svg"
 html_favicon = "turbigen-logo.svg"

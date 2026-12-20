@@ -8,9 +8,11 @@ deviation iterator recambers the trailing edge onto the design exit angle and
 the mean-line iterator matches the loss to the solution. Meshed by the OH
 passage mesher, its trailing edge round.
 
-`Results in the run browser <../runs/index.html#run/compressor_cascade>`__: its design
-variables, flow, convergence, mesh and log.
+Input file
+----------
 
 .. literalinclude:: ../../examples/compressor_cascade.yaml
    :language: yaml
    :caption: examples/compressor_cascade.yaml
+
+.. include:: ../_generated/compressor_cascade.rst

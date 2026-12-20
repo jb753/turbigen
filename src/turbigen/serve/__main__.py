@@ -2,13 +2,14 @@
 
 Or copy them, with the page, into a directory a static web host serves:
 ``python -m turbigen.serve DIR --export OUT``, with ``--embed`` to put the runs
-in the page itself, which then opens from disk.
+in the page itself, which then opens from disk, or with ``--rst`` to write a snippet
+of reStructuredText for each run instead, to include in documentation.
 """
 
 import argparse
 import logging
 
-from turbigen.serve import export, serve
+from turbigen.serve import export, export_rst, serve
 
 
 def main():
@@ -37,12 +38,25 @@ def main():
         "beside it, so the page opens from disk with no web host; for a few "
         "runs, as it is all read at once",
     )
+    parser.add_argument(
+        "--rst",
+        action="store_true",
+        help="with --export, write for each run a snippet of reStructuredText to "
+        "include in a page of Sphinx documentation, and the script and styles "
+        "that draw its plots, instead of the browser",
+    )
     args = parser.parse_args()
-    if args.embed and not args.export:
-        parser.error("--embed says how to --export, so it needs that too")
+    for flag in ("embed", "rst"):
+        if getattr(args, flag) and not args.export:
+            parser.error(f"--{flag} says how to --export, so it needs that too")
+    if args.embed and args.rst:
+        parser.error("--rst always puts a run in its page, so --embed adds nothing")
 
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
-    if args.export:
+    if args.rst:
+        paths = export_rst(args.directory, args.export)
+        print(f"Wrote {len(paths)} snippets to {args.export}.")
+    elif args.export:
         export(args.directory, args.export, embed=args.embed)
     else:
         serve(args.directory, args.port, args.host)

@@ -16,19 +16,21 @@ path below. So it is served two ways by the same page:
 
 import base64
 import gzip
+import html
 import json
 import logging
 import mimetypes
 import shutil
 import threading
 import time
+import types
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import numpy as np
 
-from turbigen import node, post, runs
+from turbigen import node, pipeline, post, runs
 from turbigen.plotdata import SIGNIFICANT, plain
 
 logger = logging.getLogger("turbigen.serve")
@@ -40,8 +42,29 @@ SERVED = (post.POST_DATA_NAME, "output.yaml", "log_turbigen.txt")
 """What the page reads of a run's directory, and all that is served or
 exported of one: never a field, a grid or the cuts."""
 
-PAGE = ("index.html", "app.js", "turbigen-brand.css", "turbigen-logo.svg")
+PLOTS = ("plots.js", "plots.css")
+"""What draws a run's plots on a page, the browser's or one of documentation."""
+
+PAGE = ("index.html", "app.js", *PLOTS, "turbigen-brand.css", "turbigen-logo.svg")
 """The page's own files, from :data:`STATIC`."""
+
+PLOTLY = "https://cdn.plot.ly/plotly-2.35.2.min.js"
+"""The library :data:`PLOTS` draws with, to be loaded before them."""
+
+GROUPS = (
+    {"heading": None, "types": ("annulus", "sections"), "hero": True},
+    {
+        "heading": "Flow",
+        "types": ("surface", "yplus", "span_contour", "traverse_contour"),
+    },
+    {"heading": "Blades", "types": ("thickness", "camber")},
+    {"heading": "Convergence", "types": ("convergence",)},
+    {"heading": "Mesh", "types": ("mesh",)},
+    {"heading": "Design iterations", "types": ("iteration",)},
+)
+"""The types of plot in the order a page has them, the machine at the top, then
+the flow, the blades and the march, each under its heading. A hero group's plots
+sit side by side."""
 
 LISTING = "runs.json"
 """The table of runs, beside the page."""
@@ -192,7 +215,12 @@ class Catalogue:
             columns = [
                 {"path": path, "fold": path in self.fold} for path in self.columns
             ]
-            return {"live": live, "columns": columns, "runs": self.rows}
+            return {
+                "live": live,
+                "groups": GROUPS,
+                "columns": columns,
+                "runs": self.rows,
+            }
 
 
 ACHIEVED = "result.actual."
@@ -402,10 +430,148 @@ def export(root, out, embed=False):
     return copied
 
 
+def export_rst(root, out):
+    """Write a snippet of reStructuredText for each run under `root` into `out`.
+
+    ``ID.rst`` for the run ``ID``, to be included in a page of documentation: a
+    section of its results, with a table of its design variables against what the
+    CFD achieved, its plots and its log. A design loop is one run, that of its
+    last iteration.
+
+    The text is Sphinx's, to be searched and linked to. The plots are drawn by
+    the script that draws them in the browser, :data:`PLOTS`, copied into `out`
+    too: the pages must load :data:`PLOTLY` and then ``plots.js``, deferred, and
+    ``plots.css``. Each run's plot data goes into its page, from ``ID.html``
+    beside the snippet, so that the page opens from disk as well as from a host.
+    One run to a page.
+
+    A file is written only if it changed, so that only its page is built again.
+    Returns the paths of the snippets.
+    """
+    root, out = Path(root).resolve(), Path(out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    for name in PLOTS:
+        _copy(STATIC / name, out / name)
+
+    paths = []
+    for run in runs.find(anchor=root):
+        if run.parent is not None or run.result is None:
+            continue
+        name = run.directory.relative_to(root).as_posix()
+        name = root.name if name == "." else name
+        path = out / f"{name}.rst"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data = (run.answered_by or run.directory) / post.POST_DATA_NAME
+        if data.is_file():
+            files = {f"{name}/{post.POST_DATA_NAME}": data.read_bytes()}
+            # In a file of its own, as one line is longer than docutils reads
+            _write(path.with_suffix(".html"), _embedded(files))
+        _write(path, _snippet(name, run))
+        paths.append(path)
+    return paths
+
+
+def _write(path, text):
+    """Write `text` to `path` unless that is what it holds."""
+    if not path.is_file() or path.read_text(encoding="utf-8") != text:
+        path.write_text(text, encoding="utf-8")
+
+
+def _snippet(name, run):
+    """The reStructuredText of one run's results."""
+    directory = run.answered_by or run.directory
+    parts = [_section("Results", "-")]
+
+    rows = _design_rows(run)
+    if rows:
+        parts.append(_table(("Variable", "Design", "CFD"), rows))
+
+    data = directory / post.POST_DATA_NAME
+    if data.is_file():
+        saved = _plot_types(data)
+        parts.append(_raw('<div class="turbigen-plotbar"></div>'))
+        for group in GROUPS:
+            kinds = [kind for kind in group["types"] if kind in saved]
+            if not kinds:
+                continue
+            if group["heading"]:
+                parts.append(_section(group["heading"], "~"))
+            hero = " data-hero" if group.get("hero") else ""
+            parts.append(
+                _raw(
+                    f'<div class="turbigen-plots" data-run="{html.escape(name)}" '
+                    f'data-types="{",".join(kinds)}"{hero}>Loading plots...</div>'
+                )
+            )
+        parts.append(f".. raw:: html\n   :file: {Path(name).name}.html")
+
+    log = directory / "log_turbigen.txt"
+    if log.is_file():
+        parts += [
+            _section("Log", "~"),
+            _raw('<details class="turbigen-log"><summary>Show the log</summary>'),
+            ".. code-block:: none\n\n" + _indent(log.read_text(encoding="utf-8")),
+            _raw("</details>"),
+        ]
+    return "\n\n".join(part.strip("\n") for part in parts) + "\n"
+
+
+def _design_rows(run):
+    """Rows of a run's design variables, each with what was asked and achieved."""
+    if run.config is None or run.config.mean_line is None or not run.result.actual:
+        return []
+    # The design again, as a run read from disk has only what the CFD achieved
+    result = types.SimpleNamespace(
+        nominal=run.config.design().mean_line, mixed_out=True, actual=run.result.actual
+    )
+    return [
+        (f"``{name}``", f"{nominal:.4g}", f"{actual:.4g}")
+        for name, nominal, actual, _ in pipeline.design_variable_rows(
+            run.config, result
+        )
+    ]
+
+
+def _plot_types(path):
+    """The types of plot saved in the report data at `path`."""
+    with gzip.open(path, "rt", encoding="utf-8") as stream:
+        next(stream)  # The header
+        return {json.loads(line)["type"] for line in stream if line.strip()}
+
+
+def _section(title, rule):
+    return f"{title}\n{rule * len(title)}"
+
+
+def _indent(text):
+    return "\n".join(f"   {line}".rstrip() for line in text.splitlines())
+
+
+def _raw(text):
+    return ".. raw:: html\n\n" + _indent(text)
+
+
+def _table(header, rows):
+    """A list-table of `rows` of text."""
+    lines = [".. list-table::", "   :header-rows: 1", "   :widths: auto", ""]
+    for row in (header, *rows):
+        lines += [f"   {'  -' if i else '* -'} {cell}" for i, cell in enumerate(row)]
+    return "\n".join(lines)
+
+
 def _embed(page, files):
-    """Put `files`, ``{path: bytes}``, into the HTML file `page`, where
-    ``app.js`` looks before it fetches: a block of JSON, each file gzipped,
-    unless it is already, and in base 64."""
+    """Put `files`, ``{path: bytes}``, into the HTML file `page`, ahead of the
+    scripts that look for them there before they fetch."""
+    text = page.read_text(encoding="utf-8")
+    before, script, after = text.partition('<script src="plots.js">')
+    assert script, "The page no longer loads plots.js where data is embedded."
+    # Written afresh, not through a link or a copy that kept the source's time
+    page.write_text(before + _embedded(files) + script + after, encoding="utf-8")
+
+
+def _embedded(files):
+    """The HTML element holding `files` for ``plots.js``: a block of JSON, each
+    file gzipped, unless it is already, and in base 64."""
     packed = {
         path: base64.b64encode(
             data if path.endswith(".gz") else gzip.compress(data, mtime=0)
@@ -414,12 +580,7 @@ def _embed(page, files):
     }
     # Nothing in the block may read as the end of it, not even a run's name
     text = json.dumps(packed, separators=(",", ":")).replace("<", "\\u003c")
-    block = f'<script type="application/json" id="embedded">{text}</script>\n'
-    html = page.read_text(encoding="utf-8")
-    before, script, after = html.partition('<script src="app.js">')
-    assert script, "The page no longer loads app.js where data is embedded."
-    # Written afresh, not through a link or a copy that kept the source's time
-    page.write_text(before + block + script + after, encoding="utf-8")
+    return f'<script type="application/json" id="embedded">{text}</script>\n'
 
 
 def _copy(source, target):

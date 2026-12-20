@@ -69,3 +69,17 @@ p.config-choices a {
     font-family: var(--pst-font-family-monospace, monospace);
     font-size: 0.9em;
 }
+
+/* Plots of a run, drawn by plots.js. Their bar of tick boxes stays below the
+ * top bar, which the theme's own scrolling box would stop */
+.bd-main .bd-content .bd-article-container:has(.turbigen-plots) {
+    overflow-x: visible;
+    --pinned-height: var(--pst-header-height);
+}
+details.turbigen-log summary {
+    cursor: pointer;
+}
+details.turbigen-log pre {
+    max-height: 40em;
+    overflow-y: auto;
+}

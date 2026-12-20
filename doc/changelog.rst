@@ -33,6 +33,10 @@ v4.0.0
 * ``python -m turbigen.serve DIR --export OUT --embed`` puts the runs inside the
   page, which then opens from disk with no web host. The documentation's
   examples are exported so
+* ``python -m turbigen.serve DIR --export OUT --rst`` writes each run's results as a
+  snippet of reStructuredText for a page of documentation: its design against the
+  CFD, its plots, drawn by the browser's own script, and its log. Each of the
+  documentation's examples has a page with its own
 * The run browser's table gives each run's iterations, solve time and finish.
   Among runs of different mean lines it shows only those, with a menu to
   choose one mean line and see its design and results
