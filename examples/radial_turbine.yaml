@@ -115,18 +115,6 @@ solver:
   n_step: 1000
   n_step_avg: 250
   n_step_log: 100
-  cfl: 4
-  n_stage: 4
-  sf_resid: 1
-  fac_mgrid: 0.2
-  # The same multigrid in every example: two levels, with the block sums
-  # corrected by the last step's realised change so that the coarse correction
-  # vanishes at convergence, and turned down where the pressure field is
-  # sharply curved, round the blade's edges and the tip
-  n_levels: 2
-  lag_mgrid: 0.5
-  sensor_mgrid: 0.002
-  dampin: 25.0
   # A detuned march first, and once more for any later iteration that
   # diverges, to carry the start through
   n_step_soft: 500

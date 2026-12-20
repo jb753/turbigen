@@ -126,13 +126,13 @@ solver:
   adaptive_smoothing: true
   cfl: 4.0
   dampin: 25.0
-  delta_filt: 1.0
+  delta_filt: 0.1
   expon_mgrid: 2.0
   fac_mgrid: 0.2
   fac_visc: 1.0
   gain_filt: 0.0
   inviscid: false
-  lag_mgrid: 1.0
+  lag_mgrid: 0.5
   n_levels: 2
   n_stage: 4
   n_step: 500
@@ -141,12 +141,12 @@ solver:
   n_step_log: 50
   n_step_retry: 0
   n_step_soft: 0
-  rf_exchange: 0.02
+  rf_exchange: 0.01
   rf_inlet: 0.05
-  rf_mix: 0.05
+  rf_mix: 0.1
   rf_outlet: 0.05
-  sensor_mgrid: 0.002
-  sf2: 0.5
+  sensor_mgrid: 0.0
+  sf2: 1.0
   sf2_T: null
   sf4: 0.005
   sf_resid: 1.0

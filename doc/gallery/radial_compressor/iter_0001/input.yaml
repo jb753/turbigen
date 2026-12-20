@@ -48,8 +48,8 @@ blades:
   - camber:
       aft_loading: -0.5
       type: quadratic
-    dchi_LE: -4.163223191654621
-    dchi_TE: 12.105427932739257
+    dchi_LE: -4.17726026892272
+    dchi_TE: 11.920720291137695
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -65,8 +65,8 @@ blades:
   - camber:
       aft_loading: -0.5
       type: quadratic
-    dchi_LE: 2.471722609950691
-    dchi_TE: 12.105427932739257
+    dchi_LE: 2.3562727388497287
+    dchi_TE: 11.920720291137695
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -82,8 +82,8 @@ blades:
   - camber:
       aft_loading: -0.5
       type: quadratic
-    dchi_LE: 6.139152673407356
-    dchi_TE: 12.105427932739257
+    dchi_LE: 5.687016035332065
+    dchi_TE: 11.920720291137695
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -141,7 +141,7 @@ mean_line:
   PR_tt: 2.0
   Po1: 100000.0
   To1: 300.0
-  Ys: 0.0709569134414196
+  Ys: 0.07231630167365075
   htr1: 0.5
   mdot: 5.0
   phi1: 0.6
@@ -186,7 +186,7 @@ mesh:
   yplus: 30.0
 notes: {}
 operating_point:
-  DP_adjust: 0.09121750278119056
+  DP_adjust: 0.07912568757051885
   mdot_adjust: 0.0
   nozzle_Ma: 1.1
   nozzle_area: null
@@ -222,13 +222,13 @@ solver:
   adaptive_smoothing: true
   cfl: 4.0
   dampin: 25.0
-  delta_filt: 1.0
+  delta_filt: 0.1
   expon_mgrid: 2.0
   fac_mgrid: 0.2
   fac_visc: 1.0
   gain_filt: 0.0
   inviscid: false
-  lag_mgrid: 1.0
+  lag_mgrid: 0.5
   n_levels: 2
   n_stage: 4
   n_step: 1000
@@ -237,12 +237,12 @@ solver:
   n_step_log: 100
   n_step_retry: 500
   n_step_soft: 500
-  rf_exchange: 0.02
+  rf_exchange: 0.01
   rf_inlet: 0.05
-  rf_mix: 0.05
+  rf_mix: 0.1
   rf_outlet: 0.05
-  sensor_mgrid: 0.002
-  sf2: 0.5
+  sensor_mgrid: 0.0
+  sf2: 1.0
   sf2_T: null
   sf4: 0.005
   sf_resid: 1.0

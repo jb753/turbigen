@@ -1,7 +1,7 @@
 *** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
-Starting at 2026-12-15T22:36:39
-Output directory: /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2
-Iteration 0 in /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0000
+Starting at 2026-12-20T09:59:10
+Output directory: /home/jb753/python/turbigen/runs/gallery_new/axial_turbine
+Iteration 0 in /home/jb753/python/turbigen/runs/gallery_new/axial_turbine/iter_0000
 Mean line:          Row 0           Row 1
                  Inlet  Outlet   Inlet  Outlet
 Po/bar          16.000  15.747  15.747   9.664
@@ -30,251 +30,158 @@ Step    0:
   Timing: insufficient data
   In/Out:  To=1600.0/1429.2 K  Po=1600.023/966.461 kPa
   m ho s:  ε=-0.0001  ψ=-1.2640  ζ=0.0492
-  Rows  :  row0 ε=-0.0031  row1 ε=+0.0029  mix ε=+0.0000
+  Rows  :  row0 ε=-0.0031  row1 ε=+0.0029  mix ε=-0.0000
   Resid :  7.55e-07  1.12e-06  1.38e-07  1.26e-06  8.07e-07
 Step  100:
-  Timing:  tpnps=0.181 µs  Elapsed/Remaining=0.4/1.6 min
-  In/Out:  To=1600.8/1429.8 K  Po=1603.359/967.487 kPa
+  Timing:  tpnps=0.182 µs  Elapsed/Remaining=0.4/1.7 min
+  In/Out:  To=1600.8/1429.8 K  Po=1603.360/967.487 kPa
   m ho s:  ε=0.0076  ψ=-1.2660  ζ=0.0497
-  Rows  :  row0 ε=-0.1405  row1 ε=+0.3360  mix ε=-0.1904
-  Resid :  9.85e-07  1.56e-06  5.93e-07  1.43e-06  1.35e-06
+  Rows  :  row0 ε=-0.1733  row1 ε=+0.3414  mix ε=-0.1631
+  Resid :  9.98e-07  1.57e-06  5.94e-07  1.44e-06  1.36e-06
 Step  200:
   Timing:  tpnps=0.182 µs  Elapsed/Remaining=0.8/1.2 min
-  In/Out:  To=1602.3/1423.7 K  Po=1609.432/950.376 kPa
-  m ho s:  ε=0.2824  ψ=-1.3224  ζ=0.0503
-  Rows  :  row0 ε=+0.2700  row1 ε=+0.1523  mix ε=-0.1397
-  Resid :  8.69e-07  1.35e-06  6.40e-07  1.24e-06  1.08e-06
+  In/Out:  To=1602.3/1423.6 K  Po=1609.350/950.199 kPa
+  m ho s:  ε=0.2816  ψ=-1.3228  ζ=0.0503
+  Rows  :  row0 ε=+0.2611  row1 ε=+0.1240  mix ε=-0.1032
+  Resid :  8.84e-07  1.38e-06  6.42e-07  1.26e-06  1.11e-06
 Step  300:
-  Timing:  tpnps=0.174 µs  Elapsed/Remaining=1.2/0.8 min
-  In/Out:  To=1596.6/1431.4 K  Po=1586.514/970.668 kPa
-  m ho s:  ε=0.1916  ψ=-1.2231  ζ=0.0510
-  Rows  :  row0 ε=+0.2443  row1 ε=-0.0841  mix ε=+0.0308
-  Resid :  6.31e-07  1.05e-06  5.99e-07  1.01e-06  1.05e-06
+  Timing:  tpnps=0.182 µs  Elapsed/Remaining=1.2/0.8 min
+  In/Out:  To=1596.6/1431.3 K  Po=1586.357/970.313 kPa
+  m ho s:  ε=0.1907  ψ=-1.2237  ζ=0.0510
+  Rows  :  row0 ε=+0.2469  row1 ε=-0.0783  mix ε=+0.0215
+  Resid :  6.33e-07  1.04e-06  5.94e-07  1.01e-06  1.04e-06
 Step  400:
-  Timing:  tpnps=0.179 µs  Elapsed/Remaining=1.6/0.4 min
-  In/Out:  To=1598.2/1424.6 K  Po=1592.941/951.353 kPa
-  m ho s:  ε=-0.0009  ψ=-1.2856  ζ=0.0518
-  Rows  :  row0 ε=+0.0109  row1 ε=-0.0801  mix ε=+0.0683
-  Resid :  4.56e-07  7.84e-07  4.62e-07  7.80e-07  8.64e-07
+  Timing:  tpnps=0.182 µs  Elapsed/Remaining=1.7/0.4 min
+  In/Out:  To=1598.2/1424.9 K  Po=1592.940/952.266 kPa
+  m ho s:  ε=0.0026  ψ=-1.2830  ζ=0.0518
+  Rows  :  row0 ε=+0.0250  row1 ε=-0.0649  mix ε=+0.0425
+  Resid :  4.55e-07  7.80e-07  4.49e-07  7.72e-07  8.54e-07
 Solver: converged
 Step    0:
   Timing: insufficient data
-  In/Out:  To=1599.0/1432.4 K  Po=1596.045/970.679 kPa
-  m ho s:  ε=-0.0432  ψ=-1.2334  ζ=0.0537
-  Rows  :  row0 ε=-0.0922  row1 ε=+0.0623  mix ε=-0.0133
-  Resid :  3.44e-07  6.78e-07  4.19e-07  6.16e-07  6.85e-07
-MG sensor: 18.17% of multigrid cells weighted below 0.5
+  In/Out:  To=1599.0/1432.4 K  Po=1596.109/970.685 kPa
+  m ho s:  ε=-0.0393  ψ=-1.2335  ζ=0.0537
+  Rows  :  row0 ε=-0.0925  row1 ε=+0.0575  mix ε=-0.0043
+  Resid :  3.37e-07  6.46e-07  3.85e-07  6.06e-07  6.61e-07
 Step  100:
-  Timing:  tpnps=0.189 µs  Elapsed/Remaining=0.4/1.7 min
-  In/Out:  To=1600.4/1429.6 K  Po=1601.499/974.049 kPa
-  m ho s:  ε=0.0506  ψ=-1.2639  ζ=0.0425
-  Rows  :  row0 ε=+0.0388  row1 ε=+0.0093  mix ε=+0.0025
-  Resid :  1.79e-07  4.97e-07  3.11e-07  4.76e-07  5.01e-07
-MG sensor: 34.39% of multigrid cells weighted below 0.5
+  Timing:  tpnps=0.182 µs  Elapsed/Remaining=0.4/3.7 min
+  In/Out:  To=1599.9/1429.5 K  Po=1599.466/974.595 kPa
+  m ho s:  ε=0.0550  ψ=-1.2606  ζ=0.0417
+  Rows  :  row0 ε=+0.0291  row1 ε=+0.0424  mix ε=-0.0165
+  Resid :  1.37e-07  3.51e-07  2.20e-07  3.73e-07  3.91e-07
 Step  200:
-  Timing:  tpnps=0.188 µs  Elapsed/Remaining=0.9/1.3 min
-  In/Out:  To=1599.3/1422.8 K  Po=1597.213/958.987 kPa
-  m ho s:  ε=-0.0475  ψ=-1.3068  ζ=0.0387
-  Rows  :  row0 ε=-0.0226  row1 ε=-0.0273  mix ε=+0.0025
-  Resid :  1.10e-07  3.22e-07  2.25e-07  3.30e-07  3.80e-07
-MG sensor: 28.85% of multigrid cells weighted below 0.5
+  Timing:  tpnps=0.181 µs  Elapsed/Remaining=0.8/3.3 min
+  In/Out:  To=1600.6/1425.4 K  Po=1602.516/965.807 kPa
+  m ho s:  ε=-0.0197  ψ=-1.2968  ζ=0.0391
+  Rows  :  row0 ε=-0.0053  row1 ε=-0.0023  mix ε=-0.0121
+  Resid :  6.50e-08  1.99e-07  1.26e-07  2.22e-07  2.51e-07
 Step  300:
-  Timing:  tpnps=0.189 µs  Elapsed/Remaining=1.3/0.9 min
-  In/Out:  To=1600.1/1427.6 K  Po=1600.481/968.494 kPa
-  m ho s:  ε=0.0086  ψ=-1.2772  ζ=0.0424
-  Rows  :  row0 ε=+0.0112  row1 ε=-0.0070  mix ε=+0.0044
-  Resid :  7.49e-08  2.29e-07  1.54e-07  2.35e-07  2.91e-07
-MG sensor: 21.35% of multigrid cells weighted below 0.5
+  Timing:  tpnps=0.182 µs  Elapsed/Remaining=1.2/2.9 min
+  In/Out:  To=1599.6/1427.8 K  Po=1598.308/969.200 kPa
+  m ho s:  ε=-0.0039  ψ=-1.2714  ζ=0.0424
+  Rows  :  row0 ε=-0.0082  row1 ε=+0.0061  mix ε=-0.0018
+  Resid :  3.89e-08  1.14e-07  7.77e-08  1.25e-07  1.57e-07
 Step  400:
-  Timing:  tpnps=0.189 µs  Elapsed/Remaining=1.7/0.4 min
-  In/Out:  To=1600.3/1429.3 K  Po=1601.134/970.471 kPa
-  m ho s:  ε=-0.0031  ψ=-1.2655  ζ=0.0453
-  Rows  :  row0 ε=-0.0061  row1 ε=+0.0041  mix ε=-0.0011
-  Resid :  4.93e-08  1.60e-07  1.08e-07  1.61e-07  2.09e-07
-MG sensor: 16.02% of multigrid cells weighted below 0.5
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0000/restart.npz
+  Timing:  tpnps=0.181 µs  Elapsed/Remaining=1.7/2.5 min
+  In/Out:  To=1600.1/1429.3 K  Po=1600.311/970.167 kPa
+  m ho s:  ε=0.0079  ψ=-1.2639  ζ=0.0456
+  Rows  :  row0 ε=+0.0037  row1 ε=+0.0027  mix ε=+0.0015
+  Resid :  2.56e-08  7.01e-08  4.70e-08  7.54e-08  1.01e-07
+Step  500:
+  Timing:  tpnps=0.181 µs  Elapsed/Remaining=2.1/2.1 min
+  In/Out:  To=1600.1/1430.3 K  Po=1600.324/971.252 kPa
+  m ho s:  ε=0.0076  ψ=-1.2567  ζ=0.0473
+  Rows  :  row0 ε=+0.0002  row1 ε=+0.0031  mix ε=+0.0043
+  Resid :  1.94e-08  4.87e-08  3.09e-08  5.05e-08  6.78e-08
+Step  600:
+  Timing:  tpnps=0.181 µs  Elapsed/Remaining=2.5/1.6 min
+  In/Out:  To=1599.9/1431.0 K  Po=1599.763/971.164 kPa
+  m ho s:  ε=0.0064  ψ=-1.2505  ζ=0.0493
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0017  mix ε=+0.0048
+  Resid :  1.59e-08  3.77e-08  2.20e-08  3.87e-08  4.89e-08
+Step  700:
+  Timing:  tpnps=0.181 µs  Elapsed/Remaining=2.9/1.2 min
+  In/Out:  To=1600.0/1431.2 K  Po=1600.014/971.121 kPa
+  m ho s:  ε=0.0057  ψ=-1.2492  ζ=0.0500
+  Rows  :  row0 ε=+0.0009  row1 ε=+0.0016  mix ε=+0.0033
+  Resid :  1.39e-08  3.10e-08  1.52e-08  3.10e-08  3.58e-08
+Step  800:
+  Timing:  tpnps=0.183 µs  Elapsed/Remaining=3.3/0.8 min
+  In/Out:  To=1600.0/1431.3 K  Po=1599.959/971.008 kPa
+  m ho s:  ε=0.0036  ψ=-1.2487  ζ=0.0503
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0013  mix ε=+0.0025
+  Resid :  1.26e-08  2.68e-08  1.18e-08  2.68e-08  2.83e-08
+Step  900:
+  Timing:  tpnps=0.185 µs  Elapsed/Remaining=3.7/0.4 min
+  In/Out:  To=1600.0/1431.3 K  Po=1599.932/970.911 kPa
+  m ho s:  ε=0.0030  ψ=-1.2482  ζ=0.0506
+  Rows  :  row0 ε=+0.0001  row1 ε=+0.0012  mix ε=+0.0017
+  Resid :  1.20e-08  2.47e-08  9.60e-09  2.45e-08  2.46e-08
+Wrote the flow field to /home/jb753/python/turbigen/runs/gallery_new/axial_turbine/iter_0000/restart.npz
 Outlet: area-averaged Ma_m=0.3344
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0000/cuts.npz
+Wrote the cuts to /home/jb753/python/turbigen/runs/gallery_new/axial_turbine/iter_0000/cuts.npz
 The leading edge of row 0 at spf=0.20 turns 22.5 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
 The leading edge of row 0 at spf=0.50 turns 22.5 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
 The leading edge of row 0 at spf=0.80 turns 22.5 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
-The leading edge of row 1 at spf=0.50 turns 18.8 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
 The leading edge of row 1 at spf=0.80 turns 18.7 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
 Solver: converged
 Mean line:          Row 0           Row 1
                  Inlet  Outlet   Inlet  Outlet
-Po/bar          16.003  15.753  15.659   9.709
-To/K           1600.45 1600.28 1599.00 1429.95
-Ma               0.337   0.689   0.683   0.361
-Ma_rel           0.337   0.689   0.349   0.704
-Alpha/deg        -21.6    62.2    61.8   -22.8
-Alpha_rel/deg    -21.6    62.2    22.7   -61.8
+Po/bar          15.985  15.729  15.676   9.701
+To/K           1599.99 1599.82 1599.46 1430.61
+Ma               0.337   0.692   0.690   0.359
+Ma_rel           0.337   0.692   0.353   0.699
+Alpha/deg        -21.4    62.3    62.0   -22.0
+Alpha_rel/deg    -21.4    62.3    23.7   -61.6
 Design variables:
 name            nominal      actual         err     err/%
 ---------------------------------------------------------
-psi                 1.6       1.597     0.00299      0.19
-phi2                0.7      0.6904     0.00964      1.38
-Ma2                 0.7      0.6887      0.0113      1.62
-fac_Ma3_rel           1       1.023     -0.0225     -2.25
-mdot                500         494        5.99      1.20
-Ys[0]             0.024     0.02309    0.000913      3.81
-Ys[1]             0.074      0.0688      0.0052      7.03
+psi                 1.6       1.587      0.0134      0.84
+phi2                0.7      0.6922     0.00781      1.12
+Ma2                 0.7      0.6922     0.00776      1.11
+fac_Ma3_rel           1        1.01    -0.00994     -0.99
+mdot                500       494.8        5.24      1.05
+Ys[0]             0.024      0.0236    0.000404      1.68
+Ys[1]             0.074     0.07281     0.00119      1.61
 r_rms                 1           1           0      0.00
-dzeta                 0     0.00141    -0.00141        --
-Po1             1.6e+06     1.6e+06        -348     -0.02
-To1                1600        1600      -0.446     -0.03
+dzeta                 0  -0.0003427    0.000343        --
+Po1             1.6e+06   1.598e+06    1.52e+03      0.10
+To1                1600        1600     0.00684      0.00
 ---------------------------------------------------------
-Alpha1           -21.54      -21.55      0.0101     -0.05
-Ma1              0.3416      0.3369     0.00471      1.38
-Alpha3           -21.54      -22.77        1.23     -5.73
-Ma3_rel             0.7      0.7042    -0.00416     -0.59
-Lam              0.4763      0.4965     -0.0202     -4.24
-PR_ts             1.805       1.796     0.00879      0.49
-PR_tt             1.656       1.648     0.00742      0.45
-eta_tt           0.9078      0.9135    -0.00569     -0.63
-eta_ts           0.7835      0.7878    -0.00437     -0.56
+Alpha1           -21.54      -21.38      -0.159      0.74
+Ma1              0.3416      0.3375     0.00418      1.22
+Alpha3           -21.54      -22.02       0.477     -2.22
+Ma3_rel             0.7      0.6991     0.00088      0.13
+Lam              0.4763      0.4848    -0.00849     -1.78
+PR_ts             1.805       1.793      0.0114      0.63
+PR_tt             1.656       1.648     0.00797      0.48
+eta_tt           0.9078      0.9084   -0.000561     -0.06
+eta_ts           0.7835      0.7848    -0.00128     -0.16
 Omega             342.7       342.7           0      0.00
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0000/output.yaml
+Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery_new/axial_turbine/iter_0000/output.yaml
 Fewer than two iterations, so there is no history to draw.
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0000/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0000/post.pdf
+Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery_new/axial_turbine/iter_0000/post.json.gz
+Wrote report to /home/jb753/python/turbigen/runs/gallery_new/axial_turbine/iter_0000/post.pdf
 Iteration 0:
 name                  value       error        tol  ok
-dchi_LE[0][0]            -2       3.087          8  y
-dchi_LE[0][1]            -2       1.489          8  y
-dchi_LE[0][2]            -2      0.9111          8  y
-dchi_LE[1][0]             2      -4.528          8  y
-dchi_LE[1][1]           1.5      -3.904          8  y
-dchi_LE[1][2]             1      -7.627          8  y
-dchi_TE[0]               -3     0.06969        0.5  y
-dchi_TE[1]                1     -0.5279        0.5  n
-mean_line.Ys[0]       0.024   0.0009139     0.0012  y
-mean_line.Ys[1]       0.074    0.005201     0.0037  n
-Iteration 1 in /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0001
+dchi_LE[0][0]            -2     -0.3225          8  y
+dchi_LE[0][1]            -2      -2.495          8  y
+dchi_LE[0][2]            -2      -3.646          8  y
+dchi_LE[1][0]             2     -0.6084          8  y
+dchi_LE[1][1]           1.5       1.384          8  y
+dchi_LE[1][2]             1      -5.148          8  y
+dchi_TE[0]               -3      0.1311        0.5  y
+dchi_TE[1]                1     -0.3463        0.5  y
+mean_line.Ys[0]       0.024   0.0004043     0.0012  y
+mean_line.Ys[1]       0.074    0.001193     0.0037  y
+Converged after 1 iteration(s).
+Wrote the settled design's config over /home/jb753/python/turbigen/runs/gallery_new/axial_turbine/input.yaml
+Moved the settled design's artefacts to /home/jb753/python/turbigen/runs/gallery_new/axial_turbine
 Mean line:          Row 0           Row 1
                  Inlet  Outlet   Inlet  Outlet
-Po/bar          16.000  15.751  15.751   9.680
-To/K           1600.00 1600.00 1600.00 1429.19
-Ma               0.342   0.700   0.700   0.362
-Ma_rel           0.342   0.700   0.361   0.700
-Alpha/deg        -21.5    62.1    62.1   -21.5
-Alpha_rel/deg    -21.5    62.1    24.8   -61.3
-Annulus:            Row 0           Row 1
-                 Inlet  Outlet   Inlet  Outlet
-r_rms/m         1.0000  0.9999  0.9999  1.0000
-r_hub/m         0.9508  0.9426  0.9342  0.9259
-r_tip/m         1.0469  1.0541  1.0617  1.0689
-Am/m2           0.6027  0.6997  0.7994  0.8961
-htr             0.9083  0.8942  0.8799  0.8662
-cx/m               0.1000          0.1000
-AR                 1.0379          1.3524
-Blades:          Row 0   Row 1
-N_blade             81      79
-Gap/m           0.0000  0.0013
-s/cm             0.785   0.807
-Re_s/1e5         10.00    8.30
-Mesh: n_block=2, n_cell/1e6=1.36
-Started from the restart field in /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0000/restart.npz
-Step    0:
-  Timing: insufficient data
-  In/Out:  To=1600.2/1429.6 K  Po=1600.886/970.877 kPa
-  m ho s:  ε=0.0054  ψ=-1.2631  ζ=0.0456
-  Rows  :  row0 ε=+0.0023  row1 ε=+0.0013  mix ε=+0.0018
-  Resid :  4.44e-08  7.20e-08  2.77e-08  6.20e-08  6.98e-08
-MG sensor: 10.36% of multigrid cells weighted below 0.5
-Step  100:
-  Timing:  tpnps=0.189 µs  Elapsed/Remaining=0.4/1.7 min
-  In/Out:  To=1599.9/1431.7 K  Po=1599.713/976.250 kPa
-  m ho s:  ε=0.0202  ψ=-1.2450  ζ=0.0462
-  Rows  :  row0 ε=+0.0037  row1 ε=+0.0021  mix ε=+0.0144
-  Resid :  2.60e-08  5.64e-08  3.01e-08  5.82e-08  6.71e-08
-MG sensor: 10.40% of multigrid cells weighted below 0.5
-Step  200:
-  Timing:  tpnps=0.189 µs  Elapsed/Remaining=0.9/1.3 min
-  In/Out:  To=1599.9/1430.6 K  Po=1599.682/972.777 kPa
-  m ho s:  ε=0.0187  ψ=-1.2536  ζ=0.0464
-  Rows  :  row0 ε=+0.0030  row1 ε=+0.0075  mix ε=+0.0082
-  Resid :  1.75e-08  4.19e-08  2.18e-08  4.38e-08  5.32e-08
-MG sensor: 9.46% of multigrid cells weighted below 0.5
-Step  300:
-  Timing:  tpnps=0.187 µs  Elapsed/Remaining=1.3/0.8 min
-  In/Out:  To=1600.0/1430.9 K  Po=1599.931/972.118 kPa
-  m ho s:  ε=0.0052  ψ=-1.2514  ζ=0.0481
-  Rows  :  row0 ε=+0.0021  row1 ε=-0.0028  mix ε=+0.0059
-  Resid :  1.43e-08  3.42e-08  1.65e-08  3.48e-08  4.17e-08
-MG sensor: 8.73% of multigrid cells weighted below 0.5
-Step  400:
-  Timing:  tpnps=0.186 µs  Elapsed/Remaining=1.7/0.4 min
-  In/Out:  To=1600.0/1431.2 K  Po=1599.843/972.537 kPa
-  m ho s:  ε=0.0073  ψ=-1.2493  ζ=0.0484
-  Rows  :  row0 ε=+0.0009  row1 ε=+0.0040  mix ε=+0.0024
-  Resid :  1.28e-08  3.02e-08  1.42e-08  3.10e-08  3.44e-08
-MG sensor: 8.17% of multigrid cells weighted below 0.5
-Wrote the flow field to /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0001/restart.npz
-Outlet: area-averaged Ma_m=0.3376
-Wrote the cuts to /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0001/cuts.npz
-The leading edge of row 0 at spf=0.20 turns 22.5 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
-The leading edge of row 0 at spf=0.50 turns 22.5 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
-The leading edge of row 0 at spf=0.80 turns 22.5 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
-The leading edge of row 1 at spf=0.80 turns 18.7 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
-Solver: converged
-Mean line:          Row 0           Row 1
-                 Inlet  Outlet   Inlet  Outlet
-Po/bar          15.981  15.711  15.639   9.703
-To/K           1599.91 1599.47 1598.65 1430.44
-Ma               0.341   0.705   0.702   0.357
-Ma_rel           0.341   0.705   0.363   0.689
-Alpha/deg        -21.4    62.2    62.0   -19.9
-Alpha_rel/deg    -21.4    62.2    24.7   -60.9
-Design variables:
-name            nominal      actual         err     err/%
----------------------------------------------------------
-psi                 1.6       1.587      0.0125      0.78
-phi2                0.7      0.7051    -0.00513     -0.73
-Ma2                 0.7      0.7053     -0.0053     -0.76
-fac_Ma3_rel           1      0.9775      0.0225      2.25
-mdot                500         499       0.985      0.20
-Ys[0]           0.02354     0.02404   -0.000495     -2.10
-Ys[1]            0.0714     0.07176   -0.000364     -0.51
-r_rms                 1           1           0      0.00
-dzeta                 0  -0.0003768    0.000377        --
-Po1             1.6e+06   1.598e+06    1.85e+03      0.12
-To1                1600        1600      0.0861      0.01
----------------------------------------------------------
-Alpha1           -21.54      -21.36      -0.185      0.86
-Ma1              0.3416      0.3408    0.000829      0.24
-Alpha3           -21.54      -19.91       -1.63      7.55
-Ma3_rel             0.7      0.6894      0.0106      1.51
-Lam              0.4763      0.4595      0.0168      3.52
-PR_ts             1.802       1.791      0.0103      0.57
-PR_tt             1.653       1.647     0.00578      0.35
-eta_tt           0.9108      0.9096     0.00113      0.12
-eta_ts           0.7856      0.7866    -0.00103     -0.13
-Omega             342.7       342.7           0      0.00
-Wrote resolved configuration to /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0001/output.yaml
-Wrote what the report plotted to /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0001/post.json.gz
-Wrote report to /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/iter_0001/post.pdf
-Iteration 1:
-name                  value       error        tol  ok
-dchi_LE[0][0]        -1.846       2.655          8  y
-dchi_LE[0][1]        -1.926       1.188          8  y
-dchi_LE[0][2]        -1.954      0.5243          8  y
-dchi_LE[1][0]         1.774     -0.1626          8  y
-dchi_LE[1][1]         1.305       1.597          8  y
-dchi_LE[1][2]        0.6187      -4.021          8  y
-dchi_TE[0]            -3.07     0.09397        0.5  y
-dchi_TE[1]            1.528      0.3986        0.5  y
-mean_line.Ys[0]     0.02354  -0.0004951    0.00118  y
-mean_line.Ys[1]      0.0714   -0.000364    0.00357  y
-Converged after 2 iteration(s).
-Wrote the settled design's config over /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2/input.yaml
-Moved the settled design's artefacts to /home/jb753/python/turbigen/runs/gallery/v4/axial_turbine2
-Removed 4 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
-Mean line:          Row 0           Row 1
-                 Inlet  Outlet   Inlet  Outlet
-Po/bar          15.981  15.711  15.639   9.703
-To/K           1599.91 1599.47 1598.65 1430.44
-Ma               0.341   0.705   0.702   0.357
-Ma_rel           0.341   0.705   0.363   0.689
-Alpha/deg        -21.4    62.2    62.0   -19.9
-Alpha_rel/deg    -21.4    62.2    24.7   -60.9
+Po/bar          15.985  15.729  15.676   9.701
+To/K           1599.99 1599.82 1599.46 1430.61
+Ma               0.337   0.692   0.690   0.359
+Ma_rel           0.337   0.692   0.353   0.699
+Alpha/deg        -21.4    62.3    62.0   -22.0
+Alpha_rel/deg    -21.4    62.3    23.7   -61.6

@@ -32,9 +32,12 @@ v4.0.0
 * The run browser's table gives each run's iterations, solve time and finish.
   Among runs of different mean lines it shows only those, with a menu to
   choose one mean line and see its design and results
-* The ``ember`` solver smooths by its pressure sensor by default, and limits a
-  cell's five changes together: ``adaptive_smoothing`` is on, with ``sf2`` 0.5 and ``sf4`` 0.005. A config that set none of them ran with
-  both off, ``sf2`` 0.002 and ``sf4`` 0.008, and needs all four to run as before
+* The ``ember`` solver's defaults are ember's own, where turbigen had changed
+  several to a slow single-grid march. A config that set none of them now
+  marches by four-stage Runge--Kutta at ``cfl`` 4 with two levels of multigrid,
+  and needs these to run as before: ``n_stage`` 0, ``cfl`` 0.4, ``n_levels`` 0,
+  ``fac_mgrid`` 0, ``sf_resid`` 0, ``dampin`` 0, ``adaptive_smoothing`` off, ``sf2`` 0.002,
+  ``sf4`` 0.008, ``rf_mix`` 0.01 and ``rf_exchange`` 0.01
 * The ``ember`` solver no longer has ``sf2_max``, ``damp_shared``, ``mix_reflective``,
   ``mix_endwall_span`` or ``mix_endwall_rf``, and refuses a config that names one:
   delete those lines. The smoother's local factor is always kept to what is stable
@@ -42,9 +45,6 @@ v4.0.0
   camber line some nodes lie, its gap's O block has as many cells across as growing
   gently from the wall takes, where it had eight however fine the wall, and a mesh at another
   ``resolution_factor`` has its gap's corners where resampling keeps its spacing
-* The ``ember`` solver's mixing planes relax faster by default: ``rf_mix`` is
-  0.05 and ``rf_exchange`` 0.02, in place of ember's 0.01 for both. A config
-  with more than one row that set neither needs both at 0.01 to run as before
 * The inlet boundary's swirl angle is the design flow's at the domain inlet,
   carried back along the inlet duct from the first leading edge, where it was
   the leading edge's own. The two differ where the duct's area or radius

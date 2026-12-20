@@ -1,31 +1,55 @@
 ---
 annulus:
   AR_gap:
-  - 0.75
-  - 0.667
+  - 0.71565
+  - 0.3
   AR_row:
-  - 0.35
+  - 0.25
   merge_weight: 0.0
-  nozzle_ratio: 1.0
+  nozzle_ratio: 0.9
   nozzle_start: 0.0
   type: impeller
-batch: null
+batch:
+  bounds:
+    blades[0].count.Co:
+    - 0.4
+    - 1.0
+    mean_line.Alpha2_rel:
+    - -80.0
+    - -20.0
+    mean_line.DH:
+    - 0.6
+    - 1.4
+    mean_line.Ma1_rel:
+    - 0.3
+    - 0.9
+    mean_line.PR_tt:
+    - 1.5
+    - 3.5
+    mean_line.htr1:
+    - 0.2
+    - 0.8
+    mean_line.phi1:
+    - 0.35
+    - 1.0
+  seed: 0
+  values: {}
 blades:
 - count:
-    Nb: 11
+    Nb: 9
     type: Nb
   extrapolate_section: const
   extrapolate_sweep: null
-  m_stack: 0.0
+  m_stack: 1.0
   reference_length:
     thickness: span_in
-    tip: span_in
+    tip: span_out
   sections:
   - camber:
-      aft_loading: 0.0
+      aft_loading: -0.5
       type: quadratic
-    dchi_LE: 25.0
-    dchi_TE: -2.0379100799560548
+    dchi_LE: -4.151955232790264
+    dchi_TE: 11.28258819580078
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -34,15 +58,15 @@ blades:
       TE_ratio: 0.35
       blend_circum: false
       ellipse_ratio: 4.0
-      round_TE: true
+      round_TE: false
       s_taper: 0.6
-      t_max: 0.05
+      t_max: 0.04
       type: impeller
   - camber:
-      aft_loading: 0.0
+      aft_loading: -0.5
       type: quadratic
-    dchi_LE: 25.0
-    dchi_TE: -2.0379100799560548
+    dchi_LE: 2.453710373607011
+    dchi_TE: 11.28258819580078
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -51,15 +75,15 @@ blades:
       TE_ratio: 0.35
       blend_circum: false
       ellipse_ratio: 4.0
-      round_TE: true
+      round_TE: false
       s_taper: 0.6
-      t_max: 0.05
+      t_max: 0.04
       type: impeller
   - camber:
-      aft_loading: 0.0
+      aft_loading: -0.5
       type: quadratic
-    dchi_LE: 25.0
-    dchi_TE: -2.0379100799560548
+    dchi_LE: 6.106088825046228
+    dchi_TE: 11.28258819580078
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
@@ -68,11 +92,11 @@ blades:
       TE_ratio: 0.35
       blend_circum: false
       ellipse_ratio: 4.0
-      round_TE: true
+      round_TE: false
       s_taper: 0.6
-      t_max: 0.05
+      t_max: 0.04
       type: impeller
-  tip: 0.02
+  tip: 0.01
 chic: null
 cuts:
   offset: 0.05
@@ -93,12 +117,17 @@ iterate:
     target: 1000000.0
     tolerance: 0.01
     type: Re_surf
-  - clip: 2.0
-    gain: 0.5
+  - clip: 1.0
+    gain: -0.02
+    target: 0.0
+    tolerance: 8.0
+    type: incidence
+  - clip: 5.0
+    gain: 2.5
     tolerance: 0.5
     type: deviation
   - clip: 0.2
-    gain: 1.0
+    gain: 0.5
     tolerance: 0.05
     type: mean_line
     variables:
@@ -106,44 +135,66 @@ iterate:
   max_iter: 10
 job: null
 mean_line:
-  Alpha1_rel: -25.0
-  Alpha2: 0.0
-  DH: 1.8
-  Ma2_rel: 0.4
-  PR_tt: 1.8
-  Po1: 200000.0
-  To1: 400.0
-  Ys: 0.054503194987773895
-  htr2: 0.4
-  mdot: 1.0
-  phi2: 0.6
-  type: radial_turbine
+  Alpha2_rel: -60.0
+  DH: 1.0
+  Ma1_rel: 0.6
+  PR_tt: 2.0
+  Po1: 100000.0
+  To1: 300.0
+  Ys: 0.07133604104816914
+  htr1: 0.5
+  mdot: 5.0
+  phi1: 0.6
+  type: radial_compressor
 mesh:
-  cut: 0.3
-  ds: 0.02
-  ds_LE: 0.01
-  ds_TE: 0.001
-  ds_free: 2.5
+  AR_LE: 1.5
+  AR_cusp_max: 3.0
+  AR_merid: 1.0
+  AR_mix: 2.0
+  AR_passage: 1.0
+  AR_stream: 2.0
+  ER_pitch: 1.2
+  ER_span: 1.2
+  ER_stream: 1.2
+  cusp: true
+  deswirl: false
+  dm_LE: 0.0
   dspf_mid: 0.04
   endwalls:
-    inlet:
-      casing:
-        m: 1.0
-        type: inviscid
+    inlet: null
+    outlet:
+      casing: null
       hub:
-        m: 1.0
-        type: inviscid
-    outlet: null
+        m: 2.0
+        type: stationary
+  frac_TE: 0.1
   frac_relax_out: 0.0
+  gap_contraction: 0.6
+  half_span: false
   inviscid_endwalls: false
   m_relax_out: 0.0
-  n_width: 15.0
+  nchord_relax: 1.0
+  ni_cusp: 8
+  ni_down_extra: 0
   njtip_min: 9
+  nk_min: 37
+  nk_tip: 0
+  pinch_ramp: 2.0
   resolution_factor: 1.0
-  type: ohp
+  skew_max: 45.0
+  type: h
   yplus: 30.0
 notes: {}
-operating_point: null
+operating_point:
+  DP_adjust: 0.07675858051953988
+  mdot_adjust: 0.0
+  nozzle_Ma: 1.1
+  nozzle_area: null
+  nozzle_spans: 1.0
+  speed: 1.0
+  throttle_Ki: 0.002
+  throttle_Kp: 0.5
+  throttle_tol: 0.01
 post_process:
 - clip_percentile: 1.0
   cmap: viridis
@@ -171,13 +222,13 @@ solver:
   adaptive_smoothing: true
   cfl: 4.0
   dampin: 25.0
-  delta_filt: 1.0
+  delta_filt: 0.1
   expon_mgrid: 2.0
   fac_mgrid: 0.2
   fac_visc: 1.0
   gain_filt: 0.0
   inviscid: false
-  lag_mgrid: 1.0
+  lag_mgrid: 0.5
   n_levels: 2
   n_stage: 4
   n_step: 1000
@@ -186,12 +237,12 @@ solver:
   n_step_log: 100
   n_step_retry: 500
   n_step_soft: 500
-  rf_exchange: 0.02
+  rf_exchange: 0.01
   rf_inlet: 0.05
-  rf_mix: 0.05
+  rf_mix: 0.1
   rf_outlet: 0.05
-  sensor_mgrid: 0.002
-  sf2: 0.5
+  sensor_mgrid: 0.0
+  sf2: 1.0
   sf2_T: null
   sf4: 0.005
   sf_resid: 1.0

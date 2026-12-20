@@ -442,7 +442,8 @@ mesh:
   type: h
   resolution_factor: 0.25
   dm_LE: 0.001
-solver: {type: ember, n_step: 10, n_step_log: 10}
+# A march too gentle to move the guess far in so few steps
+solver: {type: ember, n_step: 10, n_step_log: 10, n_stage: 0, cfl: 0.4, n_levels: 0, sf_resid: 0.0, sf2: 0.5, dampin: 0.0}
 """
 """A single stationary row, adapted from examples/turbine_cascade.yaml.
 

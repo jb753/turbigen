@@ -131,16 +131,7 @@ class Ember(Solver, ember.solver.Solver):
     the settings this accepts are whatever ember accepts, always, and
     :meth:`Solver.options` lists them.
 
-    Nine defaults are restated below. ember's suit a machine's mesh, marched by
-    Runge--Kutta with multigrid; turbigen also meshes small cascades with thin boundary
-    cells. Five pick the bare, single-grid scree march that holds together on those: no
-    multigrid, no implicit residual smoothing, a Courant number inside that scheme's
-    limit. A config that knows its case can raise any of them.
-
-    Two are the mixing plane's relaxation, ``rf_mix`` and ``rf_exchange``: the values a
-    sweep of several hundred axial turbine stages was run at. One smooths by
-    the pressure sensor half as hard as ember, and the last leaves off its limit on a
-    cell's changes.
+    Its defaults are ember's too: a config states only what its case needs otherwise.
     """
 
     type: ClassVar[str] = "ember"
@@ -148,19 +139,6 @@ class Ember(Solver, ember.solver.Solver):
     # Restated to carry a description, which ember does not give it.
     n_step: int
     """Number of time steps to march [--]."""
-
-    cfl: float = 0.4
-    n_stage: int = 0
-    n_levels: int = 0
-    fac_mgrid: float = 0.0
-    sf_resid: float = 0.0
-
-    rf_mix: float | None = 0.05
-    rf_exchange: float | None = 0.02
-
-    sf2: float = 0.5
-
-    dampin: float = 0.0
 
 
 if ember_ts is not None:
