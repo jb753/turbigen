@@ -143,7 +143,7 @@ solver:
   # vanishes at convergence, and turned down where the pressure field is
   # sharply curved, round the blade's edges and the tip
   n_levels: 2
-  lag_mgrid: true
+  lag_mgrid: 0.5
   sensor_mgrid: 0.002
   dampin: 25.0
   # A detuned march first, and once more for any later iteration that
