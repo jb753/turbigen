@@ -40,7 +40,7 @@ of the plateau. Nothing is asked of the last cell beyond the other limits.
 import ember.util
 import numpy as np
 
-from turbigen.clusterfunc.exceptions import ClusteringException
+from turbigen._mesh.clusterfunc.exceptions import ClusteringException
 
 WIDTH = 0.1
 """Default half-width of the turnover, as a fraction of each ramp's length."""

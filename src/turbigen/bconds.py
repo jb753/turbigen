@@ -1,7 +1,7 @@
 """Boundary conditions for a meshed grid.
 
 The mesher creates the patches; this puts the design's flow onto them. Like
-:mod:`turbigen.guess` it is a free function of a grid and the machine it was
+:mod:`turbigen._run.guess` it is a free function of a grid and the machine it was
 meshed from, so it can be run and inspected without solving anything.
 
 Kept out of the mesher deliberately. Reference scales belong there because they
@@ -25,7 +25,7 @@ from typing import ClassVar
 import numpy as np
 from numpy.polynomial import legendre
 
-from turbigen import nozzle
+from turbigen._mesh import nozzle
 from turbigen.node import Node
 
 logger = logging.getLogger("turbigen")
@@ -351,7 +351,7 @@ def _read_basis(path, sha256):
 
 
 class PodModes(Modes):
-    """Modes tabulated in an npz, as :func:`turbigen.pod.build_basis` writes.
+    """Modes tabulated in an npz, as :func:`turbigen._pod.build_basis` writes.
 
     The file holds ``spf``, running from exactly 0 to exactly 1, and an
     ``(n_mode, n_spf)`` array for each column it has modes for, ordered most
@@ -490,7 +490,7 @@ class Pod(Modal):
     """A profile given as coefficients of modes tabulated in a basis file.
 
     The modes are whatever shapes a set of runs actually produced --- see
-    :func:`turbigen.pod.build_basis` --- so a few of them follow endwall and
+    :func:`turbigen._pod.build_basis` --- so a few of them follow endwall and
     tip features that a low-order polynomial can only ring around.
 
     **The coefficients mean nothing without the file**, so the file is named
@@ -529,7 +529,7 @@ class OperatingPoint(Node):
     A design states one condition; a machine has a whole characteristic. This
     is how to reach the rest of it without redesigning anything, which is why
     it is read here and not by any design stage --- and why it sits outside
-    :data:`turbigen.database.SUBTREE`, so that two runs of one machine at
+    :data:`turbigen._run.database.SUBTREE`, so that two runs of one machine at
     different back pressures are not read as two different designs.
     """
 
@@ -574,7 +574,7 @@ class OperatingPoint(Node):
     closes more slowly may want it looser."""
 
     # A third way: squeeze the exit duct into a choked nozzle, morphing the
-    # mesh (see turbigen.nozzle), so the throat fixes mdot sqrt(To)/Po and the
+    # mesh (see turbigen._mesh.nozzle), so the throat fixes mdot sqrt(To)/Po and the
     # exit pressure is set low enough not to matter. None for no nozzle.
     nozzle_area: float | None = None
     """Throat area of a choked exit nozzle, as a fraction of the outlet area

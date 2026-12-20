@@ -23,7 +23,7 @@ import ember.patch
 import ember.util
 import numpy as np
 
-from turbigen import clusterfunc
+from turbigen._mesh import clusterfunc
 from turbigen.mesh import Mesher
 
 logger = logging.getLogger("turbigen")

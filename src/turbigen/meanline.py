@@ -186,7 +186,7 @@ import logging
 import ember.block
 import numpy as np
 
-import turbigen.util
+import turbigen._util
 
 logger = logging.getLogger("turbigen")
 
@@ -746,7 +746,7 @@ class MeanLine(ember.block.Block):
         -------
         str
             Stagnation pressure and temperature, Mach number, and flow angle
-            in both frames, formatted via ``turbigen.util.format_table``.
+            in both frames, formatted via ``turbigen._util.format_table``.
 
         """
         ml = self.flat
@@ -758,7 +758,7 @@ class MeanLine(ember.block.Block):
             ("Alpha/deg", ml.Alpha, ".1f"),
             ("Alpha_rel/deg", ml.Alpha_rel, ".1f"),
         ]
-        return turbigen.util.format_table("Mean line:", self.n_row, properties)
+        return turbigen._util.format_table("Mean line:", self.n_row, properties)
 
     #
     # PROPERTIES

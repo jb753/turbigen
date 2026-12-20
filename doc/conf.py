@@ -54,7 +54,7 @@ def _render_tutorial_figures():
         [
             sys.executable,
             "-c",
-            "from turbigen.cli import main; raise SystemExit(main())",
+            "from turbigen.main import main; raise SystemExit(main())",
             "report",
             "--svg",
             "case.yaml",

@@ -19,7 +19,8 @@ import time
 
 import numpy as np
 
-from turbigen import BernsteinCamber, Config, IntrinsicCamber, camber
+from turbigen import Config, camber
+from turbigen.camber import BernsteinCamber, IntrinsicCamber
 from turbigen.blade import CHORD_FRACTION
 
 N_REPEAT = 200

@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 
 from turbigen import post
-from turbigen.plotdata import _is_data, _member
+from turbigen._plotdata import _is_data, _member
 
 OLD_NAME = "post.npz"
 """What the reports were saved as."""

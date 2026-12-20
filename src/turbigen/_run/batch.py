@@ -1,6 +1,6 @@
 """Choosing which designs to run next.
 
-:mod:`~turbigen.database` warm-starts a design from finished runs, and deduces
+:mod:`~turbigen._run.database` warm-starts a design from finished runs, and deduces
 everything it needs from them. This is the other half: given a datum config and
 some design variables to vary, emit configs that cover the space. Run them, and
 their answers are the database the next design starts from.

@@ -4,7 +4,7 @@ Cuts the flow at each design station, mixes each cut out to a uniform state,
 and assembles them into a :class:`~turbigen.meanline.MeanLine` --- the *actual*
 mean line, against which the nominal one can be compared.
 
-A free function of the traverse planes, :attr:`turbigen.cuts.Cuts.plane`,
+A free function of the traverse planes, :attr:`turbigen._cuts.Cuts.plane`,
 and the machine they were cut from, so it can be run on a solution without
 re-running anything, and on saved cuts without the grid.
 """
@@ -25,7 +25,7 @@ def mean_line(planes, Omega, machine):
     ----------
     planes : list of ember.block.Block
         The traverse cut at each design station, in streamwise order, as
-        :attr:`turbigen.cuts.Cuts.plane` holds them.
+        :attr:`turbigen._cuts.Cuts.plane` holds them.
     Omega : array_like
         Angular velocity each row was solved at [rad/s].
     machine : Machine

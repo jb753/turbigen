@@ -12,7 +12,7 @@ import ember.util
 import numpy as np
 
 import turbigen.blade
-import turbigen.util
+import turbigen._util
 
 logger = logging.getLogger("turbigen")
 
@@ -42,7 +42,7 @@ class ClarkMeasurement:
     to the `Co` a design asked for, and not merely proportional to it.
 
     **Under a uniform acoustic speed.** The circulation is `∮V·dl` and what is
-    integrated here is `∮Ma·dl`, because :mod:`turbigen.clark` is written in
+    integrated here is `∮Ma·dl`, because :mod:`turbigen._clark` is written in
     Mach number and a target expressed in `Ma / Ma_TE` can only be compared
     against a measurement in the same. Dividing by the trailing edge value is
     what makes the two stand in for `V / V_exit`.
@@ -133,13 +133,13 @@ def _cut(result, i_row, spf):
     None where there is nothing to measure: no blade at this row, no section at
     this span, or a trailing edge so thin `ma_TE` reads as zero.
     """
-    cut = turbigen.util.blade_section(result, i_row, spf)
+    cut = turbigen._util.blade_section(result, i_row, spf)
     if cut is None:
         return None
 
     machine = result.machine
     blade = machine.rows[i_row].blade
-    mas = turbigen.util.isentropic_mach(cut, machine.mean_line[:, i_row])[:, 0]
+    mas = turbigen._util.isentropic_mach(cut, machine.mean_line[:, i_row])[:, 0]
 
     # The cut wraps the blade from one trailing edge round to the other, so its
     # two ends are the two sides of the trailing edge and their mean is the
@@ -244,7 +244,7 @@ def surfaces(result, i_row, spf):
     driven changes. Anchoring on the geometry instead means the abscissa does
     not move with the knobs moving the blade.
 
-    **Plain ``Ma / Ma_TE``, with no ``Ma_2 / Ma_1`` factor.** :mod:`turbigen.clark`
+    **Plain ``Ma / Ma_TE``, with no ``Ma_2 / Ma_1`` factor.** :mod:`turbigen._clark`
     works in that, and mixing two normalisations inside one curve --- whose
     pieces are built from differences between its own parameters --- would
     not evaluate to anything.
@@ -272,7 +272,7 @@ def surfaces(result, i_row, spf):
     # agreeing at both ends by construction and differing in between only by
     # what discretisation and the cut's own offset from the wall disagree
     # about.
-    zeta = turbigen.util.get_zeta(cut)[:, 0]
+    zeta = turbigen._util.get_zeta(cut)[:, 0]
     halves = (slice(i_nose, None, -1), slice(i_nose, None))
 
     # Which half is which surface, from the blade rather than from the cut:
@@ -312,7 +312,7 @@ def measure_clark_profile(result, i_row, spf, m):
     """Return the loading of both surfaces at each `m`, suction first.
 
     For a :class:`~turbigen.iterate.ClarkProfile` shaping a
-    :class:`~turbigen.thickness.ClarkThickness` against :mod:`turbigen.clark`:
+    :class:`~turbigen.thickness.ClarkThickness` against :mod:`turbigen._clark`:
     the :func:`surfaces` of the section, sampled where each coefficient acts.
 
     Parameters

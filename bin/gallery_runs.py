@@ -51,7 +51,7 @@ def run(name, work):
     command = [
         sys.executable,
         "-c",
-        "from turbigen.cli import main; raise SystemExit(main())",
+        "from turbigen.main import main; raise SystemExit(main())",
         "iterate",
         str(REPO / "examples" / f"{name}.yaml"),
         "-o",

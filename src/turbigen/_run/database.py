@@ -287,15 +287,15 @@ def nearest_field(config, samples):
     the meridional guess does not.
 
     Only the field is returned. What that field *is* cannot be read off the
-    sample it came from: :func:`turbigen.restart.apply` interpolates it onto
+    sample it came from: :func:`turbigen._run.restart.apply` interpolates it onto
     different geometry, so the sample's own mixed-out mean line no longer
-    describes it. :meth:`turbigen.warm_field.Seed.apply` measures it where it
+    describes it. :meth:`turbigen._run.warm_field.Seed.apply` measures it where it
     lands instead.
 
     `samples` are rows from :meth:`Database.load_samples`, so the caller shares
     one glob-and-parse with :func:`warm_start`.
     """
-    from turbigen import restart
+    from turbigen._run import restart
 
     if config.database is None or not samples:
         return None
@@ -340,7 +340,7 @@ def gather(configs, paths):
 
     How a set of samples becomes the matrix a blend or a fit is made over, one
     row per config and one column per path. Shared by the warm start and by
-    :mod:`~turbigen.surrogate`, so that a design variable is read off a sample
+    :mod:`~turbigen._surrogate`, so that a design variable is read off a sample
     the same way whichever of them is reading it.
     """
     flat = [node.flatten(config) for config in configs]

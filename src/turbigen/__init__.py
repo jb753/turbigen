@@ -1,94 +1,51 @@
-"""An experimental config architecture built on a single serialisation protocol.
+"""Turbomachinery design, meshing and CFD from a single config file.
 
 Everything in a config file is a :class:`~turbigen.node.Node`: a frozen
-dataclass that builds itself from a dict and turns back into one. Importing
-this package registers the built-in fluids and designs.
+dataclass that builds itself from a dict and turns back into one. The names
+here are what a script, a notebook or a plugin needs: loading a config and
+reading its result, and the base class of each family a plugin can add to.
+The alternatives within a family are chosen by their ``type:`` key and live in
+their own modules.
+
+Importing this package registers every built-in alternative, because a class
+registers itself when its module is imported.
 """
 
-from turbigen import (
+# Imported for their side effect: each module registers the alternatives it
+# defines, so that a ``type:`` key in a config file can find them.
+from turbigen import (  # noqa: F401
+    annulus,
     bconds,
-    case,
+    blade,
+    camber,
     designs,
-    guess,
+    fluid,
     iterate,
-    mixout,
+    job,
+    mesh,
+    post,
+    solver,
+    spanwise,
+    thickness,
 )
-from turbigen.annulus import (
-    Annulus,
-    AnnulusDesign,
-    AspectRatio,
-    FixedAxialChord,
-    ImpellerAnnulus,
-    PchipAnnulus,
-    RowAnnulus,
-)
-from turbigen.batch import Batch
-from turbigen.bconds import (
-    InletProfile,
-    Legendre,
-    Modal,
-    OperatingPoint,
-    Pod,
-    Sampled,
-)
-from turbigen.blade import (
-    Blade,
-    BladeCount,
-    BladeDesign,
-    Circulation,
-    DiffusionFactor,
-    FixedCount,
-    ReferenceLength,
-    Row,
-    SectionDesign,
-)
-from turbigen.camber import (
-    BernsteinCamber,
-    CamberDesign,
-    CamberLine,
-    CircularArc,
-    ClarkCamber,
-    IntrinsicCamber,
-    Quadratic,
-)
-from turbigen.chic import Chic
+from turbigen._mesh import hmesh, ohpmesh  # noqa: F401
+from turbigen.annulus import AnnulusDesign
+from turbigen.bconds import InletProfile
+from turbigen.blade import BladeCount
+from turbigen.camber import CamberDesign
 from turbigen.config import Config
-from turbigen.database import Database
 from turbigen.design import DesignError, MeanLineDesign
 from turbigen.fluid import Fluid, PerfectFluid, RealFluid
-from turbigen.hmesh import H
-from turbigen.iterate import Iteration, Iterator
-from turbigen.job import Job, Slurm, Task, Tsp
-from turbigen.machine import Machine
+from turbigen.iterate import Iterator
+from turbigen.job import Job
 from turbigen.meanline import MeanLine
-from turbigen.mesh import Mesher, WallSpacing
+from turbigen.mesh import Mesher
 from turbigen.node import Node
-from turbigen.ohpmesh import OHPassage
-from turbigen.post import (
-    AnnulusPlot,
-    CamberPlot,
-    SpanContourPlot,
-    ConvergencePlot,
-    MeshPlot,
-    Post,
-    SectionsPlot,
-    SpanwisePlot,
-    SpanwiseTargetPlot,
-    TraverseContourPlot,
-    SurfacePlot,
-    ThicknessPlot,
-    VelocityTrianglePlot,
-    YplusPlot,
-)
+from turbigen.post import Post
 from turbigen.result import Result
-from turbigen.solver import Ember, Solver
-from turbigen.spanwise import (
-    SpanwiseDesign,
-    StationProfile,
-    VelocitySpline,
-    VortexExpon,
-)
-from turbigen.thickness import ClarkThickness, Impeller, Taylor, ThicknessDesign
+from turbigen.solver import Solver
+from turbigen.spanwise import SpanwiseDesign
+from turbigen.thickness import ThicknessDesign
 
 # _version.py is generated at build time by setuptools-scm (see pyproject.toml);
 # it is gitignored, so fall back to a runtime metadata lookup when running from
@@ -104,83 +61,24 @@ except ImportError:  # pragma: no cover - only hit in a bare, unbuilt source tre
         __version__ = "0.0.0+unknown"
 
 __all__ = [
-    "Annulus",
     "AnnulusDesign",
-    "AnnulusPlot",
-    "AspectRatio",
-    "Batch",
-    "BernsteinCamber",
-    "Blade",
     "BladeCount",
-    "BladeDesign",
     "CamberDesign",
-    "CamberLine",
-    "CamberPlot",
-    "Chic",
-    "CircularArc",
-    "Circulation",
-    "ClarkCamber",
-    "ClarkThickness",
     "Config",
-    "SpanContourPlot",
-    "ConvergencePlot",
-    "Database",
     "DesignError",
-    "DiffusionFactor",
-    "Ember",
-    "FixedAxialChord",
-    "ImpellerAnnulus",
-    "FixedCount",
     "Fluid",
-    "H",
-    "Impeller",
     "InletProfile",
-    "IntrinsicCamber",
     "Iterator",
     "Job",
-    "Legendre",
-    "Machine",
     "MeanLine",
     "MeanLineDesign",
-    "MeshPlot",
     "Mesher",
-    "Modal",
     "Node",
-    "OHPassage",
-    "OperatingPoint",
-    "PchipAnnulus",
     "PerfectFluid",
-    "Pod",
     "Post",
-    "Quadratic",
     "RealFluid",
-    "ReferenceLength",
     "Result",
-    "Row",
-    "RowAnnulus",
-    "Sampled",
-    "SectionDesign",
-    "SectionsPlot",
-    "Slurm",
     "Solver",
     "SpanwiseDesign",
-    "SpanwisePlot",
-    "SpanwiseTargetPlot",
-    "TraverseContourPlot",
-    "StationProfile",
-    "SurfacePlot",
-    "Task",
-    "Taylor",
     "ThicknessDesign",
-    "ThicknessPlot",
-    "Tsp",
-    "VelocitySpline",
-    "VelocityTrianglePlot",
-    "VortexExpon",
-    "WallSpacing",
-    "YplusPlot",
-    "bconds",
-    "case",
-    "guess",
-    "mixout",
 ]

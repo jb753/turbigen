@@ -22,8 +22,8 @@ import ember._ohmesh
 import ember.util
 import numpy as np
 
-from turbigen.ohpplane import _at_arc, _closed_wall, _surfaces, _wall_arc
-from turbigen.ohpsmooth import GROWTH, LINES
+from turbigen._mesh.ohpplane import _at_arc, _closed_wall, _surfaces, _wall_arc
+from turbigen._mesh.ohpsmooth import GROWTH, LINES
 
 logger = logging.getLogger("turbigen")
 
@@ -65,8 +65,8 @@ def _outline(blade, cmap, W, d_wall, n_O):
 
 def cells_across(outline, most):
     """The fewest cells across the O block, a multiple of four from eight to `most`, that
-    need grow by no more than :data:`~turbigen.ohpsmooth.GROWTH` from the wall cell on
-    :data:`~turbigen.ohpsmooth.LINES` per cent of its lines, as the block round the
+    need grow by no more than :data:`~turbigen._mesh.ohpsmooth.GROWTH` from the wall cell on
+    :data:`~turbigen._mesh.ohpsmooth.LINES` per cent of its lines, as the block round the
     blade is given. A thin blade's are short, and more would only be finer than the wall."""
     r = np.interp(
         outline.s / outline.S % 1.0, np.linspace(0, 1, len(outline.r)), outline.r

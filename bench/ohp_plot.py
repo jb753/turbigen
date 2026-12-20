@@ -26,7 +26,7 @@ import numpy as np  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from matplotlib.collections import LineCollection, PolyCollection  # noqa: E402
 
-from turbigen.ohpmesh import ConformalMap, _cell_angles  # noqa: E402
+from turbigen._mesh.ohpmesh import ConformalMap, _cell_angles  # noqa: E402
 
 COLOURS = plt.get_cmap("tab10").colors
 

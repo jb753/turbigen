@@ -12,14 +12,14 @@ from pathlib import Path
 
 import ember.yaml_util
 
-from turbigen import include, plugins
+from turbigen._run import include, plugins
 from turbigen.annulus import AnnulusDesign
-from turbigen.batch import Batch
+from turbigen._run.batch import Batch
 from turbigen.bconds import InletProfile, OperatingPoint
 from turbigen.blade import BladeDesign
-from turbigen.chic import Chic
-from turbigen.cuts import CutSpec
-from turbigen.database import Database
+from turbigen._run.chic import Chic
+from turbigen._cuts import CutSpec
+from turbigen._run.database import Database
 from turbigen.design import MeanLineDesign
 from turbigen.fluid import Fluid
 from turbigen.iterate import Iteration

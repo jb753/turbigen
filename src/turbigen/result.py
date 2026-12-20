@@ -61,7 +61,7 @@ class Result:
     """
 
     cuts: object | None = None
-    """The :class:`~turbigen.cuts.Cuts` of the solved grid, once there is one.
+    """The :class:`~turbigen._cuts.Cuts` of the solved grid, once there is one.
 
     Everything downstream of a solve reads the flow here rather than off the
     grid, so the grid is cut once and need not outlive the run. In memory
@@ -93,7 +93,7 @@ class Result:
 
     Carried here rather than returned alongside, so that the one thing a solve
     produces stays one object --- and read by
-    :func:`turbigen.loop.converge_design`, which has to hand the operating
+    :func:`turbigen._run.loop.converge_design`, which has to hand the operating
     point a design converged at to whatever sweeps it next.
     Not written to the result file: it belongs in the `operating_point:`
     section of the resolved config, where it can be run again, and it is

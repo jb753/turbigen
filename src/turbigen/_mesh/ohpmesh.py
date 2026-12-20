@@ -28,18 +28,18 @@ undistorted, `dtheta/dm' = tan(chi)`, at any radius. Node counts are fixed
 once per row and reused at every span.
 
 A row is smoothed on a few sections up the span, all together, each with half as
-many cells each way as it ends with: :mod:`turbigen.ohpsmooth`. Every plane then has
+many cells each way as it ends with: :mod:`turbigen._mesh.ohpsmooth`. Every plane then has
 its nodes on curves up the span through the sections, and is refined by splitting
 each cell in two each way and spacing the lines across the O block to the wall. The
 blocks from there to the inlet, outlet or mixing plane are extruded from the row:
-:mod:`turbigen.ohpends`.
+:mod:`turbigen._mesh.ohpends`.
 
 A row with a tip gap has two more blocks, from a spanwise node at the top of
 the blade to the casing, inside the outline the blade would have had: an O
 block, whose outer face is the O block's inner one over the gap, node for
 node, and an H block filling it from the leading edge to the trailing edge,
 meeting the O block node for node all round, or by a non-matching interface along
-the upper side, as :attr:`_Tune.tip_match` chooses: :mod:`turbigen.ohpgap`.
+the upper side, as :attr:`_Tune.tip_match` chooses: :mod:`turbigen._mesh.ohpgap`.
 """
 
 import dataclasses
@@ -53,11 +53,11 @@ import ember.patch
 import ember.util
 import numpy as np
 
-from turbigen import clusterfunc, elliptic, ohpends, ohpgap, ohpsmooth
-from turbigen.hmesh import _by_theta
+from turbigen._mesh import clusterfunc, elliptic, ohpends, ohpgap, ohpsmooth
+from turbigen._mesh.hmesh import _by_theta
 from turbigen.mesh import Mesher
 from turbigen.node import Node
-from turbigen.ohpplane import (
+from turbigen._mesh.ohpplane import (
     CORNER_COS,
     CORNER_SIN,
     ConformalMap,
@@ -297,7 +297,7 @@ class _Tune(Node):
 
     Matched all round, blade nodes that face each other across the blade are drawn
     level along the camber line as the sections are smoothed, more from the hub to
-    the casing: see :func:`~turbigen.ohpsmooth.level_pairs`."""
+    the casing: see :func:`~turbigen._mesh.ohpsmooth.level_pairs`."""
 
     tip_match_least: float = 30.0
     """Lowest corner of a section, in degrees, smoothed and refined, for `tip_match` 0 to
@@ -1526,7 +1526,7 @@ class OHPassage(Mesher):
 
     def section(self, machine, i_row, lay, spf, same=None, bare=False):
         """Return the coarse grid of row `i_row` at `spf` before it is smoothed, a
-        :class:`~turbigen.ohpsmooth.Section`, sharing with `same`, another of the row,
+        :class:`~turbigen._mesh.ohpsmooth.Section`, sharing with `same`, another of the row,
         what does not change up the span. With `bare`, for nodes to be put somewhere
         and not swept, its grid is that of `same`."""
         blade = machine.rows[i_row].blade
@@ -1628,7 +1628,7 @@ class OHPassage(Mesher):
     def assemble(self, machine, i_row, layout, planes, per_plane, jtip=None, gap=None):
         """Return ember blocks from the finished planes of a row, with the two
         blocks of a tip gap from `jtip` after the rest, given `gap`, what
-        :func:`~turbigen.ohpgap.tip_gap` returns and whether it matches all round."""
+        :func:`~turbigen._mesh.ohpgap.tip_gap` returns and whether it matches all round."""
         n_row = len(machine.rows)
         blocks = self.blocks(machine, i_row, planes, per_plane, self.labels)
         O, P, LE, Pin, TE, Pout, up, dn = blocks

@@ -6,8 +6,8 @@ answer to the directory above when it converges. A characteristic sweep holds
 a converged design's geometry and steps its operating point into
 ``chic_NNNN`` directories until a point will not converge.
 
-Both are built on :func:`turbigen.pipeline.solve`, one call per directory, and
-neither knows anything of command-line arguments: :mod:`turbigen.cli` decides
+Both are built on :func:`turbigen._run.pipeline.solve`, one call per directory, and
+neither knows anything of command-line arguments: :mod:`turbigen._cli` decides
 where `out_dir` is and hands it over.
 """
 
@@ -19,20 +19,10 @@ from pathlib import Path
 
 import ember.yaml_util
 
-from turbigen import (
-    batch,
-    bconds,
-    case,
-    chic,
-    database,
-    include,
-    iterate,
-    nozzle,
-    pipeline,
-    restart,
-    warm_field,
-)
-from turbigen.pipeline import (
+from turbigen import bconds, case, iterate
+from turbigen._mesh import nozzle
+from turbigen._run import batch, chic, database, include, pipeline, restart, warm_field
+from turbigen._run.pipeline import (
     CUTS_NAME,
     GRID_NAME,
     HISTORY_NAME,
@@ -227,7 +217,7 @@ class _Chain:
     """The field the next call starts from, advanced as each one finishes."""
 
     warm: object | None = None
-    """A :class:`turbigen.warm_field.Seed` for the first solve, when there is a
+    """A :class:`turbigen._run.warm_field.Seed` for the first solve, when there is a
     database neighbour to start from. Used only while `previous` is None."""
 
     trajectory: list = dataclasses.field(default_factory=list)
@@ -689,10 +679,10 @@ def characteristic(
 
     Returns
     -------
-    points : list of turbigen.chic.Point
+    points : list of turbigen._run.chic.Point
         Every point run, in the order it was run.
     bracket : tuple of float
-        As :func:`turbigen.chic.sweep` returns it, for the design speed's
+        As :func:`turbigen._run.chic.sweep` returns it, for the design speed's
         stall leg, or its choke leg when there is no stall leg.
 
     Raises

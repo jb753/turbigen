@@ -11,7 +11,7 @@ import logging
 
 import numpy as np
 
-from turbigen.ohpplane import _mult, _radius_metric, _single, _smoothstep
+from turbigen._mesh.ohpplane import _mult, _radius_metric, _single, _smoothstep
 
 logger = logging.getLogger("turbigen")
 

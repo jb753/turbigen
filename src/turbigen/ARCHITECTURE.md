@@ -488,7 +488,7 @@ variation of the stream tube reaches the smoother. Nodes go back through the
 annulus itself, not an interpolant, so they lie exactly on it.
 
 **The plane topology is its own module and knows nothing about blades.**
-`turbigen.elliptic` takes blocks, merges coincident and pitch-shifted nodes,
+`turbigen._mesh.elliptic` takes blocks, merges coincident and pitch-shifted nodes,
 and assembles each node's stencil from the four cells round it in whatever
 blocks they are. So block interfaces and periodic lines float with no special
 treatment. The compiled Winslow sweeps in ember's private `_ohmesh` run on those
@@ -900,7 +900,7 @@ a real config before the switch.
 The difference is that ember's is backed by libyaml's
 `CSafeLoader`/`CSafeDumper` where the turbigen one still uses the pure-Python
 loaders, and that using it drops a dependency on the old package rather than
-adding one. Nothing of it remains: `turbigen.util` now carries the dozen numeric
+adding one. Nothing of it remains: `turbigen._util` now carries the dozen numeric
 helpers, the table formatter and the blade-surface cuts that `annulus`,
 `blade`, `machine`, `meanline`, `hmesh` and `post` used to reach across for,
 and `clusterfunc` is copied in beside them. **`turbigen` imports nothing from

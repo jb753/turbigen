@@ -14,7 +14,7 @@ import functools
 
 import numpy as np
 
-import turbigen.util
+import turbigen._util
 from turbigen.annulus import Annulus
 from turbigen.blade import Row
 from turbigen.meanline import MeanLine
@@ -174,7 +174,7 @@ class Machine:
             ("s/cm", 2.0 * np.pi * r_ref / n_blade / chord, ".3f"),
             ("Re_s/1e5", self.Re_surf() / 1e5, ".2f"),
         ]
-        return turbigen.util.format_table(
+        return turbigen._util.format_table(
             "Blades:", len(self.rows), properties, paired=False
         )
 

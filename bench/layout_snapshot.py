@@ -56,18 +56,12 @@ import ohp_mesh
 from test_cli import RUN_CASE
 
 import turbigen.blade
-import turbigen.cuts
-import turbigen.util
-from turbigen import (
-    Config,
-    guess,
-    loading,
-    mixout,
-    nozzle,
-    pipeline,
-    post,
-    warm_field,
-)
+import turbigen._cuts
+import turbigen._util
+from turbigen import Config, mixout, post
+from turbigen import _loading as loading
+from turbigen._mesh import nozzle
+from turbigen._run import guess, pipeline, warm_field
 from turbigen.mesh import _i_at_m
 from turbigen.result import Result
 
@@ -285,7 +279,7 @@ def _solve(doc):
     config = Config.from_dict(copy.deepcopy(doc))
     _, machine, grid = pipeline.prepare(config)
     history = config.solver.solve(grid)
-    cut = turbigen.cuts.Cuts.from_grid(grid, machine, config.cuts)
+    cut = turbigen._cuts.Cuts.from_grid(grid, machine, config.cuts)
     mixed_out, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
     result = Result(
         machine=machine,
@@ -380,9 +374,9 @@ def record_measure(snap, doc, config, result):
     machine, cuts = result.machine, result.cuts
     surfaces = cuts.blade
     walls = {
-        section.spf: turbigen.util.section_walls(
+        section.spf: turbigen._util.section_walls(
             section.pieces,
-            turbigen.cuts.span_curve(machine.annulus, section.spf),
+            turbigen._cuts.span_curve(machine.annulus, section.spf),
             machine.annulus,
             cuts.edges,
         )
@@ -394,7 +388,7 @@ def record_measure(snap, doc, config, result):
             at = f"row{i_row}/spf{spf}"
             if surfaces[i_row] is not None:
                 surface = surfaces[i_row][0]
-                cut, xr = turbigen.util.cut_section(
+                cut, xr = turbigen._util.cut_section(
                     surface, machine.annulus, i_row, spf
                 )
                 snap.add(f"{at}/cut_xr", xr)
@@ -406,7 +400,7 @@ def record_measure(snap, doc, config, result):
                 snap.add(f"{at}/section_yplus", wall[1])
                 snap.attempt(
                     f"{at}/suction_surface",
-                    lambda: turbigen.util.suction_surface(
+                    lambda: turbigen._util.suction_surface(
                         wall[0], wall[2], machine, i_row, spf
                     ),
                 )

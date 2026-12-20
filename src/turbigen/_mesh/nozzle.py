@@ -24,7 +24,7 @@ area is the duct's own, read off the annulus walls, so the throat is the
 minimum whatever contraction the duct already had there.
 
 Being part of :class:`~turbigen.bconds.OperatingPoint` rather than of the
-design, the nozzle is applied by :func:`turbigen.pipeline.prepare` after the
+design, the nozzle is applied by :func:`turbigen._run.pipeline.prepare` after the
 cached mesh is read, so a report of a nozzle point draws the grid it solved.
 """
 

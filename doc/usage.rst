@@ -110,7 +110,7 @@ turbigen
 ^^^^^^^^
 
 .. argparse::
-   :module: turbigen.cli
+   :module: turbigen._cli
    :func: _make_parser
    :prog: turbigen
    :nosubcommands:
@@ -124,7 +124,7 @@ design
 ^^^^^^
 
 .. argparse::
-   :module: turbigen.cli
+   :module: turbigen._cli
    :func: _make_parser
    :prog: turbigen
    :path: design
@@ -135,7 +135,7 @@ report
 ^^^^^^
 
 .. argparse::
-   :module: turbigen.cli
+   :module: turbigen._cli
    :func: _make_parser
    :prog: turbigen
    :path: report
@@ -146,7 +146,7 @@ run
 ^^^
 
 .. argparse::
-   :module: turbigen.cli
+   :module: turbigen._cli
    :func: _make_parser
    :prog: turbigen
    :path: run
@@ -157,7 +157,7 @@ iterate
 ^^^^^^^
 
 .. argparse::
-   :module: turbigen.cli
+   :module: turbigen._cli
    :func: _make_parser
    :prog: turbigen
    :path: iterate
@@ -168,7 +168,7 @@ chic
 ^^^^
 
 .. argparse::
-   :module: turbigen.cli
+   :module: turbigen._cli
    :func: _make_parser
    :prog: turbigen
    :path: chic
@@ -179,7 +179,7 @@ batch
 ^^^^^
 
 .. argparse::
-   :module: turbigen.cli
+   :module: turbigen._cli
    :func: _make_parser
    :prog: turbigen
    :path: batch

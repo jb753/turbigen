@@ -5,7 +5,7 @@ wants when it has a config and a directory rather than a command line:
 :func:`prepare` designs, meshes and initialises a grid, :func:`solve` marches
 it and writes everything a run leaves behind, and :func:`reconstruct` recovers
 the answer a stored field records. Nothing here reads command-line arguments or
-decides where a run's directory is; that is :mod:`turbigen.cli`.
+decides where a run's directory is; that is :mod:`turbigen._cli`.
 """
 
 import dataclasses
@@ -22,17 +22,10 @@ import ember.convergence_history
 import numpy as np
 
 import turbigen
-from turbigen import (
-    bconds,
-    case,
-    cuts,
-    guess,
-    iterate,
-    mixout,
-    nozzle,
-    post,
-    restart,
-)
+from turbigen import bconds, case, iterate, mixout, post
+from turbigen import _cuts as cuts
+from turbigen._mesh import nozzle
+from turbigen._run import guess, restart
 from turbigen.result import Result
 
 logger = logging.getLogger("turbigen")
@@ -41,8 +34,8 @@ RESTART_NAME = restart.RESTART_NAME
 
 CUTS_NAME = cuts.CUTS_NAME
 """The cuts of the solved grid, which the report and a browser draw from."""
-"""Re-exported from :mod:`turbigen.restart`, where the name lives so that
-:func:`turbigen.database.nearest_field` can find a neighbour's field without
+"""Re-exported from :mod:`turbigen._run.restart`, where the name lives so that
+:func:`turbigen._run.database.nearest_field` can find a neighbour's field without
 importing this module."""
 
 run_log = logging.getLogger("turbigen.run")
@@ -60,7 +53,7 @@ OUTPUT_NAME = "output.yaml"
 """What a run calls the resolved config and the answer it reached.
 
 Deliberately not the name of anything anyone hands us, and now enforced rather
-than merely conventional: :func:`turbigen.cli.check_not_output` refuses it as a target when the
+than merely conventional: :func:`turbigen._cli.check_not_output` refuses it as a target when the
 run would write back over it --- the default, where output lands beside the
 input. With `-o` sending the run to another directory the file is readable,
 because the write goes somewhere else and nothing is lost.
@@ -234,7 +227,7 @@ def reconstruct(config, machine, cut, history, field):
 
     None is returned wherever any part of that fails. It means "this report has
     no answer to record", never "the answer is that it did not converge": the
-    two are very different to `turbigen.database`, which drops any sample whose
+    two are very different to `turbigen._run.database`, which drops any sample whose
     `converged` is false, so guessing here would silently delete designs from a
     later fit.
     """
@@ -635,7 +628,7 @@ def solve(
     be repeating it -- and passed *through* rather than kept, because the pair
     this call is about does not exist until the solve is over.
 
-    `warm` is a :class:`turbigen.warm_field.Seed` for the first solve of a loop,
+    `warm` is a :class:`turbigen._run.warm_field.Seed` for the first solve of a loop,
     used only when nothing has been chained into `restart_path` yet.
 
     `soft` says this is the first solve of the invocation, which is the one
@@ -652,7 +645,7 @@ def solve(
     `chic` point that diverges is an answer rather than a failure.
 
     `keep_grid` writes the whole grid to ``grid.emb`` whatever happened, rather
-    than only for a march that fell over.
+    than only for a march that fell over; `report` False draws no report.
     """
     started = datetime.datetime.now(datetime.UTC)
     clock = time.perf_counter()

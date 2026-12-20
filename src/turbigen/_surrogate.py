@@ -1,6 +1,6 @@
 """Smooth trends through a batch of finished runs.
 
-:mod:`~turbigen.database` blends the runs nearest a new design to start it
+:mod:`~turbigen._run.database` blends the runs nearest a new design to start it
 from, and deliberately fits nothing global: a first guess wants to reproduce
 the samples, not to be smooth between them. This module is for the other
 question a finished batch answers --- how does efficiency, a loss component or
@@ -31,8 +31,9 @@ from numpy.polynomial import legendre
 from scipy.linalg import solve_triangular
 from scipy.optimize import linprog, nnls
 
-from turbigen import batch, iterate, node
-from turbigen.database import Database, gather
+from turbigen import iterate, node
+from turbigen._run import batch
+from turbigen._run.database import Database, gather
 
 logger = logging.getLogger("turbigen.surrogate")
 """Which runs were read, and which term set each output was fitted with."""

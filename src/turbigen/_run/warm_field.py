@@ -1,13 +1,13 @@
 """Seed a fresh grid from a converged neighbour's flow field.
 
-The meridional guess in :mod:`turbigen.guess` is uniform across span and pitch
+The meridional guess in :mod:`turbigen._run.guess` is uniform across span and pitch
 and imposes the design exit swirl and pressure everywhere: no boundary layers,
 no wakes, and the turning applied as a smooth meridional ramp with no knowledge
 of where along the chord the blade does the work. For a marginal design the
 transient from that guess overshoots into a full-span suction-side separation
 and the march runs away before it can relax.
 
-:func:`turbigen.database.nearest_field` finds the design-space nearest converged
+:func:`turbigen._run.database.nearest_field` finds the design-space nearest converged
 run. This applies that run's field to the new grid --- index space, leading edge
 to leading edge, exactly as a chained restart does --- and then moves its levels
 onto the mean line the new design was drawn for: the neighbour's converged
@@ -49,7 +49,9 @@ import logging
 import numpy as np
 from pykdtree.kdtree import KDTree
 
-from turbigen import cuts, mixout, restart
+from turbigen import mixout
+from turbigen import _cuts as cuts
+from turbigen._run import restart
 
 logger = logging.getLogger("turbigen")
 
@@ -75,8 +77,8 @@ meridional components and its angular momentum.
 class Seed:
     """A converged neighbour's field, to start a march from.
 
-    Built by :func:`turbigen.database.nearest_field` and applied by
-    :meth:`apply` in place of :func:`turbigen.guess.apply`.
+    Built by :func:`turbigen._run.database.nearest_field` and applied by
+    :meth:`apply` in place of :func:`turbigen._run.guess.apply`.
 
     A path and nothing else. The neighbour's own achieved mean line used to be
     carried alongside, to divide by; it is not, because it describes the field

@@ -6,7 +6,7 @@ lands in this module is what several parts want and none of them owns.
 
 It exists to end the package's last dependency on the one it replaces. Until
 this, `annulus`, `blade`, `machine`, `meanline` and `post` all reached into
-`turbigen.util` and `turbigen.util_post` --- which meant the rebuild could not
+`turbigen._util` and `turbigen.util_post` --- which meant the rebuild could not
 be finished while the thing it replaces was still installed. The functions are
 carried over unchanged in behaviour; `_log_ram`, at three call sites in the
 cuts below, is not, for the same reason the mesher dropped its seven.
@@ -977,7 +977,7 @@ def _same_line(a, ia, b, ib):
 #
 # SURFACE DISTRIBUTIONS
 #
-# Shared by the surface plot and `turbigen.loading`, so the two agree about
+# Shared by the surface plot and `turbigen._loading`, so the two agree about
 # what the distribution is.
 #
 
@@ -1136,7 +1136,7 @@ def cut_section(surface, annulus, i_row, spf, n=N_SPAN_CUT):
 def blade_section(result, i_row, spf):
     """Return the cut of row `i_row`'s blade surface at span fraction `spf`.
 
-    From the blade surface `result` saved, :attr:`turbigen.cuts.Cuts.blade`,
+    From the blade surface `result` saved, :attr:`turbigen._cuts.Cuts.blade`,
     by :func:`cut_section`. None where there is nothing to cut: no saved cuts,
     no blade surface for this row, or no section at this span, as above a
     clearance gap.
@@ -1602,14 +1602,14 @@ def section_walls(pieces, xr_curve, annulus, edges, wall_law="fit"):
     Parameters
     ----------
     pieces : list of ember.block.Block
-        A blade-to-blade section, as :class:`turbigen.cuts.Section` holds it.
+        A blade-to-blade section, as :class:`turbigen._cuts.Section` holds it.
     xr_curve : ndarray
         The ``(n, 2)`` meridional curve the section was cut on.
     annulus : Annulus
         The annulus, which says which row a piece belongs to.
     edges : list
         Per row of an H mesh, where its blade lies along the passage, as
-        :attr:`turbigen.cuts.Cuts.edges` holds it.
+        :attr:`turbigen._cuts.Cuts.edges` holds it.
     wall_law : {"fit", "reichardt"}
         Wall law the solution was marched with.
 

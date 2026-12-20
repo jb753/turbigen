@@ -103,7 +103,7 @@ import numpy as np
 from pykdtree.kdtree import KDTree
 from scipy.interpolate import PchipInterpolator
 
-import turbigen.util
+import turbigen._util
 from turbigen.node import Node
 
 logger = logging.getLogger("turbigen")
@@ -829,7 +829,7 @@ class Annulus:
             ("cx/m", cx_row, ".4f"),
             ("AR", span_row / cx_row, ".4f"),
         ]
-        return turbigen.util.format_table("Annulus:", self.n_row, properties)
+        return turbigen._util.format_table("Annulus:", self.n_row, properties)
 
 
 class AnnulusDesign(Node):

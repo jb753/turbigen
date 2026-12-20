@@ -4,11 +4,11 @@ import warnings
 
 import numpy as np
 
-import turbigen.clusterfunc.check
-import turbigen.clusterfunc.plateau
-import turbigen.clusterfunc.single
-import turbigen.clusterfunc.util
-from turbigen.clusterfunc.exceptions import ClusteringException
+import turbigen._mesh.clusterfunc.check
+import turbigen._mesh.clusterfunc.plateau
+import turbigen._mesh.clusterfunc.single
+import turbigen._mesh.clusterfunc.util
+from turbigen._mesh.clusterfunc.exceptions import ClusteringException
 
 
 def fixed(dx0, dx1, N, x0=0.0, x1=1.0):
@@ -309,7 +309,7 @@ def _unit_free(dx0, dx1, dmax, ERmax, mult=8, rtol=1e-2):
                 n += 1
                 continue
             dx = np.diff(x)
-            ER = turbigen.clusterfunc.util.ER(x)
+            ER = turbigen._mesh.clusterfunc.util.ER(x)
             if (ER < ERmax).all() and (dx <= dmax).all():
                 flag = True
                 break
@@ -332,7 +332,7 @@ def plateau_fixed(dx0, dx1, dmax, ERmax, N, x0=0.0, x1=1.0, width=None):
     From the specified spacings at x0 and x1, grow geometrically and turn over
     onto a uniform plateau at the maximum spacing. The expansion ratio is
     lowered from its limit to fit the interval exactly. See
-    :mod:`turbigen.clusterfunc.plateau`.
+    :mod:`turbigen._mesh.clusterfunc.plateau`.
 
     Parameters
     ----------
@@ -362,7 +362,7 @@ def plateau_fixed(dx0, dx1, dmax, ERmax, N, x0=0.0, x1=1.0, width=None):
     Dx = _interval(x0, x1)
     Dxa = np.abs(Dx)
     kwargs = {} if width is None else {"width": width}
-    return x0 + Dx * turbigen.clusterfunc.plateau.unit_fixed(
+    return x0 + Dx * turbigen._mesh.clusterfunc.plateau.unit_fixed(
         dx0 / Dxa, dx1 / Dxa, dmax / Dxa, ERmax, N, **kwargs
     )
 
@@ -374,7 +374,7 @@ def plateau_free(dx0, dx1, dmax, ERmax, x0=0.0, x1=1.0, mult=8, width=None):
     multiple of `mult` cells, that meet the end spacings, the maximum spacing
     and the expansion ratio limit. From each end the spacing grows
     geometrically and turns over onto a uniform plateau at the maximum
-    spacing. See :mod:`turbigen.clusterfunc.plateau`.
+    spacing. See :mod:`turbigen._mesh.clusterfunc.plateau`.
 
     Parameters
     ----------
@@ -404,7 +404,7 @@ def plateau_free(dx0, dx1, dmax, ERmax, x0=0.0, x1=1.0, mult=8, width=None):
     Dx = _interval(x0, x1)
     Dxa = np.abs(Dx)
     kwargs = {} if width is None else {"width": width}
-    return x0 + Dx * turbigen.clusterfunc.plateau.unit_free(
+    return x0 + Dx * turbigen._mesh.clusterfunc.plateau.unit_free(
         dx0 / Dxa, dx1 / Dxa, dmax / Dxa, ERmax, mult, **kwargs
     )
 

@@ -24,7 +24,8 @@ import enum
 import logging
 from pathlib import Path
 
-from turbigen import batch, iterate, node
+from turbigen import iterate, node
+from turbigen._run import batch
 
 logger = logging.getLogger("turbigen")
 
@@ -125,7 +126,7 @@ def read(path):
     case it is, which covers an `output.yaml` named directly and a config
     with its answer written into it.
     """
-    from turbigen.pipeline import OUTPUT_NAME
+    from turbigen._run.pipeline import OUTPUT_NAME
 
     path = Path(path)
     directory = path.resolve().parent
@@ -160,7 +161,9 @@ def _stamped(directory, config):
     The design is resolved, and so the machine designed, only if one of the
     files is there to compare it with.
     """
-    from turbigen import cuts, post, restart
+    from turbigen import post
+    from turbigen import _cuts as cuts
+    from turbigen._run import restart
 
     files = (directory / cuts.CUTS_NAME, directory / post.POST_DATA_NAME)
     if config is None or not any(file.is_file() for file in files):

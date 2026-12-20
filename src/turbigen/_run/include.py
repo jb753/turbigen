@@ -58,7 +58,7 @@ Only ``result:``, and the reason is worth stating. Including a finished
 ``output.yaml`` to inherit a converged design is a legitimate thing to want,
 but its answer belongs to the run that computed it. Carried through, a new case
 would claim a solution it never marched --- and
-:mod:`turbigen.database` decides what counts as a sample by reading
+:mod:`turbigen._run.database` decides what counts as a sample by reading
 ``result:``, so one inherited answer poisons every warm start that globs it.
 
 Dropped rather than refused, because the workflow is worth supporting. This

@@ -6,9 +6,9 @@ implemented: `design`, `report`, `run`, `iterate` and `batch`.
 This module is the command line and nothing else: arguments, where each run's
 directory is, logging and submission. What happens to one case --- preparing a
 grid, solving it, measuring it, recovering a stored answer --- is
-:mod:`turbigen.pipeline`, and drawing it is :func:`turbigen.post.write_report`.
+:mod:`turbigen._run.pipeline`, and drawing it is :func:`turbigen.post.write_report`.
 Runs of many cases, the design loop and a characteristic sweep, are
-:mod:`turbigen.loop`.
+:mod:`turbigen._run.loop`.
 
 Two conventions are worth stating.
 
@@ -45,34 +45,21 @@ worth keeping comes from a verb whose output is its point.
 import argparse
 import contextlib
 import dataclasses
-import datetime
 import functools
 import logging
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from timeit import default_timer as timer
 
 import ember.convergence_history
 import ember.yaml_util
 import yaml
 
 import turbigen
-from turbigen import (
-    batch,
-    case,
-    include,
-    iterate,
-    job,
-    loop,
-    node,
-    pipeline,
-    plugins,
-    post,
-    restart,
-)
+from turbigen import case, iterate, job, node, post
+from turbigen._run import batch, include, loop, pipeline, plugins, restart
 from turbigen.config import Config
-from turbigen.pipeline import HISTORY_NAME, OUTPUT_NAME, run_log
+from turbigen._run.pipeline import HISTORY_NAME, OUTPUT_NAME, run_log
 from turbigen.result import Result
 
 # The modules in this package log under the turbigen logger, so configure that
@@ -91,8 +78,8 @@ LOG_NAME = "log_turbigen.txt"
 """What a run calls its transcript, beside everything else it wrote."""
 
 RESTART_NAME = restart.RESTART_NAME
-"""Re-exported from :mod:`turbigen.restart`, where the name now lives so that
-:func:`turbigen.database.nearest_field` can find a neighbour's field without
+"""Re-exported from :mod:`turbigen._run.restart`, where the name now lives so that
+:func:`turbigen._run.database.nearest_field` can find a neighbour's field without
 importing the CLI."""
 
 
@@ -1845,46 +1832,3 @@ VERBS = (
 """Every command that works through its config files one at a time, in the
 order `--help` lists them. `batch` is not here: it takes one datum and has
 arguments of its own, so :func:`_make_parser` adds it by hand."""
-
-
-def _format_elapsed(seconds):
-    """Human-readable elapsed time, in whichever unit reads best."""
-    if seconds < 60.0:
-        return f"{seconds:.1f} s"
-    return f"{seconds / 60.0:.2f} min"
-
-
-def main(argv=None):
-    """Parse arguments and run the requested command."""
-    args = _make_parser().parse_args(argv)
-    setup_logging(args.verbose)
-
-    # The banner says which code ran and when, so that a log file kept beside a
-    # set of results still identifies them long after the run.
-    started = datetime.datetime.now().replace(microsecond=0).isoformat()
-    _banner[:] = [
-        f"*** TURBIGEN v{turbigen.__version__} ***",
-        f"Starting at {started}",
-    ]
-    for line in _banner:
-        logger.info(line)
-    start_tic = timer()
-
-    try:
-        return args.func(args)
-    except Exception:
-        # Always log the traceback. User input errors and genuine bugs both
-        # arrive as ValueError, so there is no safe way to show only a summary
-        # for the first kind.
-        logger.exception("Error encountered, quitting...")
-        return 1
-    finally:
-        # In a finally block so that a run which fell over still reports how
-        # long it took to get there, and where it left what it had written.
-        logger.info(f"Total time: {_format_elapsed(timer() - start_tic)}")
-        if out_dir := getattr(args, "out_dir", None):
-            logger.info(f"Output directory was: {out_dir}")
-
-
-if __name__ == "__main__":
-    sys.exit(main())

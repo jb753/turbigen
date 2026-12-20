@@ -36,12 +36,12 @@ import ember.average
 import numpy as np
 
 import turbigen.bconds
-import turbigen.clark
-import turbigen.cuts
-import turbigen.loading
-import turbigen.shapespace
+import turbigen._clark
+import turbigen._cuts
+import turbigen._loading
+import turbigen._shapespace
 import turbigen.spanwise
-import turbigen.util
+import turbigen._util
 from turbigen.design import DesignError
 from turbigen.node import Node
 from turbigen.result import Result
@@ -97,7 +97,7 @@ class Iterator(Node):
     """Fields of this iterator that say what the design is aiming for.
 
     A sweep over a target is a sweep over designs, so
-    :mod:`turbigen.database` measures distance along these as well as along
+    :mod:`turbigen._run.database` measures distance along these as well as along
     the machine itself. Everything else an iterator holds --- gains, clips,
     tolerances --- is how the answer is reached, not what it is, and two runs
     differing only in those are one design.
@@ -335,7 +335,7 @@ class Iteration(Node):
                 section.spf for blade in config.blades for section in blade.sections
             )
         )
-        wall = turbigen.cuts.SPF_WALL
+        wall = turbigen._cuts.SPF_WALL
         for k, iterator in enumerate(self.correct):
             if not isinstance(iterator, RowIterator):
                 continue
@@ -1027,7 +1027,7 @@ def _incidence(result, surface, i_row, spf, tolerance=0.0):
     if surface is None:
         return np.nan
 
-    cut, xr = turbigen.util.cut_section(surface[0], annulus, i_row, spf)
+    cut, xr = turbigen._util.cut_section(surface[0], annulus, i_row, spf)
     if cut is None:
         # Above a clearance gap the blade has no surface to cut, the span there
         # being trimmed off as flow rather than wall.
@@ -1038,14 +1038,14 @@ def _incidence(result, surface, i_row, spf, tolerance=0.0):
     # the search robust on a strongly asymmetric leading edge.
     xrt_nose = blade.evaluate_section(spf)[0][0, :3]
 
-    i_stag, found = turbigen.util.get_i_stag(cut, xrt_LE=xrt_nose)
+    i_stag, found = turbigen._util.get_i_stag(cut, xrt_LE=xrt_nose)
     if not found[0]:
         return np.nan
 
     # Refined to between nodes, because the integer index is a step function of
     # the flow: a leading edge that moves by less than a cell would show no
     # change at all, and then a whole cell's worth at once.
-    zeta_stag = turbigen.util.get_zeta_stag(cut, i_stag)
+    zeta_stag = turbigen._util.get_zeta_stag(cut, i_stag)
 
     # Downstream meridional direction at the leading edge, off the same
     # annulus curve the cut was taken along. Arc length around a nose is
@@ -1054,7 +1054,7 @@ def _incidence(result, surface, i_row, spf, tolerance=0.0):
     e_m = e_m / np.linalg.norm(e_m)
 
     chi = float(blade.evaluate_chi(spf)[0])
-    flow = float(turbigen.util.surface_normal_yaw(cut, zeta_stag, e_m, chi)[0])
+    flow = float(turbigen._util.surface_normal_yaw(cut, zeta_stag, e_m, chi)[0])
 
     _report_resolution(cut, i_stag, e_m, chi, i_row, spf, tolerance)
 
@@ -1082,13 +1082,13 @@ def _report_resolution(cut, i_stag, e_m, chi, i_row, spf, tolerance):
     coarse has no meaning here on its own: a nose good to five degrees is ample
     for a design that wants ten and hopeless for one that wants one.
     """
-    zeta_line = turbigen.util.get_zeta(cut)
+    zeta_line = turbigen._util.get_zeta(cut)
     i = int(np.clip(i_stag[0], 1, cut.shape[0] - 2))
 
     # One call an arc length: `surface_normal_yaw` reads one point per j-line,
     # and the two wanted here are two points on the same one.
     neighbours = [
-        turbigen.util.surface_normal_yaw(cut, zeta_line[k, :], e_m, chi)[0]
+        turbigen._util.surface_normal_yaw(cut, zeta_line[k, :], e_m, chi)[0]
         for k in (i - 1, i + 1)
     ]
     turn = 0.5 * abs(neighbours[1] - neighbours[0])
@@ -1168,7 +1168,7 @@ class ClarkProfile(RowIterator):
     """Shape a two-sided thickness to a Clark loading distribution.
 
     Drives a :class:`~turbigen.thickness.ClarkThickness` towards
-    :mod:`turbigen.clark` on both surfaces at once, with the leading-edge
+    :mod:`turbigen._clark` on both surfaces at once, with the leading-edge
     recamber and the camber line between.
 
     **Knobs** are the shape-space coefficients
@@ -1184,7 +1184,7 @@ class ClarkProfile(RowIterator):
 
     **The blade count** sets the level, since thickness cannot create
     circulation: `Co` follows the circulation error from
-    :class:`~turbigen.loading.ClarkMeasurement`. The shape knobs see residuals
+    :class:`~turbigen._loading.ClarkMeasurement`. The shape knobs see residuals
     against a target morphed to the circulation drawn (:meth:`morph`).
     Distances run from the geometric leading edge, so the target does not move
     with the thickness.
@@ -1220,12 +1220,12 @@ class ClarkProfile(RowIterator):
     The value Clark's ramp line takes at its reference station, which is what
     sets how hard the suction surface accelerates out of the nose. Not a Mach
     number the curve is required to reach at that station: see `Z_LE` in
-    :mod:`turbigen.clark` for why the two are not the same thing.
+    :mod:`turbigen._clark` for why the two are not the same thing.
 
     Carries the `Ma_2 / Ma_1` factor, Clark (2019) parameter 3, so the same
     number means the same style of leading edge across rows of differing
     duty. Divided back out once,
-    on the way into :mod:`turbigen.clark`, which works in plain `Ma / Ma_TE`
+    on the way into :mod:`turbigen._clark`, which works in plain `Ma / Ma_TE`
     throughout --- a curve whose pieces are built from differences between its
     own parameters cannot carry two normalisations at once.
     """
@@ -1235,7 +1235,7 @@ class ClarkProfile(RowIterator):
 
     Carries the `Ma_2 / Max_1` factor --- the exit Mach number over the inlet
     *axial* one, both relative --- and is divided by it on the way into
-    :mod:`turbigen.clark`. Not the `Ma_2 / Ma_1` :attr:`Ma_LE` carries, though
+    :mod:`turbigen._clark`. Not the `Ma_2 / Ma_1` :attr:`Ma_LE` carries, though
     the two agree wherever the flow enters a row nearly axially.
 
     **Why the plateau is referred to a different velocity from the ramp.** What
@@ -1537,7 +1537,7 @@ class ClarkProfile(RowIterator):
         """
         self._check_R_LE_lim(thickness)
         lo, hi = thickness.R_LE_lim
-        R_LE = float(turbigen.shapespace.R_LE_from_tau(coeff[0, 0]))
+        R_LE = float(turbigen._shapespace.R_LE_from_tau(coeff[0, 0]))
         bounded = min(max(R_LE, lo), hi)
         if bounded == R_LE:
             return coeff
@@ -1548,7 +1548,7 @@ class ClarkProfile(RowIterator):
             f"{bounded:.4g}."
         )
         coeff = coeff.copy()
-        coeff[:, 0] = turbigen.shapespace.tau_LE(bounded)
+        coeff[:, 0] = turbigen._shapespace.tau_LE(bounded)
         return coeff
 
     def _check_R_LE_lim(self, thickness):
@@ -1589,7 +1589,7 @@ class ClarkProfile(RowIterator):
         m_ctl = result.machine.rows[self.i_row].blade.evaluate_m_of_s(
             self.spf, self._section(config).thickness.s_ctl
         )
-        measured = turbigen.loading.measure_clark_profile(
+        measured = turbigen._loading.measure_clark_profile(
             result, self.i_row, self.spf, m_ctl
         )
         if measured is None:
@@ -1721,7 +1721,7 @@ class ClarkProfile(RowIterator):
         **Closed form**, because both surfaces are linear in both parameters
         and so the loop is linear in `d`: one step measures the slope exactly.
 
-        **Clamped** to keep the curve one :mod:`turbigen.clark` accepts: the
+        **Clamped** to keep the curve one :mod:`turbigen._clark` accepts: the
         ramp line positive at the nose and the plateau positive. A level too
         large for that is logged, and what the morph cannot carry is left in
         the shape.
@@ -1747,7 +1747,7 @@ class ClarkProfile(RowIterator):
     def _morph_bounds(self, machine):
         """Return the open interval of morphs that keep the curve valid.
 
-        What :mod:`turbigen.clark` refuses, and no more, so that any target
+        What :mod:`turbigen._clark` refuses, and no more, so that any target
         the iterator was built with has a morph of nil inside the interval:
         the ramp line positive at the nose, and the plateau positive. Pulled
         in from each by a margin, so a clamped morph is safely inside rather
@@ -1761,9 +1761,9 @@ class ClarkProfile(RowIterator):
         # sigma linear in Ma_LE. A bound on Ma_LE from below for a peak behind
         # the ramp's reference station, from above for one ahead of it.
         k = (
-            turbigen.clark.C_RAMP
-            * turbigen.clark.Z_LE
-            / (self.z_peak - turbigen.clark.Z_LE)
+            turbigen._clark.C_RAMP
+            * turbigen._clark.Z_LE
+            / (self.z_peak - turbigen._clark.Z_LE)
         )
         bound = k * self.Ma_peak / (1.0 + k) - Ma_LE
         if 1.0 + k > 0.0:
@@ -1791,8 +1791,8 @@ class ClarkProfile(RowIterator):
         part company as it rises.
         """
         return (
-            self.Ma_LE / turbigen.loading.mach_ratio(machine, self.i_row),
-            self.Ma_PS / turbigen.loading.mach_ratio_axial(machine, self.i_row),
+            self.Ma_LE / turbigen._loading.mach_ratio(machine, self.i_row),
+            self.Ma_PS / turbigen._loading.mach_ratio_axial(machine, self.i_row),
         )
 
     def _target(self, z, machine, d):
@@ -1803,8 +1803,8 @@ class ClarkProfile(RowIterator):
         z = np.asarray(z, dtype=float)
         return np.stack(
             (
-                turbigen.clark.suction(z[0], self.Ma_peak, self.z_peak, Ma_LE, Ma_PS),
-                turbigen.clark.pressure(z[1], self.Ma_peak, self.z_peak, Ma_LE, Ma_PS),
+                turbigen._clark.suction(z[0], self.Ma_peak, self.z_peak, Ma_LE, Ma_PS),
+                turbigen._clark.pressure(z[1], self.Ma_peak, self.z_peak, Ma_LE, Ma_PS),
             )
         )
 
@@ -2243,7 +2243,7 @@ class Throttle(Iterator):
 
     Not a correction: the throttle's controller moves the exit pressure inside
     each run, and the next pass starts from where it got to
-    (:class:`turbigen.loop._Chain`). This only measures and judges, so the
+    (:class:`turbigen._run.loop._Chain`). This only measures and judges, so the
     gain is zero and the stepper leaves the knob alone --- as it leaves a
     design-only knob, which :func:`resolve` also moves inside the run. What it
     adds is that a design is settled only at its operating point, and the
@@ -2498,7 +2498,7 @@ def _station_cut(result, k):
     result : Result
         A solved run.
     k : int
-        Index into :attr:`turbigen.cuts.Cuts.plane`: twice the row index for
+        Index into :attr:`turbigen._cuts.Cuts.plane`: twice the row index for
         its inlet, one more for its outlet, -1 for the exit.
 
     Returns
@@ -2611,7 +2611,7 @@ class Repeat(Iterator):
 
     Fixed for a sweep: the coefficients a run writes are in these modes, and a
     database only blends samples whose profiles share them. See
-    :func:`turbigen.pod.build_basis` for making one.
+    :func:`turbigen._pod.build_basis` for making one.
     """
 
     gain: float = 0.8

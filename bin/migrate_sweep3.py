@@ -187,7 +187,8 @@ def migrate(data):
 def add_actual(path):
     """Fill in `result.actual` of the case file at `path` from its mixed-out
     mean line, as a run now writes it. Returns whether it had one to fill."""
-    from turbigen import case, pipeline
+    from turbigen import case
+    from turbigen._run import pipeline
 
     config, result = case.read(path, design=False)
     if result is None or result.mixed_out is None:

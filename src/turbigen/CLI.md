@@ -726,7 +726,7 @@ profile.
 `deviation` and `incidence` correct the *ends* of a blade. `clark_profile`
 shapes everything in between: a two-sided `clark` thickness is driven so that
 both surface Mach distributions of one row, at one span fraction, match the
-curves `turbigen.clark` draws from `Ma_peak`, `z_peak`, `Ma_LE` and `Ma_PS`.
+curves `turbigen._clark` draws from `Ma_peak`, `z_peak`, `Ma_LE` and `Ma_PS`.
 `Ma_peak` is over the row exit relative Mach number, and a design whose target
 peak `Ma_peak * Ma_TE` exceeds `Ma_peak_max` is refused. That defaults to 1.1,
 a mildly supersonic peak, since the curve has no shock in it.
@@ -1150,7 +1150,7 @@ news; the batch is still written, and only fails if nothing designs at all.
 
 ```toml
 [project.scripts]
-turbigen = "turbigen.cli:main"
+turbigen = "turbigen.main:main"
 ```
 
 A separate console script from `turbigen`, so the experiment can be installed

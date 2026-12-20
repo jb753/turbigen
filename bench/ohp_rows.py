@@ -23,9 +23,9 @@ import numpy as np
 import ohp_stage  # noqa: F401
 import ohp_sweep
 
-from turbigen.clusterfunc.exceptions import ClusteringException
+from turbigen._mesh.clusterfunc.exceptions import ClusteringException
 from turbigen.config import Config
-from turbigen.ohpplane import _cell_angles
+from turbigen._mesh.ohpplane import _cell_angles
 
 OUT = Path("runs/ohp_rows")
 POOR = 30.0

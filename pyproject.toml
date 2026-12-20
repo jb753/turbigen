@@ -70,7 +70,7 @@ Documentation = "https://turbigen.org"
 Source = "https://github.com/jb753/turbigen"
 
 [project.scripts]
-turbigen = "turbigen.cli:main"
+turbigen = "turbigen.main:main"
 
 [tool.setuptools.package-data]
 # The plotting style turbigen.post.styled applies to its figures, and the run

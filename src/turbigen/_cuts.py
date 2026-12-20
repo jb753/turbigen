@@ -28,7 +28,7 @@ import ember.block
 import ember.cut
 import numpy as np
 
-import turbigen.util
+import turbigen._util
 from turbigen.machine import CUT_OFFSET
 from turbigen.node import Node
 
@@ -138,12 +138,12 @@ def shaft_speeds(grid):
 def blade_edges(grid):
     """Return, per row of an H-mesh `grid`, where its blade lies along the
     passage, ``(ile, ite)``, or None; None for every row of another mesh."""
-    if not turbigen.util._is_h_mesh(grid):
+    if not turbigen._util._is_h_mesh(grid):
         return [None] * len(grid.rows)
     edges = []
     for i_row in range(len(grid.rows)):
-        passage, _ = turbigen.util.row_blocks(grid, i_row)
-        limits = turbigen.util._blade_side_limits(passage)
+        passage, _ = turbigen._util.row_blocks(grid, i_row)
+        limits = turbigen._util._blade_side_limits(passage)
         edges.append(None if limits is None else (int(limits[0]), int(limits[1])))
     return edges
 
@@ -185,26 +185,26 @@ class Cuts:
     """
 
     blade: list
-    """Per row, the blade surface as :func:`turbigen.util.cut_blade_surfs`
+    """Per row, the blade surface as :func:`turbigen._util.cut_blade_surfs`
     gives it: a list of surfaces, or None for a row whose blade was not
     found."""
 
     hub: list
     """Per row, the hub pieces, one per block spanning the row and wall speed,
-    :func:`turbigen.util.cut_hub_casing`."""
+    :func:`turbigen._util.cut_hub_casing`."""
 
     casing: list
     """Per row, the casing pieces, those over a gridded clearance included,
-    :func:`turbigen.util.cut_hub_casing`. The grid of the clearance's blocks
+    :func:`turbigen._util.cut_hub_casing`. The grid of the clearance's blocks
     runs straight from the blade tip to here, so over the gap this shows how
     they meet the blocks round them."""
 
     tip: list
-    """Per row, the tip faces, :func:`turbigen.util.cut_blade_tips`; empty for
+    """Per row, the tip faces, :func:`turbigen._util.cut_blade_tips`; empty for
     a row with no gridded clearance."""
 
     periodic: list
-    """Per row, the pitchwise-periodic surface, :func:`turbigen.util.cut_periodic`."""
+    """Per row, the pitchwise-periodic surface, :func:`turbigen._util.cut_periodic`."""
 
     plane: list
     """The traverse cut at each design station, :func:`cut_planes`."""
@@ -234,14 +234,14 @@ class Cuts:
         if spec is None:
             spec = CutSpec()
         annulus = machine.annulus
-        hub, casing = turbigen.util.cut_hub_casing(grid)
+        hub, casing = turbigen._util.cut_hub_casing(grid)
 
         return cls(
-            blade=turbigen.util.cut_blade_surfs(grid),
+            blade=turbigen._util.cut_blade_surfs(grid),
             hub=hub,
             casing=casing,
-            tip=turbigen.util.cut_blade_tips(grid),
-            periodic=turbigen.util.cut_periodic(grid),
+            tip=turbigen._util.cut_blade_tips(grid),
+            periodic=turbigen._util.cut_periodic(grid),
             plane=cut_planes(grid, machine, spec.offset),
             section=[
                 Section(spf, tuple(_section(grid, annulus, spf)))
@@ -257,7 +257,7 @@ class Cuts:
         A manifest says how the blocks nest; each block is its coordinates,
         conserved variables and laminar fraction, dimensional, and the scalars
         that place it. `stamp` is the digest of the design they were cut from,
-        :func:`turbigen.restart.design_stamp`, for a reader to check against.
+        :func:`turbigen._run.restart.design_stamp`, for a reader to check against.
         """
         arrays = {}
         n_block = [0]
@@ -368,11 +368,11 @@ def load_beside(config_path, config, machine):
     None unless the file is there and was cut from this design: a cuts file
     beside a config that has since changed is of another machine.
     """
-    import turbigen.restart
+    import turbigen._run.restart
 
     path = Path(config_path).resolve().parent / CUTS_NAME
     if not path.is_file():
         return None
-    if Cuts.read_stamp(path) != turbigen.restart.design_stamp(config):
+    if Cuts.read_stamp(path) != turbigen._run.restart.design_stamp(config):
         return None
     return Cuts.load(path, machine.mean_line.fluid)

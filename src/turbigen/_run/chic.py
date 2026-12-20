@@ -119,7 +119,7 @@ class Chic(Node):
     The throat is sized one-dimensionally to pass the design point's mass
     flow, and not solved, and the sweep closes it from there:
     `step_coarse` and `step_fine` are then fractions of that throat area,
-    which near choke are fractions of the mass flow too. See :mod:`turbigen.nozzle`.
+    which near choke are fractions of the mass flow too. See :mod:`turbigen._mesh.nozzle`.
     """
 
     solve_datum: bool = True

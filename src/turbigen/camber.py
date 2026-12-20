@@ -64,7 +64,7 @@ from typing import ClassVar
 
 import numpy as np
 
-from turbigen import shapespace
+from turbigen import _shapespace as shapespace
 from turbigen.node import Node
 
 logger = logging.getLogger("turbigen")
@@ -113,7 +113,7 @@ class BernsteinShape(CamberDesign):
     coefficients perturb, and so their units, is each subclass's to say.
 
     To read a lower-order design as a higher-order one, raise its
-    coefficients with :func:`turbigen.shapespace.elevate_bernstein`, which
+    coefficients with :func:`turbigen._shapespace.elevate_bernstein`, which
     leaves the curve unchanged, and construct the shape from those::
 
         c = shapespace.elevate_bernstein((0.0, *coeff, 0.0), order)[1:-1]

@@ -20,15 +20,13 @@ import turbigen_ref.annulus
 import turbigen_ref.blade
 
 import turbigen.blade
-import turbigen.util
-from turbigen import (
+import turbigen._util
+from turbigen import Config, ThicknessDesign
+from turbigen.blade import (
     Blade,
     BladeDesign,
-    CircularArc,
-    Config,
     DiffusionFactor,
-    IntrinsicCamber,
-    Quadratic,
+    FixedCount,
     ReferenceLength,
     Row,
     SectionDesign,
@@ -477,9 +475,10 @@ def test_intrinsic_sections_interpolate_spanwise():
 
 
 def test_fixed_count_returns_what_it_was_given():
-    machine = build(blades=[blade(count={"type": "Nb", "Nb": 37}), blade()]).design()
+    config = build(blades=[blade(count={"type": "Nb", "Nb": 37}), blade()])
+    assert isinstance(config.blades[0].count, FixedCount)
 
-    assert machine.rows[0].n_blade == 37
+    assert config.design().rows[0].n_blade == 37
 
 
 def test_diffusion_factor_count_delivers_the_factor_on_the_true_chord():
