@@ -12,6 +12,7 @@ O block spaced to the wall: :func:`refine`.
 
 import itertools
 import logging
+import os
 from concurrent.futures import ThreadPoolExecutor
 
 import ember._ohmesh
@@ -357,13 +358,27 @@ class Section:
         return min(float(_cell_angles(B).min()) for B in refine(self, across)[0])
 
 
-def smooth(made, blade, spf, match, n_thread):
+def n_thread():
+    """Sections swept at a time: ``OMP_NUM_THREADS`` if it is set, else one.
+
+    The same rule as ember's own kernels, so that one variable sets how many threads
+    a run uses, and a batch of runs side by side does not start a pool per core in
+    each. Only the first entry of a nested list such as ``4,2`` counts."""
+    value = os.environ.get("OMP_NUM_THREADS", "").split(",")[0].strip()
+    try:
+        return max(1, int(value))
+    except ValueError:
+        return 1
+
+
+def smooth(made, blade, spf, match):
     """Smooth sections `made` of a row at `spf`, all together, then polish each.
     Returns how many cells the O block is to have across, and how they settled.
 
     How many that is, and with `match` which blade nodes face each other, are found
-    after the first :data:`FIRST` sweeps."""
-    with ThreadPoolExecutor(n_thread) as pool:
+    after the first :data:`FIRST` sweeps. The sections are swept :func:`n_thread` at a
+    time."""
+    with ThreadPoolExecutor(n_thread()) as pool:
 
         def sweep(n):
             list(pool.map(lambda s: s.sweep(n), made))

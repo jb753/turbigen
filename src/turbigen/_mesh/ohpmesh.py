@@ -308,9 +308,6 @@ class _Tune(Node):
     so that the lines across the passage can lean with no need for the blade's nodes
     to move."""
 
-    n_thread: int = 4
-    """Sections swept at a time."""
-
     # Internals: sample counts, smoothing widths and limits, best left alone
 
     n_smooth_normal: int = 10
@@ -428,7 +425,6 @@ class _Tune(Node):
                 lambda v: v >= 0 and not v % 4,
                 "a multiple of four, zero or more",
             ),
-            "n_thread": (lambda v: v >= 1, "at least one"),
             "polish_max_iter": (lambda v: v >= 1, "at least one"),
             "polish_gtol": (positive, "positive"),
             "polish_smooth": (lambda v: v >= 0, "zero or more"),
@@ -1464,7 +1460,6 @@ class OHPassage(Mesher):
                 machine.rows[i_row].blade,
                 spans,
                 match,
-                self.tune.n_thread,
             )
             low = min(s.worst(across) for s in made)
             logger.info(
