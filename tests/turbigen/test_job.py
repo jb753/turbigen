@@ -14,7 +14,7 @@ import pytest
 
 from turbigen import job
 from turbigen import _cli as cli
-from turbigen import main
+from turbigen._cli import main
 
 CASE = """
 fluid:

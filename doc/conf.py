@@ -54,7 +54,7 @@ def _render_tutorial_figures():
         [
             sys.executable,
             "-c",
-            "from turbigen.main import main; raise SystemExit(main())",
+            "from turbigen._cli.main import main; raise SystemExit(main())",
             "report",
             "--svg",
             "case.yaml",
@@ -83,7 +83,7 @@ def _render_tutorial_figures():
 _render_tutorial_figures()
 
 # -- Example gallery ----------------------------------------------------------
-# Each example's page includes its results, a snippet `turbigen.serve` writes into
+# Each example's page includes its results, a snippet `turbigen._cli.serve` writes into
 # GALLERY_RST as the build starts, whose plots the run browser's own script draws.
 # The browser itself is exported into the built site too. The runs they read are committed under doc/gallery, kept there by
 # bin/gallery_runs.py: each example's configs and the files the browser reads,
@@ -99,14 +99,14 @@ GALLERY_RST = Path(__file__).parent / "_generated"
 def _export_gallery(app, exception):
     if exception is not None or app.builder.format != "html":
         return
-    from turbigen import serve
+    from turbigen._cli import serve
 
     # With the runs in the page, so the built docs open from disk as well
     serve.export(GALLERY, Path(app.outdir) / GALLERY_OUT, embed=True)
 
 
 def _write_snippets(app):
-    from turbigen import serve
+    from turbigen._cli import serve
 
     serve.export_rst(GALLERY, GALLERY_RST)
 
@@ -114,7 +114,7 @@ def _write_snippets(app):
 def _load_plots(app, pagename, templatename, context, doctree):
     """The scripts that draw a run's plots, on the pages that have some."""
     if "turbigen-plots" in context.get("body", ""):
-        from turbigen import serve
+        from turbigen._cli import serve
 
         # Deferred, which keeps them in order and runs them on the whole page
         app.add_js_file(serve.PLOTLY, loading_method="defer")
@@ -240,9 +240,9 @@ html_static_path = [
     "_static",
     "turbigen-logo.svg",
     "turbigen-logo-dark.svg",
-    "../src/turbigen/serve/static/turbigen-brand.css",
-    "../src/turbigen/serve/static/plots.css",
-    "../src/turbigen/serve/static/plots.js",
+    "../src/turbigen/_cli/serve/static/turbigen-brand.css",
+    "../src/turbigen/_cli/serve/static/plots.css",
+    "../src/turbigen/_cli/serve/static/plots.js",
 ]
 
 # Loaded after the theme, so they can override it; the names first.

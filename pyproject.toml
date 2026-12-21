@@ -71,12 +71,12 @@ Documentation = "https://turbigen.org"
 Source = "https://github.com/jb753/turbigen"
 
 [project.scripts]
-turbigen = "turbigen.main:main"
+turbigen = "turbigen._cli.main:main"
 
 [tool.setuptools.package-data]
 # The plotting style turbigen.post.styled applies to its figures, and the run
-# browser's page, which turbigen.serve serves and exports.
-turbigen = ["*.mplstyle", "serve/static/*"]
+# browser's page, which turbigen._cli.serve serves and exports.
+turbigen = ["*.mplstyle", "_cli/serve/static/*"]
 
 [tool.ruff.lint]
 # E741/E743: allow ambiguous variable and function names (e.g. I, l, O).

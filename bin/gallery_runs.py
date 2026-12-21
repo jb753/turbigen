@@ -5,10 +5,10 @@ into a work directory, and of every directory of the run -- its own and each
 ``iter_NNNN`` -- only :data:`KEEP` is copied into ``doc/gallery/<name>``,
 laid out as the run was. That is the run's config, which is how
 :func:`turbigen.runs.find` recognises a run, and the files the browser reads,
-:data:`turbigen.serve.SERVED`: tens of kilobytes, against the megabytes of a
+:data:`turbigen._cli.serve.SERVED`: tens of kilobytes, against the megabytes of a
 field, a grid and the cuts. Where the run was on this machine is taken out of
 them, its directory being written as the example's name. ``doc/gallery`` is committed; the docs build
-exports it into the site with :func:`turbigen.serve.export`.
+exports it into the site with :func:`turbigen._cli.serve.export`.
 
 Usage::
 
@@ -26,7 +26,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from turbigen import serve
+from turbigen._cli import serve
 
 REPO = Path(__file__).resolve().parents[1]
 GALLERY = REPO / "doc" / "gallery"
@@ -51,7 +51,7 @@ def run(name, work):
     command = [
         sys.executable,
         "-c",
-        "from turbigen.main import main; raise SystemExit(main())",
+        "from turbigen._cli.main import main; raise SystemExit(main())",
         "iterate",
         str(REPO / "examples" / f"{name}.yaml"),
         "-o",

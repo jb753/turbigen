@@ -115,8 +115,8 @@ turbigen
    :prog: turbigen
    :nosubcommands:
 
-Every command below takes one or more configuration files, and accepts `--set`
-and `--verbose`.
+Every command below but `serve` takes one or more configuration files, and
+accepts `--set` and `--verbose`.
 
 .. _usage-design:
 
@@ -183,3 +183,14 @@ batch
    :func: _make_parser
    :prog: turbigen
    :path: batch
+
+.. _usage-serve:
+
+serve
+^^^^^
+
+.. argparse::
+   :module: turbigen._cli
+   :func: _make_parser
+   :prog: turbigen
+   :path: serve

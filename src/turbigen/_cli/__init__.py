@@ -1504,6 +1504,26 @@ def _open_batch(args, datum_dir):
 #
 
 
+def cmd_serve(parser, args):
+    """Browse, or export, the runs under ``args.directory``."""
+    from turbigen._cli import serve
+
+    for flag in ("embed", "rst"):
+        if getattr(args, flag) and not args.export:
+            parser.error(f"--{flag} says how to --export, so it needs that too")
+    if args.embed and args.rst:
+        parser.error("--rst always puts a run in its page, so --embed adds nothing")
+
+    if args.rst:
+        paths = serve.export_rst(args.directory, args.export)
+        print(f"Wrote {len(paths)} snippets to {args.export}.")
+    elif args.export:
+        serve.export(args.directory, args.export, embed=args.embed)
+    else:
+        serve.serve(args.directory, args.port, args.host)
+    return 0
+
+
 def _make_parser():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument(
@@ -1620,6 +1640,52 @@ def _make_parser():
         ),
     )
     batch_.set_defaults(func=cmd_batch)
+
+    serve_ = commands.add_parser(
+        "serve",
+        help="browse the runs under a directory in a web browser",
+        description=(
+            "Serve a page listing every run under DIR, with each run's plots, "
+            "output and log, to open in a web browser. With --export, copy the "
+            "page and the runs' files into a directory a static web host "
+            "serves instead, and exit."
+        ),
+    )
+    serve_.add_argument("directory", nargs="?", default=".", help="where to look")
+    serve_.add_argument("--port", type=int, default=8000)
+    serve_.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="address to bind; the default is reached through an ssh tunnel",
+    )
+    serve_.add_argument(
+        "--export",
+        metavar="OUT",
+        help="write the page and each run's report, output.yaml and log into "
+        "OUT, laid out as under DIR, for a static web host, then exit; "
+        "exporting again copies only what changed",
+    )
+    serve_.add_argument(
+        "--embed",
+        action="store_true",
+        help="with --export, put the runs' files inside index.html rather than "
+        "beside it, so the page opens from disk with no web host; for a few "
+        "runs, as it is all read at once",
+    )
+    serve_.add_argument(
+        "--rst",
+        action="store_true",
+        help="with --export, write for each run a snippet of reStructuredText to "
+        "include in a page of Sphinx documentation, and the script and styles "
+        "that draw its plots, instead of the browser",
+    )
+    serve_.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="output more diagnostic information on stderr",
+    )
+    serve_.set_defaults(func=functools.partial(cmd_serve, serve_))
 
     return parser
 

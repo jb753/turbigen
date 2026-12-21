@@ -17,7 +17,7 @@ legend.fontsize : 8
 legend.labelspacing : 0.2
 font.size : 9
 # FreeSans, or the Helvetica clone a system has instead, as the run browser
-# lists them for its plots (turbigen/serve/static/turbigen-brand.css)
+# lists them for its plots (turbigen/_cli/serve/static/turbigen-brand.css)
 font.sans-serif : FreeSans, Liberation Sans, Arial, Helvetica, Nimbus Sans, DejaVu Sans
 mathtext.fontset : cm
 axes.grid : False

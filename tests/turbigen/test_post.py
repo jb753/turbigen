@@ -44,7 +44,7 @@ from turbigen.post import (
     VelocityTrianglePlot,
     YplusPlot,
 )
-from turbigen import main
+from turbigen._cli import main
 from turbigen._run import pipeline
 from turbigen._solution.cuts import Cuts, CutSpec, span_curve
 from turbigen.post._plotdata import PlotData, from_plain, to_plain

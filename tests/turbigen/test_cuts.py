@@ -26,7 +26,7 @@ from test_mesh import MESH, TIP
 from turbigen._run import bconds
 from turbigen.mesh._hmesh import H
 from turbigen import _cli as cli
-from turbigen import main
+from turbigen._cli import main
 from turbigen._solution import surfaces
 from turbigen._run import guess, pipeline, restart
 from turbigen._solution.cuts import CUTS_NAME, CutSpec, Cuts, load_beside, span_curve

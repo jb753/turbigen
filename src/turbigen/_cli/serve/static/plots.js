@@ -1,6 +1,6 @@
 // Draws the plots a run's report saved, from its post.json.gz, into whatever page
 // loads this: the run browser, whose app.js calls drawPlots, or a page of
-// documentation holding what `python -m turbigen.serve DIR --export OUT --rst`
+// documentation holding what `turbigen serve DIR --export OUT --rst`
 // wrote, whose plots are drawn as it loads. Needs Plotly loaded before it, and
 // plots.css.
 
@@ -1010,7 +1010,7 @@ function slotsOf(loaded, type) {
 
 // Draw every plot `runs` saved of the types in `groups`, with one bar of tick
 // boxes for span fractions over all of them. `runs` is [{id, name, colour}] and
-// `groups` [{heading, types, hero}], in page order, as turbigen.serve.GROUPS.
+// `groups` [{heading, types, hero}], in page order, as turbigen._cli.serve.GROUPS.
 // `place` says where on the page things go:
 //   width()       the width a figure may have, in pixels
 //   start()       called once the data is read, to clear any placeholder

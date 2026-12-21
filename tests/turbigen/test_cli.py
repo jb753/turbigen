@@ -19,7 +19,7 @@ from turbigen import iterate
 from turbigen.iterate import _loop
 from turbigen.post import _report
 from turbigen import _cli as cli
-from turbigen import main
+from turbigen._cli import main
 from turbigen._run import loop, pipeline, plugins, restart
 
 CASE = """

@@ -20,7 +20,8 @@ from pathlib import Path
 import pytest
 from test_runs import answer, make, solved, unsolved
 
-from turbigen import case, serve
+from turbigen import case
+from turbigen._cli import serve
 from turbigen.post import _report
 from turbigen._run import restart
 

@@ -47,9 +47,9 @@ from turbigen._run import plugins
 RUN_TURBIGEN = [
     sys.executable,
     "-c",
-    "from turbigen.main import main; raise SystemExit(main())",
+    "from turbigen._cli.main import main; raise SystemExit(main())",
 ]
-"""Invoke the CLI in a fresh interpreter; there is no ``turbigen.__main__``."""
+"""Invoke the CLI in a fresh interpreter."""
 
 ROOT = Path(__file__).resolve().parents[2]
 STEP1 = ROOT / "tutorial" / "step1"

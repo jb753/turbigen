@@ -35,7 +35,7 @@ from turbigen.post import _report
 from turbigen._run import pipeline
 from turbigen.post._plotdata import SIGNIFICANT, plain
 
-logger = logging.getLogger("turbigen.serve")
+logger = logging.getLogger("turbigen._cli.serve")
 
 STATIC = Path(__file__).parent / "static"
 """The page and its script."""
