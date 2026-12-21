@@ -61,6 +61,7 @@ def test_the_conformal_map_is_exact_across_the_joins_of_the_annulus(machine):
     np.testing.assert_allclose(cmap.m_from_mp(mp), m, rtol=0, atol=1e-9)
 
 
+@pytest.mark.slow
 def test_the_radial_turbine_example_meshes_with_slip_inlet_walls(monkeypatch):
     """The radial turbine example meshes with positive volumes, its inlet
     duct's hub and casing slip walls from the inlet to the grid line nearest

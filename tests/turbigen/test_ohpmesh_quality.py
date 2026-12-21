@@ -10,9 +10,9 @@ worth a worse number, or makes one better, put the new one in.
 
 Meshing is the whole cost, so each case is meshed once, as a run meshes it, and every
 check of an OHP grid is made of it there: the blocks and how they join, the tip gap,
-the blade surfaces and endwalls read off it, the guessed flow and the cuts taken from
-it. Each check is a function of the case, run in turn, and a case fails once, naming
-every check that did not hold.
+the blade surfaces and endwalls read off it, and the cuts taken from it; and of the
+cheapest, the flow guessed on it. Each check is a function of the case, run in turn,
+and a case fails once, naming every check that did not hold.
 """
 
 import sys
@@ -142,16 +142,10 @@ STRETCHES = {
 standing still to the leading edge, or its diffuser's from the trailing edge."""
 
 
-UNCUT = {"comp_022_stage"}
-"""Cases whose cuts ember cannot yet take. The inlet plane, 0.05 chords ahead of the
-leading edge, runs through the O block round the nose near the hub, and filling the
-gaps between the pieces of the cut there leaves a node or more on no triangle, at any
-offset up to 0.05; from 0.055 it cuts. Expected to fail until ember fills those gaps,
-so that a fix shows here, as a check that no longer fails."""
-
-DEEP = {"comp_022_stage"}
-"""Cases of a hub-to-tip ratio so low, 0.26, that the swirl varies up the span well
-beyond the margin :func:`check_guess` allows about the mean line's."""
+GUESSED = {"turb_007_rotor"}
+"""The case a flow is guessed on, the cheapest to mesh, for the checks that read one.
+The guess depends on the grid only through how its blocks run, which every OHP grid
+has alike, so one rotor is enough, and the guess is several seconds of each case."""
 
 RADIAL = {"radial_turbine_ohp", "radial_compressor_ohp"}
 """Cases of radial machines, whose meridional plane :func:`check_lean` cannot read."""
@@ -325,41 +319,49 @@ def check_lean(name, machine, grid, flowed):
 
 
 def check_guess(name, machine, grid, flowed):
-    """The guess follows the mean line's swirl in every block, whichever way its `i`
-    runs, where once it took either sign round the blade and started a rotor
-    supersonic; the swirl before the blend onto the blade surfaces, which turns the
-    flow round the leading edges, and the speed after it.
-
+    """Of a case in :data:`GUESSED`, the guess follows the mean line's swirl in every
+    block, whichever way its `i` runs, where once it took either sign round the blade
+    and started a rotor supersonic; the swirl before the blend onto the blade
+    surfaces, which turns the flow round the leading edges, and the speed after it.
     The swirl is held to the mean line's, which is its swirl at the root-mean-square
-    radius; over a span as deep as :data:`DEEP`'s the design's own spanwise variation
-    takes it further than the margin allows, so only the speed is checked there."""
+    radius."""
+    if flowed is None:
+        return
     field = guess._Field(machine)
     Vt = np.asarray(machine.mean_line.Vt)
     lo, hi = Vt.min(), Vt.max()
     slack = 0.15 * (hi - lo)
     for block in flowed:
-        if name not in DEEP:
-            m, spf = field.mspf(block.xrt[..., :2].reshape(-1, 2))
-            _, _, Vxrt = field.evaluate(m, spf, block.r.reshape(-1).astype(float))
-            assert lo - slack < Vxrt[:, 2].min(), block.label
-            assert Vxrt[:, 2].max() < hi + slack, block.label
+        m, spf = field.mspf(block.xrt[..., :2].reshape(-1, 2))
+        _, _, Vxrt = field.evaluate(m, spf, block.r.reshape(-1).astype(float))
+        assert lo - slack < Vxrt[:, 2].min(), block.label
+        assert Vxrt[:, 2].max() < hi + slack, block.label
         W = np.sqrt(block.Vx**2 + block.Vr**2 + (block.Vt - block.U) ** 2)
         assert (W / block.a).max() < 1.05, block.label
 
 
 def check_section_walls(name, machine, grid, flowed):
-    """A blade-to-blade cut finds the wall of every blade, all round it."""
-    if name in UNCUT:
-        with pytest.raises(ValueError, match="lie on no triangle"):
-            Cuts.from_grid(flowed, machine, CONFIGS[name].cuts)
-        return
-    cut = Cuts.from_grid(flowed, machine, CONFIGS[name].cuts)
+    """The traverse planes and a blade-to-blade cut are taken, as a cut needs only the
+    grid's coordinates, and on the cut every blade is wrapped all round by a closed O
+    block with a node for each of the blade's own; where a flow was guessed, the walls
+    :func:`util.section_walls` reads off those blocks have finite y+."""
+    cut = Cuts.from_grid(grid if flowed is None else flowed, machine, CONFIGS[name].cuts)
     annulus = machine.annulus
     section = cut.section[0]
+    assert cut.edges == [None] * len(machine.rows)
+    wrapped = {}
+    for piece in section.pieces:
+        xrt = np.asarray(piece.xrt, dtype=float)
+        if np.allclose(xrt[0], xrt[-1]):
+            wrapped[util._piece_row(annulus, xrt[:, 0, :2].mean(axis=0))] = piece
+    for i_row in range(len(machine.rows)):
+        (surface,) = cut.blade[i_row]
+        assert wrapped[i_row].shape[0] == surface.shape[0], i_row
+    if flowed is None:
+        return
     walls = util.section_walls(
         section.pieces, span_curve(annulus, section.spf), annulus, cut.edges
     )
-    assert cut.edges == [None] * len(machine.rows)
     for i_row, (wall, yplus, _) in enumerate(walls):
         (surface,) = cut.blade[i_row]
         assert wall.shape == (surface.shape[0], 1)
@@ -382,6 +384,7 @@ CONFIGS = {}
 """Each case's config, as read, for a check that needs more than its machine."""
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("name", WAS)
 def test_a_hard_case_is_meshed_as_well_as_it_was(bench, name, monkeypatch):
     search, outlines = ohpgap.search, []
@@ -447,10 +450,12 @@ def test_a_hard_case_is_meshed_as_well_as_it_was(bench, name, monkeypatch):
     if bool(nonmatch) != (name in UNMATCHED):
         failed.append(f"non-matching interfaces: {len(nonmatch)}")
 
-    # The flow a run starts from, for the checks that read one
-    flowed = grid.copy()
-    bconds.apply(flowed, machine)
-    guess.apply(flowed, machine)
+    # The flow a run starts from, for the checks that read one, of one case only
+    flowed = None
+    if name in GUESSED:
+        flowed = grid.copy()
+        bconds.apply(flowed, machine)
+        guess.apply(flowed, machine)
     for check in CHECKS:
         try:
             check(name, machine, grid, flowed)

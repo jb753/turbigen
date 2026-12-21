@@ -299,9 +299,10 @@ def _grow_limited(h, s, g):
 
 def _cell_angles(B):
     """Return the worst corner of each cell of a block (ni, nk, n), folded
-    onto 0 to 90 degrees, 90 square and 0 degenerate."""
+    onto 0 to 90 degrees, 90 square and 0 degenerate. Axes between the first two
+    and the last are carried through, so a stack of planes is one call."""
     c = [B[:-1, :-1], B[1:, :-1], B[1:, 1:], B[:-1, 1:]]
-    out = np.full(B[:-1, :-1, 0].shape, 90.0)
+    out = np.full(B[:-1, :-1, ..., 0].shape, 90.0)
     for a in range(4):
         u = c[(a + 1) % 4] - c[a]
         v = c[(a - 1) % 4] - c[a]

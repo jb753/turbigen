@@ -1503,11 +1503,14 @@ class OHPassage(Mesher):
         for j, xy in enumerate(per_plane):
             xy += [B[:, j] for B in ends]
 
-        # The worst cell corner of each block over every plane, and where
+        # The worst cell corner of each block over every plane, and where: the
+        # planes of a block stacked on a third axis, which the angles broadcast
+        # over, so each block is one call rather than one a plane
         worst = {}
         for b, name in enumerate(LABELS):
-            a = [float(_cell_angles(xy[b]).min()) for xy in per_plane]
-            worst[name] = (min(a), float(spf[int(np.argmin(a))]))
+            stack = np.stack([xy[b] for xy in per_plane], axis=2)
+            a = _cell_angles(stack).min(axis=(0, 1))
+            worst[name] = (float(a.min()), float(spf[int(np.argmin(a))]))
         name, (a, s_at) = min(worst.items(), key=lambda kv: kv[1][0])
         logger.info(
             f"Row {i_row} worst cell corner {a:.1f} deg, in {name} at "

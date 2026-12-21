@@ -38,19 +38,21 @@ def cartesian(b):
 
 def judge_3d(blocks, spf):
     """What there is to say of blocks (ni, nj, nk, 3): cells of no volume or
-    less, the worst corner on a section, how far the lines up the span lean from
+    less, the worst corner on a section and how many cells have one under
+    :data:`POOR`, how far the lines up the span lean from
     square to those along and across, and how far they bend from one plane to the
     next, all [deg], and where up the span the last two are."""
-    out = {"folded": 0, "corner": 90.0, "lean": 0.0, "bend": 0.0}
+    out = {"folded": 0, "corner": 90.0, "lean": 0.0, "bend": 0.0, "poor": 0}
     n_lean = n_all = 0
     for xrt in blocks:
         block = ember.block.Block(shape=xrt.shape[:3])
         block.set_xrt(np.asarray(xrt, dtype=np.float32))
         out["folded"] += int((block.vol <= 0.0).sum())
-        x, r, t = np.moveaxis(xrt, -1, 0)
-        X = np.stack((x, r * np.cos(t), r * np.sin(t)), axis=-1)
-        for j in range(X.shape[1]):
-            out["corner"] = min(out["corner"], float(_cell_angles(X[:, j]).min()))
+        X = cartesian(xrt)
+        # Every section at once: the angles broadcast over the span axis put last
+        angles = _cell_angles(np.moveaxis(X, 1, 2))
+        out["corner"] = min(out["corner"], float(angles.min()))
+        out["poor"] += int((angles < POOR).sum())
         up = np.diff(X, axis=1)
         up /= np.linalg.norm(up, axis=-1, keepdims=True)
         for axis in (0, 2):
@@ -153,15 +155,9 @@ def judge_row(B, spf):
     out = {}
     for name, some in (("main", B[:6]), ("ends", B[6:8])):
         q = judge_3d(some, spf)
-        out[name] = {k: q[k] for k in ("corner", "folded", "bend", "lean", "cells")}
+        keys = ("corner", "folded", "bend", "lean", "cells", "poor")
+        out[name] = {k: q[k] for k in keys}
         out[name]["step"], out[name]["step_span"] = judge_steps(some)
-        out[name]["poor"] = int(
-            sum(
-                (_cell_angles(X[:, j]) < POOR).sum()
-                for X in map(cartesian, some)
-                for j in range(X.shape[1])
-            )
-        )
     out["cut"] = judge_cut(B[:8])["step"][0]
     if len(B) > 8:
         g = judge_gap(*B[8:])
