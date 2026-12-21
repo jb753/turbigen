@@ -5,11 +5,9 @@ v4.0.0
 ^^^^^^
 
 * ``merge_weight`` of the ``fixed_axial_chord`` and ``aspect_ratio`` annuli is 1 by
-  default, where it was 0: the hub and casing run smoothly from the first station to
-  the last, missing the mean line's area between rows by a few per cent. A config of
-  more than one row that left it out needs ``merge_weight: 0`` to design as before
-* Fix a blade section at a span fraction with a mesh line on it, as mid-span often
-  has, being lost to rounding, which stopped an ``incidence`` iterator
+  default now, so the hub and casing run smoothly in the inter-row gap
+* Fix a blade section at a span fraction with a mesh line on it being lost to
+  rounding
 * Add a mean line for an axial compressor stage and radial turbine
 * Add smoothed OH mesher
 * The H mesher's cells over cusp are non-uniform
