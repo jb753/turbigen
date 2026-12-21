@@ -1144,6 +1144,14 @@ def test_shape_factor_plot_draws_the_line_it_is_asked_for(bladed, solved):
     assert "Delta A_{sb}" in curve.get_label()
 
 
+def _grid_lines(fig):
+    """The grid lines a MeshPlot figure draws, each an (n, 2) array."""
+    from matplotlib.collections import LineCollection
+
+    (lines,) = [c for c in fig.axes[0].collections if isinstance(c, LineCollection)]
+    return lines.get_segments()
+
+
 def test_mesh_plot_draws_every_grid_line_of_both_slices(bladed, meshed):
     meridional, blade_to_blade, *_ = MeshPlot().report(bladed, meshed)
 
@@ -1152,9 +1160,9 @@ def test_mesh_plot_draws_every_grid_line_of_both_slices(bladed, meshed):
     # the gap; one line per index in each of the two directions of each
     surfaces = [s for row in cuts.periodic for s in row]
     surfaces += [s for row in cuts.blade for s in row]
-    assert len(meridional.axes[0].lines) == sum(sum(s.shape) for s in surfaces)
+    assert len(_grid_lines(meridional)) == sum(sum(s.shape) for s in surfaces)
     pieces = cuts.section[0].pieces
-    assert len(blade_to_blade.axes[0].lines) == sum(sum(p.shape) for p in pieces)
+    assert len(_grid_lines(blade_to_blade)) == sum(sum(p.shape) for p in pieces)
     # Both to scale
     assert meridional.axes[0].get_aspect() == 1.0
     assert blade_to_blade.axes[0].get_aspect() == 1.0
@@ -1170,12 +1178,12 @@ def test_mesh_plot_draws_the_cut_surfaces(bladed, meshed):
     cuts = meshed.cuts
     # The first line of each is the first column of the first surface drawn
     periodic = cuts.periodic[0][0]
-    x, r = meridional.axes[0].lines[0].get_data()
+    x, r = _grid_lines(meridional)[0].T
     np.testing.assert_allclose(r, periodic.r[:, 0], rtol=0, atol=half_meridional)
     # The blade-to-blade view in conformal coordinates, as the contour maps:
     # theta as it is, and m' increasing downstream along the first column
     piece = cuts.section[0].pieces[0]
-    mp, t = blade_to_blade.axes[0].lines[0].get_data()
+    mp, t = _grid_lines(blade_to_blade)[0].T
     np.testing.assert_allclose(t, piece.t[:, 0], rtol=0, atol=half_section)
     assert np.all(np.diff(mp) > 0.0)
     # dm' = dm / r: a step along the column is its meridional length over r

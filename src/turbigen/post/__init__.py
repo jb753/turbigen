@@ -958,6 +958,7 @@ class MeshPlot(DataPost):
 
     def draw(self, data):
         import matplotlib.pyplot as plt
+        from matplotlib.collections import LineCollection
 
         def figure(title, pieces, shade):
             fig, ax = plt.subplots(layout="constrained")
@@ -967,11 +968,17 @@ class MeshPlot(DataPost):
             slices = [piece.absolute() for piece in pieces]
             if shade and self.debug:
                 self._shade(fig, ax, slices, pieces)
-            style = {"color": "k", "linewidth": self.linewidth}
+            # Both families of grid lines, columns then rows, as one collection:
+            # a line per artist makes thousands of them, slow to lay out and save
+            segments = []
             for x, y in slices:
-                # Columns are lines, so this draws both families
-                ax.plot(x, y, **style)
-                ax.plot(x.T, y.T, **style)
+                xy = np.stack((x, y), axis=-1)
+                segments += list(xy.transpose(1, 0, 2))
+                segments += list(xy)
+            ax.add_collection(
+                LineCollection(segments, colors="k", linewidths=self.linewidth)
+            )
+            ax.autoscale_view()
             return fig
 
         figures = [figure(data.title, data.meridional, False)]
