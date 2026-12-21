@@ -538,7 +538,7 @@ def beside(monkeypatch):
     def read_stamp(path):
         if state["stamp"] is not None:
             return state["stamp"]
-        return restart.design_stamp(loop.iterate.resolve(stored))
+        return restart.design_stamp(loop._loop.resolve(stored))
 
     monkeypatch.setattr(loop, "_stored", stored_at)
     monkeypatch.setattr(loop.restart, "read_stamp", read_stamp)

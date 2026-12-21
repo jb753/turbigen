@@ -94,7 +94,7 @@ def design_stamp(config):
     only :func:`turbigen._run.pipeline.reconstruct` asks it, for the report verb
     --- see the note there.
 
-    Hash the *resolved* config, after `turbigen.iterate.resolve`, or the two
+    Hash the *resolved* config, after `turbigen.iterate._loop.resolve`, or the two
     sides will not be comparing the same thing: resolve moves design-only knobs
     onto their targets, so an unresolved config names the guess a run started
     from rather than the viscosity it used.

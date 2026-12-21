@@ -1438,7 +1438,7 @@ def _clark_profile(config, result, i_row, spf, mas):
 
     Two curves rather than one, and no straight lines: a
     :class:`~turbigen.iterate.ClarkProfile` shapes both surfaces against
-    :mod:`turbigen._clark`, so what it aims at is drawn by asking the iterator
+    :mod:`turbigen.iterate._clark`, so what it aims at is drawn by asking the iterator
     for its own target rather than by rebuilding one here. A plot that drew a
     curve of its own would be free to contradict the design it describes.
 
@@ -1873,6 +1873,7 @@ class SpanwiseTargetPlot(DataPost):
 
     def extract(self, config, result):
         from turbigen import _spancurve, iterate
+        from turbigen.iterate import _loop
 
         kinds = (iterate._OutletIterator, iterate.SpanwiseInflow)
         iterators = [it for it in config.iterate.correct if isinstance(it, kinds)]
@@ -2389,13 +2390,14 @@ class IterationPlot(PostChain):
 
     def extract(self, trajectory):
         from turbigen import iterate
+        from turbigen.iterate import _loop
 
         if len(trajectory) < 2:
             logger.info("Fewer than two iterations, so there is no history to draw.")
             return None
 
         config = trajectory[-1][0]
-        if not iterate.selected(config, True).iterate.correct:
+        if not _loop.selected(config, True).iterate.correct:
             logger.info(
                 "Nothing was corrected from the CFD, skipping the iteration plot."
             )
@@ -2418,8 +2420,8 @@ class IterationPlot(PostChain):
         for i, ((config_i, _), (config_next, _)) in enumerate(
             itertools.pairwise(trajectory)
         ):
-            before = iterate.unknowns(config_i)
-            after = iterate.unknowns(config_next)
+            before = _loop.unknowns(config_i)
+            after = _loop.unknowns(config_next)
             for iterator in config_i.iterate.correct:
                 for name, clip in iterator.clips(config_i).items():
                     if not clip or name not in before or name not in after:
@@ -2428,7 +2430,7 @@ class IterationPlot(PostChain):
                         clipped.setdefault(name, np.zeros(n, dtype=bool))[i] = True
 
         groups = []
-        for iterator in iterate.selected(config, True).iterate.correct:
+        for iterator in _loop.selected(config, True).iterate.correct:
             tolerances = iterator.tolerances(config)
             overview = [
                 IterationOverview(name=name, error=errors[name], tolerance=tolerance)

@@ -1,6 +1,6 @@
 """Starting an iteration from designs already run.
 
-:func:`~turbigen.iterate.converge` begins wherever the file left its knobs,
+:func:`~turbigen.iterate._loop.converge` begins wherever the file left its knobs,
 then spends CFD on walking them to the answer. When similar machines have
 already been solved, that first guess is needlessly bad: a design close to one
 already run should start near its neighbour's converged recambers, not at
@@ -30,6 +30,7 @@ from pathlib import Path
 import numpy as np
 
 from turbigen import iterate, node
+from turbigen.iterate import _loop
 from turbigen.node import Node
 
 logger = logging.getLogger("turbigen.iterate")
@@ -140,7 +141,7 @@ class Database(Node):
         # `Database`: at module scope this closes a cycle through `case`.
         from turbigen import runs
 
-        wanted = set(iterate.unknowns(config))
+        wanted = set(_loop.unknowns(config))
         identity = _profile_identity(config)
         excluded = tuple(Path(directory).resolve() for directory in exclude)
 
@@ -222,7 +223,7 @@ def warm_start(config, anchor, exclude=(), samples=None):
     if config.database is None:
         return config
 
-    names = tuple(sorted(iterate.unknowns(config)))
+    names = tuple(sorted(_loop.unknowns(config)))
     if not names:
         logger.warning("Nothing is being iterated, so there is nothing to start.")
         return config
@@ -244,9 +245,7 @@ def warm_start(config, anchor, exclude=(), samples=None):
     variables = config.database.candidates(config, samples)
 
     X = gather(samples, variables)
-    U = np.array(
-        [[iterate.unknowns(s)[name] for name in names] for s in samples], float
-    )
+    U = np.array([[_loop.unknowns(s)[name] for name in names] for s in samples], float)
     xq = gather([config], variables)[0]
 
     lo, span = _scale(X)
@@ -259,10 +258,10 @@ def warm_start(config, anchor, exclude=(), samples=None):
     logger.info(
         f"Starting from {len(samples)} finished run(s), over "
         f"{len(variables)} design variable(s):\n"
-        + _format_table(iterate.unknowns(config), predicted)
+        + _format_table(_loop.unknowns(config), predicted)
     )
 
-    for iterator in iterate.iterators(config):
+    for iterator in _loop.iterators(config):
         mine = {
             name: predicted[name]
             for name in iterator.unknowns(config)
@@ -370,7 +369,7 @@ def _compatible(path, config, wanted, identity=None):
     the same names: ``inlet_profile.DPo[0]`` is a Legendre coefficient in one
     and a POD coefficient in the other, and blending the two is meaningless.
     """
-    if set(iterate.unknowns(config)) != wanted:
+    if set(_loop.unknowns(config)) != wanted:
         # A different row count, or a different set of iterators. There is no
         # correspondence between its knobs and this design's.
         return False

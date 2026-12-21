@@ -48,6 +48,7 @@ import pytest
 from test_blade import SPF, blade, build
 
 from turbigen import DesignError, _spancurve, Result, iterate, node, post, spanwise
+from turbigen.iterate import _loop
 from turbigen._run import guess, restart
 
 VM_SHAPE = (0.9, 1.08, 0.95)
@@ -444,7 +445,7 @@ def test_paths_are_real_leaves():
         assert iterator.paths(config) <= leaves
 
     # Disjoint, so the three can run together
-    assert len(iterate.unknowns(config)) == sum(
+    assert len(_loop.unknowns(config)) == sum(
         len(it.unknowns(config)) for it in config.iterate.correct
     )
 
@@ -474,7 +475,7 @@ def test_inflow_steps_towards_the_measurement(measure):
     inflow = {"type": "spanwise_inflow", "rows": [1], "gain": 1.0, "clip": 0.0}
     config = spline_config(stations=[{}] * 4, correct=[inflow])
 
-    stepped = iterate.step(config, result)
+    stepped = _loop.step(config, result)
 
     inlet, outlet = stepped.spanwise.stations[2:]
     mean_line = result.machine.mean_line
@@ -574,9 +575,9 @@ def test_one_full_work_step_lands_on_the_target(measure):
     work = {"type": "spanwise_work", "i_row": 1, "psi": psi, "gain": 1.0, "clip": 0.0}
     config = spline_config(correct=[work])
 
-    before = iterate.measured_errors(config, measure(config))
-    stepped = iterate.step(config, measure(config))
-    after = iterate.measured_errors(stepped, measure(stepped))
+    before = _loop.measured_errors(config, measure(config))
+    stepped = _loop.step(config, measure(config))
+    after = _loop.measured_errors(stepped, measure(stepped))
 
     assert np.max(np.abs(list(before.values()))) > 0.01
     np.testing.assert_allclose(list(after.values()), 0.0, atol=1e-4)

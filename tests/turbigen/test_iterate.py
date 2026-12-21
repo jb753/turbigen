@@ -44,6 +44,7 @@ from test_blade import FLUID, MEAN_LINE, blade, build
 
 import turbigen._solution.loading
 from turbigen import Config, DesignError, Result, bconds, iterate, node
+from turbigen.iterate import _loop
 from turbigen import _shapespace as shapespace
 from turbigen._solution.cuts import CutSpec
 
@@ -212,7 +213,7 @@ def test_two_iterators_claiming_one_knob_is_refused(config):
     )
 
     with pytest.raises(ValueError, match="both claim"):
-        iterate.unknowns(doubled)
+        _loop.unknowns(doubled)
 
 
 def _probe(iterator, config):
@@ -272,7 +273,7 @@ def test_step_subtracts_the_error():
     )
     psi = config.mean_line.psi
 
-    stepped = iterate.step(config, Result())
+    stepped = _loop.step(config, Result())
 
     assert stepped.mean_line.psi == pytest.approx(psi - (psi - 3.0))
 
@@ -285,7 +286,7 @@ def test_step_clips():
     )
     psi = config.mean_line.psi
 
-    stepped = iterate.step(config, Result())
+    stepped = _loop.step(config, Result())
 
     # psi starts below the target, so the error is negative and the step up is
     # what the clip has to hold: without it the knob would move by 140.
@@ -295,17 +296,17 @@ def test_step_clips():
 def test_step_refuses_to_move_a_design_it_could_not_measure(config):
     """Stepping knobs nothing was read off is worse than stopping."""
     with pytest.raises(iterate.MeasurementError):
-        iterate.step(config, Result())
+        _loop.step(config, Result())
 
 
 def test_unmeasured_knobs_are_not_converged(config):
     """Silence is not agreement, and now it is not silence either."""
     with pytest.raises(iterate.MeasurementError):
-        iterate.converged(config, Result())
+        _loop.converged(config, Result())
 
     # The tolerant reading still describes the run rather than raising, which
     # is what a report of a diverged march needs.
-    assert iterate.errors(config, Result(), strict=False) == {}
+    assert _loop.errors(config, Result(), strict=False) == {}
 
 
 #
@@ -337,16 +338,16 @@ def test_a_throttled_exit_brings_its_own_iterator(designed):
     config with nothing else to correct is still a single run."""
     config, _ = designed
 
-    assert iterate.iterators(config) == ()
-    assert iterate.iterators(throttled(config)) == (iterate.Throttle(),)
+    assert _loop.iterators(config) == ()
+    assert _loop.iterators(throttled(config)) == (iterate.Throttle(),)
     assert throttled(config).iterate.correct == ()
 
     # Named, it is not added twice
     named = dataclasses.replace(
         throttled(config), iterate=iterate.Iteration(correct=(iterate.Throttle(),))
     )
-    assert iterate.iterators(named) == (iterate.Throttle(),)
-    assert set(iterate.unknowns(named)) == {"operating_point.DP_adjust"}
+    assert _loop.iterators(named) == (iterate.Throttle(),)
+    assert set(_loop.unknowns(named)) == {"operating_point.DP_adjust"}
 
 
 def test_a_throttle_short_of_its_mass_flow_is_not_converged(designed):
@@ -354,9 +355,9 @@ def test_a_throttle_short_of_its_mass_flow_is_not_converged(designed):
     mass flow is still off is at none in particular, design errors or not."""
     config, result = designed
 
-    assert iterate.converged(throttled(config, 0.0), result)
-    assert not iterate.converged(throttled(config, 0.05), result)
-    assert iterate.converged(throttled(config, 0.05, throttle_tol=0.1), result)
+    assert _loop.converged(throttled(config, 0.0), result)
+    assert not _loop.converged(throttled(config, 0.05), result)
+    assert _loop.converged(throttled(config, 0.05, throttle_tol=0.1), result)
 
 
 def test_the_stepper_leaves_the_exit_pressure_to_the_throttle(designed):
@@ -365,7 +366,7 @@ def test_the_stepper_leaves_the_exit_pressure_to_the_throttle(designed):
     config, result = designed
     config = throttled(config, 0.05, DP_adjust=0.1)
 
-    assert iterate.step(config, result).operating_point.DP_adjust == 0.1
+    assert _loop.step(config, result).operating_point.DP_adjust == 0.1
 
 
 def test_the_table_shows_the_pressure_the_throttle_reached(designed):
@@ -376,7 +377,7 @@ def test_the_table_shows_the_pressure_the_throttle_reached(designed):
         result, operating_point=dataclasses.replace(config.operating_point, DP_adjust=0.148)
     )
 
-    (line,) = iterate.format_table(config, result).splitlines()[1:]
+    (line,) = _loop.format_table(config, result).splitlines()[1:]
     name, value, error, tol, ok = line.split()
     assert name == "operating_point.DP_adjust"
     assert float(value) == pytest.approx(0.148)
@@ -400,10 +401,10 @@ def test_tolerant_errors_survive_any_failure_to_measure():
     )
 
     with pytest.raises(ValueError):
-        iterate.errors(config, Result())
+        _loop.errors(config, Result())
 
     # The knobs that could be measured are still reported.
-    assert set(iterate.errors(config, Result(), strict=False)) == {"other"}
+    assert set(_loop.errors(config, Result(), strict=False)) == {"other"}
 
 
 def test_converge_reaches_the_answer():
@@ -419,7 +420,7 @@ def test_converge_reaches_the_answer():
         seen.append(float(config_now.mean_line.psi))
         return Result()
 
-    final, _, converged = iterate.converge(config, run, max_iter=50)
+    final, _, converged = _loop.converge(config, run, max_iter=50)
 
     assert converged
     assert final.mean_line.psi == pytest.approx(3.0, abs=1e-3)
@@ -446,7 +447,7 @@ def test_converge_stops_on_a_diverged_march():
         # nothing to have diverged.
         return Result(history=object(), converged=False)
 
-    _, _, converged = iterate.converge(config, run, max_iter=5)
+    _, _, converged = _loop.converge(config, run, max_iter=5)
 
     assert not converged
     assert seen == [0]
@@ -458,7 +459,7 @@ def test_converge_gives_up():
         iterate=iterate.Iteration(correct=(Fixed(slope=1.0, target=3.0, gain=0.0),)),
     )
 
-    _, _, converged = iterate.converge(config, lambda c, i: Result(), max_iter=3)
+    _, _, converged = _loop.converge(config, lambda c, i: Result(), max_iter=3)
 
     assert not converged
 
@@ -480,7 +481,7 @@ def test_the_step_is_the_declared_gain(config):
         psi = one.mean_line.psi
         error = one.iterate.correct[0].error(one, result)["toy"]
 
-        stepped = iterate.step(one, result)
+        stepped = _loop.step(one, result)
 
         assert stepped.mean_line.psi == pytest.approx(psi - gain * error)
 
@@ -502,8 +503,8 @@ def test_a_knob_on_its_clip_does_not_shrink_another():
         far, iterate=iterate.Iteration(correct=(Other(name="other"),))
     )
 
-    both = iterate.step(far, Result())
-    only = iterate.step(alone, Result())
+    both = _loop.step(far, Result())
+    only = _loop.step(alone, Result())
 
     # `toy` is a hundred away and held to its clip; `other` must take the
     # same step it would have taken with nothing beside it.
@@ -577,7 +578,7 @@ def test_the_loop_holds_no_grids():
         fields.append(weakref.ref(field))
         return Result(cuts=field)
 
-    _, result, _ = iterate.converge(config, run, max_iter=4)
+    _, result, _ = _loop.converge(config, run, max_iter=4)
 
     del result
     gc.collect()
@@ -699,7 +700,7 @@ def with_Re(target=4e5, **kwargs):
 def test_resolve_reaches_the_target():
     config = with_Re(target=4e5)
 
-    resolved = iterate.resolve(config)
+    resolved = _loop.resolve(config)
 
     Re_surf = resolved.design().Re_surf()
     assert Re_surf[0] == pytest.approx(4e5, rel=1e-6)
@@ -709,7 +710,7 @@ def test_resolve_moves_the_viscosity_and_nothing_else():
     """The knob is log(mu), but the leaf that moves is mu."""
     config = with_Re()
 
-    resolved = iterate.resolve(config)
+    resolved = _loop.resolve(config)
 
     before, after = node.flatten(config), node.flatten(resolved)
     moved = {path for path, value in before.items() if after.get(path) != value}
@@ -730,15 +731,15 @@ def test_resolve_is_exact_in_one_move():
         config, fluid=dataclasses.replace(config.fluid, mu=1.8e-3)
     )
 
-    resolved = iterate.resolve(far, max_iter=2)
+    resolved = _loop.resolve(far, max_iter=2)
 
     assert resolved.design().Re_surf()[0] == pytest.approx(4e5, rel=1e-6)
 
 
 def test_resolve_selects_the_row():
     """One viscosity cannot place two Reynolds numbers, so i_row says which."""
-    first = iterate.resolve(with_Re(i_row=0)).design().Re_surf()
-    second = iterate.resolve(with_Re(i_row=1)).design().Re_surf()
+    first = _loop.resolve(with_Re(i_row=0)).design().Re_surf()
+    second = _loop.resolve(with_Re(i_row=1)).design().Re_surf()
 
     assert first[0] == pytest.approx(4e5, rel=1e-6)
     assert second[1] == pytest.approx(4e5, rel=1e-6)
@@ -751,7 +752,7 @@ def test_resolve_without_a_design_only_iterator_is_the_identity():
         build(), iterate=iterate.Iteration(correct=(iterate.Deviation(),))
     )
 
-    assert iterate.resolve(config) is config
+    assert _loop.resolve(config) is config
 
 
 def test_resolve_keeps_the_whole_iterate_section():
@@ -764,7 +765,7 @@ def test_resolve_keeps_the_whole_iterate_section():
         ),
     )
 
-    resolved = iterate.resolve(config)
+    resolved = _loop.resolve(config)
 
     assert len(resolved.iterate.correct) == 2
     assert Config.from_dict(resolved.to_dict()) == resolved
@@ -776,7 +777,7 @@ def test_resolve_leaves_a_throttle_to_the_solution():
     operating point."""
     config = throttled(with_Re(target=4e5), DP_adjust=0.1)
 
-    resolved = iterate.resolve(config)
+    resolved = _loop.resolve(config)
 
     assert resolved.design().Re_surf()[0] == pytest.approx(4e5, rel=1e-6)
     assert resolved.operating_point == config.operating_point
@@ -786,7 +787,7 @@ def test_resolve_reports_a_target_it_cannot_reach():
     stuck = with_Re(target=4e5, gain=0.0)
 
     with pytest.raises(ValueError, match="did not converge"):
-        iterate.resolve(stuck, max_iter=3)
+        _loop.resolve(stuck, max_iter=3)
 
 
 def test_the_outer_loop_does_not_step_a_design_only_knob():
@@ -803,13 +804,13 @@ def test_the_outer_loop_does_not_step_a_design_only_knob():
         ),
     )
 
-    stepping = iterate.selected(config, from_solution=True)
+    stepping = _loop.selected(config, from_solution=True)
 
-    assert set(iterate.unknowns(stepping)) == {"toy"}
-    assert "fluid.log_mu" not in iterate.unknowns(stepping)
+    assert set(_loop.unknowns(stepping)) == {"toy"}
+    assert "fluid.log_mu" not in _loop.unknowns(stepping)
     # And the other way round, so the split is a partition rather than a filter
     # that could drop an iterator entirely.
-    assert set(iterate.unknowns(iterate.selected(config, from_solution=False))) == {
+    assert set(_loop.unknowns(_loop.selected(config, from_solution=False))) == {
         "fluid.log_mu"
     }
 
@@ -824,21 +825,21 @@ def test_a_design_only_error_is_still_recorded():
     config = with_Re()
     result = Result(machine=config.design())
 
-    assert "fluid.log_mu" in iterate.errors(config, result)
+    assert "fluid.log_mu" in _loop.errors(config, result)
 
 
 def test_the_outer_loop_leaves_the_viscosity_alone():
     """End to end on the loop itself: a run whose design-only knob is already
     resolved must come back with it untouched."""
     config = dataclasses.replace(
-        iterate.resolve(with_Re()),
+        _loop.resolve(with_Re()),
         iterate=iterate.Iteration(
             correct=(iterate.SurfaceReynolds(target=4e5), Fixed(target=3.0, gain=0.5))
         ),
     )
     mu_resolved = config.fluid.mu
 
-    final, _, converged = iterate.converge(
+    final, _, converged = _loop.converge(
         config, lambda c, i: Result(machine=c.design()), max_iter=20
     )
 
@@ -852,14 +853,14 @@ def test_re_surf_survives_a_design_that_moves_under_it():
     Recambering a blade changes its surface length, so a viscosity fixed by a
     single pre-pass would drift off target for every iteration after the first.
     """
-    config = iterate.resolve(with_Re())
+    config = _loop.resolve(with_Re())
     assert config.design().Re_surf()[0] == pytest.approx(4e5, rel=1e-6)
 
     # Stand in for what a solution iterator does between passes.
     recambered = iterate._with_recamber(config, "dchi_TE", {"dchi_TE[0]": -4.0})
     assert recambered.design().Re_surf()[0] != pytest.approx(4e5, rel=1e-4)
 
-    assert iterate.resolve(recambered).design().Re_surf()[0] == pytest.approx(
+    assert _loop.resolve(recambered).design().Re_surf()[0] == pytest.approx(
         4e5, rel=1e-6
     )
 
@@ -875,12 +876,12 @@ def test_re_surf_needs_blades():
     )
 
     with pytest.raises(ValueError, match="needs a blades: section"):
-        iterate.resolve(config)
+        _loop.resolve(config)
 
 
 def test_re_surf_rejects_a_row_that_is_not_there():
     with pytest.raises(ValueError, match="i_row=5 is out of range"):
-        iterate.resolve(with_Re(i_row=5))
+        _loop.resolve(with_Re(i_row=5))
 
 
 def test_the_iterate_section_round_trips_a_design_only_iterator():
@@ -910,7 +911,7 @@ def repeating(**kwargs):
 def test_the_knobs_are_coefficients_not_samples():
     config = repeating(order=3)
 
-    names = set(iterate.unknowns(config))
+    names = set(_loop.unknowns(config))
 
     assert len(names) == 9
     assert "inlet_profile.DPo[0]" in names
@@ -918,8 +919,8 @@ def test_the_knobs_are_coefficients_not_samples():
 
 
 def test_order_sets_the_number_of_knobs():
-    assert len(iterate.unknowns(repeating(order=2))) == 6
-    assert len(iterate.unknowns(repeating(order=5))) == 15
+    assert len(_loop.unknowns(repeating(order=2))) == 6
+    assert len(_loop.unknowns(repeating(order=5))) == 15
 
 
 def test_an_absent_profile_reads_as_uniform():
@@ -927,7 +928,7 @@ def test_an_absent_profile_reads_as_uniform():
     config = repeating()
 
     assert config.inlet_profile is None
-    assert set(iterate.unknowns(config).values()) == {0.0}
+    assert set(_loop.unknowns(config).values()) == {0.0}
 
 
 def test_the_knobs_round_trip():
@@ -941,7 +942,7 @@ def test_the_knobs_round_trip():
     after = config.iterate.correct[0].with_unknowns(config, moved)
 
     for name, value in moved.items():
-        assert iterate.unknowns(after)[name] == pytest.approx(value)
+        assert _loop.unknowns(after)[name] == pytest.approx(value)
     # And it wrote a Legendre profile, not a sampled one.
     assert after.inlet_profile.type == "legendre"
 
@@ -966,14 +967,14 @@ def test_paths_are_the_knobs_themselves():
         config, {"inlet_profile.DPo[0]": 0.3}
     )
 
-    assert config.iterate.correct[0].paths(written) == set(iterate.unknowns(written))
+    assert config.iterate.correct[0].paths(written) == set(_loop.unknowns(written))
 
 
 def test_paths_match_what_repeat_writes():
     """Through the same probe the other iterators are held to."""
     config = repeating(order=2)
     seeded = config.iterate.correct[0].with_unknowns(
-        config, {name: 0.1 for name in iterate.unknowns(config)}
+        config, {name: 0.1 for name in _loop.unknowns(config)}
     )
 
     assert seeded.iterate.correct[0].paths(seeded) == _probe(
@@ -1132,7 +1133,7 @@ def test_the_fit_recovers_blockage_but_not_the_wall():
 # THE CLARK PROFILE
 #
 # Both surfaces at once, driven by thickness rather than camber, against the
-# distribution `turbigen._clark` draws. `measure_clark_profile` stands in for
+# distribution `turbigen.iterate._clark` draws. `measure_clark_profile` stands in for
 # the CFD, as `measure` does above.
 #
 
@@ -1329,7 +1330,7 @@ def test_clark_names_its_knobs_by_section_beside_another(spans):
     assert list(mid.unknowns(spans))[:3] == ["Co[0]", "dchi_LE[0][1]", "tau_LE[0][1]"]
     assert "tau[0][2][1][2]" in tip.unknowns(spans)
 
-    merged = iterate.unknowns(spans)
+    merged = _loop.unknowns(spans)
     assert sum(len(it.unknowns(spans)) for it in spans.iterate.correct) == len(merged)
 
 
@@ -1961,7 +1962,7 @@ def test_clark_refuses_to_share_the_recamber_with_incidence(clark):
     )
 
     with pytest.raises(ValueError, match="Drop the incidence iterator"):
-        iterate.unknowns(config)
+        _loop.unknowns(config)
 
 
 def test_clark_recamber_has_its_own_gain_clip_and_tolerance(clark):
@@ -2094,7 +2095,7 @@ def test_a_basis_sets_the_modes_the_knobs_are_written_in(tmp_path):
     config = repeating(order=2, basis=path)
     repeat = config.iterate.correct[0]
 
-    assert len(iterate.unknowns(config)) == 6
+    assert len(_loop.unknowns(config)) == 6
 
     after = repeat.with_unknowns(
         config, {"inlet_profile.DPo[0]": 0.4, "inlet_profile.DPo[1]": -0.2}

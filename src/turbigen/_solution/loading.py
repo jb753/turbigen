@@ -43,7 +43,7 @@ class ClarkMeasurement:
     to the `Co` a design asked for, and not merely proportional to it.
 
     **Under a uniform acoustic speed.** The circulation is `∮V·dl` and what is
-    integrated here is `∮Ma·dl`, because :mod:`turbigen._clark` is written in
+    integrated here is `∮Ma·dl`, because :mod:`turbigen.iterate._clark` is written in
     Mach number and a target expressed in `Ma / Ma_TE` can only be compared
     against a measurement in the same. Dividing by the trailing edge value is
     what makes the two stand in for `V / V_exit`.
@@ -247,7 +247,7 @@ def surfaces(result, i_row, spf):
     driven changes. Anchoring on the geometry instead means the abscissa does
     not move with the knobs moving the blade.
 
-    **Plain ``Ma / Ma_TE``, with no ``Ma_2 / Ma_1`` factor.** :mod:`turbigen._clark`
+    **Plain ``Ma / Ma_TE``, with no ``Ma_2 / Ma_1`` factor.** :mod:`turbigen.iterate._clark`
     works in that, and mixing two normalisations inside one curve --- whose
     pieces are built from differences between its own parameters --- would
     not evaluate to anything.
@@ -315,7 +315,7 @@ def measure_clark_profile(result, i_row, spf, m):
     """Return the loading of both surfaces at each `m`, suction first.
 
     For a :class:`~turbigen.iterate.ClarkProfile` shaping a
-    :class:`~turbigen.thickness.ClarkThickness` against :mod:`turbigen._clark`:
+    :class:`~turbigen.thickness.ClarkThickness` against :mod:`turbigen.iterate._clark`:
     the :func:`surfaces` of the section, sampled where each coefficient acts.
 
     Parameters

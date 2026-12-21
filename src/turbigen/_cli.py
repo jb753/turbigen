@@ -57,6 +57,7 @@ import yaml
 
 import turbigen
 from turbigen import case, iterate, job, node
+from turbigen.iterate import _loop
 from turbigen.post import _report
 from turbigen._run import batch, include, loop, pipeline, plugins, restart
 from turbigen.config import Config
@@ -1007,7 +1008,7 @@ def _design_one(args, config_path):
     # Resolved here too, so that the tables `design` prints describe the same
     # machine `run` would solve. Nothing is written, which is the verb's whole
     # promise: the resolved config is used and discarded.
-    config = iterate.resolve(config)
+    config = _loop.resolve(config)
 
     machine = config.design()
     run_log.info(machine.to_string())

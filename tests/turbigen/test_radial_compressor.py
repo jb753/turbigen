@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from turbigen import iterate
+from turbigen.iterate import _loop
 from turbigen.config import Config
 from turbigen.design import DesignError, _check_round_trip
 
@@ -140,7 +140,7 @@ def test_viscosity_for_a_reynolds_number_is_smooth_through_one():
     def at(DH):
         config = Config.from_file(path)
         mean_line = dataclasses.replace(config.mean_line, DH=DH)
-        config = iterate.resolve(dataclasses.replace(config, mean_line=mean_line))
+        config = _loop.resolve(dataclasses.replace(config, mean_line=mean_line))
         machine = config.design()
         assert machine.Re_surf()[0] == pytest.approx(1e6, rel=1e-3)
         return config.fluid.mu, config.mesh.wall_spacing(machine).surface[0]

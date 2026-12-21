@@ -16,6 +16,7 @@ import pytest
 import yaml
 
 from turbigen import iterate
+from turbigen.iterate import _loop
 from turbigen.post import _report
 from turbigen import _cli as cli
 from turbigen import main
@@ -897,11 +898,12 @@ def test_a_raising_measurement_still_leaves_the_field_and_the_log(
     transcript are what someone needs.
     """
     from turbigen import iterate
+    from turbigen.iterate import _loop
 
     def refuse(config, result, strict=True):
         raise iterate.MeasurementError("nothing could be measured, on purpose")
 
-    monkeypatch.setattr(cli.iterate, "errors", refuse)
+    monkeypatch.setattr(cli._loop, "errors", refuse)
 
     assert main.main(["run", str(run_case), "--no-report"]) == 1
 
@@ -929,7 +931,7 @@ def test_a_raising_measurement_leaves_the_whole_grid(run_case, monkeypatch):
     def refuse(config, result, strict=True):
         raise iterate.MeasurementError("nothing could be measured, on purpose")
 
-    monkeypatch.setattr(cli.iterate, "errors", refuse)
+    monkeypatch.setattr(cli._loop, "errors", refuse)
 
     assert main.main(["run", str(run_case)]) == 1
 
@@ -2529,8 +2531,8 @@ def test_iterate_starts_from_the_database(iterate_case, tmp_path):
 
     started, _ = case.read(out / "iter_0000" / cli.OUTPUT_NAME, design=False)
 
-    assert iterate.unknowns(started)["dchi_TE[0]"] == pytest.approx(7.5)
-    assert iterate.unknowns(started)["dchi_LE[0][0]"] == pytest.approx(-3.25)
+    assert _loop.unknowns(started)["dchi_TE[0]"] == pytest.approx(7.5)
+    assert _loop.unknowns(started)["dchi_LE[0][0]"] == pytest.approx(-3.25)
 
 
 #

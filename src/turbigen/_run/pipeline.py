@@ -22,7 +22,8 @@ import ember.convergence_history
 import numpy as np
 
 import turbigen
-from turbigen import case, iterate
+from turbigen import case
+from turbigen.iterate import _loop
 from turbigen.post import _report
 from turbigen._solution import mixout
 from turbigen._run import bconds
@@ -116,7 +117,7 @@ def prepare(config, restart_path=None, warm=None):
     started from. `solve` archives what this returns, which is what makes an
     `output.yaml` record the design that ran.
     """
-    config = iterate.resolve(config)
+    config = _loop.resolve(config)
 
     # Each stage reports as it finishes rather than the verb reporting them all
     # at the end, so what is read on the way past is in the order it happened:
@@ -161,7 +162,7 @@ def prepare_report(config, field, beside):
     `prepare` builds, with `field` in it, cut here. None for the cuts when the
     config has no `mesh:` section.
     """
-    resolved = iterate.resolve(config)
+    resolved = _loop.resolve(config)
     machine = resolved.design()
     saved = cuts.load_beside(beside, resolved, machine)
     if saved is not None:
@@ -291,10 +292,10 @@ def observe(config, result, strict):
     Everything a solved grid is asked before it goes out of scope, shared by a
     run that has just marched and a report of a field a run left behind, so
     the two archive the same `result:`. `strict` is passed to
-    :func:`turbigen.iterate.errors`; failures are the caller's to handle.
+    :func:`turbigen.iterate._loop.errors`; failures are the caller's to handle.
     """
     return dataclasses.replace(
-        result, error=iterate.errors(config, result, strict=strict)
+        result, error=_loop.errors(config, result, strict=strict)
     )
 
 

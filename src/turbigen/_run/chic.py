@@ -10,7 +10,7 @@ converge, then comes back to the last good field and marches on from it by a
 fine step until a point again will not converge. Every point is a point on the
 characteristic, rather than half of them being spent narrowing a bracket from
 the far side, and points are finest where the characteristic is near its limit.
-A continuation, where :func:`turbigen.iterate.converge` is a root find --- the
+A continuation, where :func:`turbigen.iterate._loop.converge` is a root find --- the
 two look alike and are not, which is why they are separate loops rather than
 one loop with a mode.
 
@@ -35,7 +35,7 @@ spans a wide range of mass flow: the limiting *pressure* is resolved to
 Both belong in the report rather than in a footnote someone finds later.
 
 Nothing here runs anything or knows where a file goes: `run` is injected, as
-:func:`turbigen.iterate.converge` takes it, so the march can be driven by an
+:func:`turbigen.iterate._loop.converge` takes it, so the march can be driven by an
 analytic stand-in with no CFD at all.
 """
 

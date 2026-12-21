@@ -16,6 +16,7 @@ import pytest
 from test_blade import build
 
 from turbigen import Result, case, iterate, node, runs
+from turbigen.iterate import _loop
 from turbigen.post import _report
 from turbigen._run import restart
 from turbigen.runs import Status
@@ -37,7 +38,7 @@ def answer(config, converged=True, error=0.0):
     """Return a result whose every iterator error is `error`."""
     return Result(
         converged=converged,
-        error={name: error for name in iterate.unknowns(config)},
+        error={name: error for name in _loop.unknowns(config)},
     )
 
 
@@ -312,7 +313,7 @@ def test_a_run_with_no_answered_children_has_none(tmp_path):
 
 
 def stamp(config):
-    return restart.design_stamp(iterate.resolve(config))
+    return restart.design_stamp(_loop.resolve(config))
 
 
 def write_stamped(path, design_stamp):

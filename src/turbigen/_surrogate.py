@@ -31,7 +31,8 @@ from numpy.polynomial import legendre
 from scipy.linalg import solve_triangular
 from scipy.optimize import linprog, nnls
 
-from turbigen import iterate, node
+from turbigen import node
+from turbigen.iterate import _loop
 from turbigen._run import batch
 from turbigen._run.database import Database, gather
 
@@ -191,7 +192,7 @@ def collect(config, path, anchor="."):
 
 def _outputs(config, result):
     """Return the numeric outputs of one run, by name."""
-    out = dict(iterate.unknowns(config))
+    out = dict(_loop.unknowns(config))
 
     leaves = {}
     node._leaves({"error": result.error}, "", leaves)

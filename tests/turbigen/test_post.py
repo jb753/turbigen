@@ -26,6 +26,7 @@ from test_cli import ITERATE_CASE, RUN_CASE
 from test_mesh import MESH, TIP
 
 from turbigen import Config, Post, Result, iterate, post
+from turbigen.iterate import _loop
 from turbigen.post import _data
 from turbigen.post import _report
 from turbigen._solution import mixout
@@ -936,7 +937,7 @@ def test_camber_plot_without_blades_is_empty(config, result):
 def iterating():
     """A config with two iterators, and the knobs they own."""
     config = Config.from_dict(yaml.safe_load(ITERATE_CASE))
-    return config, list(iterate.unknowns(config))
+    return config, list(_loop.unknowns(config))
 
 
 def trajectory_of(config, names, n, drop=()):
@@ -984,7 +985,7 @@ def test_an_iterator_closed_on_the_design_alone_is_left_out(iterating):
     config = dataclasses.replace(
         config, iterate=dataclasses.replace(config.iterate, correct=correct)
     )
-    names = list(iterate.unknowns(config))
+    names = list(_loop.unknowns(config))
 
     data = IterationPlot().extract(trajectory_of(config, names, 3))
 

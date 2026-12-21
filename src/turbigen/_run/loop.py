@@ -20,6 +20,7 @@ from pathlib import Path
 import ember.yaml_util
 
 from turbigen import case, iterate
+from turbigen.iterate import _loop
 from turbigen._run import bconds
 from turbigen._run import nozzle
 from turbigen._run import batch, chic, database, include, pipeline, restart, warm_field
@@ -103,7 +104,7 @@ def settled_design(config_path, config, quiet=False):
         say("Converging the design first: this case has no converged run.")
         return None
 
-    if not iterate.converged(config, result):
+    if not _loop.converged(config, result):
         say(
             "Converging the design first: the stored run finished, but its "
             "design errors, or its throttle's mass flow, are outside their "
@@ -144,12 +145,12 @@ def restarted_design(config, field):
         )
     stored, result = found
     datum = dataclasses.replace(config, operating_point=stored.operating_point)
-    if restart.read_stamp(field) != restart.design_stamp(iterate.resolve(datum)):
+    if restart.read_stamp(field) != restart.design_stamp(_loop.resolve(datum)):
         raise ValueError(
             f"chic.solve_datum is off, but the field {field} is stamped for another "
             "design, so it is not this design's datum."
         )
-    if not result.converged or not iterate.converged(config, result):
+    if not result.converged or not _loop.converged(config, result):
         raise ValueError(
             f"chic.solve_datum is off, but the run in {output} did not converge, or "
             "its design errors, or its throttle's mass flow, are outside their "
@@ -179,7 +180,7 @@ def _stored_beside(config_path, config, say):
     if output.resolve() == config_path.resolve() or not field.is_file():
         return None
 
-    if restart.read_stamp(field) != restart.design_stamp(iterate.resolve(config)):
+    if restart.read_stamp(field) != restart.design_stamp(_loop.resolve(config)):
         say(
             f"The answer in {output} is not this design's, its field being "
             "stamped for another, so it does not count as settled."
@@ -351,7 +352,7 @@ def converge_design(
     # Iteration -1: warm start the knobs from the database, excluding this
     # run's own directory, where its iterations will land. Skipped when there
     # are no knobs, as `warm_start` would only warn about nothing to do.
-    if iterate.unknowns(config):
+    if _loop.unknowns(config):
         config = database.warm_start(
             config, out_dir, exclude=(out_dir,), samples=samples
         )
@@ -368,14 +369,14 @@ def converge_design(
     )
 
     if config.iterate.correct:
-        config, result, converged = iterate.converge(
+        config, result, converged = _loop.converge(
             config, runner, config.iterate.max_iter
         )
     else:
         # Nothing to correct, so the loop is one pass of it, settled only if
         # its throttle, if any, is too.
         result = runner(config, 0)
-        converged = result.converged and iterate.converged(config, result)
+        converged = result.converged and _loop.converged(config, result)
 
     field = promote_final(out_dir, runner.previous.parent, converged, promote_input)
 

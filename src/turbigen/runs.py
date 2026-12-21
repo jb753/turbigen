@@ -24,7 +24,8 @@ import enum
 import logging
 from pathlib import Path
 
-from turbigen import iterate, node
+from turbigen import node
+from turbigen.iterate import _loop
 from turbigen._run import batch
 
 logger = logging.getLogger("turbigen")
@@ -112,7 +113,7 @@ def classify(path):
         return Status.NONE, config, None
     if not result.converged:
         return Status.DIVERGED, config, result
-    if not iterate.converged(config, result):
+    if not _loop.converged(config, result):
         return Status.UNSETTLED, config, result
     return Status.SETTLED, config, result
 
@@ -170,7 +171,7 @@ def _stamped(directory, config):
         return False, False
 
     try:
-        stamp = restart.design_stamp(iterate.resolve(config))
+        stamp = restart.design_stamp(_loop.resolve(config))
     except Exception as err:
         logger.warning(f"{directory} did not design, so its files are unstamped: {err}")
         return False, False
