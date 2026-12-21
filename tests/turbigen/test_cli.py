@@ -3474,7 +3474,7 @@ def test_report_out_dir_numbers_a_new_directory_each_time(ran_case, tmp_path):
 
 def test_a_run_saves_its_plot_data_stamped_as_its_cuts(ran_case):
     """The extracts beside the cuts they came from, of the same design."""
-    from turbigen import _cuts as cuts
+    from turbigen._solution import cuts
 
     out = ran_case.parent
     path = out / _report.POST_DATA_NAME

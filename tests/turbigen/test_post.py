@@ -25,7 +25,8 @@ from test_blade import build
 from test_cli import ITERATE_CASE, RUN_CASE
 from test_mesh import MESH, TIP
 
-from turbigen import Config, Post, Result, _postdata, _report, iterate, mixout, post
+from turbigen import Config, Post, Result, _postdata, _report, iterate, post
+from turbigen._solution import mixout
 from turbigen.post import (
     AnnulusPlot,
     CamberPlot,
@@ -42,7 +43,7 @@ from turbigen.post import (
 )
 from turbigen import main
 from turbigen._run import pipeline
-from turbigen._cuts import Cuts, CutSpec, span_curve
+from turbigen._solution.cuts import Cuts, CutSpec, span_curve
 from turbigen._plotdata import PlotData, from_plain, to_plain
 from turbigen.post import IterationPlot, ShapeFactorPlot
 
@@ -1109,11 +1110,11 @@ def test_station_contour_plot_without_a_grid_is_empty(config, result):
 
 def test_shape_factor_on_an_h_mesh_matches_the_blade_surface(solved_grid):
     """One value per node of the surface the distributions are drawn on."""
-    import turbigen._util
+    import turbigen._solution.surfaces
 
     _, grid, _ = solved_grid
-    (H,) = turbigen._util.blade_shape_factor(grid)
-    (surface,) = turbigen._util.cut_blade_surfs(grid)
+    (H,) = turbigen._solution.surfaces.blade_shape_factor(grid)
+    (surface,) = turbigen._solution.surfaces.cut_blade_surfs(grid)
     assert H[0].shape == surface[0].shape
     # Mostly measurable, however briefly the march ran
     assert np.isfinite(H[0]).mean() > 0.5

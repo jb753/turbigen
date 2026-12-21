@@ -162,7 +162,7 @@ def _stamped(directory, config):
     files is there to compare it with.
     """
     from turbigen import _report
-    from turbigen import _cuts as cuts
+    from turbigen._solution import cuts
     from turbigen._run import restart
 
     files = (directory / cuts.CUTS_NAME, directory / _report.POST_DATA_NAME)

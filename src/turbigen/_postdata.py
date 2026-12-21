@@ -324,7 +324,7 @@ class SurfaceSpan(RowSpan):
 
     zeta: np.ndarray
     """Surface distance from the stagnation point, signed by surface, as
-    :func:`~turbigen._util.normalise_surface_distance` gives it [--]."""
+    :func:`~turbigen._solution.surfaces.normalise_surface_distance` gives it [--]."""
 
     mas: np.ndarray
     """Isentropic Mach number [--]."""
@@ -452,7 +452,7 @@ class SpanwiseStation(PlotData):
     """One design station of a :class:`~turbigen.post.SpanwisePlot`."""
 
     k: int
-    """Station, indexing :attr:`turbigen._cuts.Cuts.plane`."""
+    """Station, indexing :attr:`turbigen._solution.cuts.Cuts.plane`."""
 
     i_row: int
     """Row the station belongs to."""
@@ -480,7 +480,7 @@ class TraverseCut(PlotData):
     """One design station of a :class:`~turbigen.post.TraverseContourPlot`."""
 
     k: int
-    """Station, indexing :attr:`turbigen._cuts.Cuts.plane`."""
+    """Station, indexing :attr:`turbigen._solution.cuts.Cuts.plane`."""
 
     i_row: int
     """Row the station belongs to."""

@@ -14,7 +14,6 @@ import pytest
 from test_blade import SPF, blade, build
 
 import turbigen.blade
-import turbigen._util
 from turbigen import ThicknessDesign
 from turbigen.thickness import ClarkThickness, Impeller
 from turbigen import _shapespace as shapespace

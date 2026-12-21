@@ -61,7 +61,7 @@ class Result:
     """
 
     cuts: object | None = None
-    """The :class:`~turbigen._cuts.Cuts` of the solved grid, once there is one.
+    """The :class:`~turbigen._solution.cuts.Cuts` of the solved grid, once there is one.
 
     Everything downstream of a solve reads the flow here rather than off the
     grid, so the grid is cut once and need not outlive the run. In memory

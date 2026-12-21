@@ -11,6 +11,8 @@ import logging
 import ember.util
 import numpy as np
 
+import turbigen._solution.surfaces
+
 import turbigen._util
 
 logger = logging.getLogger("turbigen")
@@ -132,13 +134,15 @@ def _cut(result, i_row, spf):
     None where there is nothing to measure: no blade at this row, no section at
     this span, or a trailing edge so thin `ma_TE` reads as zero.
     """
-    cut = turbigen._util.blade_section(result, i_row, spf)
+    cut = turbigen._solution.surfaces.blade_section(result, i_row, spf)
     if cut is None:
         return None
 
     machine = result.machine
     blade = machine.rows[i_row].blade
-    mas = turbigen._util.isentropic_mach(cut, machine.mean_line[:, i_row])[:, 0]
+    mas = turbigen._solution.surfaces.isentropic_mach(cut, machine.mean_line[:, i_row])[
+        :, 0
+    ]
 
     # The cut wraps the blade from one trailing edge round to the other, so its
     # two ends are the two sides of the trailing edge and their mean is the
@@ -271,7 +275,7 @@ def surfaces(result, i_row, spf):
     # agreeing at both ends by construction and differing in between only by
     # what discretisation and the cut's own offset from the wall disagree
     # about.
-    zeta = turbigen._util.get_zeta(cut)[:, 0]
+    zeta = turbigen._solution.surfaces.get_zeta(cut)[:, 0]
     halves = (slice(i_nose, None, -1), slice(i_nose, None))
 
     # Which half is which surface, from the blade rather than from the cut:

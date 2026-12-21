@@ -23,9 +23,9 @@ import numpy as np
 import pytest
 import yaml
 
-from turbigen import _util as util
+from turbigen._solution import surfaces
 from turbigen._run import bconds
-from turbigen._cuts import Cuts, span_curve
+from turbigen._solution.cuts import Cuts, span_curve
 from turbigen._mesh import ohpgap
 from turbigen._mesh.ohpplane import _cell_angles
 from turbigen._run import guess
@@ -188,8 +188,8 @@ def check_periodic(name, machine, grid, flowed):
     pairs = grid.connectivity.periodic.pair()
     assert len(pairs) == sum(len(block.patches.periodic) for block in grid)
     along = ("up", "Pin", "P", "Pout", "dn")
-    for i_row, surfaces in enumerate(util.cut_periodic(grid)):
-        (surface,) = surfaces
+    for i_row, periodic in enumerate(surfaces.cut_periodic(grid)):
+        (surface,) = periodic
         blocks = blocks_of_row(grid, i_row)
         assert surface.shape == (
             sum(blocks[b].shape[0] for b in along) - (len(along) - 1),
@@ -255,7 +255,7 @@ def check_blade_and_casing(name, machine, grid, flowed):
     """The blade surface of a row with a gap stops at the top of the blade, whose tip is
     both blocks of the gap; and the casing over such a row stands still, in every block
     of it, and over a row without one turns with it."""
-    surfs, tips = util.cut_blade_surfs(grid), util.cut_blade_tips(grid)
+    surfs, tips = surfaces.cut_blade_surfs(grid), surfaces.cut_blade_tips(grid)
     for i_row, row_ in enumerate(machine.rows):
         row = blocks_of_row(grid, i_row)
         casing = [
@@ -344,7 +344,7 @@ def check_section_walls(name, machine, grid, flowed):
     """The traverse planes and a blade-to-blade cut are taken, as a cut needs only the
     grid's coordinates, and on the cut every blade is wrapped all round by a closed O
     block with a node for each of the blade's own; where a flow was guessed, the walls
-    :func:`util.section_walls` reads off those blocks have finite y+."""
+    :func:`surfaces.section_walls` reads off those blocks have finite y+."""
     cut = Cuts.from_grid(grid if flowed is None else flowed, machine, CONFIGS[name].cuts)
     annulus = machine.annulus
     section = cut.section[0]
@@ -353,13 +353,13 @@ def check_section_walls(name, machine, grid, flowed):
     for piece in section.pieces:
         xrt = np.asarray(piece.xrt, dtype=float)
         if np.allclose(xrt[0], xrt[-1]):
-            wrapped[util._piece_row(annulus, xrt[:, 0, :2].mean(axis=0))] = piece
+            wrapped[surfaces._piece_row(annulus, xrt[:, 0, :2].mean(axis=0))] = piece
     for i_row in range(len(machine.rows)):
         (surface,) = cut.blade[i_row]
         assert wrapped[i_row].shape[0] == surface.shape[0], i_row
     if flowed is None:
         return
-    walls = util.section_walls(
+    walls = surfaces.section_walls(
         section.pieces, span_curve(annulus, section.spf), annulus, cut.edges
     )
     for i_row, (wall, yplus, _) in enumerate(walls):

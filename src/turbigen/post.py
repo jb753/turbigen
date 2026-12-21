@@ -37,8 +37,8 @@ import numpy as np
 from pykdtree.kdtree import KDTree
 
 import turbigen.blade
-import turbigen._cuts
-import turbigen._util
+import turbigen._solution.cuts
+import turbigen._solution.surfaces
 from turbigen.node import Node
 from turbigen._postdata import (
     AnnulusData,
@@ -447,7 +447,7 @@ class SectionWallPlot(RowPlot):
 
     What needs the flow off the wall --- the first cell's height, a boundary
     layer integrated across the passage --- exists only on a section, so these
-    are drawn at the span fractions the run cut, :attr:`turbigen._cuts.Cuts.section`.
+    are drawn at the span fractions the run cut, :attr:`turbigen._solution.cuts.Cuts.section`.
     """
 
     flow: ClassVar[bool] = True
@@ -464,9 +464,9 @@ class SectionWallPlot(RowPlot):
         wall_law = getattr(config.solver, "wall_law", "fit")
         annulus = result.machine.annulus
         return {
-            section.spf: turbigen._util.section_walls(
+            section.spf: turbigen._solution.surfaces.section_walls(
                 section.pieces,
-                turbigen._cuts.span_curve(annulus, section.spf),
+                turbigen._solution.cuts.span_curve(annulus, section.spf),
                 annulus,
                 result.cuts.edges,
                 wall_law,
@@ -614,7 +614,7 @@ class SectionsPlot(RowPlot):
     def _extract_span(self, config, result, ctx, i_row, spf):
         # The datum curve follows the section's own span, so each one sits in
         # its true conformal plane.
-        xr_curve = turbigen._cuts.span_curve(result.machine.annulus, spf)
+        xr_curve = turbigen._solution.cuts.span_curve(result.machine.annulus, spf)
         surfaces = []
         for xrt in result.machine.rows[i_row].blade.evaluate_section(spf):
             xrt = xrt[::_PLOT_STRIDE, :3]
@@ -842,10 +842,10 @@ class MeshPlot(DataPost):
     """Grid lines of an H or OHP mesh, meridional and blade-to-blade.
 
     Drawn from the cuts a run saves, so no grid is needed. The meridional view
-    is the periodic surface, :func:`turbigen._util.cut_periodic`, which on an
+    is the periodic surface, :func:`turbigen._solution.surfaces.cut_periodic`, which on an
     OHP mesh runs unbroken from inlet to outlet; on an H mesh it stops at the
     blade, whose surface fills the gap. Each blade-to-blade view is a saved
-    section, :attr:`turbigen._cuts.Cuts.section`, whose lines are the grid's own
+    section, :attr:`turbigen._solution.cuts.Cuts.section`, whose lines are the grid's own
     cut at that span, its span fraction in the title, in the conformal coordinates
     ``(m', theta)`` that :class:`SpanContourPlot` draws, along the annulus line
     at that span fraction through the whole machine: a cell keeps its shape on the
@@ -939,7 +939,7 @@ class MeshPlot(DataPost):
         sections = [
             section(
                 s.spf,
-                turbigen._cuts.span_curve(annulus, s.spf),
+                turbigen._solution.cuts.span_curve(annulus, s.spf),
                 s.pieces,
                 all_rows,
                 False,
@@ -950,7 +950,7 @@ class MeshPlot(DataPost):
         # blocks run straight up to it from the blade tip, so their faces there
         # are their grid, and with the faces of the blocks round them show
         # how the gap's blocks meet the O block over the blade's outline.
-        xr_casing = turbigen._cuts.span_curve(annulus, 1.0)
+        xr_casing = turbigen._solution.cuts.span_curve(annulus, 1.0)
         sections += [
             section(1.0, xr_casing, cuts.casing[i_row], [i_row], True)
             for i_row in all_rows
@@ -1419,7 +1419,10 @@ def _matching(config, cls, i_row, spf):
             # Within the wall offset: an iterator at 0 or 1 reads the section
             # the cuts hold just off that wall
             and np.isclose(
-                iterator.spf, spf, rtol=0.0, atol=1.01 * turbigen._cuts.SPF_WALL
+                iterator.spf,
+                spf,
+                rtol=0.0,
+                atol=1.01 * turbigen._solution.cuts.SPF_WALL,
             )
         ):
             return iterator
@@ -1454,7 +1457,7 @@ def _clark_profile(config, result, i_row, spf, mas):
     that merely sit on the drawn line.
     """
     from turbigen.iterate import ClarkProfile
-    from turbigen._loading import measure_clark_profile
+    from turbigen._solution.loading import measure_clark_profile
 
     profile = _matching(config, ClarkProfile, i_row, spf)
     if profile is None:
@@ -1531,10 +1534,12 @@ class SurfacePlot(RowPlot):
         return ctx[i_row] is not None
 
     def _extract_span(self, config, result, ctx, i_row, spf):
-        cut = turbigen._util.blade_section(result, i_row, spf)
+        cut = turbigen._solution.surfaces.blade_section(result, i_row, spf)
         if cut is None:
             return None
-        zeta, mas = turbigen._util.surface_distribution(cut, result.machine, i_row, spf)
+        zeta, mas = turbigen._solution.surfaces.surface_distribution(
+            cut, result.machine, i_row, spf
+        )
 
         target, samples = _clark_profile(config, result, i_row, spf, mas)
         return SurfaceSpan(
@@ -1582,7 +1587,9 @@ class YplusPlot(SectionWallPlot):
 
         # Placed on the same abscissa as the surface distribution, so the two
         # read against each other.
-        zeta, _ = turbigen._util.surface_distribution(wall, result.machine, i_row, spf)
+        zeta, _ = turbigen._solution.surfaces.surface_distribution(
+            wall, result.machine, i_row, spf
+        )
         return WallSpan(i_row=i_row, spf=spf, zeta=zeta, yplus=yplus)
 
     def _draw_span(self, ax, span, i_spf):
@@ -1606,16 +1613,16 @@ class ShapeFactorPlot(SectionWallPlot):
 
     line: bool = False
     """Draw the linear target from behind the shock to the trailing edge,
-    :func:`~turbigen._util.shape_factor_line`, with the points at a third and
+    :func:`~turbigen._solution.surfaces.shape_factor_line`, with the points at a third and
     two thirds of the way along it, and give the subsonic Mach smoothness area,
-    :func:`~turbigen._util.mach_smoothness`, in the legend."""
+    :func:`~turbigen._solution.surfaces.mach_smoothness`, in the legend."""
 
     def _extract_span(self, config, result, ctx, i_row, spf):
         walls = ctx[spf][i_row]
         if walls is None:
             return None
         wall, _, H = walls
-        zeta, mas, h = turbigen._util.suction_surface(
+        zeta, mas, h = turbigen._solution.surfaces.suction_surface(
             wall, H, result.machine, i_row, spf
         )
         return SuctionSpan(i_row=i_row, spf=spf, zeta=zeta, mas=mas, h=h)
@@ -1624,11 +1631,13 @@ class ShapeFactorPlot(SectionWallPlot):
         zeta, mas, h = span.zeta, span.mas, span.h
         label = f"spf={span.spf:.2f}"
         if self.line:
-            area, _, _ = turbigen._util.mach_smoothness(zeta, mas)
+            area, _, _ = turbigen._solution.surfaces.mach_smoothness(zeta, mas)
             label += rf", $\Delta A_{{sb}}={area:.2g}$"
         (curve,) = ax.plot(zeta, h, label=label)
         if self.line:
-            (z0, h0), (z1, h1) = turbigen._util.shape_factor_line(zeta, mas, h)
+            (z0, h0), (z1, h1) = turbigen._solution.surfaces.shape_factor_line(
+                zeta, mas, h
+            )
             color = curve.get_color()
             ax.plot([z0, z1], [h0, h1], "--", color=color)
             frac = np.array([1.0, 2.0]) / 3.0
@@ -1668,7 +1677,7 @@ def _levels(fields, n_level, clip_percentile):
 class SpanContourPlot(DataPost):
     """Contours of a flow variable on each saved blade-to-blade section.
 
-    At the span fractions the run cut, :attr:`turbigen._cuts.Cuts.section`, the
+    At the span fractions the run cut, :attr:`turbigen._solution.cuts.Cuts.section`, the
     rows turned to lie level with one another, :func:`_row_shifts`.
     """
 
@@ -1716,7 +1725,7 @@ class SpanContourPlot(DataPost):
             # the datum for the conformal coordinate. Sharing it is what puts
             # every row on a single meridional scale, with no per-block offsets
             # to reconcile.
-            xr_curve = turbigen._cuts.span_curve(annulus, section.spf)
+            xr_curve = turbigen._solution.cuts.span_curve(annulus, section.spf)
 
             # One or more 2D blocks per row, streamwise by pitchwise, each
             # with its own row's blade count
@@ -1966,14 +1975,14 @@ class SpanwisePlot(DataPost):
     Everything is referred to `result.mixed_out`, the mixed-out mean line the grid
     achieved, so the datum and the field being averaged are the same flow. A
     result that has not been mixed out yields no figures. The planes are the
-    ones the mean line was mixed out on, :attr:`turbigen._cuts.Cuts.plane`.
+    ones the mean line was mixed out on, :attr:`turbigen._solution.cuts.Cuts.plane`.
     """
 
     type: ClassVar[str] = "spanwise"
     data_class = SpanwiseData
 
     station: tuple[int, ...] = ()
-    """Stations to pitch-average at, indexing :attr:`turbigen._cuts.Cuts.plane`:
+    """Stations to pitch-average at, indexing :attr:`turbigen._solution.cuts.Cuts.plane`:
     twice the row index for its inlet, one more for its outlet."""
 
     variable: str = "Ys"
@@ -2119,7 +2128,7 @@ class TraverseContourPlot(DataPost):
     a wake --- is seen over the whole passage at once, rather than as the
     pitch average :class:`SpanwisePlot` draws or one span at a time as in
     :class:`SpanContourPlot`. The cut is the one the spanwise iterators take,
-    :attr:`turbigen._cuts.Cuts.plane`, so the picture is of the same flow they
+    :attr:`turbigen._solution.cuts.Cuts.plane`, so the picture is of the same flow they
     measure.
     """
 
@@ -2134,7 +2143,7 @@ class TraverseContourPlot(DataPost):
     )
 
     station: tuple[int, ...] = (1,)
-    """Stations to draw, indexing :attr:`turbigen._cuts.Cuts.plane`: twice the
+    """Stations to draw, indexing :attr:`turbigen._solution.cuts.Cuts.plane`: twice the
     row index for its inlet, one more for its outlet. The default is the first
     row's outlet."""
 

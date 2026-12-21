@@ -15,7 +15,7 @@ onto the mean line the new design was drawn for: the neighbour's converged
 
 The correction is measured rather than assumed. Index-space interpolation puts
 the neighbour's field on *different* geometry, so what the neighbour's own
-mixed-out mean line says is no longer what the grid holds; :mod:`turbigen.mixout`
+mixed-out mean line says is no longer what the grid holds; :mod:`turbigen._solution.mixout`
 is run on the interpolated field to find out what it actually is, and the
 perturbation is the difference between that and the nominal.
 
@@ -49,8 +49,8 @@ import logging
 import numpy as np
 from pykdtree.kdtree import KDTree
 
-from turbigen import mixout
-from turbigen import _cuts as cuts
+from turbigen._solution import mixout
+from turbigen._solution import cuts
 from turbigen._run import restart
 
 logger = logging.getLogger("turbigen")
@@ -146,7 +146,7 @@ def _station_delta(nominal, measured):
 
     Both are flat :class:`~turbigen.meanline.MeanLine` views in streamwise
     order, of the same shape, in the same rotating frame and on the same fluid
-    datum --- :func:`turbigen.mixout.mean_line` builds the measured one as a
+    datum --- :func:`turbigen._solution.mixout.mean_line` builds the measured one as a
     copy of the nominal --- so every difference below is like for like.
 
     Angular momentum rather than tangential velocity, each side taken at its own
@@ -166,7 +166,7 @@ def _station_delta(nominal, measured):
 def _interpolator(machine, delta):
     """Return a densified meridional point cloud of `delta`, and its tree.
 
-    The stations are where :func:`turbigen.mixout.mean_line` cut, which is a
+    The stations are where :func:`turbigen._solution.mixout.mean_line` cut, which is a
     blade-chord offset into the adjacent gap and *not* the integer meridional
     stations the mean line sits at --- the perturbation has to be anchored
     where the thing it was measured from was measured.

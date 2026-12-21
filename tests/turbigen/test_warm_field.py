@@ -23,8 +23,8 @@ import numpy as np
 from test_blade import build
 from test_mesh import MESH
 
-from turbigen import mixout
-from turbigen import _cuts as cuts
+from turbigen._solution import mixout
+from turbigen._solution import cuts
 from turbigen._run import guess, restart, warm_field
 
 

@@ -37,12 +37,12 @@ import numpy as np
 
 import turbigen._run.bconds
 import turbigen._clark
-import turbigen._cuts
-import turbigen._loading
+import turbigen._solution.cuts
+import turbigen._solution.loading
 import turbigen._shapespace
 import turbigen._spancurve
 import turbigen.spanwise
-import turbigen._util
+import turbigen._solution.surfaces
 from turbigen.design import DesignError
 from turbigen.node import Node
 from turbigen.result import Result
@@ -336,7 +336,7 @@ class Iteration(Node):
                 section.spf for blade in config.blades for section in blade.sections
             )
         )
-        wall = turbigen._cuts.SPF_WALL
+        wall = turbigen._solution.cuts.SPF_WALL
         for k, iterator in enumerate(self.correct):
             if not isinstance(iterator, RowIterator):
                 continue
@@ -1028,7 +1028,7 @@ def _incidence(result, surface, i_row, spf, tolerance=0.0):
     if surface is None:
         return np.nan
 
-    cut, xr = turbigen._util.cut_section(surface[0], annulus, i_row, spf)
+    cut, xr = turbigen._solution.surfaces.cut_section(surface[0], annulus, i_row, spf)
     if cut is None:
         # Above a clearance gap the blade has no surface to cut, the span there
         # being trimmed off as flow rather than wall.
@@ -1039,14 +1039,14 @@ def _incidence(result, surface, i_row, spf, tolerance=0.0):
     # the search robust on a strongly asymmetric leading edge.
     xrt_nose = blade.evaluate_section(spf)[0][0, :3]
 
-    i_stag, found = turbigen._util.get_i_stag(cut, xrt_LE=xrt_nose)
+    i_stag, found = turbigen._solution.surfaces.get_i_stag(cut, xrt_LE=xrt_nose)
     if not found[0]:
         return np.nan
 
     # Refined to between nodes, because the integer index is a step function of
     # the flow: a leading edge that moves by less than a cell would show no
     # change at all, and then a whole cell's worth at once.
-    zeta_stag = turbigen._util.get_zeta_stag(cut, i_stag)
+    zeta_stag = turbigen._solution.surfaces.get_zeta_stag(cut, i_stag)
 
     # Downstream meridional direction at the leading edge, off the same
     # annulus curve the cut was taken along. Arc length around a nose is
@@ -1055,7 +1055,9 @@ def _incidence(result, surface, i_row, spf, tolerance=0.0):
     e_m = e_m / np.linalg.norm(e_m)
 
     chi = float(blade.evaluate_chi(spf)[0])
-    flow = float(turbigen._util.surface_normal_yaw(cut, zeta_stag, e_m, chi)[0])
+    flow = float(
+        turbigen._solution.surfaces.surface_normal_yaw(cut, zeta_stag, e_m, chi)[0]
+    )
 
     _report_resolution(cut, i_stag, e_m, chi, i_row, spf, tolerance)
 
@@ -1083,13 +1085,15 @@ def _report_resolution(cut, i_stag, e_m, chi, i_row, spf, tolerance):
     coarse has no meaning here on its own: a nose good to five degrees is ample
     for a design that wants ten and hopeless for one that wants one.
     """
-    zeta_line = turbigen._util.get_zeta(cut)
+    zeta_line = turbigen._solution.surfaces.get_zeta(cut)
     i = int(np.clip(i_stag[0], 1, cut.shape[0] - 2))
 
     # One call an arc length: `surface_normal_yaw` reads one point per j-line,
     # and the two wanted here are two points on the same one.
     neighbours = [
-        turbigen._util.surface_normal_yaw(cut, zeta_line[k, :], e_m, chi)[0]
+        turbigen._solution.surfaces.surface_normal_yaw(cut, zeta_line[k, :], e_m, chi)[
+            0
+        ]
         for k in (i - 1, i + 1)
     ]
     turn = 0.5 * abs(neighbours[1] - neighbours[0])
@@ -1185,7 +1189,7 @@ class ClarkProfile(RowIterator):
 
     **The blade count** sets the level, since thickness cannot create
     circulation: `Co` follows the circulation error from
-    :class:`~turbigen._loading.ClarkMeasurement`. The shape knobs see residuals
+    :class:`~turbigen._solution.loading.ClarkMeasurement`. The shape knobs see residuals
     against a target morphed to the circulation drawn (:meth:`morph`).
     Distances run from the geometric leading edge, so the target does not move
     with the thickness.
@@ -1590,7 +1594,7 @@ class ClarkProfile(RowIterator):
         m_ctl = result.machine.rows[self.i_row].blade.evaluate_m_of_s(
             self.spf, self._section(config).thickness.s_ctl
         )
-        measured = turbigen._loading.measure_clark_profile(
+        measured = turbigen._solution.loading.measure_clark_profile(
             result, self.i_row, self.spf, m_ctl
         )
         if measured is None:
@@ -1792,8 +1796,9 @@ class ClarkProfile(RowIterator):
         part company as it rises.
         """
         return (
-            self.Ma_LE / turbigen._loading.mach_ratio(machine, self.i_row),
-            self.Ma_PS / turbigen._loading.mach_ratio_axial(machine, self.i_row),
+            self.Ma_LE / turbigen._solution.loading.mach_ratio(machine, self.i_row),
+            self.Ma_PS
+            / turbigen._solution.loading.mach_ratio_axial(machine, self.i_row),
         )
 
     def _target(self, z, machine, d):
@@ -2499,7 +2504,7 @@ def _station_cut(result, k):
     result : Result
         A solved run.
     k : int
-        Index into :attr:`turbigen._cuts.Cuts.plane`: twice the row index for
+        Index into :attr:`turbigen._solution.cuts.Cuts.plane`: twice the row index for
         its inlet, one more for its outlet, -1 for the exit.
 
     Returns

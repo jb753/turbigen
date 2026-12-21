@@ -27,9 +27,9 @@ from turbigen._run import bconds
 from turbigen._mesh.hmesh import H
 from turbigen import _cli as cli
 from turbigen import main
-from turbigen import _util as util
+from turbigen._solution import surfaces
 from turbigen._run import guess, pipeline, restart
-from turbigen._cuts import CUTS_NAME, CutSpec, Cuts, load_beside, span_curve
+from turbigen._solution.cuts import CUTS_NAME, CutSpec, Cuts, load_beside, span_curve
 
 
 @pytest.fixture(scope="module")
@@ -168,11 +168,11 @@ def test_an_extruded_section_keeps_the_cut_in_its_middle(case, cuts):
     _, machine, _ = case
     section = cuts.section[0]
     piece = section.pieces[0]
-    B = util.extrude(piece, span_curve(machine.annulus, section.spf))
+    B = surfaces.extrude(piece, span_curve(machine.annulus, section.spf))
 
     ni, nk = piece.shape
-    assert B.shape == (ni, util.N_EXTRUDE, nk)
-    np.testing.assert_allclose(B.xrt[:, util.N_EXTRUDE // 2], piece.xrt, atol=1e-6)
+    assert B.shape == (ni, surfaces.N_EXTRUDE, nk)
+    np.testing.assert_allclose(B.xrt[:, surfaces.N_EXTRUDE // 2], piece.xrt, atol=1e-6)
     # The layers are apart in the meridional plane, not in theta
     np.testing.assert_allclose(B.t[:, 0], B.t[:, -1])
     assert np.all(np.linalg.norm(B.xrt[:, -1, :, :2] - B.xrt[:, 0, :, :2], axis=-1) > 0)
@@ -182,7 +182,7 @@ def test_a_section_wall_is_the_blade_surface(case, cuts):
     _, machine, _ = case
     annulus = machine.annulus
     section = cuts.section[0]
-    walls = util.section_walls(
+    walls = surfaces.section_walls(
         section.pieces, span_curve(annulus, section.spf), annulus, cuts.edges
     )
 
@@ -190,7 +190,7 @@ def test_a_section_wall_is_the_blade_surface(case, cuts):
         if found is None:
             continue
         wall, yplus, H = found
-        surface, _ = util.cut_section(cuts.blade[i_row][0], annulus, i_row, section.spf)
+        surface, _ = surfaces.cut_section(cuts.blade[i_row][0], annulus, i_row, section.spf)
         assert wall.shape == surface.shape
         assert yplus.shape == H.shape == wall.shape[:1]
         np.testing.assert_allclose(wall.P, surface.P, rtol=1e-5)

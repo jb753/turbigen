@@ -18,7 +18,7 @@ from turbigen._run.batch import Batch
 from turbigen.bconds import InletProfile, OperatingPoint
 from turbigen.blade import BladeDesign
 from turbigen._run.chic import Chic
-from turbigen._cuts import CutSpec
+from turbigen._solution.cuts import CutSpec
 from turbigen._run.database import Database
 from turbigen.design import MeanLineDesign
 from turbigen.fluid import Fluid

@@ -20,7 +20,6 @@ import turbigen_ref.annulus
 import turbigen_ref.blade
 
 import turbigen.blade
-import turbigen._util
 from turbigen import Config, ThicknessDesign
 from turbigen.blade import (
     Blade,
