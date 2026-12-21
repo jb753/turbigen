@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" data-theme="light">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Turbine cascade &#8212; turbigen 3.0.1.dev435+g4f86da8d8 documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "light";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "light";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../_static/turbigen-brand.css?v=16266917" />
+    <link rel="stylesheet" type="text/css" href="../_static/plots.css?v=3a6fbc0b" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=e0ffd291" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=d589b622"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script defer="defer" src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <script defer="defer" src="../_static/plots.js?v=1151234c"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'examples/turbine_cascade';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="icon" href="../_static/turbigen-logo.svg"/>
+    <link rel="author" title="About these documents" href="../about.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Axial turbine" href="axial_turbine.html" />
+    <link rel="prev" title="Compressor cascade" href="compressor_cascade.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="light">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+    
+    
+    
+    <img src="../_static/turbigen-logo.svg" class="logo__image only-light" alt="turbigen"/>
+    <img src="../_static/turbigen-logo-dark.svg" class="logo__image only-dark pst-js-only" alt="turbigen"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../getting_started.html">
+    Getting started
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../user_manual.html">
+    User manual
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../methods.html">
+    Methods
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../about.html">
+    About
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="turbigen-versions navbar-item">
+    <span class="turbigen-version" title="master">master</span>
+    <select class="form-select form-select-sm" aria-label="Documentation version" hidden></select>
+</div>
+<script>
+(function () {
+    // The theme draws a top-bar item twice, in the bar and in the sidebar of a
+    // narrow window, so each copy finds its own elements rather than by id.
+    var box = document.currentScript.previousElementSibling;
+    var label = box.querySelector(".turbigen-version");
+    var select = box.querySelector("select");
+    // pathto('', 1) is the relative path to this version's root, so one more
+    // level up is the site root holding versions.json and the version dirs.
+    var root = "../" + "../";
+    var current = "master";
+    var page = "examples/turbine_cascade.html";
+
+    function go() {
+        var base = root + select.value;
+        // Prefer the same page in the target version, but fall back to its
+        // index: pages come and go between releases.
+        fetch(base + page, {method: "HEAD"}).then(function (response) {
+            window.location.href = response.ok ? base + page : base;
+        }).catch(function () {
+            window.location.href = base;
+        });
+    }
+
+    fetch(root + "versions.json").then(function (response) {
+        if (!response.ok) {
+            throw new Error("versions.json: " + response.status);
+        }
+        return response.json();
+    }).then(function (data) {
+        data.versions.forEach(function (version) {
+            var option = document.createElement("option");
+            option.value = version.url;
+            option.textContent = version.name;
+            option.selected = version.name === current;
+            select.appendChild(option);
+        });
+        select.addEventListener("change", go);
+        select.hidden = false;
+        label.hidden = true;
+    }).catch(function () {
+        // Single-version or local build: the version stays as plain text.
+    });
+})();
+</script></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/jb753/turbigen" title="Source code on GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">Source code on GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../getting_started.html">
+    Getting started
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../user_manual.html">
+    User manual
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../methods.html">
+    Methods
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../about.html">
+    About
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="turbigen-versions navbar-item">
+    <span class="turbigen-version" title="master">master</span>
+    <select class="form-select form-select-sm" aria-label="Documentation version" hidden></select>
+</div>
+<script>
+(function () {
+    // The theme draws a top-bar item twice, in the bar and in the sidebar of a
+    // narrow window, so each copy finds its own elements rather than by id.
+    var box = document.currentScript.previousElementSibling;
+    var label = box.querySelector(".turbigen-version");
+    var select = box.querySelector("select");
+    // pathto('', 1) is the relative path to this version's root, so one more
+    // level up is the site root holding versions.json and the version dirs.
+    var root = "../" + "../";
+    var current = "master";
+    var page = "examples/turbine_cascade.html";
+
+    function go() {
+        var base = root + select.value;
+        // Prefer the same page in the target version, but fall back to its
+        // index: pages come and go between releases.
+        fetch(base + page, {method: "HEAD"}).then(function (response) {
+            window.location.href = response.ok ? base + page : base;
+        }).catch(function () {
+            window.location.href = base;
+        });
+    }
+
+    fetch(root + "versions.json").then(function (response) {
+        if (!response.ok) {
+            throw new Error("versions.json: " + response.status);
+        }
+        return response.json();
+    }).then(function (data) {
+        data.versions.forEach(function (version) {
+            var option = document.createElement("option");
+            option.value = version.url;
+            option.textContent = version.name;
+            option.selected = version.name === current;
+            select.appendChild(option);
+        });
+        select.addEventListener("change", go);
+        select.hidden = false;
+        label.hidden = true;
+    }).catch(function () {
+        // Single-version or local build: the version stays as plain text.
+    });
+})();
+</script></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/jb753/turbigen" title="Source code on GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">Source code on GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../tutorial.html">Tutorial</a></li>
+<li class="toctree-l1 current active has-children"><a class="reference internal" href="../examples.html">Examples</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="compressor_cascade.html">Compressor cascade</a></li>
+<li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">Turbine cascade</a></li>
+<li class="toctree-l2"><a class="reference internal" href="axial_turbine.html">Axial turbine</a></li>
+<li class="toctree-l2"><a class="reference internal" href="axial_compressor.html">Axial compressor</a></li>
+<li class="toctree-l2"><a class="reference internal" href="radial_compressor.html">Radial compressor</a></li>
+<li class="toctree-l2"><a class="reference internal" href="radial_turbine.html">Radial turbine</a></li>
+</ul>
+</details></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../getting_started.html" class="nav-link">Getting started</a></li>
+    
+    
+    <li class="breadcrumb-item"><a href="../examples.html" class="nav-link">Examples</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Turbine cascade</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="turbine-cascade">
+<h1>Turbine cascade<a class="headerlink" href="#turbine-cascade" title="Link to this heading">#</a></h1>
+<p>The same cascade approximation for a turbine stator, the stage loading
+coefficient negative, its blade count from Zweifel’s circulation coefficient.
+On an H mesh, its blunt trailing edge closed by a cusp.</p>
+<section id="input-file">
+<h2>Input file<a class="headerlink" href="#input-file" title="Link to this heading">#</a></h2>
+<div class="literal-block-wrapper docutils container" id="id1">
+<div class="code-block-caption"><span class="caption-text">examples/turbine_cascade.yaml</span><a class="headerlink" href="#id1" title="Link to this code">#</a></div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># Turbine cascade</span>
+<span class="c1">#</span>
+<span class="c1"># One stator of a repeating axial turbine stage, on an annulus thin enough to</span>
+<span class="c1"># stand in for a linear cascade. A turbine is the same design as the compressor</span>
+<span class="c1"># cascade with the loading coefficient negative. At 50% reaction the rotor and</span>
+<span class="c1"># stator have the same velocity triangles mirrored, so this stationary row also</span>
+<span class="c1"># stands for the rotor without the rotating frame.</span>
+
+<span class="nt">fluid</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">perfect</span>
+<span class="w">  </span><span class="nt">cp</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1005.0</span>
+<span class="w">  </span><span class="nt">gamma</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.4</span>
+<span class="w">  </span><span class="nt">mu</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.8e-5</span>
+
+<span class="nt">mean_line</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">axial_row</span>
+<span class="w">  </span><span class="nt">rotor</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">  </span><span class="c1"># Flow coefficient and loading set to turn the flow from -40 to 65 degrees</span>
+<span class="w">  </span><span class="nt">phi</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.6062</span>
+<span class="w">  </span><span class="nt">psi</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-2.0173</span>
+<span class="w">  </span><span class="nt">Lam</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.5</span>
+<span class="w">  </span><span class="c1"># Blade Mach number set to give an exit Mach number of 0.6</span>
+<span class="w">  </span><span class="nt">Ma_blade</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3481</span>
+<span class="w">  </span><span class="c1"># Hub-to-tip ratio near one, so radius barely varies over the span; the</span>
+<span class="w">  </span><span class="c1"># mean radius makes the span about 5 cm</span>
+<span class="w">  </span><span class="nt">htr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.99</span>
+<span class="w">  </span><span class="nt">r_rms</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5.0</span>
+<span class="w">  </span><span class="c1"># Close to the loss the CFD settles to; the mean_line iterator below keeps</span>
+<span class="w">  </span><span class="c1"># it in step with the solution</span>
+<span class="w">  </span><span class="nt">Ys</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0126</span>
+<span class="w">  </span><span class="c1"># Parallel endwalls, as in a linear cascade</span>
+<span class="w">  </span><span class="nt">AVDR</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.0</span>
+
+<span class="nt">annulus</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">aspect_ratio</span>
+<span class="w">  </span><span class="nt">AR_row</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1.0</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">AR_gap</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">]</span>
+
+<span class="nt">blades</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">count</span><span class="p">:</span>
+<span class="w">      </span><span class="c1"># Pitch to chord from the Zweifel coefficient</span>
+<span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Co</span>
+<span class="w">      </span><span class="nt">Co</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.7</span>
+<span class="w">    </span><span class="nt">sections</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">spf</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.5</span>
+<span class="w">        </span><span class="nt">dchi_LE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-10.0</span>
+<span class="w">        </span><span class="c1"># Close to where the deviation iterator settles</span>
+<span class="w">        </span><span class="nt">dchi_TE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.5</span>
+<span class="w">        </span><span class="nt">camber</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">quadratic</span>
+<span class="w">        </span><span class="nt">thickness</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">taylor</span>
+<span class="w">          </span><span class="nt">R_LE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.05</span>
+<span class="w">          </span><span class="nt">t_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.12</span>
+<span class="w">          </span><span class="nt">s_tmax</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3</span>
+<span class="w">          </span><span class="nt">t_TE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.03</span>
+<span class="w">          </span><span class="nt">tanwedge</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.18</span>
+
+<span class="nt">mesh</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">h</span>
+<span class="w">  </span><span class="c1"># Quasi-2D: the hub and casing only bound a slab of span, so they are slip</span>
+<span class="w">  </span><span class="c1"># walls with no boundary layer, and the spanwise grid is uniform and coarse</span>
+<span class="w">  </span><span class="nt">inviscid_endwalls</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="nt">dspf_mid</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.1</span>
+
+<span class="c1"># Mach number between the blades and the mesh, as well as the standard plots</span>
+<span class="nt">post_process</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">span_contour</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mesh</span>
+
+<span class="nt">iterate</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">correct</span><span class="p">:</span>
+<span class="w">    </span><span class="c1"># Viscosity set to hold the surface Reynolds number</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Re_surf</span>
+<span class="w">      </span><span class="nt">target</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.0e6</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">deviation</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mean_line</span>
+<span class="w">      </span><span class="nt">variables</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">Ys</span><span class="p p-Indicator">]</span>
+<span class="w">      </span><span class="nt">clip</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.1</span>
+<span class="w">      </span><span class="nt">tolerance</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.05</span>
+
+<span class="nt">solver</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ember</span>
+<span class="w">  </span><span class="nt">n_step</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500</span>
+<span class="w">  </span><span class="nt">n_step_avg</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+<span class="w">  </span><span class="nt">n_step_log</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">50</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="results">
+<h2>Results<a class="headerlink" href="#results" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable</p></th>
+<th class="head"><p>Design</p></th>
+<th class="head"><p>CFD</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">phi</span></code></p></td>
+<td><p>0.6062</p></td>
+<td><p>0.6044</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">psi</span></code></p></td>
+<td><p>-2.017</p></td>
+<td><p>-2.01</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Lam</span></code></p></td>
+<td><p>0.5</p></td>
+<td><p>0.5021</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Ma_blade</span></code></p></td>
+<td><p>0.3481</p></td>
+<td><p>0.3481</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">htr</span></code></p></td>
+<td><p>0.99</p></td>
+<td><p>0.99</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">rotor</span></code></p></td>
+<td><p>0</p></td>
+<td><p>0</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">r_rms</span></code></p></td>
+<td><p>5</p></td>
+<td><p>5</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Ys</span></code></p></td>
+<td><p>0.0116</p></td>
+<td><p>0.01116</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Po1</span></code></p></td>
+<td><p>1e+05</p></td>
+<td><p>1e+05</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">To1</span></code></p></td>
+<td><p>300</p></td>
+<td><p>300</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">AVDR</span></code></p></td>
+<td><p>1</p></td>
+<td><p>0.9998</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Alpha_rel[0]</span></code></p></td>
+<td><p>-40</p></td>
+<td><p>-40.01</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Alpha_rel[1]</span></code></p></td>
+<td><p>65.12</p></td>
+<td><p>65.14</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Ma_rel[0]</span></code></p></td>
+<td><p>0.2776</p></td>
+<td><p>0.2768</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Ma_rel[1]</span></code></p></td>
+<td><p>0.5993</p></td>
+<td><p>0.5969</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DH</span></code></p></td>
+<td><p>2.101</p></td>
+<td><p>2.099</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">htr2</span></code></p></td>
+<td><p>0.99</p></td>
+<td><p>0.99</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="turbigen-plotbar"></div><div class="turbigen-plots" data-run="turbine_cascade" data-types="annulus,sections" data-hero>Loading plots...</div><section id="flow">
+<h3>Flow<a class="headerlink" href="#flow" title="Link to this heading">#</a></h3>
+<div class="turbigen-plots" data-run="turbine_cascade" data-types="surface,span_contour">Loading plots...</div></section>
+<section id="blades">
+<h3>Blades<a class="headerlink" href="#blades" title="Link to this heading">#</a></h3>
+<div class="turbigen-plots" data-run="turbine_cascade" data-types="thickness,camber">Loading plots...</div></section>
+<section id="convergence">
+<h3>Convergence<a class="headerlink" href="#convergence" title="Link to this heading">#</a></h3>
+<div class="turbigen-plots" data-run="turbine_cascade" data-types="convergence">Loading plots...</div></section>
+<section id="mesh">
+<h3>Mesh<a class="headerlink" href="#mesh" title="Link to this heading">#</a></h3>
+<div class="turbigen-plots" data-run="turbine_cascade" data-types="mesh">Loading plots...</div></section>
+<section id="design-iterations">
+<h3>Design iterations<a class="headerlink" href="#design-iterations" title="Link to this heading">#</a></h3>
+<div class="turbigen-plots" data-run="turbine_cascade" data-types="iteration">Loading plots...</div><script type="application/json" id="embedded">{"turbine_cascade/post.json.gz":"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"}</script>
+</section>
+<section id="log">
+<h3>Log<a class="headerlink" href="#log" title="Link to this heading">#</a></h3>
+<details class="turbigen-log"><summary>Show the log</summary><div class="highlight-none notranslate"><div class="highlight"><pre><span></span>*** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
+Starting at 2026-12-20T16:56:41
+Output directory: turbine_cascade
+Iteration 0 in turbine_cascade/iter_0000
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.991
+To/K            300.00  300.00
+Ma               0.278   0.599
+Ma_rel           0.278   0.599
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         5.0000  5.0000
+r_hub/m         4.9748  4.9748
+r_tip/m         5.0251  5.0251
+Am/m2           1.5786  1.5786
+htr             0.9900  0.9900
+cx/m               0.0503
+AR                 1.0000
+Blades:          Row 0
+N_blade            659
+Gap/m           0.0000
+s/cm             0.982
+Re_s/1e5         10.00
+Mesh: n_block=1, n_cell/1e6=0.13
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.130 kPa
+  m ho s:  ε=-0.0002  ψ=0.0003  ζ=0.0088
+  Rows  :  row0 ε=-0.0002
+  Resid :  3.68e-06  6.31e-06  1.52e-07  7.29e-06  2.04e-06
+Step   50:
+  Timing:  tpnps=0.241 µs  Elapsed/Remaining=0.0/0.2 min
+  In/Out:  To=299.2/301.0 K  Po=99.066/99.957 kPa
+  m ho s:  ε=0.0755  ψ=0.0844  ζ=0.0126
+  Rows  :  row0 ε=+0.0755
+  Resid :  2.56e-06  5.08e-06  1.45e-07  5.24e-06  6.32e-06
+Step  100:
+  Timing:  tpnps=0.230 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=299.9/299.7 K  Po=99.923/98.727 kPa
+  m ho s:  ε=-0.0095  ψ=-0.0121  ζ=0.0090
+  Rows  :  row0 ε=-0.0095
+  Resid :  1.18e-06  2.83e-06  1.56e-07  3.53e-06  4.37e-06
+Step  150:
+  Timing:  tpnps=0.240 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=299.9/298.5 K  Po=99.928/97.499 kPa
+  m ho s:  ε=0.0077  ψ=-0.0655  ζ=0.0078
+  Rows  :  row0 ε=+0.0077
+  Resid :  5.91e-07  1.80e-06  1.52e-07  2.28e-06  2.93e-06
+Step  200:
+  Timing:  tpnps=0.233 µs  Elapsed/Remaining=0.1/0.1 min
+  In/Out:  To=300.0/299.4 K  Po=99.990/98.409 kPa
+  m ho s:  ε=-0.0016  ψ=-0.0288  ζ=0.0086
+  Rows  :  row0 ε=-0.0016
+  Resid :  3.09e-07  1.18e-06  1.27e-07  1.33e-06  1.90e-06
+Step  250:
+  Timing:  tpnps=0.236 µs  Elapsed/Remaining=0.1/0.1 min
+  In/Out:  To=300.0/299.2 K  Po=100.033/98.277 kPa
+  m ho s:  ε=0.0049  ψ=-0.0379  ζ=0.0080
+  Rows  :  row0 ε=+0.0049
+  Resid :  1.88e-07  7.39e-07  9.06e-08  8.73e-07  1.22e-06
+Step  300:
+  Timing:  tpnps=0.237 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/299.8 K  Po=100.016/98.929 kPa
+  m ho s:  ε=-0.0027  ψ=-0.0098  ζ=0.0084
+  Rows  :  row0 ε=-0.0027
+  Resid :  1.30e-07  5.36e-07  6.55e-08  6.05e-07  8.63e-07
+Step  350:
+  Timing:  tpnps=0.239 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/299.9 K  Po=100.016/99.039 kPa
+  m ho s:  ε=-0.0011  ψ=-0.0062  ζ=0.0082
+  Rows  :  row0 ε=-0.0011
+  Resid :  9.33e-08  3.85e-07  5.18e-08  4.56e-07  6.15e-07
+Step  400:
+  Timing:  tpnps=0.228 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.009/99.165 kPa
+  m ho s:  ε=-0.0016  ψ=-0.0025  ζ=0.0078
+  Rows  :  row0 ε=-0.0016
+  Resid :  7.85e-08  2.87e-07  3.78e-08  3.40e-07  4.64e-07
+Step  450:
+  Timing:  tpnps=0.240 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.001/99.226 kPa
+  m ho s:  ε=-0.0012  ψ=0.0003  ζ=0.0079
+  Rows  :  row0 ε=-0.0012
+  Resid :  6.57e-08  2.19e-07  2.68e-08  2.44e-07  3.13e-07
+Wrote the flow field to turbine_cascade/iter_0000/restart.npz
+Outlet: area-averaged Ma_m=0.2503
+Wrote the cuts to turbine_cascade/iter_0000/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.01  300.02
+Ma               0.276   0.598
+Ma_rel           0.276   0.598
+Alpha/deg        -40.0    65.3
+Alpha_rel/deg    -40.0    65.3
+Design variables:
+name             nominal      actual         err     err/%
+----------------------------------------------------------
+phi               0.6062      0.6025     0.00371      0.61
+psi               -2.017      -2.014    -0.00351      0.17
+Lam                  0.5      0.4989     0.00105      0.21
+Ma_blade          0.3481      0.3481           0      0.00
+htr                 0.99        0.99           0      0.00
+rotor                  0           0           0        --
+r_rms                  5           5           0      0.00
+Ys                0.0126     0.01128     0.00132     10.48
+Po1                1e+05       1e+05       -17.1     -0.02
+To1                  300         300     -0.0128     -0.00
+AVDR                   1      0.9992    0.000752      0.08
+----------------------------------------------------------
+Alpha_rel[0]         -40      -40.02      0.0171     -0.04
+Alpha_rel[1]        65.1       65.27      -0.166     -0.25
+Ma_rel[0]         0.2776      0.2759     0.00165      0.60
+Ma_rel[1]         0.5994      0.5982     0.00116      0.19
+DH                 2.102        2.11     -0.0086     -0.41
+htr2                0.99        0.99           0      0.00
+Wrote resolved configuration to turbine_cascade/iter_0000/output.yaml
+Fewer than two iterations, so there is no history to draw.
+Wrote what the report plotted to turbine_cascade/iter_0000/post.json.gz
+Wrote report to turbine_cascade/iter_0000/post.pdf
+Iteration 0:
+name               value       error        tol  ok
+dchi_TE[0]           0.5      0.1658        0.5  y
+mean_line.Ys      0.0126    0.001321    0.00063  n
+Iteration 1 in turbine_cascade/iter_0001
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.00  300.00
+Ma               0.278   0.599
+Ma_rel           0.278   0.599
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         5.0000  5.0000
+r_hub/m         4.9748  4.9748
+r_tip/m         5.0251  5.0251
+Am/m2           1.5786  1.5786
+htr             0.9900  0.9900
+cx/m               0.0503
+AR                 1.0000
+Blades:          Row 0
+N_blade            660
+Gap/m           0.0000
+s/cm             0.980
+Re_s/1e5         10.00
+Mesh: n_block=1, n_cell/1e6=0.13
+Started from the restart field in turbine_cascade/iter_0000/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/300.0 K  Po=100.004/99.212 kPa
+  m ho s:  ε=-0.0006  ψ=0.0002  ζ=0.0080
+  Rows  :  row0 ε=-0.0006
+  Resid :  1.08e-07  1.55e-07  5.40e-09  1.19e-07  8.49e-08
+Step   50:
+  Timing:  tpnps=0.238 µs  Elapsed/Remaining=0.0/0.2 min
+  In/Out:  To=300.0/300.1 K  Po=99.990/99.283 kPa
+  m ho s:  ε=-0.0015  ψ=0.0032  ζ=0.0079
+  Rows  :  row0 ε=-0.0015
+  Resid :  6.02e-08  1.30e-07  5.31e-09  9.82e-08  1.02e-07
+Step  100:
+  Timing:  tpnps=0.230 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.002/99.170 kPa
+  m ho s:  ε=0.0000  ψ=-0.0018  ζ=0.0079
+  Rows  :  row0 ε=+0.0000
+  Resid :  5.01e-08  1.17e-07  4.15e-09  7.82e-08  8.27e-08
+Step  150:
+  Timing:  tpnps=0.258 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.205 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0003  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.86e-08  1.12e-07  3.31e-09  7.17e-08  7.29e-08
+Step  200:
+  Timing:  tpnps=0.239 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.203 kPa
+  m ho s:  ε=-0.0003  ψ=-0.0005  ζ=0.0079
+  Rows  :  row0 ε=-0.0003
+  Resid :  4.81e-08  1.10e-07  2.87e-09  6.76e-08  6.63e-08
+Step  250:
+  Timing:  tpnps=0.230 µs  Elapsed/Remaining=0.1/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.201 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.79e-08  1.08e-07  2.50e-09  6.57e-08  6.29e-08
+Step  300:
+  Timing:  tpnps=0.231 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.201 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.78e-08  1.07e-07  2.33e-09  6.45e-08  5.98e-08
+Step  350:
+  Timing:  tpnps=0.246 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.200 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.78e-08  1.07e-07  2.24e-09  6.40e-08  5.84e-08
+Step  400:
+  Timing:  tpnps=0.230 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.200 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.78e-08  1.07e-07  2.14e-09  6.36e-08  5.75e-08
+Step  450:
+  Timing:  tpnps=0.234 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.200 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.78e-08  1.07e-07  2.08e-09  6.33e-08  5.73e-08
+Wrote the flow field to turbine_cascade/iter_0001/restart.npz
+Outlet: area-averaged Ma_m=0.2506
+Wrote the cuts to turbine_cascade/iter_0001/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.00  299.99
+Ma               0.276   0.597
+Ma_rel           0.276   0.597
+Alpha/deg        -40.0    65.2
+Alpha_rel/deg    -40.0    65.2
+Design variables:
+name             nominal      actual         err     err/%
+----------------------------------------------------------
+phi               0.6062      0.6036     0.00264      0.44
+psi               -2.017      -2.011    -0.00659      0.33
+Lam                  0.5      0.5009   -0.000941     -0.19
+Ma_blade          0.3481      0.3481           0      0.00
+htr                 0.99        0.99           0      0.00
+rotor                  0           0           0        --
+r_rms                  5           5           0      0.00
+Ys               0.01194     0.01126    0.000683      5.72
+Po1                1e+05       1e+05       -6.95     -0.01
+To1                  300         300    -0.00449     -0.00
+AVDR                   1      0.9994    0.000635      0.06
+----------------------------------------------------------
+Alpha_rel[0]         -40      -39.99    -0.00747      0.02
+Alpha_rel[1]       65.12       65.19     -0.0757     -0.12
+Ma_rel[0]         0.2776      0.2763     0.00126      0.45
+Ma_rel[1]         0.5993      0.5972     0.00218      0.36
+DH                 2.102       2.104    -0.00222     -0.11
+htr2                0.99        0.99           0      0.00
+Wrote resolved configuration to turbine_cascade/iter_0001/output.yaml
+Wrote what the report plotted to turbine_cascade/iter_0001/post.json.gz
+Wrote report to turbine_cascade/iter_0001/post.pdf
+Iteration 1:
+name               value       error        tol  ok
+dchi_TE[0]        0.4171     0.07572        0.5  y
+mean_line.Ys     0.01194   0.0006835   0.000597  n
+Iteration 2 in turbine_cascade/iter_0002
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.00  300.00
+Ma               0.278   0.599
+Ma_rel           0.278   0.599
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         5.0000  5.0000
+r_hub/m         4.9748  4.9748
+r_tip/m         5.0251  5.0251
+Am/m2           1.5786  1.5786
+htr             0.9900  0.9900
+cx/m               0.0503
+AR                 1.0000
+Blades:          Row 0
+N_blade            660
+Gap/m           0.0000
+s/cm             0.980
+Re_s/1e5         10.00
+Mesh: n_block=1, n_cell/1e6=0.13
+Started from the restart field in turbine_cascade/iter_0001/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.201 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.02e-07  2.95e-07  2.36e-09  3.00e-07  5.73e-08
+Step   50:
+  Timing:  tpnps=0.248 µs  Elapsed/Remaining=0.0/0.2 min
+  In/Out:  To=299.9/300.0 K  Po=99.895/99.226 kPa
+  m ho s:  ε=-0.0053  ψ=0.0045  ζ=0.0079
+  Rows  :  row0 ε=-0.0053
+  Resid :  2.31e-07  4.58e-07  2.04e-08  4.34e-07  3.95e-07
+Step  100:
+  Timing:  tpnps=0.243 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/299.9 K  Po=99.989/99.158 kPa
+  m ho s:  ε=-0.0010  ψ=-0.0019  ζ=0.0078
+  Rows  :  row0 ε=-0.0010
+  Resid :  1.18e-07  3.06e-07  1.79e-08  2.81e-07  3.39e-07
+Step  150:
+  Timing:  tpnps=0.240 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.003/99.202 kPa
+  m ho s:  ε=0.0002  ψ=-0.0017  ζ=0.0076
+  Rows  :  row0 ε=+0.0002
+  Resid :  7.95e-08  2.49e-07  1.63e-08  2.58e-07  2.87e-07
+Step  200:
+  Timing:  tpnps=0.255 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.206 kPa
+  m ho s:  ε=-0.0001  ψ=-0.0007  ζ=0.0078
+  Rows  :  row0 ε=-0.0001
+  Resid :  6.13e-08  1.99e-07  1.48e-08  2.11e-07  2.48e-07
+Step  250:
+  Timing:  tpnps=0.246 µs  Elapsed/Remaining=0.1/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.203 kPa
+  m ho s:  ε=-0.0000  ψ=-0.0010  ζ=0.0077
+  Rows  :  row0 ε=-0.0000
+  Resid :  5.42e-08  1.57e-07  1.43e-08  1.54e-07  1.89e-07
+Step  300:
+  Timing:  tpnps=0.245 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.003/99.199 kPa
+  m ho s:  ε=-0.0003  ψ=-0.0009  ζ=0.0078
+  Rows  :  row0 ε=-0.0003
+  Resid :  5.17e-08  1.35e-07  1.25e-08  1.19e-07  1.36e-07
+Step  350:
+  Timing:  tpnps=0.241 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.003/99.198 kPa
+  m ho s:  ε=-0.0006  ψ=-0.0009  ζ=0.0079
+  Rows  :  row0 ε=-0.0006
+  Resid :  5.08e-08  1.25e-07  1.11e-08  9.98e-08  1.08e-07
+Step  400:
+  Timing:  tpnps=0.235 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.001/99.201 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0008  ζ=0.0078
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.95e-08  1.18e-07  9.76e-09  8.83e-08  8.44e-08
+Step  450:
+  Timing:  tpnps=0.239 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.001/99.202 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0007  ζ=0.0078
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.89e-08  1.13e-07  8.37e-09  8.03e-08  7.40e-08
+Wrote the flow field to turbine_cascade/iter_0002/restart.npz
+Outlet: area-averaged Ma_m=0.2509
+Wrote the cuts to turbine_cascade/iter_0002/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.00  300.00
+Ma               0.277   0.597
+Ma_rel           0.277   0.597
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+Design variables:
+name             nominal      actual         err     err/%
+----------------------------------------------------------
+phi               0.6062      0.6044     0.00179      0.29
+psi               -2.017       -2.01    -0.00682      0.34
+Lam                  0.5      0.5021    -0.00206     -0.41
+Ma_blade          0.3481      0.3481           0      0.00
+htr                 0.99        0.99           0      0.00
+rotor                  0           0           0        --
+r_rms                  5           5           0      0.00
+Ys                0.0116     0.01116    0.000436      3.76
+Po1                1e+05       1e+05        2.07      0.00
+To1                  300         300   -0.000549     -0.00
+AVDR                   1      0.9998    0.000236      0.02
+----------------------------------------------------------
+Alpha_rel[0]         -40      -40.01     0.00805     -0.02
+Alpha_rel[1]       65.12       65.14      -0.021     -0.03
+Ma_rel[0]         0.2776      0.2768    0.000797      0.29
+Ma_rel[1]         0.5993      0.5969     0.00243      0.41
+DH                 2.101       2.099     0.00204      0.10
+htr2                0.99        0.99           0      0.00
+Wrote resolved configuration to turbine_cascade/iter_0002/output.yaml
+Wrote what the report plotted to turbine_cascade/iter_0002/post.json.gz
+Wrote report to turbine_cascade/iter_0002/post.pdf
+Iteration 2:
+name               value       error        tol  ok
+dchi_TE[0]        0.3792     0.02101        0.5  y
+mean_line.Ys      0.0116   0.0004363    0.00058  y
+Converged after 3 iteration(s).
+Wrote the settled design's config over turbine_cascade/input.yaml
+Moved the settled design's artefacts to turbine_cascade
+Removed 8 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.00  300.00
+Ma               0.277   0.597
+Ma_rel           0.277   0.597
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+</pre></div>
+</div>
+</details></section>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="compressor_cascade.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Compressor cascade</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="axial_turbine.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Axial turbine</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#input-file">Input file</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#results">Results</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#flow">Flow</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#blades">Blades</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#convergence">Convergence</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#mesh">Mesh</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#design-iterations">Design iterations</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#log">Log</a></li>
+</ul>
+</li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/examples/turbine_cascade.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, James Brind.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

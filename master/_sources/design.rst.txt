@@ -1,6 +1,6 @@
 .. _design:
 
-Mean-line designers
-====================
+Mean-line design
+================
 
 .. automodule:: turbigen.design

@@ -1,13 +1,24 @@
+.. The page's title, for the tab, the links to it and the search, hidden here
+   under the logo that says it already.
+
+.. rst-class:: front-title
+
+turbigen
+========
+
 
 .. image:: turbigen-logo.svg
    :width: 30%
    :align: center
+   :class: front-logo only-light
+
+.. image:: turbigen-logo-dark.svg
+   :width: 30%
+   :align: center
+   :class: front-logo only-dark
 
 
 :program:`turbigen` is a general turbomachinery design system developed by `Dr. James Brind <https://jamesbrind.uk/>`_ of the `Whittle Laboratory <https://whittle.eng.cam.ac.uk/>`_, University of Cambridge.
-
-This documentation contains
-usage instructions, descriptions of the theory involved, and listings of configuration options.
 
 Publications using :program:`turbigen`:
 
@@ -16,41 +27,23 @@ Publications using :program:`turbigen`:
 - Torres-Gomez, A., Brind, J., and Pullan, G. "Cryogenic Radial Turbine Design for High-Efficiency Hydrogen Liquefaction Plants". *ASME Turbo Expo 2025* :cite:`TorresGomez2025`.
 
 
-User manual
-===========
-.. Several trees, for one depth each. The schema reference is a section per
-   top-level key, so the input file format is worth three levels: a reader
-   looking for `mesh:` finds it in the sidebar rather than by scrolling. The
-   two API pages are worth three for the same reason, to list the methods of
-   the class each documents. But `usage` is worth only two, because it grows a
-   "Positional Arguments" and a "Named Arguments" heading for every command it
-   documents, and fourteen of those in the sidebar bury everything else.
+The documentation is in four parts:
+
+* :doc:`getting_started`: a tutorial that designs a fan from scratch, and six
+  worked examples with their results.
+* :doc:`user_manual`: every key of the input file, and every command.
+* :doc:`methods`: how each stage of a design is made, from the working fluid
+  and the mean line to the annulus and the blades, with the classes behind
+  them, and how to write a mean line of your own.
+* :doc:`about`: the changes in each version, references and the licence.
+
+.. One section to each entry of the top bar; their pages are listed in the
+   sidebar of each section.
 
 .. toctree::
-   :maxdepth: 3
+   :hidden:
 
-   tutorial
-   config
-
-.. toctree::
-   :maxdepth: 2
-
-   usage
-
-.. toctree::
-   :maxdepth: 3
-
-   fluid
-   meanline
-   design
-   annulus
-   spanwise
-   blade
-
-.. toctree::
-   :maxdepth: 2
-
-   changelog
-   license
-   Source code repository <https://github.com/jb753/turbigen>
-   references
+   getting_started
+   user_manual
+   methods
+   about

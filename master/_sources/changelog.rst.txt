@@ -4,7 +4,53 @@ Changelog
 v4.0.0
 ^^^^^^
 
-* Add an elliptic smoothed OH mesh option
+* ``merge_weight`` of the ``fixed_axial_chord`` and ``aspect_ratio`` annuli is 1 by
+  default now, so the hub and casing run smoothly in the inter-row gap
+* Fix a blade section at a span fraction with a mesh line on it being lost to
+  rounding
+* Add a mean line for an axial compressor stage and radial turbine
+* Add smoothed OH mesher
+* The H mesher's cells over cusp are non-uniform
+* Isentropic Mach number is referred to one rothalpy, the row's inlet on the
+  mean line, as ember's ``get_Mas_rel`` means it to be
+* Rename contour plots to ``span_contour`` for blade-to-blade view,
+  was ``contour``, and ``traverse_contour`` across a station traverse plane
+* A row's surface Reynolds number is taken at whichever end it is higher
+* The inlet boundary's swirl angle is the design flow's at the domain inlet,
+  accounting for radius change
+* A radial row's mixed-out mean line is moved to the design stations' radii,
+  conserving angular momentum
+* ``turbigen report`` draws a finished design loop's iteration pages again,
+  from the ``output.yaml`` each ``iter_NNNN`` recorded, where before a
+  report drawn after the run left them out
+* The convergence plot draws the size of each integral error as a fraction,
+  from 1e-4 to 1, on its default log scale, rather than in percent
+* ``cuts.spf`` is the one choice of span fractions for a run: the sections,
+  camber, thickness and surface plots lose their own ``spf`` and draw at the
+  cuts' like every other plot of a row, so all of a report's plots show the
+  same sections.
+* A run's ``result:`` says what it achieved in the design's own terms, as
+  ``actual``: the mean-line design's ``backward`` of the mixed-out mean line,
+  its design variables and diagnostics under the names ``mean_line:`` uses,
+  written as plain numbers. The mixed-out mean line it comes from, which was
+  ``actual``, is now ``mixed_out``, in the file and as ``Result.mixed_out``,
+  and an ``output.yaml`` that still has it under the old name is refused
+* Every ``input.yaml`` turbigen writes has every default spelled out, so it
+  repeats its run after a default changes. The copy ``-o`` makes used to be
+  only what was asked for. ``run``, ``iterate`` and ``chic`` in place now
+  write one beside the config too, and refuse to replace a different one
+  without ``-f``.
+* Remove the ``metrics:`` key and every metric
+* Thickness is laid out along the camber line in arc length, not meridonal chord,
+  so a restaggered section changes only through its camber line's length.
+* ``util.resample`` keeps at least the two ends of what it resamples
+* Pressure-side circumferential thickness blend is opt-in,
+  ``blend_circum: true`` on a thickness distribution, and off by default, so
+  both surfaces are perpendicular offsets of the camber line
+* Add an ``intrinsic`` camber line: the camber angle linear in arc length
+  between the end angles plus a Bernstein perturbation in degrees, so the
+  same coefficients give a rotation when restaggered.
+  All-zero coefficients are a circular arc
 * Replace ``annulus.m_inviscid`` with ``mesh.endwalls``, inviscid or
   stationary stretches of the inlet and outlet duct walls
 * Add a radial compressor mean-line design and example, with an impeller
@@ -16,8 +62,10 @@ v4.0.0
   straight, stationary diffuser hub
 * Unify blade tip clearance and thickness scaling
 * Simplify the cusp to work at any pitch angle, switched by a single ``cusp``
-  flag with ``frac_TE`` spacing, replacing the ``dm_TE``, ``ni_TE`` and
-  ``ni_cusp`` options
+  flag, replacing the ``dm_TE`` and ``ni_TE`` options: ``ni_cusp`` cells
+  along it, eight by default and more for a long one, set the trailing edge
+  spacing, and ``frac_TE`` sets it without a cusp; every stretch of an H
+  row between its patches is a multiple of eight cells
 * H mesh tip gap uniform in metres along the chord, and blade wall cell sized
   normal to the surface rather than circumferentially
 * Faster and more robust initial guess near walls and leading edges
@@ -64,6 +112,10 @@ v4.0.0
 * Allow for soft starts, and retrying a diverged run with soft settings
 * Fix incidence iterator to recamber all sections
 * Fix bug with restart file paths on Windows
+* Skip drawing the report with ``--no-report`` on ``run``, ``iterate`` and
+  ``chic``; what it would plot is still saved, for ``report`` to draw later
+* The OH passage mesher smooths ``OMP_NUM_THREADS`` sections at a time, one
+  if it is unset, in place of the removed ``tune.n_thread``
 
 v3.0.0
 ^^^^^^

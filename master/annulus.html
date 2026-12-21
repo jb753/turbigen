@@ -1,172 +1,208 @@
 <!DOCTYPE html>
 
-<html lang="en" data-content_root="./">
+
+<html lang="en" data-content_root="./" data-theme="light">
+
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Annulus lines &#8212; turbigen 3.0.1.dev286+gfb524c500 documentation</title>
-    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=5ecbeea2" />
-    <link rel="stylesheet" type="text/css" href="_static/basic.css?v=b08954a9" />
-    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=f6a572b4" />
-    <link rel="stylesheet" type="text/css" href="_static/custom.css?v=900ee36f" />
-    <script src="_static/documentation_options.js?v=d9ea3977"></script>
+    <title>Annulus lines &#8212; turbigen 3.0.1.dev435+g4f86da8d8 documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "light";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "light";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="_static/turbigen-brand.css?v=16266917" />
+    <link rel="stylesheet" type="text/css" href="_static/plots.css?v=3a6fbc0b" />
+    <link rel="stylesheet" type="text/css" href="_static/custom.css?v=e0ffd291" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="_static/documentation_options.js?v=d589b622"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'annulus';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="icon" href="_static/turbigen-logo.svg"/>
+    <link rel="author" title="About these documents" href="about.html" />
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Spanwise flow" href="spanwise.html" />
-    <link rel="prev" title="Mean-line designers" href="design.html" />
-   
-  <link rel="stylesheet" href="_static/custom.css" type="text/css" />
+    <link rel="next" title="Blade shapes" href="blade.html" />
+    <link rel="prev" title="Mean-line design" href="design.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
   
-
-  
-  
-
-  </head><body>
-  <div class="document">
     
-      <div class="sphinxsidebar" role="navigation" aria-label="Main">
-        <div class="sphinxsidebarwrapper">
-<h1 class="logo"><a href="index.html">turbigen</a></h1>
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="light">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+    
+    
+    
+    <img src="_static/turbigen-logo.svg" class="logo__image only-light" alt="turbigen"/>
+    <img src="_static/turbigen-logo-dark.svg" class="logo__image only-dark pst-js-only" alt="turbigen"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting started
+  </a>
+</li>
 
 
-
-<p class="blurb">Version 3.0.1.dev286+gfb524c500</p>
-
-
-
-
-
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="user_manual.html">
+    User manual
+  </a>
+</li>
 
 
-<search id="searchbox" style="display: none" role="search">
-    <div class="searchformwrapper">
-    <form class="search" action="search.html" method="get">
-      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
-      <input type="submit" value="Go" />
-    </form>
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="methods.html">
+    Methods
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="about.html">
+    About
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
     </div>
-</search>
-<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="tutorial.html">Tutorial</a></li>
-<li class="toctree-l1"><a class="reference internal" href="config.html">Input file format</a></li>
-</ul>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="usage.html">Command-line interface</a></li>
-</ul>
-<ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="fluid.html">Working fluids</a></li>
-<li class="toctree-l1"><a class="reference internal" href="meanline.html">Mean-line flow field</a></li>
-<li class="toctree-l1"><a class="reference internal" href="design.html">Mean-line designers</a></li>
-<li class="toctree-l1 current"><a class="current reference internal" href="#">Annulus lines</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="#built-in-annulus-shapes">Built-in annulus shapes</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#design-process">Design process</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#annulus-coordinate-system">Annulus coordinate system</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.N_SWEPT_PTS"><code class="docutils literal notranslate"><span class="pre">N_SWEPT_PTS</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.N_SEED_M"><code class="docutils literal notranslate"><span class="pre">N_SEED_M</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.N_SEED_SPF"><code class="docutils literal notranslate"><span class="pre">N_SEED_SPF</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.N_NEWTON"><code class="docutils literal notranslate"><span class="pre">N_NEWTON</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.N_DUCT"><code class="docutils literal notranslate"><span class="pre">N_DUCT</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.N_ARC"><code class="docutils literal notranslate"><span class="pre">N_ARC</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.TOL_ENDS"><code class="docutils literal notranslate"><span class="pre">TOL_ENDS</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.ULP_ENDS"><code class="docutils literal notranslate"><span class="pre">ULP_ENDS</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.N_ROW_AREA"><code class="docutils literal notranslate"><span class="pre">N_ROW_AREA</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.BETA_RADIAL"><code class="docutils literal notranslate"><span class="pre">BETA_RADIAL</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.RowAnnulus"><code class="docutils literal notranslate"><span class="pre">RowAnnulus</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.RowAnnulus.evaluate_xr_annulus"><code class="docutils literal notranslate"><span class="pre">evaluate_xr_annulus</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.RowAnnulus.m_LE"><code class="docutils literal notranslate"><span class="pre">m_LE</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.RowAnnulus.chord"><code class="docutils literal notranslate"><span class="pre">chord</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.RowAnnulus.evaluate_mspf_annulus"><code class="docutils literal notranslate"><span class="pre">evaluate_mspf_annulus</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.RowAnnulus.evaluate_xr"><code class="docutils literal notranslate"><span class="pre">evaluate_xr()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.RowAnnulus.section_line"><code class="docutils literal notranslate"><span class="pre">section_line()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.RowAnnulus.evaluate_swept_m"><code class="docutils literal notranslate"><span class="pre">evaluate_swept_m()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.RowAnnulus.evaluate_unswept_m"><code class="docutils literal notranslate"><span class="pre">evaluate_unswept_m()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.RowAnnulus.evaluate_mspf"><code class="docutils literal notranslate"><span class="pre">evaluate_mspf()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.Annulus"><code class="docutils literal notranslate"><span class="pre">Annulus</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.s"><code class="docutils literal notranslate"><span class="pre">s</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.curves"><code class="docutils literal notranslate"><span class="pre">curves</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.curves_merged"><code class="docutils literal notranslate"><span class="pre">curves_merged</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.merge_weight"><code class="docutils literal notranslate"><span class="pre">merge_weight</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.n_row"><code class="docutils literal notranslate"><span class="pre">n_row</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.stationary_hub_out"><code class="docutils literal notranslate"><span class="pre">stationary_hub_out</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.n_segment"><code class="docutils literal notranslate"><span class="pre">n_segment</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.m_max"><code class="docutils literal notranslate"><span class="pre">m_max</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.evaluate_xr"><code class="docutils literal notranslate"><span class="pre">evaluate_xr()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.evaluate_mspf"><code class="docutils literal notranslate"><span class="pre">evaluate_mspf()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.r_hub"><code class="docutils literal notranslate"><span class="pre">r_hub</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.r_tip"><code class="docutils literal notranslate"><span class="pre">r_tip</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.r_mid"><code class="docutils literal notranslate"><span class="pre">r_mid</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.r_rms"><code class="docutils literal notranslate"><span class="pre">r_rms</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.htr"><code class="docutils literal notranslate"><span class="pre">htr</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.evaluate_span"><code class="docutils literal notranslate"><span class="pre">evaluate_span()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.evaluate_Am"><code class="docutils literal notranslate"><span class="pre">evaluate_Am()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.evaluate_chords"><code class="docutils literal notranslate"><span class="pre">evaluate_chords()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.extract_row"><code class="docutils literal notranslate"><span class="pre">extract_row()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.Annulus.to_string"><code class="docutils literal notranslate"><span class="pre">to_string()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.AnnulusDesign"><code class="docutils literal notranslate"><span class="pre">AnnulusDesign</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.AnnulusDesign.design"><code class="docutils literal notranslate"><span class="pre">design()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.PchipAnnulus"><code class="docutils literal notranslate"><span class="pre">PchipAnnulus</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.PchipAnnulus.nozzle_ratio"><code class="docutils literal notranslate"><span class="pre">nozzle_ratio</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.PchipAnnulus.nozzle_start"><code class="docutils literal notranslate"><span class="pre">nozzle_start</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.PchipAnnulus.merge_weight"><code class="docutils literal notranslate"><span class="pre">merge_weight</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.PchipAnnulus.segment_lengths"><code class="docutils literal notranslate"><span class="pre">segment_lengths()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.PchipAnnulus.design"><code class="docutils literal notranslate"><span class="pre">design()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.FixedAxialChord"><code class="docutils literal notranslate"><span class="pre">FixedAxialChord</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.FixedAxialChord.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.FixedAxialChord.cx_row"><code class="docutils literal notranslate"><span class="pre">cx_row</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.FixedAxialChord.cx_gap"><code class="docutils literal notranslate"><span class="pre">cx_gap</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.FixedAxialChord.segment_lengths"><code class="docutils literal notranslate"><span class="pre">segment_lengths()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.AspectRatio"><code class="docutils literal notranslate"><span class="pre">AspectRatio</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.AspectRatio.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.AspectRatio.AR_row"><code class="docutils literal notranslate"><span class="pre">AR_row</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.AspectRatio.AR_gap"><code class="docutils literal notranslate"><span class="pre">AR_gap</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.AspectRatio.segment_lengths"><code class="docutils literal notranslate"><span class="pre">segment_lengths()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="#turbigen.annulus.ImpellerAnnulus"><code class="docutils literal notranslate"><span class="pre">ImpellerAnnulus</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.ImpellerAnnulus.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#turbigen.annulus.ImpellerAnnulus.nozzle_start"><code class="docutils literal notranslate"><span class="pre">nozzle_start</span></code></a></li>
-</ul>
-</li>
-</ul>
-</li>
-<li class="toctree-l1"><a class="reference internal" href="spanwise.html">Spanwise flow</a></li>
-<li class="toctree-l1"><a class="reference internal" href="blade.html">Blade shapes</a></li>
-</ul>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
-<li class="toctree-l1"><a class="reference internal" href="license.html">License</a></li>
-<li class="toctree-l1"><a class="reference external" href="https://github.com/jb753/turbigen">Source code repository</a></li>
-<li class="toctree-l1"><a class="reference internal" href="references.html">Bibliography</a></li>
-</ul>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
 
-
-<div id="turbigen-versions" hidden>
-    <h3>Versions</h3>
-    <select id="turbigen-version-select" aria-label="Documentation version"></select>
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="turbigen-versions navbar-item">
+    <span class="turbigen-version" title="master">master</span>
+    <select class="form-select form-select-sm" aria-label="Documentation version" hidden></select>
 </div>
 <script>
 (function () {
+    // The theme draws a top-bar item twice, in the bar and in the sidebar of a
+    // narrow window, so each copy finds its own elements rather than by id.
+    var box = document.currentScript.previousElementSibling;
+    var label = box.querySelector(".turbigen-version");
+    var select = box.querySelector("select");
     // pathto('', 1) is the relative path to this version's root, so one more
     // level up is the site root holding versions.json and the version dirs.
     var root = "./" + "../";
     var current = "master";
     var page = "annulus.html";
-    var box = document.getElementById("turbigen-versions");
-    var select = document.getElementById("turbigen-version-select");
 
     function go() {
         var base = root + select.value;
@@ -193,38 +229,294 @@
             select.appendChild(option);
         });
         select.addEventListener("change", go);
-        box.hidden = false;
+        select.hidden = false;
+        label.hidden = true;
     }).catch(function () {
-        // Single-version or local build; leave the picker hidden.
+        // Single-version or local build: the version stays as plain text.
     });
 })();
-</script><div class="relations">
-<h3>Related Topics</h3>
-<ul>
-  <li><a href="index.html">Documentation overview</a><ul>
-      <li>Previous: <a href="design.html" title="previous chapter">Mean-line designers</a></li>
-      <li>Next: <a href="spanwise.html" title="next chapter">Spanwise flow</a></li>
-  </ul></li>
-</ul>
+</script></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/jb753/turbigen" title="Source code on GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">Source code on GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
 </div>
 
+    </header>
+  
 
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
 
-
-
-
-
-
-        </div>
-      </div>
-      <div class="documentwrapper">
-        <div class="bodywrapper">
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
           
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting started
+  </a>
+</li>
 
-          <div class="body" role="main">
-            
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="user_manual.html">
+    User manual
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="methods.html">
+    Methods
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="about.html">
+    About
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="turbigen-versions navbar-item">
+    <span class="turbigen-version" title="master">master</span>
+    <select class="form-select form-select-sm" aria-label="Documentation version" hidden></select>
+</div>
+<script>
+(function () {
+    // The theme draws a top-bar item twice, in the bar and in the sidebar of a
+    // narrow window, so each copy finds its own elements rather than by id.
+    var box = document.currentScript.previousElementSibling;
+    var label = box.querySelector(".turbigen-version");
+    var select = box.querySelector("select");
+    // pathto('', 1) is the relative path to this version's root, so one more
+    // level up is the site root holding versions.json and the version dirs.
+    var root = "./" + "../";
+    var current = "master";
+    var page = "annulus.html";
+
+    function go() {
+        var base = root + select.value;
+        // Prefer the same page in the target version, but fall back to its
+        // index: pages come and go between releases.
+        fetch(base + page, {method: "HEAD"}).then(function (response) {
+            window.location.href = response.ok ? base + page : base;
+        }).catch(function () {
+            window.location.href = base;
+        });
+    }
+
+    fetch(root + "versions.json").then(function (response) {
+        if (!response.ok) {
+            throw new Error("versions.json: " + response.status);
+        }
+        return response.json();
+    }).then(function (data) {
+        data.versions.forEach(function (version) {
+            var option = document.createElement("option");
+            option.value = version.url;
+            option.textContent = version.name;
+            option.selected = version.name === current;
+            select.appendChild(option);
+        });
+        select.addEventListener("change", go);
+        select.hidden = false;
+        label.hidden = true;
+    }).catch(function () {
+        // Single-version or local build: the version stays as plain text.
+    });
+})();
+</script></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/jb753/turbigen" title="Source code on GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">Source code on GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="fluid.html">Working fluids</a></li>
+<li class="toctree-l1"><a class="reference internal" href="meanline.html">Mean-line flow field</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design.html">Mean-line design</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Annulus lines</a></li>
+<li class="toctree-l1"><a class="reference internal" href="blade.html">Blade shapes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="spanwise.html">Spanwise flow</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="methods.html" class="nav-link">Methods</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Annulus lines</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
   <section id="module-turbigen.annulus">
-<span id="annulus-lines"></span><span id="annulus"></span><h1>Annulus lines<a class="headerlink" href="#module-turbigen.annulus" title="Link to this heading">¶</a></h1>
+<span id="annulus-lines"></span><span id="annulus"></span><h1>Annulus lines<a class="headerlink" href="#module-turbigen.annulus" title="Link to this heading">#</a></h1>
 <p>Classes to construct annulus geometry around a mean line design.</p>
 <p>An <a class="reference internal" href="#turbigen.annulus.AnnulusDesign" title="turbigen.annulus.AnnulusDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">AnnulusDesign</span></code></a> describes a family of hub and casing line shapes for
 a turbomachine. The design is what is specified in the input file under
@@ -238,7 +530,7 @@ between stations. To get a complete annulus, we combine a
 documents the classes in more detail. The mean line an annulus is built
 against is documented at <a class="reference internal" href="meanline.html"><span class="doc">Mean-line flow field</span></a>.</p>
 <section id="built-in-annulus-shapes">
-<span id="annulus-designs"></span><h2>Built-in annulus shapes<a class="headerlink" href="#built-in-annulus-shapes" title="Link to this heading">¶</a></h2>
+<span id="annulus-designs"></span><h2>Built-in annulus shapes<a class="headerlink" href="#built-in-annulus-shapes" title="Link to this heading">#</a></h2>
 <p>The annulus shapes that ship with <strong class="program">turbigen</strong> all define the
 annulus lines using cubic splines in arc-length space, as subclasses of
 <a class="reference internal" href="#turbigen.annulus.PchipAnnulus" title="turbigen.annulus.PchipAnnulus"><code class="xref py py-class docutils literal notranslate"><span class="pre">PchipAnnulus</span></code></a>, and differ in how the meridional length of each row
@@ -254,8 +546,9 @@ for axial machines.</p></li>
 respect to the mean of inlet and outlet spans for each segment. No limit is placed on
 the pitch angle, so this method works for radial machines.</p></li>
 <li><p><a class="reference internal" href="#turbigen.annulus.ImpellerAnnulus" title="turbigen.annulus.ImpellerAnnulus"><code class="xref py py-class docutils literal notranslate"><span class="pre">ImpellerAnnulus</span></code></a> is an aspect-ratio annulus for a single radial
-impeller: the area through the row is linear in radius, the outlet duct’s
-hub is straight and stands still, and the casing makes the nozzle.</p></li>
+rotor, a compressor impeller or a radial-inflow turbine: the area through
+the row is linear in radius, the outlet duct’s hub is straight, and the
+casing makes the nozzle.</p></li>
 </ul>
 <p>Two more parameters are configurable:</p>
 <ul class="simple">
@@ -267,7 +560,7 @@ the internal stations, to smooth curvature across the machine.</p></li>
 </ul>
 </section>
 <section id="design-process">
-<span id="annulus-process"></span><h2>Design process<a class="headerlink" href="#design-process" title="Link to this heading">¶</a></h2>
+<span id="annulus-process"></span><h2>Design process<a class="headerlink" href="#design-process" title="Link to this heading">#</a></h2>
 <p>Loading an input file converts its <a class="reference internal" href="config.html#config-annulus"><span class="std std-ref">annulus:</span></a> mapping
 into an instance of the <a class="reference internal" href="#turbigen.annulus.AnnulusDesign" title="turbigen.annulus.AnnulusDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">AnnulusDesign</span></code></a> subclass
 named by <code class="docutils literal notranslate"><span class="pre">type</span></code>. Once the mean line is built,
@@ -288,7 +581,7 @@ uses <a class="reference internal" href="#turbigen.annulus.Annulus.evaluate_xr" 
 position in the annulus coordinate system, described next.</p>
 </section>
 <section id="annulus-coordinate-system">
-<span id="annulus-coordinate"></span><h2>Annulus coordinate system<a class="headerlink" href="#annulus-coordinate-system" title="Link to this heading">¶</a></h2>
+<span id="annulus-coordinate"></span><h2>Annulus coordinate system<a class="headerlink" href="#annulus-coordinate-system" title="Link to this heading">#</a></h2>
 <p>An <a class="reference internal" href="#turbigen.annulus.Annulus" title="turbigen.annulus.Annulus"><code class="xref py py-class docutils literal notranslate"><span class="pre">Annulus</span></code></a> is addressed by a normalised meridional coordinate <code class="docutils literal notranslate"><span class="pre">m</span></code>
 and a span fraction <code class="docutils literal notranslate"><span class="pre">spf</span></code>. At the inlet, <code class="docutils literal notranslate"><span class="pre">m=0</span></code>, then 1 at the first row
 leading edge, 2 at its trailing edge, and so on up to
@@ -299,51 +592,51 @@ coordinates, and <a class="reference internal" href="#turbigen.annulus.Annulus.e
 <a class="reference internal image-reference" href="_images/annulus_coordinate.svg"><img alt="_images/annulus_coordinate.svg" src="_images/annulus_coordinate.svg" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Meridional view of a two-row and coordinate system.</span><a class="headerlink" href="#id1" title="Link to this image">¶</a></p>
+<p><span class="caption-text">Meridional view of a two-row and coordinate system.</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
 </figcaption>
 </figure>
 </section>
 <dl class="py data">
 <dt class="sig sig-object py" id="turbigen.annulus.N_SWEPT_PTS">
-<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_SWEPT_PTS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3001</span></span><a class="headerlink" href="#turbigen.annulus.N_SWEPT_PTS" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_SWEPT_PTS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3001</span></span><a class="headerlink" href="#turbigen.annulus.N_SWEPT_PTS" title="Link to this definition">#</a></dt>
 <dd><p>Points along a constant-span line when placing a section with swept edges,
 over the row and the segment either side.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="turbigen.annulus.N_SEED_M">
-<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_SEED_M</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">32</span></span><a class="headerlink" href="#turbigen.annulus.N_SEED_M" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_SEED_M</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">32</span></span><a class="headerlink" href="#turbigen.annulus.N_SEED_M" title="Link to this definition">#</a></dt>
 <dd><p>Samples per segment along <cite>m</cite> of the grid that seeds the inverse map.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="turbigen.annulus.N_SEED_SPF">
-<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_SEED_SPF</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">9</span></span><a class="headerlink" href="#turbigen.annulus.N_SEED_SPF" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_SEED_SPF</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">9</span></span><a class="headerlink" href="#turbigen.annulus.N_SEED_SPF" title="Link to this definition">#</a></dt>
 <dd><p>Samples across the span of the grid that seeds the inverse map.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="turbigen.annulus.N_NEWTON">
-<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_NEWTON</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">20</span></span><a class="headerlink" href="#turbigen.annulus.N_NEWTON" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_NEWTON</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">20</span></span><a class="headerlink" href="#turbigen.annulus.N_NEWTON" title="Link to this definition">#</a></dt>
 <dd><p>Most Newton steps the inverse map takes to place a point.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="turbigen.annulus.N_DUCT">
-<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_DUCT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">8</span></span><a class="headerlink" href="#turbigen.annulus.N_DUCT" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_DUCT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">8</span></span><a class="headerlink" href="#turbigen.annulus.N_DUCT" title="Link to this definition">#</a></dt>
 <dd><p>Control-point intervals along the outlet duct, on which its area is set.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="turbigen.annulus.N_ARC">
-<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_ARC</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1024</span></span><a class="headerlink" href="#turbigen.annulus.N_ARC" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_ARC</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1024</span></span><a class="headerlink" href="#turbigen.annulus.N_ARC" title="Link to this definition">#</a></dt>
 <dd><p>Samples per knot interval of the table relating <cite>m</cite> to the curves’
 parameter.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="turbigen.annulus.TOL_ENDS">
-<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">TOL_ENDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1e-12</span></span><a class="headerlink" href="#turbigen.annulus.TOL_ENDS" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">TOL_ENDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1e-12</span></span><a class="headerlink" href="#turbigen.annulus.TOL_ENDS" title="Link to this definition">#</a></dt>
 <dd><p>How far, as a fraction of the whole arc-length range, the inverse map may
 place a point beyond the inlet or outlet and still count it inside, on top of
 <cite>ULP_ENDS</cite> of the rounding of its coordinates.</p>
@@ -351,7 +644,7 @@ place a point beyond the inlet or outlet and still count it inside, on top of
 
 <dl class="py data">
 <dt class="sig sig-object py" id="turbigen.annulus.ULP_ENDS">
-<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">ULP_ENDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">8.0</span></span><a class="headerlink" href="#turbigen.annulus.ULP_ENDS" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">ULP_ENDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">8.0</span></span><a class="headerlink" href="#turbigen.annulus.ULP_ENDS" title="Link to this definition">#</a></dt>
 <dd><p>Units in the last place of the coordinates passed to the inverse map, at
 their largest, that a point may lie beyond the inlet or outlet and still count
 inside: a node on the outlet plane stored in single precision rounds to either
@@ -360,7 +653,7 @@ side of it.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="turbigen.annulus.N_ROW_AREA">
-<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_ROW_AREA</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">16</span></span><a class="headerlink" href="#turbigen.annulus.N_ROW_AREA" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">N_ROW_AREA</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">16</span></span><a class="headerlink" href="#turbigen.annulus.N_ROW_AREA" title="Link to this definition">#</a></dt>
 <dd><p>Intervals an <a class="reference internal" href="#turbigen.annulus.ImpellerAnnulus" title="turbigen.annulus.ImpellerAnnulus"><code class="xref py py-class docutils literal notranslate"><span class="pre">ImpellerAnnulus</span></code></a> splits its row into to set the area
 through it. The inlet duct, straight and of constant area, is split as
 finely, so that the row’s added points do not bow its hub and casing.</p>
@@ -368,13 +661,14 @@ finely, so that the row’s added points do not bow its hub and casing.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="turbigen.annulus.BETA_RADIAL">
-<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">BETA_RADIAL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">45.0</span></span><a class="headerlink" href="#turbigen.annulus.BETA_RADIAL" title="Link to this definition">¶</a></dt>
-<dd><p>Least pitch angle at the exit of an <a class="reference internal" href="#turbigen.annulus.ImpellerAnnulus" title="turbigen.annulus.ImpellerAnnulus"><code class="xref py py-class docutils literal notranslate"><span class="pre">ImpellerAnnulus</span></code></a> [deg].</p>
+<span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">BETA_RADIAL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">45.0</span></span><a class="headerlink" href="#turbigen.annulus.BETA_RADIAL" title="Link to this definition">#</a></dt>
+<dd><p>Least pitch angle at the radial end of an <a class="reference internal" href="#turbigen.annulus.ImpellerAnnulus" title="turbigen.annulus.ImpellerAnnulus"><code class="xref py py-class docutils literal notranslate"><span class="pre">ImpellerAnnulus</span></code></a>, the
+exit of a compressor impeller or the inlet of a radial turbine rotor [deg].</p>
 </dd></dl>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="turbigen.annulus.RowAnnulus">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">RowAnnulus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">evaluate_xr_annulus</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">m_LE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">chord</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">evaluate_mspf_annulus</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.RowAnnulus" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">RowAnnulus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">evaluate_xr_annulus</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">m_LE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">chord</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">evaluate_mspf_annulus</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.RowAnnulus" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>The annulus restricted to one blade row.</p>
 <p>The full hub-to-casing annulus with the meridional coordinate clamped to
@@ -385,31 +679,31 @@ the annulus coordinate stays inside <a class="reference internal" href="#turbige
 thing that defines it.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.RowAnnulus.evaluate_xr_annulus">
-<span class="sig-name descname"><span class="pre">evaluate_xr_annulus</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.evaluate_xr_annulus" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">evaluate_xr_annulus</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.evaluate_xr_annulus" title="Link to this definition">#</a></dt>
 <dd><p>The annulus coordinate map this is a restriction of.</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.RowAnnulus.m_LE">
-<span class="sig-name descname"><span class="pre">m_LE</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.m_LE" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">m_LE</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.m_LE" title="Link to this definition">#</a></dt>
 <dd><p>Annulus meridional coordinate of this row’s leading edge.</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.RowAnnulus.chord">
-<span class="sig-name descname"><span class="pre">chord</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.chord" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">chord</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.chord" title="Link to this definition">#</a></dt>
 <dd><p>Meridional chord of the row at mid-span [m].</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.RowAnnulus.evaluate_mspf_annulus">
-<span class="sig-name descname"><span class="pre">evaluate_mspf_annulus</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.evaluate_mspf_annulus" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">evaluate_mspf_annulus</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.evaluate_mspf_annulus" title="Link to this definition">#</a></dt>
 <dd><p>The inverse of <a class="reference internal" href="#turbigen.annulus.RowAnnulus.evaluate_xr_annulus" title="turbigen.annulus.RowAnnulus.evaluate_xr_annulus"><code class="xref py py-attr docutils literal notranslate"><span class="pre">evaluate_xr_annulus</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.RowAnnulus.evaluate_xr">
-<span class="sig-name descname"><span class="pre">evaluate_xr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.evaluate_xr" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">evaluate_xr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.evaluate_xr" title="Link to this definition">#</a></dt>
 <dd><p>Return meridional coordinates within the row.</p>
 <p>The row-local counterpart of <a class="reference internal" href="#turbigen.annulus.Annulus.evaluate_xr" title="turbigen.annulus.Annulus.evaluate_xr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Annulus.evaluate_xr()</span></code></a>, taking its
 arguments in the same order — but here <code class="docutils literal notranslate"><span class="pre">m</span></code> runs 0 at the leading
@@ -425,17 +719,17 @@ trailing edge. Broadcast against <cite>spf</cite>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>xr</strong> – Axial and radial coordinates, stacked on the first axis.</p>
+<dd class="field-even"><p><strong>xr</strong> – Axial and radial coordinates of each point, on the last axis.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>ndarray, <a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape">shape</a> (2, …)</p>
+<dd class="field-odd"><p>ndarray, <a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape">shape</a> (…, 2)</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.RowAnnulus.section_line">
-<span class="sig-name descname"><span class="pre">section_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_LE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_TE</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.section_line" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">section_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_LE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_TE</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.section_line" title="Link to this definition">#</a></dt>
 <dd><p>Return the arc-length tables that place a section at <cite>spf</cite>.</p>
 <p>What a blade lays its sections out on, in arc length, swept or not.
 The stations are among the line’s points, so a section crossing one,
@@ -451,7 +745,7 @@ all along it.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.RowAnnulus.evaluate_swept_m">
-<span class="sig-name descname"><span class="pre">evaluate_swept_m</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_LE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_TE</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.evaluate_swept_m" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">evaluate_swept_m</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_LE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_TE</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.evaluate_swept_m" title="Link to this definition">#</a></dt>
 <dd><p>Return where points of a section with swept edges lie in the row.</p>
 <p>An unswept section spans the row’s stations, so its own chordwise
 coordinate is the row’s <code class="docutils literal notranslate"><span class="pre">m</span></code>. A swept one is moved along its
@@ -489,7 +783,7 @@ itself, exactly, if neither edge is offset.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.RowAnnulus.evaluate_unswept_m">
-<span class="sig-name descname"><span class="pre">evaluate_unswept_m</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_LE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_TE</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.evaluate_unswept_m" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">evaluate_unswept_m</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_LE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_TE</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.evaluate_unswept_m" title="Link to this definition">#</a></dt>
 <dd><p>Return where row coordinates <cite>m</cite> lie along a swept section.</p>
 <p>The inverse of <a class="reference internal" href="#turbigen.annulus.RowAnnulus.evaluate_swept_m" title="turbigen.annulus.RowAnnulus.evaluate_swept_m"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_swept_m()</span></code></a>: 0 at the section’s leading
 edge and 1 at its trailing edge, below 0 upstream of it and above 1
@@ -499,7 +793,7 @@ edge is offset. Arguments as there.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.RowAnnulus.evaluate_mspf">
-<span class="sig-name descname"><span class="pre">evaluate_mspf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.evaluate_mspf" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">evaluate_mspf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">xr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.RowAnnulus.evaluate_mspf" title="Link to this definition">#</a></dt>
 <dd><p>Return row annulus coordinates of meridional points.</p>
 <p>The row-local counterpart of <a class="reference internal" href="#turbigen.annulus.Annulus.evaluate_mspf" title="turbigen.annulus.Annulus.evaluate_mspf"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Annulus.evaluate_mspf()</span></code></a>, and the
 inverse of <a class="reference internal" href="#turbigen.annulus.RowAnnulus.evaluate_xr" title="turbigen.annulus.RowAnnulus.evaluate_xr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_xr()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">m</span></code> runs 0 at the leading edge to 1
@@ -508,19 +802,17 @@ only outside the whole annulus.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>x</strong> (<em>array_like</em>) – Axial and radial coordinates, broadcast against each other.</p></li>
-<li><p><strong>r</strong> (<em>array_like</em>) – Axial and radial coordinates, broadcast against each other.</p></li>
+<li><p><strong>xr</strong> (<em>array_like</em><em>, </em><a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape"><em>shape</em></a><em> (</em><em>...</em><em>, </em><em>2</em><em>)</em>) – Axial and radial coordinates of each point, on the last axis.</p></li>
 <li><p><strong>tol</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Newton step, as a fraction of the whole arc-length range, below
 which a point is placed. The steps converge quadratically, so the
 point is then good to about <cite>tol</cite> squared.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>mspf</strong> – Row meridional coordinate and span fraction, stacked on the first
-axis.</p>
+<dd class="field-even"><p><strong>m, spf</strong> – Row meridional coordinate and span fraction.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>ndarray, <a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape">shape</a> (2, …)</p>
+<dd class="field-odd"><p>ndarray, <a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape">shape</a> (…)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -529,7 +821,7 @@ axis.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">Annulus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">s</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">_m_knot</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">curves</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">curves_merged</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_weight</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">stationary_hub_out</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">Annulus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">s</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">_m_knot</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">curves</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">curves_merged</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_weight</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Hub and casing lines of a designed annulus.</p>
 <p>Coordinates are addressed by a normalised meridional coordinate <code class="docutils literal notranslate"><span class="pre">m</span></code>,
@@ -539,13 +831,13 @@ so on, and a span fraction <code class="docutils literal notranslate"><span clas
 nothing downstream has any business changing it.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.s">
-<span class="sig-name descname"><span class="pre">s</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span><a class="headerlink" href="#turbigen.annulus.Annulus.s" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">s</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span><a class="headerlink" href="#turbigen.annulus.Annulus.s" title="Link to this definition">#</a></dt>
 <dd><p>Arc-length parameter of each control point.</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.curves">
-<span class="sig-name descname"><span class="pre">curves</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span><a class="headerlink" href="#turbigen.annulus.Annulus.curves" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">curves</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span><a class="headerlink" href="#turbigen.annulus.Annulus.curves" title="Link to this definition">#</a></dt>
 <dd><p>Fitted hub and casing curves, as one vector-valued interpolator.</p>
 <p>Evaluating it gives <code class="docutils literal notranslate"><span class="pre">(x_hub,</span> <span class="pre">r_hub,</span> <span class="pre">x_cas,</span> <span class="pre">r_cas)</span></code> stacked on the
 leading axis, all four in one pass over the knots rather than four passes
@@ -554,46 +846,37 @@ over the same ones.</p>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.curves_merged">
-<span class="sig-name descname"><span class="pre">curves_merged</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span><a class="headerlink" href="#turbigen.annulus.Annulus.curves_merged" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">curves_merged</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span><a class="headerlink" href="#turbigen.annulus.Annulus.curves_merged" title="Link to this definition">#</a></dt>
 <dd><p>The same, fitted through the end segments only, for the merge blend.</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.merge_weight">
-<span class="sig-name descname"><span class="pre">merge_weight</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><a class="headerlink" href="#turbigen.annulus.Annulus.merge_weight" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">merge_weight</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><a class="headerlink" href="#turbigen.annulus.Annulus.merge_weight" title="Link to this definition">#</a></dt>
 <dd><p>Blend between the full fit at 0 and the end-segment fit at 1 [–].</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.n_row">
-<span class="sig-name descname"><span class="pre">n_row</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#turbigen.annulus.Annulus.n_row" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">n_row</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#turbigen.annulus.Annulus.n_row" title="Link to this definition">#</a></dt>
 <dd><p>Number of blade rows.</p>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="turbigen.annulus.Annulus.stationary_hub_out">
-<span class="sig-name descname"><span class="pre">stationary_hub_out</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.stationary_hub_out" title="Link to this definition">¶</a></dt>
-<dd><p>Whether the outlet duct’s hub stands still unless the mesh says
-otherwise, as a vaneless diffuser’s behind an impeller does. A mesher
-reads it when <code class="xref py py-attr docutils literal notranslate"><span class="pre">turbigen.mesh.Mesher.endwalls</span></code> gives the outlet hub
-no stretch of its own.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.n_segment">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_segment</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.n_segment" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_segment</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.n_segment" title="Link to this definition">#</a></dt>
 <dd><p>Number of segments, being the rows and the gaps between them.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.m_max">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">m_max</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.m_max" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">m_max</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.m_max" title="Link to this definition">#</a></dt>
 <dd><p>Largest valid value of the normalised meridional coordinate.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.evaluate_xr">
-<span class="sig-name descname"><span class="pre">evaluate_xr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.evaluate_xr" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">evaluate_xr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.evaluate_xr" title="Link to this definition">#</a></dt>
 <dd><p>Return meridional coordinates within the annulus.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -603,20 +886,21 @@ no stretch of its own.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>xr</strong> – Axial and radial coordinates, stacked on the first axis.</p>
+<dd class="field-even"><p><strong>xr</strong> – Axial and radial coordinates of each point, on the last axis.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>ndarray, <a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape">shape</a> (2, …)</p>
+<dd class="field-odd"><p>ndarray, <a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape">shape</a> (…, 2)</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.evaluate_mspf">
-<span class="sig-name descname"><span class="pre">evaluate_mspf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.evaluate_mspf" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">evaluate_mspf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">xr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.evaluate_mspf" title="Link to this definition">#</a></dt>
 <dd><p>Return annulus coordinates of meridional points.</p>
 <p>The inverse of <a class="reference internal" href="#turbigen.annulus.Annulus.evaluate_xr" title="turbigen.annulus.Annulus.evaluate_xr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_xr()</span></code></a>, so that
-<code class="docutils literal notranslate"><span class="pre">evaluate_mspf(*evaluate_xr(m,</span> <span class="pre">spf))</span></code> gives back <code class="docutils literal notranslate"><span class="pre">(m,</span> <span class="pre">spf)</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">evaluate_mspf(evaluate_xr(m,</span> <span class="pre">spf))</span></code> gives back <code class="docutils literal notranslate"><span class="pre">(m,</span> <span class="pre">spf)</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">evaluate_xr(*evaluate_mspf(xr))</span></code> gives back <code class="docutils literal notranslate"><span class="pre">xr</span></code>.</p>
 <p>At fixed <cite>m</cite> a point is a linear blend of the hub and casing, so <cite>m</cite> is
 where the point lies on the straight line between them, found by
 Newton’s method in the curves’ arc-length parameter from the nearest
@@ -627,58 +911,57 @@ double, the splines evaluating in nothing else.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>x</strong> (<em>array_like</em>) – Axial and radial coordinates, broadcast against each other.</p></li>
-<li><p><strong>r</strong> (<em>array_like</em>) – Axial and radial coordinates, broadcast against each other.</p></li>
+<li><p><strong>xr</strong> (<em>array_like</em><em>, </em><a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape"><em>shape</em></a><em> (</em><em>...</em><em>, </em><em>2</em><em>)</em>) – Axial and radial coordinates of each point, on the last axis.</p></li>
 <li><p><strong>tol</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Newton step, as a fraction of the whole arc-length range, below
 which a point is placed. The steps converge quadratically, so the
 point is then good to about <cite>tol</cite> squared.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>mspf</strong> – Normalised meridional coordinate and span fraction, stacked on the
-first axis, in single precision if <cite>x</cite> and <cite>r</cite> both are, else in
-double; NaN for a point upstream of the inlet or downstream of the
-outlet, which <a class="reference internal" href="#turbigen.annulus.Annulus.evaluate_xr" title="turbigen.annulus.Annulus.evaluate_xr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_xr()</span></code></a> cannot reach.</p>
+<dd class="field-even"><p><strong>m, spf</strong> – Normalised meridional coordinate and span fraction, in single
+precision if <cite>xr</cite> is, else in double; NaN for a point upstream of
+the inlet or downstream of the outlet, which <a class="reference internal" href="#turbigen.annulus.Annulus.evaluate_xr" title="turbigen.annulus.Annulus.evaluate_xr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_xr()</span></code></a>
+cannot reach.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>ndarray, <a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape">shape</a> (2, …)</p>
+<dd class="field-odd"><p>ndarray, <a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape">shape</a> (…)</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.r_hub">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_hub</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.r_hub" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_hub</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.r_hub" title="Link to this definition">#</a></dt>
 <dd><p>Hub radii at all row inlet and outlet stations [m].</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.r_tip">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_tip</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.r_tip" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_tip</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.r_tip" title="Link to this definition">#</a></dt>
 <dd><p>Casing radii at all row inlet and outlet stations [m].</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.r_mid">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_mid</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.r_mid" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_mid</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.r_mid" title="Link to this definition">#</a></dt>
 <dd><p>Mid-span radii at all row inlet and outlet stations [m].</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.r_rms">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_rms</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.r_rms" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_rms</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.r_rms" title="Link to this definition">#</a></dt>
 <dd><p>Root-mean-square radii at all row inlet and outlet stations [m].</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.htr">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">htr</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.htr" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">htr</span></span><a class="headerlink" href="#turbigen.annulus.Annulus.htr" title="Link to this definition">#</a></dt>
 <dd><p>Hub-to-tip ratio at all row inlet and outlet stations [–].</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.evaluate_span">
-<span class="sig-name descname"><span class="pre">evaluate_span</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.evaluate_span" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">evaluate_span</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.evaluate_span" title="Link to this definition">#</a></dt>
 <dd><p>Return the hub-to-casing distance at meridional position(s) <cite>m</cite> [m].</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -695,7 +978,7 @@ outlet, which <a class="reference internal" href="#turbigen.annulus.Annulus.eval
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.evaluate_Am">
-<span class="sig-name descname"><span class="pre">evaluate_Am</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.evaluate_Am" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">evaluate_Am</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.evaluate_Am" title="Link to this definition">#</a></dt>
 <dd><p>Return the annulus area normal to the meridional flow at <cite>m</cite> [m^2].</p>
 <p>The line from hub to casing at fixed <cite>m</cite> is straight, since
 <a class="reference internal" href="#turbigen.annulus.Annulus.evaluate_xr" title="turbigen.annulus.Annulus.evaluate_xr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_xr()</span></code></a> is linear in span fraction, so swept round the
@@ -718,7 +1001,7 @@ where that line is, as a mean line assumes.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.evaluate_chords">
-<span class="sig-name descname"><span class="pre">evaluate_chords</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.evaluate_chords" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">evaluate_chords</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.evaluate_chords" title="Link to this definition">#</a></dt>
 <dd><p>Return the meridional chord of every segment at span fraction <cite>spf</cite>.</p>
 <p>Segments alternate gap, row, gap, row, …, gap, so there are
 <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">*</span> <span class="pre">n_row</span> <span class="pre">+</span> <span class="pre">1</span></code> of them.</p>
@@ -726,7 +1009,7 @@ where that line is, as a mean line assumes.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.extract_row">
-<span class="sig-name descname"><span class="pre">extract_row</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">i_row</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.extract_row" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">extract_row</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">i_row</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.extract_row" title="Link to this definition">#</a></dt>
 <dd><p>Return the annulus of blade row <cite>i_row</cite> as a <a class="reference internal" href="#turbigen.annulus.RowAnnulus" title="turbigen.annulus.RowAnnulus"><code class="xref py py-class docutils literal notranslate"><span class="pre">RowAnnulus</span></code></a>.</p>
 <p>Rows occupy the odd segments, so this is where the mapping from a row
 index onto the annulus meridional coordinate lives, and the only place
@@ -735,7 +1018,7 @@ it does.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.Annulus.to_string">
-<span class="sig-name descname"><span class="pre">to_string</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.to_string" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">to_string</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.Annulus.to_string" title="Link to this definition">#</a></dt>
 <dd><p>Tabular string representation of the annulus at row stations.</p>
 </dd></dl>
 
@@ -743,14 +1026,14 @@ it does.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="turbigen.annulus.AnnulusDesign">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">AnnulusDesign</span></span><a class="headerlink" href="#turbigen.annulus.AnnulusDesign" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">AnnulusDesign</span></span><a class="headerlink" href="#turbigen.annulus.AnnulusDesign" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Node</span></code></p>
 <p>Specify the shape of an annulus around a given mean line.</p>
 <p>The <a class="reference internal" href="#"><span class="doc">Annulus lines</span></a> page covers the shapes that ship with
 <strong class="program">turbigen</strong> and how a design is run.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.AnnulusDesign.design">
-<span class="sig-name descname"><span class="pre">design</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mean_line</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#turbigen.annulus.Annulus" title="turbigen.annulus.Annulus"><span class="pre">Annulus</span></a></span></span><a class="headerlink" href="#turbigen.annulus.AnnulusDesign.design" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">design</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mean_line</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#turbigen.annulus.Annulus" title="turbigen.annulus.Annulus"><span class="pre">Annulus</span></a></span></span><a class="headerlink" href="#turbigen.annulus.AnnulusDesign.design" title="Link to this definition">#</a></dt>
 <dd><p>Return the annulus this design describes for <cite>mean_line</cite>.</p>
 </dd></dl>
 
@@ -758,7 +1041,7 @@ it does.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="turbigen.annulus.PchipAnnulus">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">PchipAnnulus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_ratio</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_weight</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.PchipAnnulus" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">PchipAnnulus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_ratio</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_weight</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.PchipAnnulus" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#turbigen.annulus.AnnulusDesign" title="turbigen.annulus.AnnulusDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">AnnulusDesign</span></code></a></p>
 <p>Hub and casing lines fitted as PCHIP curves in arc-length space.</p>
 <p>Everything about the fit is here: the control points placed from the mean
@@ -770,7 +1053,7 @@ the registry and cannot appear in a config file. It is the shared body of
 two designs, not a third one.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.PchipAnnulus.nozzle_ratio">
-<span class="sig-name descname"><span class="pre">nozzle_ratio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1.0</span></span><a class="headerlink" href="#turbigen.annulus.PchipAnnulus.nozzle_ratio" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">nozzle_ratio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1.0</span></span><a class="headerlink" href="#turbigen.annulus.PchipAnnulus.nozzle_ratio" title="Link to this definition">#</a></dt>
 <dd><p>Area at the outlet over that at the last row’s exit [–].</p>
 <p>The outlet duct runs straight on at the exit pitch angle, at the area of
 the last row’s exit for <a class="reference internal" href="#turbigen.annulus.PchipAnnulus.nozzle_start" title="turbigen.annulus.PchipAnnulus.nozzle_start"><code class="xref py py-attr docutils literal notranslate"><span class="pre">nozzle_start</span></code></a> of its length, then
@@ -779,23 +1062,24 @@ contracts smoothly, with no change in slope at either end, to this.</p>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.PchipAnnulus.nozzle_start">
-<span class="sig-name descname"><span class="pre">nozzle_start</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.5</span></span><a class="headerlink" href="#turbigen.annulus.PchipAnnulus.nozzle_start" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">nozzle_start</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.5</span></span><a class="headerlink" href="#turbigen.annulus.PchipAnnulus.nozzle_start" title="Link to this definition">#</a></dt>
 <dd><p>Fraction of the outlet duct’s length at constant area [–].</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.PchipAnnulus.merge_weight">
-<span class="sig-name descname"><span class="pre">merge_weight</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.0</span></span><a class="headerlink" href="#turbigen.annulus.PchipAnnulus.merge_weight" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">merge_weight</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1.0</span></span><a class="headerlink" href="#turbigen.annulus.PchipAnnulus.merge_weight" title="Link to this definition">#</a></dt>
 <dd><p>Blend towards a curve fitted through the endpoints only [–].</p>
-<p>At 0 the hub and casing pass through every station. At 1 they follow a
-curve fitted through the first and last segments alone, which smooths
-curvature across the rows at the cost of missing the intermediate
-stations. Values between blend the two.</p>
+<p>At 1 the hub and casing follow a curve fitted through the first and last
+segments alone, which is smooth across the rows at the cost of missing the
+mean line’s area, by a few per cent, at the stations between. At 0 they pass
+through every station. Values between blend the two. All are the same on
+an annulus of one row, which has no stations between.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.PchipAnnulus.segment_lengths">
-<span class="sig-name descname"><span class="pre">segment_lengths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">span_avg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cos_Beta_avg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.PchipAnnulus.segment_lengths" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">segment_lengths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">span_avg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cos_Beta_avg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.PchipAnnulus.segment_lengths" title="Link to this definition">#</a></dt>
 <dd><p>Return the meridional arc length of each segment [m].</p>
 <p>Arc length rather than axial length, because it is what both the
 parameterisation and the duct extensions are measured in; the axial
@@ -820,7 +1104,7 @@ ratios never needs it at all.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.PchipAnnulus.design">
-<span class="sig-name descname"><span class="pre">design</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mean_line</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.PchipAnnulus.design" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">design</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mean_line</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.PchipAnnulus.design" title="Link to this definition">#</a></dt>
 <dd><p>Return the annulus this design describes for <cite>mean_line</cite>.</p>
 </dd></dl>
 
@@ -828,33 +1112,33 @@ ratios never needs it at all.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="turbigen.annulus.FixedAxialChord">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">FixedAxialChord</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_ratio</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_weight</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cx_row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cx_gap</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.FixedAxialChord" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">FixedAxialChord</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_ratio</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_weight</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cx_row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cx_gap</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.FixedAxialChord" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#turbigen.annulus.PchipAnnulus" title="turbigen.annulus.PchipAnnulus"><code class="xref py py-class docutils literal notranslate"><span class="pre">PchipAnnulus</span></code></a></p>
 <p>Annulus with a prescribed axial chord for each row and gap.</p>
 <p>Note that an axial chord cannot describe a segment at 90 degrees pitch
 angle, so this method does not work for radial machines.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.FixedAxialChord.type">
-<span class="sig-name descname"><span class="pre">type</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'fixed_axial_chord'</span></span><a class="headerlink" href="#turbigen.annulus.FixedAxialChord.type" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">type</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'fixed_axial_chord'</span></span><a class="headerlink" href="#turbigen.annulus.FixedAxialChord.type" title="Link to this definition">#</a></dt>
 <dd><p>Name this class is selected by.</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.FixedAxialChord.cx_row">
-<span class="sig-name descname"><span class="pre">cx_row</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#turbigen.annulus.FixedAxialChord.cx_row" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">cx_row</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#turbigen.annulus.FixedAxialChord.cx_row" title="Link to this definition">#</a></dt>
 <dd><p>Axial chord of each blade row [m], length n_row.</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.FixedAxialChord.cx_gap">
-<span class="sig-name descname"><span class="pre">cx_gap</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#turbigen.annulus.FixedAxialChord.cx_gap" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">cx_gap</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#turbigen.annulus.FixedAxialChord.cx_gap" title="Link to this definition">#</a></dt>
 <dd><p>Axial chord of each gap, including the inlet and exit ducts [m],
 length n_row + 1.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.FixedAxialChord.segment_lengths">
-<span class="sig-name descname"><span class="pre">segment_lengths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">span_avg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cos_Beta_avg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.FixedAxialChord.segment_lengths" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">segment_lengths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">span_avg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cos_Beta_avg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.FixedAxialChord.segment_lengths" title="Link to this definition">#</a></dt>
 <dd><p>Return the meridional arc length of each segment [m].</p>
 <p>Arc length rather than axial length, because it is what both the
 parameterisation and the duct extensions are measured in; the axial
@@ -881,33 +1165,33 @@ ratios never needs it at all.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="turbigen.annulus.AspectRatio">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">AspectRatio</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_ratio</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_weight</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">AR_row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">AR_gap</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.AspectRatio" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">AspectRatio</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_ratio</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_weight</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">AR_row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">AR_gap</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.AspectRatio" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#turbigen.annulus.PchipAnnulus" title="turbigen.annulus.PchipAnnulus"><code class="xref py py-class docutils literal notranslate"><span class="pre">PchipAnnulus</span></code></a></p>
 <p>Annulus with a prescribed span-to-chord ratio for each row and gap.</p>
 <p>The chord is meridional, and the span it is measured against is the mean
 of the inlet and outlet spans of each segment.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.AspectRatio.type">
-<span class="sig-name descname"><span class="pre">type</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'aspect_ratio'</span></span><a class="headerlink" href="#turbigen.annulus.AspectRatio.type" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">type</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'aspect_ratio'</span></span><a class="headerlink" href="#turbigen.annulus.AspectRatio.type" title="Link to this definition">#</a></dt>
 <dd><p>Name this class is selected by.</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.AspectRatio.AR_row">
-<span class="sig-name descname"><span class="pre">AR_row</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#turbigen.annulus.AspectRatio.AR_row" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">AR_row</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#turbigen.annulus.AspectRatio.AR_row" title="Link to this definition">#</a></dt>
 <dd><p>Span-to-meridional-chord ratio of each blade row [–], length n_row.</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.AspectRatio.AR_gap">
-<span class="sig-name descname"><span class="pre">AR_gap</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#turbigen.annulus.AspectRatio.AR_gap" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">AR_gap</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#turbigen.annulus.AspectRatio.AR_gap" title="Link to this definition">#</a></dt>
 <dd><p>Span-to-meridional-chord ratio of each gap, including the inlet and
 exit ducts [–], length n_row + 1.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="turbigen.annulus.AspectRatio.segment_lengths">
-<span class="sig-name descname"><span class="pre">segment_lengths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">span_avg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cos_Beta_avg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.AspectRatio.segment_lengths" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">segment_lengths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">span_avg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cos_Beta_avg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.AspectRatio.segment_lengths" title="Link to this definition">#</a></dt>
 <dd><p>Return the meridional arc length of each segment [m].</p>
 <p>Arc length rather than axial length, because it is what both the
 parameterisation and the duct extensions are measured in; the axial
@@ -934,35 +1218,44 @@ ratios never needs it at all.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="turbigen.annulus.ImpellerAnnulus">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">ImpellerAnnulus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_ratio</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_weight</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">AR_row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">AR_gap</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.ImpellerAnnulus" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.annulus.</span></span><span class="sig-name descname"><span class="pre">ImpellerAnnulus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_ratio</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nozzle_start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">merge_weight</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">AR_row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">AR_gap</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.annulus.ImpellerAnnulus" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#turbigen.annulus.AspectRatio" title="turbigen.annulus.AspectRatio"><code class="xref py py-class docutils literal notranslate"><span class="pre">AspectRatio</span></code></a></p>
-<p>Annulus of a single radial impeller and the vaneless diffuser behind it.</p>
+<p>Annulus of a single radial rotor: a compressor impeller and the vaneless
+diffuser behind it, or a radial-inflow turbine rotor and the vaneless
+space ahead of it.</p>
 <p>Lengths are set by aspect ratio, as <a class="reference internal" href="#turbigen.annulus.AspectRatio" title="turbigen.annulus.AspectRatio"><code class="xref py py-class docutils literal notranslate"><span class="pre">AspectRatio</span></code></a>’s. Two things are
 fixed rather than left to the fit:</p>
 <ul class="simple">
-<li><p>Through the impeller the area is linear in the mid-line radius, from
+<li><p>Through the rotor the area is linear in the mid-line radius, from
 the leading edge’s to the trailing edge’s: it changes only as the
-passage moves out, as the relative flow’s capacity does. Fitted through
+passage moves out or in, as the relative flow’s capacity does. Fitted through
 the stations alone, an impeller holds its area through the inducer and
 takes the whole change in a short stretch round the bend.</p></li>
 <li><p>The outlet duct’s hub runs straight on from the trailing edge at the
-exit pitch angle, a flat diffuser wall for a radial exit, and the
-casing makes the whole of the nozzle’s change of area.</p></li>
+exit pitch angle, a flat diffuser wall for a radial exit or a straight
+exhaust for an axial one, and the casing makes the whole of the
+nozzle’s change of area.</p></li>
 </ul>
-<p>The outlet duct’s hub also stands still unless the mesh says otherwise;
-see <a class="reference internal" href="#turbigen.annulus.Annulus.stationary_hub_out" title="turbigen.annulus.Annulus.stationary_hub_out"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Annulus.stationary_hub_out</span></code></a>. The nozzle contracts from the
-trailing edge unless <a class="reference internal" href="#turbigen.annulus.ImpellerAnnulus.nozzle_start" title="turbigen.annulus.ImpellerAnnulus.nozzle_start"><code class="xref py py-attr docutils literal notranslate"><span class="pre">nozzle_start</span></code></a> says otherwise. There is no
-merge blend, since it would move the points that set the area.</p>
+<p>The nozzle contracts from the trailing edge unless <a class="reference internal" href="#turbigen.annulus.ImpellerAnnulus.nozzle_start" title="turbigen.annulus.ImpellerAnnulus.nozzle_start"><code class="xref py py-attr docutils literal notranslate"><span class="pre">nozzle_start</span></code></a>
+says otherwise. There is no merge blend, since it would move the points
+that set the area. A vaneless diffuser’s hub standing still is a choice
+of the mesh, under <code class="xref py py-attr docutils literal notranslate"><span class="pre">turbigen.mesh.Mesher.endwalls</span></code>.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.ImpellerAnnulus.type">
-<span class="sig-name descname"><span class="pre">type</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'impeller'</span></span><a class="headerlink" href="#turbigen.annulus.ImpellerAnnulus.type" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">type</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'impeller'</span></span><a class="headerlink" href="#turbigen.annulus.ImpellerAnnulus.type" title="Link to this definition">#</a></dt>
 <dd><p>Name this class is selected by.</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="turbigen.annulus.ImpellerAnnulus.nozzle_start">
-<span class="sig-name descname"><span class="pre">nozzle_start</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.0</span></span><a class="headerlink" href="#turbigen.annulus.ImpellerAnnulus.nozzle_start" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">nozzle_start</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.0</span></span><a class="headerlink" href="#turbigen.annulus.ImpellerAnnulus.nozzle_start" title="Link to this definition">#</a></dt>
 <dd><p>Fraction of the outlet duct’s length at constant area [–].</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.annulus.ImpellerAnnulus.merge_weight">
+<span class="sig-name descname"><span class="pre">merge_weight</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.0</span></span><a class="headerlink" href="#turbigen.annulus.ImpellerAnnulus.merge_weight" title="Link to this definition">#</a></dt>
+<dd><p>Zero, the only value an impeller annulus takes [–].</p>
 </dd></dl>
 
 </dd></dl>
@@ -970,26 +1263,197 @@ merge blend, since it would move the points that set the area.</p>
 </section>
 
 
-          </div>
-          
-        </div>
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="design.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Mean-line design</p>
       </div>
-    <div class="clearer"></div>
+    </a>
+    <a class="right-next"
+       href="blade.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Blade shapes</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
   </div>
-    <div class="footer">
-      &#169;2026, James Brind.
-      
-      |
-      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.1</a>
-      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
-      
-      |
-      <a href="_sources/annulus.rst.txt"
-          rel="nofollow">Page source</a>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#built-in-annulus-shapes">Built-in annulus shapes</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#design-process">Design process</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#annulus-coordinate-system">Annulus coordinate system</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.N_SWEPT_PTS"><code class="docutils literal notranslate"><span class="pre">N_SWEPT_PTS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.N_SEED_M"><code class="docutils literal notranslate"><span class="pre">N_SEED_M</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.N_SEED_SPF"><code class="docutils literal notranslate"><span class="pre">N_SEED_SPF</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.N_NEWTON"><code class="docutils literal notranslate"><span class="pre">N_NEWTON</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.N_DUCT"><code class="docutils literal notranslate"><span class="pre">N_DUCT</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.N_ARC"><code class="docutils literal notranslate"><span class="pre">N_ARC</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.TOL_ENDS"><code class="docutils literal notranslate"><span class="pre">TOL_ENDS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.ULP_ENDS"><code class="docutils literal notranslate"><span class="pre">ULP_ENDS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.N_ROW_AREA"><code class="docutils literal notranslate"><span class="pre">N_ROW_AREA</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.BETA_RADIAL"><code class="docutils literal notranslate"><span class="pre">BETA_RADIAL</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.RowAnnulus"><code class="docutils literal notranslate"><span class="pre">RowAnnulus</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.RowAnnulus.evaluate_xr_annulus"><code class="docutils literal notranslate"><span class="pre">evaluate_xr_annulus</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.RowAnnulus.m_LE"><code class="docutils literal notranslate"><span class="pre">m_LE</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.RowAnnulus.chord"><code class="docutils literal notranslate"><span class="pre">chord</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.RowAnnulus.evaluate_mspf_annulus"><code class="docutils literal notranslate"><span class="pre">evaluate_mspf_annulus</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.RowAnnulus.evaluate_xr"><code class="docutils literal notranslate"><span class="pre">evaluate_xr()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.RowAnnulus.section_line"><code class="docutils literal notranslate"><span class="pre">section_line()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.RowAnnulus.evaluate_swept_m"><code class="docutils literal notranslate"><span class="pre">evaluate_swept_m()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.RowAnnulus.evaluate_unswept_m"><code class="docutils literal notranslate"><span class="pre">evaluate_unswept_m()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.RowAnnulus.evaluate_mspf"><code class="docutils literal notranslate"><span class="pre">evaluate_mspf()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus"><code class="docutils literal notranslate"><span class="pre">Annulus</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.s"><code class="docutils literal notranslate"><span class="pre">s</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.curves"><code class="docutils literal notranslate"><span class="pre">curves</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.curves_merged"><code class="docutils literal notranslate"><span class="pre">curves_merged</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.merge_weight"><code class="docutils literal notranslate"><span class="pre">merge_weight</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.n_row"><code class="docutils literal notranslate"><span class="pre">n_row</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.n_segment"><code class="docutils literal notranslate"><span class="pre">n_segment</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.m_max"><code class="docutils literal notranslate"><span class="pre">m_max</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.evaluate_xr"><code class="docutils literal notranslate"><span class="pre">evaluate_xr()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.evaluate_mspf"><code class="docutils literal notranslate"><span class="pre">evaluate_mspf()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.r_hub"><code class="docutils literal notranslate"><span class="pre">r_hub</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.r_tip"><code class="docutils literal notranslate"><span class="pre">r_tip</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.r_mid"><code class="docutils literal notranslate"><span class="pre">r_mid</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.r_rms"><code class="docutils literal notranslate"><span class="pre">r_rms</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.htr"><code class="docutils literal notranslate"><span class="pre">htr</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.evaluate_span"><code class="docutils literal notranslate"><span class="pre">evaluate_span()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.evaluate_Am"><code class="docutils literal notranslate"><span class="pre">evaluate_Am()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.evaluate_chords"><code class="docutils literal notranslate"><span class="pre">evaluate_chords()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.extract_row"><code class="docutils literal notranslate"><span class="pre">extract_row()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.Annulus.to_string"><code class="docutils literal notranslate"><span class="pre">to_string()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.AnnulusDesign"><code class="docutils literal notranslate"><span class="pre">AnnulusDesign</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.AnnulusDesign.design"><code class="docutils literal notranslate"><span class="pre">design()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.PchipAnnulus"><code class="docutils literal notranslate"><span class="pre">PchipAnnulus</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.PchipAnnulus.nozzle_ratio"><code class="docutils literal notranslate"><span class="pre">nozzle_ratio</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.PchipAnnulus.nozzle_start"><code class="docutils literal notranslate"><span class="pre">nozzle_start</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.PchipAnnulus.merge_weight"><code class="docutils literal notranslate"><span class="pre">merge_weight</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.PchipAnnulus.segment_lengths"><code class="docutils literal notranslate"><span class="pre">segment_lengths()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.PchipAnnulus.design"><code class="docutils literal notranslate"><span class="pre">design()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.FixedAxialChord"><code class="docutils literal notranslate"><span class="pre">FixedAxialChord</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.FixedAxialChord.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.FixedAxialChord.cx_row"><code class="docutils literal notranslate"><span class="pre">cx_row</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.FixedAxialChord.cx_gap"><code class="docutils literal notranslate"><span class="pre">cx_gap</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.FixedAxialChord.segment_lengths"><code class="docutils literal notranslate"><span class="pre">segment_lengths()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.AspectRatio"><code class="docutils literal notranslate"><span class="pre">AspectRatio</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.AspectRatio.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.AspectRatio.AR_row"><code class="docutils literal notranslate"><span class="pre">AR_row</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.AspectRatio.AR_gap"><code class="docutils literal notranslate"><span class="pre">AR_gap</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.AspectRatio.segment_lengths"><code class="docutils literal notranslate"><span class="pre">segment_lengths()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.ImpellerAnnulus"><code class="docutils literal notranslate"><span class="pre">ImpellerAnnulus</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.ImpellerAnnulus.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.ImpellerAnnulus.nozzle_start"><code class="docutils literal notranslate"><span class="pre">nozzle_start</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.annulus.ImpellerAnnulus.merge_weight"><code class="docutils literal notranslate"><span class="pre">merge_weight</span></code></a></li>
+</ul>
+</li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="_sources/annulus.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
     </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
 
-    
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
 
+  <p class="copyright">
     
+      © Copyright 2026, James Brind.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
   </body>
 </html>
