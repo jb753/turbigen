@@ -340,7 +340,7 @@ def test_each_coefficient_acts_where_it_is_sampled(i_surface):
     leading-to-trailing edge rescaling are all in it.
     """
     order = design().order
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
 
     def surface(coeff):
         thickness = {**CLARK, "coeff": coeff}

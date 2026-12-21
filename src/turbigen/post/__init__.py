@@ -90,11 +90,11 @@ _N_CHORD_PLOT = 201
 """Chordwise points to draw a curve along a blade with, clustered towards both
 edges as the blade's own are."""
 
-_PLOT_STRIDE = (turbigen.blade.N_CHORD - 1) // (_N_CHORD_PLOT - 1)
+_PLOT_STRIDE = (turbigen.blade.Blade.M_EVAL.size - 1) // (_N_CHORD_PLOT - 1)
 """Every how many of a section's points to draw it with: the section is
 evaluated at a resolution for geometry, not for a line on a page."""
 
-_PLOT_FRACTION = turbigen.blade.CHORD_FRACTION[::_PLOT_STRIDE]
+_PLOT_FRACTION = turbigen.blade.Blade.M_EVAL[::_PLOT_STRIDE]
 """Chord fractions a curve along a blade is drawn at: every
 :data:`_PLOT_STRIDE`-th of the blade's own, so a camber or thickness line is
 sampled where its section is, close together at the edges where it bends."""

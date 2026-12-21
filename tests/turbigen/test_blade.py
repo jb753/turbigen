@@ -285,7 +285,7 @@ def test_sections_are_stacked_at_the_stacking_point():
     """Every section passes through theta=0 at m_stack, by definition."""
     machine = build(blades=[blade(m_stack=0.25), blade()]).design()
 
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     for spf in (0.0, 0.5, 1.0):
         xrtu, xrtl = machine.rows[0].blade.evaluate_section(spf)
         theta_camber = 0.5 * (xrtu[:, 2] + xrtl[:, 2])
@@ -683,7 +683,7 @@ def _xrrt(xrt):
 def test_camber_line_lies_between_the_surfaces(machine):
     """Strictly inside the aerofoil, everywhere the aerofoil has thickness."""
     blade = machine.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         xrtu, xrtl = _by_theta(blade.evaluate_section(spf))
@@ -720,7 +720,7 @@ def test_camber_line_is_offset_by_the_thickness(machine):
     about where the thickness goes, not about this distance.
     """
     blade = machine.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         surfaces = blade.evaluate_section(spf)
@@ -740,7 +740,7 @@ def test_camber_line_is_equidistant_from_a_symmetric_section(machine):
     gives.
     """
     blade = machine.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         xrtu, xrtl = blade.evaluate_section(spf)
@@ -799,7 +799,7 @@ def test_camber_line_is_near_the_mean_of_the_surfaces(machine_blended):
     `evaluate_camber` for it rather than take a mean.
     """
     blade = machine_blended.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         mean = np.mean(blade.evaluate_section(spf), axis=0)
@@ -814,9 +814,9 @@ def test_camber_line_is_where_it_is_whatever_is_asked(machine):
     are asked for at once."""
     blade = machine.rows[0].blade
     xrt = blade.evaluate_camber(0.5)
-    assert xrt.shape == (turbigen.blade.N_CHORD, 3)
+    assert xrt.shape == (turbigen.blade.Blade.M_EVAL.size, 3)
 
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     own = [0, 500, -1]
     np.testing.assert_array_equal(blade.evaluate_camber(0.5, m=m[own]), xrt[own])
     one = blade.evaluate_camber(0.5, m=[0.37])[0]
@@ -924,7 +924,7 @@ def test_each_surface_is_offset_by_its_own_thickness(machine):
     which is why `evaluate_camber` had to exist first.
     """
     blade = _lopsided(machine)
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
 
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
@@ -943,7 +943,7 @@ def test_the_thicker_side_stands_further_off(machine):
     sides happened to be measured symmetrically; this cannot pass that way.
     """
     blade = _lopsided(machine)
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
 
     xrt = blade.evaluate_camber(0.5, m=m)
     xrtu, xrtl = blade.evaluate_section(0.5)
@@ -961,7 +961,7 @@ def test_a_lopsided_section_is_not_the_mean_of_its_surfaces(machine):
     off by about half the difference between the two thicknesses.
     """
     blade = _lopsided(machine)
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
 
     xrt = blade.evaluate_camber(0.5, m=m)
     mean = np.mean(blade.evaluate_section(0.5), axis=0)
@@ -1125,7 +1125,7 @@ def test_the_blend_keeps_the_nose_radius():
     plain = _curvature(_plane(_thick_blade())[1])
     # Within a hundred-thousandth of chord of the nose, past the two points
     # whose differences reach the leading edge itself
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     nose = np.flatnonzero(m < 1e-5)[2:]
     np.testing.assert_allclose(blended[nose], plain[nose], rtol=1e-2)
 
@@ -1133,7 +1133,7 @@ def test_the_blend_keeps_the_nose_radius():
 def test_no_blend_is_the_perpendicular_offset(machine):
     """By default, the surfaces are exactly where the plain offset puts them."""
     blade = machine.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
 
     camber = blade.evaluate_camber(0.5, m=m)
     chord = ember.util.arc_length(camber[:, :2])
@@ -1221,7 +1221,7 @@ def _unwrapped(shape, ends, L_m, thickness, old=False):
     normalised arc length by Simpson's rule on its slope, independently of the
     blade's own trapezoid.
     """
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     dydm = shape.dydm(m, *np.tan(np.radians(ends)))
     chi = np.arctan(dydm)
     s, lam = turbigen.blade._arc_fraction(m, dydm)
@@ -1293,7 +1293,7 @@ def _rotation_error(shape, ends, xi, thickness, old=False):
     L_m = 0.2
     _, surfaces, _, length, s = _unwrapped(shape, ends, L_m, thickness, old)
     turned_ends = tuple(e + xi for e in ends)
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     dydm = shape.dydm(m, *np.tan(np.radians(turned_ends)))
     lam_turned = turbigen.blade._arc_fraction(m, dydm)[1]
     _, surfaces_t, _, _, s_t = _unwrapped(
@@ -1495,8 +1495,8 @@ def test_a_flat_blade_keeps_a_stable_surface_order(machine):
 def test_arc_length_is_at_the_sections_own_points(machine):
     """Index-paired with the chordwise positions every section is taken at."""
     m, s = machine.rows[0].blade.evaluate_arc_length(0.5)
-    np.testing.assert_array_equal(m, turbigen.blade.CHORD_FRACTION)
-    assert s.shape == (2, turbigen.blade.N_CHORD)
+    np.testing.assert_array_equal(m, turbigen.blade.Blade.M_EVAL)
+    assert s.shape == (2, turbigen.blade.Blade.M_EVAL.size)
 
 
 def test_arc_length_places_a_point_measured_off_the_surface(machine):
@@ -1717,7 +1717,7 @@ def test_a_round_trailing_edge_closes_the_section(round_machine, spf):
 
 def test_a_round_trailing_edge_is_a_circle_of_half_its_thickness(round_machine):
     b = round_machine.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     chord = b.evaluate_chord(0.5)
     for surf, m_t in zip(_rtheta(b.evaluate_section(0.5)), b.evaluate_TE_cap(0.5)):
         # Radius of curvature over the middle of the arc, clear of its ends.
@@ -1735,7 +1735,7 @@ def test_a_round_trailing_edge_is_a_circle_of_half_its_thickness(round_machine):
 
 def test_a_round_trailing_edge_meets_the_surface_without_a_kink(round_machine):
     b = round_machine.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     for surf, m_t in zip(_rtheta(b.evaluate_section(0.5)), b.evaluate_TE_cap(0.5)):
         d = np.diff(surf, axis=0)
         turn = np.abs(np.diff(np.unwrap(np.arctan2(d[:, 1], d[:, 0]))))
@@ -1800,7 +1800,7 @@ def _surfaces_at(machine, spf=0.5, m=0.5):
     each, suction first."""
     row = machine.rows[0]
     # The section's point nearest `m`
-    i = np.argmin(np.abs(turbigen.blade.CHORD_FRACTION - m))
+    i = np.argmin(np.abs(turbigen.blade.Blade.M_EVAL - m))
     out = []
     for surf in row.blade.evaluate_section(spf):
         out.append((surf[i, 3] - row.blade.row_annulus.m_LE, surf[i, 2]))

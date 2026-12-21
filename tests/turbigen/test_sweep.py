@@ -472,7 +472,7 @@ def test_the_guess_turns_between_the_swept_edges(pinched, machine):
 
 def test_a_swept_surface_is_at_the_edge_of_its_passage(pinched):
     row = pinched.rows[0]
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     mid = (m > 0.2) & (m < 0.8)
     for expected, surf in zip((0.0, 1.0), row.blade.evaluate_section(0.5)):
         m_row = surf[mid, 3] - row.blade.row_annulus.m_LE

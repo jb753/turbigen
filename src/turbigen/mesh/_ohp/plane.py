@@ -13,7 +13,7 @@ from pykdtree.kdtree import KDTree
 
 from turbigen.mesh import _clusterfunc as clusterfunc
 from turbigen.mesh import _elliptic as elliptic
-from turbigen.blade import CHORD_FRACTION
+from turbigen.blade import Blade
 
 from turbigen.mesh._hmesh import _by_theta
 
@@ -320,7 +320,7 @@ _J = np.array([0.0, 1.0])
 
 
 def _section(blade, spf):
-    """Return the two surfaces (`N_CHORD`, 4) at `spf`, higher-theta first:
+    """Return the two surfaces (`len(Blade.M_EVAL)`, 4) at `spf`, higher-theta first:
     `x`, `r`, `theta`, and the annulus meridional coordinate."""
     upper, lower = blade.evaluate_section(spf)
     if upper[:, 2].mean() < lower[:, 2].mean():
@@ -355,7 +355,7 @@ def _blade_pieces(blade, cmap, spf):
         return upper, lower, upper[-1:] + t * (lower[-1:] - upper[-1:])
     # Split each surface at its sample nearest where the arc begins; the
     # samples are those `_surfaces` evaluates at.
-    m = CHORD_FRACTION
+    m = Blade.M_EVAL
     m_upper, m_lower = caps if blade.suction_is_upper else caps[::-1]
     i_u, i_l = (int(np.argmin(np.abs(m - m_cap))) for m_cap in (m_upper, m_lower))
     te = np.concatenate((upper[i_u:], lower[i_l:][::-1][1:]))

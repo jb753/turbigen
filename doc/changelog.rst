@@ -5,6 +5,8 @@ v4.0.0
 ^^^^^^
 
 * The run browser is a verb, ``turbigen serve``, was ``python -m turbigen.serve``
+* The chordwise points a blade is evaluated at are ``Blade.M_EVAL``, was
+  ``turbigen.blade.CHORD_FRACTION``
 * ``merge_weight`` of the ``fixed_axial_chord`` and ``aspect_ratio`` annuli is 1 by
   default now, so the hub and casing run smoothly in the inter-row gap
 * Fix a blade section at a span fraction with a mesh line on it being lost to

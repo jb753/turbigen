@@ -272,8 +272,9 @@ _N_FIT = 20
 """Most secant steps :func:`_fit_onto_row` takes before giving up."""
 
 _FIT_STRIDE = 8
-"""Every how many of :data:`CHORD_FRACTION` :func:`_fit_onto_row` lays the
-section out on; it must divide ``N_CHORD - 1`` so the trailing edge is one."""
+"""Every how many of :attr:`~Blade.M_EVAL` :func:`_fit_onto_row` lays the
+section out on; it must divide ``len(Blade.M_EVAL) - 1`` so the trailing edge
+is one."""
 
 _FIT_TOL = 1e-10
 """Change in the aerofoil's extent over its camber line's at which
@@ -295,7 +296,7 @@ N_M_TABLE = 201
 """Meridional positions the surface angles are tabulated at, likewise: every
 tenth of the points a section is evaluated at."""
 
-N_CHORD = 2001
+_N_CHORD = 2001
 """Chordwise points every section is evaluated at, clustered at both edges.
 
 One number for every caller, so that a point's position never depends on what
@@ -305,10 +306,10 @@ fourth point is :func:`ember.util.cosine_cluster` of 501 points, for a
 caller that wants fewer. Two thousand cells put the surfaces within two
 millionths of chord of a section evaluated five times as finely."""
 
-CHORD_FRACTION = ember.util.cosine_cluster(N_CHORD, dtype=np.float64)
+_CHORD_FRACTION = ember.util.cosine_cluster(_N_CHORD, dtype=np.float64)
 """Chordwise position along the camber line of each point a section is
 evaluated at, 0 at its start and 1 at its end [--]."""
-CHORD_FRACTION.setflags(write=False)
+_CHORD_FRACTION.setflags(write=False)
 
 
 def _derivative_weights(m):
@@ -321,8 +322,8 @@ def _derivative_weights(m):
     )
 
 
-_CHORD_DERIVATIVE = _derivative_weights(CHORD_FRACTION)
-"""Interior weights of :func:`_derivative` on :data:`CHORD_FRACTION`."""
+_CHORD_DERIVATIVE = _derivative_weights(_CHORD_FRACTION)
+"""Interior weights of :func:`_derivative` on :attr:`~Blade.M_EVAL`."""
 
 _N_SWEPT_SPF_TABLE = 101
 """Span fractions a swept blade's maps between row and section coordinates are
@@ -665,11 +666,11 @@ def _fit_onto_row(
 def _derivative(f, m):
     """Return `df/dm`, second order, as `np.gradient` gives it.
 
-    With its weights worked out once for :data:`CHORD_FRACTION`, which every
+    With its weights worked out once for :attr:`~Blade.M_EVAL`, which every
     section is laid out on and which `np.gradient` would otherwise work them
     out for again on every call, at several times the cost of applying them.
     """
-    if m is not CHORD_FRACTION:
+    if m is not _CHORD_FRACTION:
         return np.gradient(f, m)
     lo, mid, hi = _CHORD_DERIVATIVE
     df = np.empty_like(f)
@@ -1204,6 +1205,16 @@ class Blade:
     mean line, and nothing downstream has any business changing it.
     """
 
+    M_EVAL: ClassVar[np.ndarray] = _CHORD_FRACTION
+    """Chordwise positions every section is evaluated at, 0 at the leading edge
+    and 1 at the trailing edge, along the camber line [--].
+
+    The same for every blade and every span fraction: the points
+    :meth:`evaluate_section` and :meth:`evaluate_camber` return, and the `m`
+    that the other ``evaluate_*`` methods return values at. Clustered towards
+    both edges, with 2001 points, so the surfaces are within two millionths
+    of chord of a section evaluated five times as finely. Read-only."""
+
     row_annulus: RowAnnulus = dataclasses.field(repr=False)
     """The annulus within this row."""
 
@@ -1281,7 +1292,7 @@ class Blade:
         """Return where each surface's round trailing edge begins, suction first.
 
         As normalised chordwise positions along the camber line, on the scale
-        of :data:`CHORD_FRACTION` that :meth:`evaluate_section` is evaluated
+        of :attr:`~Blade.M_EVAL` that :meth:`evaluate_section` is evaluated
         at, so a caller can split the surfaces there. None if the trailing
         edge is blunt.
         """
@@ -1289,7 +1300,7 @@ class Blade:
         if caps is None:
             return None
         # The caps are found in arc length along the camber line
-        return tuple(float(np.interp(cap[0], s_of_m, CHORD_FRACTION)) for cap in caps)
+        return tuple(float(np.interp(cap[0], s_of_m, _CHORD_FRACTION)) for cap in caps)
 
     def evaluate_camber_length(self, spf):
         """Return the length of the camber line at `spf` [m].
@@ -1309,10 +1320,10 @@ class Blade:
         The coordinate a thickness distribution is laid out against, zero at
         the leading edge and one at the trailing edge of the camber line, from
         normalised meridional distance `m` along it. Interpolated between
-        :data:`CHORD_FRACTION`. :meth:`evaluate_m_of_s` is the inverse.
+        :attr:`~Blade.M_EVAL`. :meth:`evaluate_m_of_s` is the inverse.
         """
         s_of_m = self._at_spf(spf)[4][0]
-        return np.interp(m, CHORD_FRACTION, s_of_m)
+        return np.interp(m, _CHORD_FRACTION, s_of_m)
 
     def evaluate_m_of_s(self, spf, s):
         """Return normalised meridional distance at arc length fraction `s`.
@@ -1324,7 +1335,7 @@ class Blade:
         measure the flow.
         """
         s_of_m = self._at_spf(spf)[4][0]
-        return np.interp(s, s_of_m, CHORD_FRACTION)
+        return np.interp(s, s_of_m, _CHORD_FRACTION)
 
     def _get_cam_thick(self, spf):
         """Return the camber line and thickness at span fraction `spf`.
@@ -1465,9 +1476,9 @@ class Blade:
         # Every so many of the section's own points, which are the table's: a
         # surface folds back round the nose, and interpolating the dense
         # points there onto coarser ones mixes the two sides of the fold
-        stride = (N_CHORD - 1) // (N_M_TABLE - 1)
+        stride = (_N_CHORD - 1) // (N_M_TABLE - 1)
         spf = np.linspace(0.0, 1.0, N_SPF_TABLE)
-        m = CHORD_FRACTION[::stride]
+        m = _CHORD_FRACTION[::stride]
         theta = np.empty((N_SPF_TABLE, N_M_TABLE, 2))
         for i, spf_now in enumerate(spf):
             sections = (surf[::stride] for surf in self.evaluate_section(spf_now))
@@ -1501,7 +1512,7 @@ class Blade:
         :meth:`~turbigen.annulus.RowAnnulus.section_line`, the arc length of
         the section's leading edge, and its length.
         The camber line's arc length is the normalised arc length `s_of_m` at
-        each of :data:`CHORD_FRACTION`, and its length over the section's,
+        each of :attr:`~Blade.M_EVAL`, and its length over the section's,
         which is shorter than the camber line's own by the overhang of the
         aerofoil at its ends. The thickness is re-expressed as fractions of the
         camber line's length, from the blade's reference length, so its lengths
@@ -1527,8 +1538,8 @@ class Blade:
             s_LE, length = s_sec[0], s_sec[-1] - s_sec[0]
             # Arc length along the camber line, over the same dense points
             # the section is laid out on
-            dydm = camber.dydm(CHORD_FRACTION)
-            s_of_m, lam = _arc_fraction(CHORD_FRACTION, dydm)
+            dydm = camber.dydm(_CHORD_FRACTION)
+            s_of_m, lam = _arc_fraction(_CHORD_FRACTION, dydm)
             s_of_m.setflags(write=False)
             sgn = 1.0 if self.suction_is_upper else -1.0
             chi = np.arctan(dydm)
@@ -1537,7 +1548,7 @@ class Blade:
             thickness, caps, extent = _fit_onto_row(
                 thickness,
                 self.thickness_ref / (lam * length),
-                CHORD_FRACTION,
+                _CHORD_FRACTION,
                 chi,
                 s_of_m,
                 lam,
@@ -1625,7 +1636,7 @@ class Blade:
 
     def _section_at(self, spf):
         """Return the camber line at `spf` and the two surfaces hung off it,
-        at the chordwise positions :data:`CHORD_FRACTION`.
+        at the chordwise positions :attr:`~Blade.M_EVAL`.
 
         Kept once worked out, as :meth:`_at_spf` is and for the same reasons:
         a mesher asks for the surfaces and the camber line at every span it
@@ -1655,7 +1666,7 @@ class Blade:
 
     def _lay_out(self, spf):
         """Return the camber line at `spf`, and what hangs the surfaces off it,
-        at the chordwise positions :data:`CHORD_FRACTION`.
+        at the chordwise positions :attr:`~Blade.M_EVAL`.
 
         The one place a surface is put on a side of the camber line, so nothing
         downstream has to know which side that was.
@@ -1686,7 +1697,7 @@ class Blade:
         """
         _, thickness, caps, line, (s, _, lam, dydm, chi) = self._at_spf(spf)
         s_line, m_line, s_LE, length = line
-        m = CHORD_FRACTION
+        m = _CHORD_FRACTION
 
         # Laid out with the camber line spanning `m` from zero to one, in
         # fractions of its own meridional length, `lam` times which is its
@@ -1744,7 +1755,7 @@ class Blade:
             Span fraction to take the camber line at.
         m : array_like, optional
             Chordwise positions along the camber line, 0 at its start and 1 at
-            its end, interpolated between :data:`CHORD_FRACTION`, at which it
+            its end, interpolated between :attr:`~Blade.M_EVAL`, at which it
             is evaluated if not given. The line is built over all of those
             whatever is asked for, so a point is where it is whatever else is.
 
@@ -1760,13 +1771,13 @@ class Blade:
             return xrt.copy()
         m = np.asarray(m, dtype=float)
         return np.stack(
-            [np.interp(m, CHORD_FRACTION, xrt[:, i]) for i in range(3)], axis=-1
+            [np.interp(m, _CHORD_FRACTION, xrt[:, i]) for i in range(3)], axis=-1
         )
 
     def evaluate_section(self, spf):
         """Return coordinates of the two surfaces at `spf`, suction first.
 
-        Evaluated at the chordwise positions :data:`CHORD_FRACTION` along the
+        Evaluated at the chordwise positions :attr:`~Blade.M_EVAL` along the
         camber line the surfaces are hung off, the same for every caller.
 
         Parameters
@@ -1776,7 +1787,7 @@ class Blade:
 
         Returns
         -------
-        xrtm_suction, xrtm_pressure : ndarray, shape (N_CHORD, 4)
+        xrtm_suction, xrtm_pressure : ndarray, shape (len(M_EVAL), 4)
             Axial, radial and angular coordinates of each surface, then the
             annulus meridional coordinate each point was placed at, which
             locates it exactly where a search for it in `x, r` only nearly
@@ -1862,11 +1873,11 @@ class Blade:
 
         Returns
         -------
-        m : ndarray, shape (N_CHORD,)
-            The chordwise positions evaluated at, :data:`CHORD_FRACTION`,
+        m : ndarray, shape (len(M_EVAL),)
+            The chordwise positions evaluated at, :attr:`~Blade.M_EVAL`,
             dense enough that inverting the curve back from a measured arc
             length lands within microns of the true `m`.
-        s : ndarray, shape (2, N_CHORD)
+        s : ndarray, shape (2, len(M_EVAL))
             Cumulative arc length along each surface to every one of them,
             suction first [m].
 
@@ -1877,7 +1888,7 @@ class Blade:
                 for xrt in self.evaluate_section(spf)
             ]
         )
-        return CHORD_FRACTION, s
+        return _CHORD_FRACTION, s
 
 
 @dataclasses.dataclass(frozen=True, eq=False)

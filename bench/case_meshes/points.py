@@ -7,7 +7,7 @@ import dataclasses
 import ember.util
 import numpy as np
 from scipy.interpolate import splev, splprep
-from turbigen.blade import CHORD_FRACTION
+import turbigen.blade
 
 
 def read_loops(path, scale=1e-3):
@@ -25,7 +25,7 @@ def read_loops(path, scale=1e-3):
 
 def opposite(sides, arcs, n=400):
     """Arc lengths along the two surfaces `sides` (m, 2) of points that face each other,
-    at CHORD_FRACTION of the way along the line midway between them.
+    at the blade's M_EVAL of the way along the line midway between them.
 
     They face each other where one circle inside the blade touches both. Round the edges,
     beyond the last such circles, each surface is shared out evenly."""
@@ -69,7 +69,7 @@ def opposite(sides, arcs, n=400):
     )
     f = ember.util.cum_arc_length(mid)
     f += 1e-6 * f[-1] * np.linspace(0.0, 1.0, len(f))
-    return [np.interp(CHORD_FRACTION, f / f[-1], p) for p in (s_a, s_b)]
+    return [np.interp(turbigen.blade.Blade.M_EVAL, f / f[-1], p) for p in (s_a, s_b)]
 
 
 def nose(xy, i_TE, n=1600):
@@ -139,7 +139,7 @@ def level(xy, at, want):
 
 def split(ring, i_LE):
     """Upper then lower surface of the outline `ring`, (2, n, 2), from the leading edge to
-    the trailing edge at CHORD_FRACTION along the camber line, points of one facing those
+    the trailing edge at the blade's M_EVAL along the camber line, points of one facing those
     of the other, and the fraction at which each begins to turn round the trailing
     edge."""
     sides = ring[: i_LE + 1][::-1], ring[i_LE:]
@@ -151,7 +151,7 @@ def split(ring, i_LE):
         kappa = np.abs(np.gradient(phi, s))
         near = s > 0.93 * s[-1]
         edge = np.flatnonzero(near & (kappa > 0.4 * kappa[near].max()))[0]
-        caps.append(float(np.interp(s[edge], place, CHORD_FRACTION)))
+        caps.append(float(np.interp(s[edge], place, turbigen.blade.Blade.M_EVAL)))
         out.append(np.stack([np.interp(place, s, side[:, c]) for c in (0, 1)], -1))
     return np.array(out), np.array(caps)
 
@@ -242,7 +242,9 @@ class Blade:
         xrt = np.stack((c[:, 0], np.full(len(c), r), c[:, 1] / r), -1)
         if m is None:
             return xrt
-        return np.stack([np.interp(m, CHORD_FRACTION, xrt[:, i]) for i in range(3)], -1)
+        return np.stack(
+            [np.interp(m, turbigen.blade.Blade.M_EVAL, xrt[:, i]) for i in range(3)], -1
+        )
 
     def evaluate_TE_cap(self, spf):
         return tuple(self.at_r(self._r(spf))[1])
