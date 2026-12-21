@@ -293,7 +293,19 @@ class MeanLineDesign(Node):
         earliest opportunity, so that every stage which follows -- annulus,
         blades, mesher, post-processing -- reads the mean line and cannot write
         to it.
+
+        The result is kept on this node for the fluid it was designed with,
+        and handed back when an equal fluid asks again. Both are immutable
+        values and the mean line is frozen, so sharing it is safe; and since
+        :func:`dataclasses.replace` keeps every node it does not change, a
+        config moved on anywhere but its fluid or mean line still finds it.
         """
+        # Written to the instance dict, as cached_property does, past the
+        # __setattr__ that freezing blocks
+        last = self.__dict__.get("_designed")
+        if last is not None and last[0] == fluid:
+            return last[1]
+
         ml = self.forward(fluid)
         _check_round_trip(self, ml)
 
@@ -306,7 +318,9 @@ class MeanLineDesign(Node):
         # isentropic velocity or a loss that is quietly wrong.
         ml.set_fluid(ml.get_referenced_fluid())
 
-        return ml.freeze()
+        ml = ml.freeze()
+        self.__dict__["_designed"] = (fluid, ml)
+        return ml
 
     def solve_for(
         self, ml, build, unknowns, targets, *, rtol=1e-4, max_iter=100, name=""

@@ -211,6 +211,31 @@ def test_design_rejects_a_bad_row_count(air):
         NoRows(Ma=0.6).design(air)
 
 
+def test_design_is_kept_for_an_equal_fluid(air):
+    """An equal fluid, built afresh, gets back the same frozen mean line."""
+    design = Uniform(Ma=0.6)
+    first = design.design(air)
+    again = design.design(PerfectFluid(cp=CP, gamma=GAMMA, mu=1.8e-5, Pr=0.72).eos())
+    assert again is first
+
+
+def test_design_is_redone_for_another_fluid(air):
+    design = Uniform(Ma=0.6)
+    first = design.design(air)
+    other = design.design(PerfectFluid(cp=CP, gamma=GAMMA, mu=2.0e-5, Pr=0.72).eos())
+    assert other is not first
+    assert other.fluid != first.fluid
+
+
+def test_design_survives_a_config_moved_on_elsewhere():
+    """dataclasses.replace keeps the mean-line node, so the design comes back."""
+    import dataclasses
+
+    config = build_config("axial_turbine")
+    moved = dataclasses.replace(config, notes={"why": "moved on"})
+    assert moved.design().mean_line is config.design().mean_line
+
+
 #
 # BUILT-IN DESIGNS
 #
