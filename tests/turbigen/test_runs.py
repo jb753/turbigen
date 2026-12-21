@@ -57,8 +57,9 @@ def unsolved(directory, config=None):
 
 
 def by_name(found, anchor):
-    """Return the runs keyed by their directory relative to `anchor`."""
-    return {str(run.directory.relative_to(anchor.resolve())): run for run in found}
+    """Return the runs keyed by their directory relative to `anchor`, with forward
+    slashes whatever the platform's own separator."""
+    return {run.directory.relative_to(anchor.resolve()).as_posix(): run for run in found}
 
 
 #

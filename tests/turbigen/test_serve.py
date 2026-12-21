@@ -57,7 +57,9 @@ def server(tree):
             with urllib.request.urlopen(url) as response:
                 return response.status, response.read()
         except urllib.error.HTTPError as err:
-            return err.code, err.read()
+            # Closed here, as Python 3.14 warns of an error response left open
+            with err:
+                return err.code, err.read()
 
     yield get
     httpd.shutdown()
