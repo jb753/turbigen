@@ -141,8 +141,7 @@ class Endwalls(Node):
         for inlet, duct in ((True, self.inlet), (False, self.outlet)):
             if duct is None:
                 continue
-            for j, wall in ((0, "hub"), (-1, "casing")):
-                stretch = getattr(duct, wall)
+            for j, wall, stretch in ((0, "hub", duct.hub), (-1, "casing", duct.casing)):
                 if stretch is not None:
                     out.append((inlet, j, wall, stretch))
         return out

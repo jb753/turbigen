@@ -413,8 +413,8 @@ def _with_sections(config, i_row, fn):
     return _with_blade(config, i_row, sections=sections)
 
 
-def _recamber_unknowns(config, field):
-    """Return the mean recamber of each row, under `field`.
+def _recamber_unknowns(config):
+    """Return the mean trailing edge recamber of each row, under ``dchi_TE``.
 
     One number per row rather than one per section: the spanwise distribution
     of recamber is a design decision, and :class:`Deviation`, which matches a
@@ -422,45 +422,44 @@ def _recamber_unknowns(config, field):
     does, so it owns its sections individually rather than through this.
     """
     return {
-        f"{field}[{i_row}]": float(
-            np.mean([getattr(section, field) for section in blade.sections])
+        f"dchi_TE[{i_row}]": float(
+            np.mean([section.dchi_TE for section in blade.sections])
         )
         for i_row, blade in enumerate(config.blades)
     }
 
 
-def _with_recamber(config, field, values):
-    """Return `config` with each row's mean recamber under `field` set.
+def _with_recamber(config, values):
+    """Return `config` with each row's mean trailing edge recamber set from
+    `values`, keyed as :func:`_recamber_unknowns` keys them.
 
     Applied as a uniform shift, so whatever spanwise distribution the design
     asked for survives being iterated.
     """
     for i_row, blade in enumerate(config.blades):
-        name = f"{field}[{i_row}]"
+        name = f"dchi_TE[{i_row}]"
         if name not in values:
             continue
 
-        current = np.mean([getattr(section, field) for section in blade.sections])
+        current = np.mean([section.dchi_TE for section in blade.sections])
         shift = values[name] - current
         config = _with_sections(
             config,
             i_row,
-            lambda _, s, shift=shift: dataclasses.replace(
-                s, **{field: getattr(s, field) + shift}
-            ),
+            lambda _, s, shift=shift: dataclasses.replace(s, dchi_TE=s.dchi_TE + shift),
         )
 
     return config
 
 
-def _recamber_paths(config, field):
-    """Return every section's `field`, as `node.flatten` spells it.
+def _recamber_paths(config):
+    """Return every section's ``dchi_TE``, as `node.flatten` spells it.
 
     Every section, although :func:`_recamber_unknowns` reads one number per
     row: the knob is a row mean, so moving it writes to all of them.
     """
     return {
-        f"blades[{i_row}].sections[{i_section}].{field}"
+        f"blades[{i_row}].sections[{i_section}].dchi_TE"
         for i_row, blade in enumerate(config.blades)
         for i_section in range(len(blade.sections))
     }
@@ -488,13 +487,13 @@ class Deviation(Iterator):
     """Permissible error on exit flow angle [deg]."""
 
     def unknowns(self, config):
-        return _recamber_unknowns(config, "dchi_TE")
+        return _recamber_unknowns(config)
 
     def with_unknowns(self, config, values):
-        return _with_recamber(config, "dchi_TE", values)
+        return _with_recamber(config, values)
 
     def paths(self, config):
-        return _recamber_paths(config, "dchi_TE")
+        return _recamber_paths(config)
 
     def error(self, config, result):
         if result.mixed_out is None or result.machine is None:
@@ -1054,12 +1053,17 @@ class ClarkProfile(RowIterator):
                 f"A loading peak sits on the surface, so z_peak must satisfy "
                 f"0 < z_peak < 1, got {self.z_peak}."
             )
-        for name in ("Ma_peak", "Ma_peak_max", "Ma_LE", "Ma_PS"):
-            if not getattr(self, name) > 0.0:
-                raise ValueError(f"{name} must be positive, got {getattr(self, name)}.")
-        for name in ("tolerance_tau_LE", "tolerance_dchi_LE"):
-            if not getattr(self, name) > 0.0:
-                raise ValueError(f"{name} must be positive, got {getattr(self, name)}.")
+        positive = dict(
+            Ma_peak=self.Ma_peak,
+            Ma_peak_max=self.Ma_peak_max,
+            Ma_LE=self.Ma_LE,
+            Ma_PS=self.Ma_PS,
+            tolerance_tau_LE=self.tolerance_tau_LE,
+            tolerance_dchi_LE=self.tolerance_dchi_LE,
+        )
+        for name, value in positive.items():
+            if not value > 0.0:
+                raise ValueError(f"{name} must be positive, got {value}.")
 
     #
     # THE PROTOCOL
@@ -2489,10 +2493,14 @@ class _OutletIterator(_SpanwiseIterator):
     def _owned(self, config):
         return [(2 * self.i_row + 1, "rVt")]
 
+    def _target(self):
+        """Return the target at each blade section, the field `targets` names."""
+        raise NotImplementedError(f"{type(self).__name__} must implement _target")
+
     def validate(self, config):
         super().validate(config)
         name = self.targets[0]
-        n_target = len(getattr(self, name))
+        n_target = len(self._target())
         n_section = len(config.blades[self.i_row].sections)
         if n_target != n_section:
             raise ValueError(
@@ -2541,7 +2549,7 @@ class _OutletIterator(_SpanwiseIterator):
 
         outlet, values = self.profile(result)
         measured = _fit(knots, outlet, values, outlet["mdot"])
-        target = np.asarray(getattr(self, self.targets[0]), dtype=float)
+        target = np.asarray(self._target(), dtype=float)
         target = target - mean(target)
 
         inner = slice(
@@ -2600,6 +2608,9 @@ class SpanwiseWork(_OutletIterator):
 
     tolerance: float = 0.005
     """Permissible error in work coefficient [--]."""
+
+    def _target(self):
+        return self.psi
 
     def check(self, machine):
         if abs(float(machine.mean_line[1, self.i_row].Omega)) < TINY:
@@ -2660,6 +2671,9 @@ class SpanwiseSwirl(_OutletIterator):
 
     tolerance: float = 0.01
     """Permissible error [--]."""
+
+    def _target(self):
+        return self.rVt
 
     def profile(self, result):
         k = 2 * self.i_row + 1

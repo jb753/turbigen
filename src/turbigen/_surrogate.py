@@ -39,9 +39,6 @@ from turbigen._run.database import Database, gather
 logger = logging.getLogger("turbigen.surrogate")
 """Which runs were read, and which term set each output was fitted with."""
 
-EFFICIENCIES = ("eta_tt", "eta_ts")
-"""Efficiencies of the mixed-out mean line, inlet to outlet, added as outputs."""
-
 LADDER = ((1, 1), (2, 1), (3, 1), (2, 2), (4, 1), (3, 2))
 """Term sets tried, as ``(order, interaction)``, in increasing size.
 
@@ -150,7 +147,7 @@ def collect(config, path, anchor="."):
       them: ``dchi_LE[1]``, ``mean_line.Ys[0]``;
     - every number under ``result: error:``, prefixed ``error.``:
       ``error.dchi_LE[1][0]``;
-    - :data:`EFFICIENCIES`, from the mixed-out mean line.
+    - ``eta_tt`` and ``eta_ts``, inlet to outlet of the mixed-out mean line.
 
     """
     if config.batch is None or not config.batch.bounds:
@@ -199,8 +196,8 @@ def _outputs(config, result):
     out.update(leaves)
 
     if result.mixed_out is not None:
-        for name in EFFICIENCIES:
-            out[name] = getattr(result.mixed_out, name)
+        out["eta_tt"] = result.mixed_out.eta_tt
+        out["eta_ts"] = result.mixed_out.eta_ts
 
     return {
         name: float(value)

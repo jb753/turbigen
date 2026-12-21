@@ -90,10 +90,11 @@ class Solver(Node):
         # Checked when the config loads, so a bad count is a message rather
         # than an ember error about an averaging window after the mesh is paid
         # for.
-        for name in ("n_step_soft", "n_step_retry"):
-            if getattr(self, name) < 0:
+        counts = dict(n_step_soft=self.n_step_soft, n_step_retry=self.n_step_retry)
+        for name, value in counts.items():
+            if value < 0:
                 raise ValueError(
-                    f"solver.{name} must be >= 0, got {getattr(self, name)}. It "
+                    f"solver.{name} must be >= 0, got {value}. It "
                     "is a number of steps to march, and 0 is how it is declined."
                 )
         if (post_init := getattr(super(), "__post_init__", None)) is not None:

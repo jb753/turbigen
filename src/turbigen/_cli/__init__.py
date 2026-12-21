@@ -48,6 +48,7 @@ import dataclasses
 import functools
 import logging
 import sys
+import weakref
 from collections.abc import Callable
 from pathlib import Path
 
@@ -261,7 +262,8 @@ def resolve_workdir(workdir):
     )
 
 
-_HANDLER_TAG = "_turbigen_handler"
+# Weak, so a log file handler taken off and closed is forgotten with it.
+_handlers = weakref.WeakSet()
 
 # What the banner said, kept so that a log file opened later in the run starts
 # with it too: the version and start time are exactly what someone reading the
@@ -270,9 +272,9 @@ _banner = []
 
 
 def _add_handler(handler):
-    """Attach a handler to every logger we drive, tagged so it can come off."""
+    """Attach a handler to every logger we drive, remembered so it can come off."""
     handler.setFormatter(logging.Formatter("%(message)s"))
-    setattr(handler, _HANDLER_TAG, True)
+    _handlers.add(handler)
     for line in _banner:
         handler.handle(
             logging.LogRecord("turbigen", logging.INFO, __file__, 0, line, None, None)
@@ -293,7 +295,7 @@ def setup_logging(verbose):
     for name in LOGGER_NAMES:
         target = logging.getLogger(name)
         for handler in list(target.handlers):
-            if getattr(handler, _HANDLER_TAG, False):
+            if handler in _handlers:
                 target.removeHandler(handler)
                 removed.add(handler)
         target.setLevel(logging.DEBUG if verbose else logging.INFO)
@@ -1424,9 +1426,7 @@ def _console_handlers():
     seen = {}
     for name in LOGGER_NAMES:
         for handler in logging.getLogger(name).handlers:
-            if getattr(handler, _HANDLER_TAG, False) and not isinstance(
-                handler, logging.FileHandler
-            ):
+            if handler in _handlers and not isinstance(handler, logging.FileHandler):
                 seen[id(handler)] = handler
     return list(seen.values())
 

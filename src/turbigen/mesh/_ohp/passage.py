@@ -423,24 +423,37 @@ class _Tune(Node):
         def positive(v):
             return v > 0.0
 
-        checks = {
-            "relax": (lambda v: 0.0 < v <= 1.0, "in (0, 1]"),
-            "n_span_smooth": (lambda v: v >= 3, "three or more"),
-            "polish_below": (lambda v: 0.0 <= v < 90.0, "from zero to 90 degrees"),
-            "tip_match": (lambda v: v in (0, 1, 2), "0, 1 or 2"),
-            "tip_match_least": (lambda v: 0.0 <= v < 60.0, "from zero to 60 degrees"),
-            "n_nose_match": (
+        checks = (
+            ("relax", self.relax, lambda v: 0.0 < v <= 1.0, "in (0, 1]"),
+            ("n_span_smooth", self.n_span_smooth, lambda v: v >= 3, "three or more"),
+            (
+                "polish_below",
+                self.polish_below,
+                lambda v: 0.0 <= v < 90.0,
+                "from zero to 90 degrees",
+            ),
+            ("tip_match", self.tip_match, lambda v: v in (0, 1, 2), "0, 1 or 2"),
+            (
+                "tip_match_least",
+                self.tip_match_least,
+                lambda v: 0.0 <= v < 60.0,
+                "from zero to 60 degrees",
+            ),
+            (
+                "n_nose_match",
+                self.n_nose_match,
                 lambda v: v >= 0 and not v % 4,
                 "a multiple of four, zero or more",
             ),
-            "polish_max_iter": (lambda v: v >= 1, "at least one"),
-            "polish_gtol": (positive, "positive"),
-            "polish_smooth": (lambda v: v >= 0, "zero or more"),
-        }
-        for name in ("t_O", "t_O_chord", "cut_mixing", "cut_min"):
-            checks[name] = (positive, "positive")
-        for name, (ok, text) in checks.items():
-            v = getattr(self, name)
+            ("polish_max_iter", self.polish_max_iter, lambda v: v >= 1, "at least one"),
+            ("polish_gtol", self.polish_gtol, positive, "positive"),
+            ("polish_smooth", self.polish_smooth, lambda v: v >= 0, "zero or more"),
+            ("t_O", self.t_O, positive, "positive"),
+            ("t_O_chord", self.t_O_chord, positive, "positive"),
+            ("cut_mixing", self.cut_mixing, positive, "positive"),
+            ("cut_min", self.cut_min, positive, "positive"),
+        )
+        for name, v, ok, text in checks:
             if not ok(v):
                 raise ValueError(f"{name}={v!r} must be {text}.")
 
@@ -528,9 +541,16 @@ class OHPassage(Mesher):
     mesh resampled below one has fewer, in proportion."""
 
     def __post_init__(self):
-        for name in ("ds", "ds_LE", "ds_TE", "ds_free", "cut"):
-            if not getattr(self, name) > 0.0:
-                raise ValueError(f"{name}={getattr(self, name)!r} must be positive.")
+        spacings = dict(
+            ds=self.ds,
+            ds_LE=self.ds_LE,
+            ds_TE=self.ds_TE,
+            ds_free=self.ds_free,
+            cut=self.cut,
+        )
+        for name, value in spacings.items():
+            if not value > 0.0:
+                raise ValueError(f"{name}={value!r} must be positive.")
         if not max(self.ds_LE, self.ds_TE) <= self.ds:
             raise ValueError(
                 f"Need ds_LE and ds_TE <= ds, got {self.ds_LE}, {self.ds_TE}, "

@@ -125,9 +125,8 @@ def design_stamp(config):
 
 def _plain(value):
     """Return `value` as something json can write, for the stamp only."""
-    item = getattr(value, "item", None)
-    if item is not None:
-        return item()
+    if isinstance(value, (np.generic, np.ndarray)):
+        return value.item()
     return repr(value)
 
 

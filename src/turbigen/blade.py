@@ -901,10 +901,10 @@ class ReferenceLength(Node):
     """What :attr:`BladeDesign.tip` is a fraction of."""
 
     def __post_init__(self):
-        for name in ("thickness", "tip"):
-            if getattr(self, name) not in self._LENGTHS:
+        for name, value in dict(thickness=self.thickness, tip=self.tip).items():
+            if value not in self._LENGTHS:
                 raise ValueError(
-                    f"reference_length.{name}={getattr(self, name)!r} must be "
+                    f"reference_length.{name}={value!r} must be "
                     f"one of {list(self._LENGTHS)}."
                 )
 
@@ -984,10 +984,10 @@ class BladeDesign(Node):
         if not self.sections:
             raise ValueError("A blade needs at least one section.")
 
-        for name in ("extrapolate_section", "extrapolate_sweep"):
-            mode = getattr(self, name)
-            if name == "extrapolate_sweep" and mode is None:
-                continue
+        modes = dict(extrapolate_section=self.extrapolate_section)
+        if self.extrapolate_sweep is not None:
+            modes["extrapolate_sweep"] = self.extrapolate_sweep
+        for name, mode in modes.items():
             # Checked by the interpolator itself, so the modes are listed once,
             # but here rather than when the blade is first evaluated, so the
             # message names the key to change
@@ -1005,10 +1005,11 @@ class BladeDesign(Node):
         # Sections are interpolated field-wise, which is only meaningful
         # between like designs. Caught here so that a config that cannot work
         # fails when it is read, rather than part-way through a design.
-        for attribute in ("camber", "thickness"):
-            designs = {
-                type(getattr(section, attribute)).__name__ for section in self.sections
-            }
+        for attribute, parts in (
+            ("camber", [section.camber for section in self.sections]),
+            ("thickness", [section.thickness for section in self.sections]),
+        ):
+            designs = {type(part).__name__ for part in parts}
             if len(designs) > 1:
                 raise ValueError(
                     f"Every section must use the same design to interpolate "

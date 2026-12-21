@@ -137,23 +137,23 @@ def exit_deficit(result):
     mean = ember.average.mix_out(cut)
     spf = span_fractions(cut)
 
-    def pitchwise(name):
-        """Mass-average one quantity over the pitch, leaving the span.
+    def pitchwise(values):
+        """Mass-average `values` on the cut over the pitch, leaving the span.
 
         Mass-weighted rather than area-weighted, so a low-momentum wake cannot
         pull the profile around --- the same choice `_incidence` makes.
         """
-        return ember.average.mass_average(getattr(cut, name), cut, axes=(1,))
+        return ember.average.mass_average(values, cut, axes=(1,))
 
     # The scales are the exit station's own, and both vanish with the flow.
     q = float(mean.Po) - float(mean.P)
     dT = float(mean.To) - float(mean.T)
 
     deficit = {
-        "DPo": (pitchwise("Po") - float(mean.Po)) / q,
-        "DTo": (pitchwise("To") - float(mean.To)) / dT,
-        "DAlpha": pitchwise("Alpha") - float(mean.Alpha),
-        "DBeta": pitchwise("Beta") - float(mean.Beta),
+        "DPo": (pitchwise(cut.Po) - float(mean.Po)) / q,
+        "DTo": (pitchwise(cut.To) - float(mean.To)) / dT,
+        "DAlpha": pitchwise(cut.Alpha) - float(mean.Alpha),
+        "DBeta": pitchwise(cut.Beta) - float(mean.Beta),
     }
 
     scales = {

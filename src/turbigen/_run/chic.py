@@ -159,10 +159,16 @@ class Chic(Node):
     def __post_init__(self):
         # Checked when the config is read, because none of it needs a design
         # and all of it can make a sweep that cannot terminate.
-        for name in ("step_coarse", "step_fine", "step_choke", "step_choke_fine"):
-            if getattr(self, name) is not None and getattr(self, name) <= 0.0:
+        steps = dict(
+            step_coarse=self.step_coarse,
+            step_fine=self.step_fine,
+            step_choke=self.step_choke,
+            step_choke_fine=self.step_choke_fine,
+        )
+        for name, value in steps.items():
+            if value is not None and value <= 0.0:
                 raise ValueError(
-                    f"chic.{name} must be positive, got {getattr(self, name)}. "
+                    f"chic.{name} must be positive, got {value}. "
                     f"The sweep marches towards the limit, and DP_adjust "
                     f"already carries which direction that is."
                 )

@@ -1085,8 +1085,8 @@ class AspectRatio(PchipAnnulus):
     def __post_init__(self):
         # Checked on the way in rather than at design time, because it needs
         # no mean line: a non-positive aspect ratio is wrong on sight.
-        for name in ("AR_row", "AR_gap"):
-            values = np.asarray(getattr(self, name), dtype=float)
+        for name, given in dict(AR_row=self.AR_row, AR_gap=self.AR_gap).items():
+            values = np.asarray(given, dtype=float)
             if np.any(values <= 0.0):
                 raise ValueError(f"{name} must be positive, got {list(values)}.")
 

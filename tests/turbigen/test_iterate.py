@@ -859,7 +859,7 @@ def test_re_surf_survives_a_design_that_moves_under_it():
     assert config.design().Re_surf()[0] == pytest.approx(4e5, rel=1e-6)
 
     # Stand in for what a solution iterator does between passes.
-    recambered = iterate._with_recamber(config, "dchi_TE", {"dchi_TE[0]": -4.0})
+    recambered = iterate._with_recamber(config, {"dchi_TE[0]": -4.0})
     assert recambered.design().Re_surf()[0] != pytest.approx(4e5, rel=1e-4)
 
     assert _loop.resolve(recambered).design().Re_surf()[0] == pytest.approx(
