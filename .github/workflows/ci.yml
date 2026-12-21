@@ -56,11 +56,13 @@ jobs:
         # out of the source with its ModuleAnalyzer, and a module that cannot
         # be imported is a collection error, not a skip -- the check that every
         # config key is documented runs nowhere else, the docs job building the
-        # page rather than testing it. Both named rather than pulled in with
-        # the whole dev group, which also carries pyqt6 and needs system Qt.
+        # page rather than testing it. filelock because the fixtures that make
+        # a shared case once per run, for every worker, make it under a lock.
+        # All named rather than pulled in with the whole dev group, which also
+        # carries pyqt6 and needs system Qt.
         run: |
           uv venv --python ${{ matrix.python }}
-          uv pip install --only-binary ember-cfd . pytest pytest-xdist sphinx
+          uv pip install --only-binary ember-cfd . pytest pytest-xdist sphinx filelock
 
       - name: Test
         # Not --no-sync, which is for a uv-managed project: this one sets
