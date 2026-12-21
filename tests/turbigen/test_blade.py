@@ -33,7 +33,8 @@ from turbigen.blade import (
 )
 from turbigen.camber import CircularArc, IntrinsicCamber, Quadratic
 from turbigen.thickness import Taylor
-from turbigen.blade import _interpolate, to_xrrt
+from turbigen._util import to_xrrt
+from turbigen.blade import _interpolate
 
 
 def _free_vortex(mean_line_row, spf, n=-1.0):
@@ -1038,17 +1039,17 @@ def _peak_curvature(surface):
 
 
 def test_the_perpendicular_fraction_is_one_at_both_ends():
-    np.testing.assert_allclose(turbigen.blade.normal_fraction([0.0, 1.0]), 1.0)
+    np.testing.assert_allclose(turbigen.blade._normal_fraction([0.0, 1.0]), 1.0)
 
 
 def test_the_perpendicular_fraction_is_a_fraction():
-    f = turbigen.blade.normal_fraction(np.linspace(0.0, 1.0, 1001))
+    f = turbigen.blade._normal_fraction(np.linspace(0.0, 1.0, 1001))
     assert np.all(f >= 0.0) and np.all(f <= 1.0)
 
 
 def test_the_perpendicular_fraction_has_gone_by_mid_chord():
     """Where the camber curvature peaks, which is where the offset folds."""
-    f = turbigen.blade.normal_fraction(np.linspace(0.3, 0.6, 31))
+    f = turbigen.blade._normal_fraction(np.linspace(0.3, 0.6, 31))
     assert np.all(f < 0.15)
 
 
@@ -1514,7 +1515,7 @@ def test_arc_length_places_a_point_measured_off_the_surface(machine):
     m_fine, s_fine = blade.evaluate_arc_length(spf)
     m_coarse = m_fine[::5]
     s_coarse = [
-        ember.util.cum_arc_length(turbigen.blade.to_xrrt(surface[::5]))
+        ember.util.cum_arc_length(to_xrrt(surface[::5]))
         for surface in blade.evaluate_section(spf)
     ]
 

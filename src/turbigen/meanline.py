@@ -190,18 +190,18 @@ import turbigen._util
 
 logger = logging.getLogger("turbigen")
 
-GOLDEN = (np.sqrt(5.0) - 1.0) / 2.0
+_GOLDEN = (np.sqrt(5.0) - 1.0) / 2.0
 """Fraction of a golden-section bracket to its far interior point."""
 
-N_PEAK = 40
+_N_PEAK = 40
 """Golden-section steps to the choking peak of the mass flux curve, each one
-shrinking the bracket by :data:`GOLDEN`: to a ten-millionth of it."""
+shrinking the bracket by :data:`_GOLDEN`: to a ten-millionth of it."""
 
-N_ROOT = 40
+_N_ROOT = 40
 """Most regula falsi steps to the subsonic root; it stops when within
-:data:`TOL_FLUX`, typically after a dozen."""
+:data:`_TOL_FLUX`, typically after a dozen."""
 
-TOL_FLUX = 1e-12
+_TOL_FLUX = 1e-12
 """Mass flux error, relative to that asked for, at which the root is taken."""
 
 
@@ -327,7 +327,7 @@ class MeanLine(ember.block.Block):
         the root between zero and it by regula falsi with the Illinois
         modification, every point at once. Each step is a state evaluation on
         the whole array, so the count of them is what this costs: about
-        :data:`N_PEAK` plus a dozen, where sampling the curve to bracket the
+        :data:`_N_PEAK` plus a dozen, where sampling the curve to bracket the
         peak and bisecting took hundreds.
 
         Where the flux asked for is beyond the peak the point is choked, and
@@ -354,12 +354,12 @@ class MeanLine(ember.block.Block):
         # flux has one maximum. Each step keeps one interior point and its
         # flux, so costs one evaluation.
         a, b = np.zeros_like(Vm_top), Vm_top.copy()
-        x1, x2 = b - GOLDEN * (b - a), a + GOLDEN * (b - a)
+        x1, x2 = b - _GOLDEN * (b - a), a + _GOLDEN * (b - a)
         f1, f2 = flux(x1), flux(x2)
-        for _ in range(N_PEAK):
+        for _ in range(_N_PEAK):
             left = f1 > f2
             a, b = np.where(left, a, x1), np.where(left, x2, b)
-            new = np.where(left, b - GOLDEN * (b - a), a + GOLDEN * (b - a))
+            new = np.where(left, b - _GOLDEN * (b - a), a + _GOLDEN * (b - a))
             f_new = flux(new)
             x1, x2, f1, f2 = (
                 np.where(left, new, x2),
@@ -383,8 +383,8 @@ class MeanLine(ember.block.Block):
         target = np.minimum(mass_flux, peak)
         lo, g_lo = np.zeros_like(H), -target
         hi, g_hi = Vm_peak, peak - target
-        tol = TOL_FLUX * np.maximum(np.abs(target), np.finfo(float).tiny)
-        for _ in range(N_ROOT):
+        tol = _TOL_FLUX * np.maximum(np.abs(target), np.finfo(float).tiny)
+        for _ in range(_N_ROOT):
             # The ends swap sides as the bracket closes, so the difference can
             # take either sign; it is zero only once both are at the root.
             span = g_hi - g_lo

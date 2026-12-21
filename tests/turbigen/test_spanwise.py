@@ -47,7 +47,7 @@ import numpy as np
 import pytest
 from test_blade import SPF, blade, build
 
-from turbigen import DesignError, Result, iterate, node, post, spanwise
+from turbigen import DesignError, _spancurve, Result, iterate, node, post, spanwise
 from turbigen._run import guess, restart
 
 VM_SHAPE = (0.9, 1.08, 0.95)
@@ -117,7 +117,7 @@ def fake_profiles(config, ho_tilt=0.0):
         U2 = float(mean_line[1, i_row].Omega * mean_line[1, i_row].r) ** 2
         for j in range(2):
             k = 2 * i_row + j
-            r_edge = spanwise.station_radius(mean_line[j, i_row], edges)
+            r_edge = _spancurve.station_radius(mean_line[j, i_row], edges)
             area = 0.5 * (r_edge[1:] + r_edge[:-1]) * np.diff(r_edge)
             Vm, rVt = station_flow(config, k, spf)
             mdot = Vm * area
@@ -199,7 +199,7 @@ def test_absolute_and_relative_angles_differ_by_the_blade_speed():
             np.testing.assert_array_equal(Alpha, Alpha_rel)
             continue
 
-        r = np.stack([spanwise.station_radius(ml[j], spf) for j in range(2)], 1)
+        r = np.stack([_spancurve.station_radius(ml[j], spf) for j in range(2)], 1)
         Vm = np.stack(
             [machine.spanwise.Vm(ml[j], 2 * i_row + j, SPF, spf) for j in range(2)], 1
         )
@@ -254,7 +254,7 @@ def test_a_velocity_shape_keeps_the_mass_flow():
     for k in (2, 3):
         station = mean_line[k % 2, k // 2]
         Vm, _ = station_flow(config, k, s)
-        r = spanwise.station_radius(station, s)
+        r = _spancurve.station_radius(station, s)
         average = np.trapezoid(Vm * r, s) / np.trapezoid(r, s)
         assert average == pytest.approx(float(station.Vm), rel=1e-6)
 
@@ -336,7 +336,7 @@ def test_fit_knots_recovers_a_spline(weighted):
     s = np.linspace(0.2, 0.8, 57)
     weights = 1.0 + s if weighted else None
 
-    fitted = spanwise.fit_knots(SPF, s, spanwise.spline(SPF, DELTA)(s), weights)
+    fitted = _spancurve.fit_knots(SPF, s, _spancurve.spline(SPF, DELTA)(s), weights)
 
     np.testing.assert_allclose(fitted, DELTA, atol=1e-10)
 
@@ -345,7 +345,7 @@ def test_a_fit_ignores_the_walls_beyond_the_outermost_knots():
     """Fitted to the span between the outermost knots only, so a boundary
     layer outside them, however strong, leaves the knots alone."""
     face = np.linspace(0.0, 1.0, 101)
-    inside = spanwise.spline(SPF, DELTA)(face)
+    inside = _spancurve.spline(SPF, DELTA)(face)
     wall = np.where((face < 0.2) | (face > 0.8), 5.0 * (face - 0.5) ** 2, 0.0)
     profile = {"spf": face}
 
@@ -479,7 +479,7 @@ def test_inflow_steps_towards_the_measurement(measure):
     inlet, outlet = stepped.spanwise.stations[2:]
     mean_line = result.machine.mean_line
     for station, profile in ((mean_line[0, 1], inlet), (mean_line[1, 1], outlet)):
-        level = spanwise.area_average(SPF, VM_SHAPE, station)
+        level = _spancurve.area_average(SPF, VM_SHAPE, station)
         np.testing.assert_allclose(profile.Vm, np.array(VM_SHAPE) / level, atol=2e-3)
     np.testing.assert_allclose(inlet.rVt, DELTA, atol=2e-3)
     assert outlet.rVt == (0.0,) * 3
@@ -488,7 +488,7 @@ def test_inflow_steps_towards_the_measurement(measure):
 
 def _swirl_mean(result, Delta, Vm_shape=(1.0,) * 3, k=1):
     station = result.machine.mean_line[k % 2, k // 2]
-    return spanwise.mass_average(SPF, Delta, Vm_shape, station)
+    return _spancurve.mass_average(SPF, Delta, Vm_shape, station)
 
 
 def test_swirl_error_is_the_mean_the_target_cannot_set(measure):

@@ -55,7 +55,6 @@ import matplotlib.pyplot as plt
 import ohp_mesh
 from test_cli import RUN_CASE
 
-import turbigen.blade
 import turbigen._cuts
 import turbigen._util
 from turbigen import Config, mixout, post
@@ -231,14 +230,14 @@ def record_blade(snap, machine):
             sections = blade.evaluate_section(spf)
             for side, section in enumerate(sections):
                 snap.add(f"{at}/section{side}", section)
-                snap.add(f"{at}/xrrt{side}", turbigen.blade.to_xrrt(section))
+                snap.add(f"{at}/xrrt{side}", turbigen._util.to_xrrt(section))
             snap.add(f"{at}/camber_length", blade.evaluate_camber_length(spf))
             snap.add(f"{at}/surface_length", blade.evaluate_surface_length(spf))
             snap.add(f"{at}/arc_length", blade.evaluate_arc_length(spf))
             snap.add(f"{at}/chord", blade.evaluate_chord(spf))
             # Points just off each surface, placed back onto it
             for side, section in enumerate(sections):
-                point = turbigen.blade.to_xrrt(section)[150] + 1e-4
+                point = turbigen._util.to_xrrt(section)[150] + 1e-4
                 snap.add(
                     f"{at}/locate{side}",
                     loading.locate_arc_length(blade, spf, point),

@@ -11,7 +11,6 @@ import logging
 import ember.util
 import numpy as np
 
-import turbigen.blade
 import turbigen._util
 
 logger = logging.getLogger("turbigen")
@@ -115,7 +114,7 @@ def locate_arc_length(blade, spf, xrt):
     # Nearest point on each surface, then whichever of the two is nearer. The
     # sign is the surface it landed on, suction first as everything is.
     nearest = [
-        ember.util.vecnorm(turbigen.blade.to_xrrt(xrt_surf) - np.asarray(xrt))
+        ember.util.vecnorm(turbigen._util.to_xrrt(xrt_surf) - np.asarray(xrt))
         for xrt_surf in surfaces
     ]
     i_surf = int(np.argmin([distance.min() for distance in nearest]))
@@ -265,7 +264,7 @@ def surfaces(result, i_row, spf):
     # that crossing is one nearest-node search rather than a match of every
     # node against both surfaces.
     xrt_nose = blade.evaluate_section(spf)[0][0, :3]
-    i_nose = int(np.argmin(ember.util.vecnorm(xrrt - turbigen.blade.to_xrrt(xrt_nose))))
+    i_nose = int(np.argmin(ember.util.vecnorm(xrrt - turbigen._util.to_xrrt(xrt_nose))))
 
     # Each half measured from the nose outwards, and normalised by its own
     # extent -- which is what makes this the same `z` the geometry reports,

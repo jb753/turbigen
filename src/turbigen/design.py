@@ -210,7 +210,7 @@ _DIFF_STEP = float(np.sqrt(np.finfo(np.float32).eps))
 """Relative finite-difference step, sized for the float32 mean-line storage."""
 
 
-N_RESTART = 4
+_N_RESTART = 4
 """Times a stalled solve is tried again from a fresh starting point.
 
 Bounded because a restart is only worth taking while it is cheap against the
@@ -219,7 +219,7 @@ evaluations, so four more attempts are affordable, and a design that needs
 more than that is telling you about its guess rather than about the solver.
 """
 
-RESTART_SPREAD = 0.25
+_RESTART_SPREAD = 0.25
 """How far a restart moves each unknown, as a fraction of its first guess.
 
 Wide enough to leave the basin the last try settled in, narrow enough that the
@@ -478,16 +478,16 @@ class MeanLineDesign(Node):
         # the same minimum. Seeded so the restarts are reproducible.
         rng = np.random.default_rng(0)
         solution = attempt(x0)
-        for i_retry in range(1, N_RESTART + 1):
+        for i_retry in range(1, _N_RESTART + 1):
             err_now = float(np.max(np.abs(solution.fun)))
             if err_now <= rtol:
                 break
             logger.debug(
-                f"{self._who(label)}: restart {i_retry} of {N_RESTART}, the "
+                f"{self._who(label)}: restart {i_retry} of {_N_RESTART}, the "
                 f"last try having stopped at residual {err_now:.3e} with "
                 f"status {solution.status} ({solution.message.strip()})"
             )
-            scale = 1.0 + RESTART_SPREAD * rng.uniform(-1.0, 1.0, x0.shape)
+            scale = 1.0 + _RESTART_SPREAD * rng.uniform(-1.0, 1.0, x0.shape)
             retried = attempt(x0 * scale)
             if np.max(np.abs(retried.fun)) < err_now:
                 solution = retried

@@ -75,7 +75,7 @@ class ThicknessDesign(Node):
     ``1 / (1 - t kappa)`` and folds it once ``t kappa`` reaches one, which a
     blade refuses with a :class:`ValueError`. On, the pressure side shares
     its thickness between the camber normal and the circumferential direction
-    as :func:`turbigen.blade.normal_fraction` says, which cannot fold; but the
+    as the :mod:`turbigen.blade` notes describe, which cannot fold; but the
     circumferential direction is fixed to the machine, so the pressure side
     then thins against the suction side as a section is restaggered.
     """

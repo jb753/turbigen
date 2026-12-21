@@ -1772,3 +1772,19 @@ def mach_smoothness(zeta, mas, zeta_TE=0.97):
     fit = np.polyval(np.polyfit(zeta[on], mas[on], 3), zeta[on])
     area = float(np.trapezoid(np.abs(mas[on] - fit), zeta[on]))
     return area, zeta[on], fit
+
+
+def to_xrrt(xrt):
+    """Return points `xrt`, shape (..., 3) or more, with their angle turned
+    into a distance, shape (..., 3).
+
+    :meth:`turbigen.blade.Blade.evaluate_section` reports angular position
+    as `theta`, in radians, which `arc_length` cannot make a distance out of
+    on its own; multiplying by radius turns the third component into
+    `r * theta`, a physical length like the other two, so a curve reported this way measures true arc length rather
+    than something angle dominates near the axis and distance dominates far
+    from it.
+    """
+    xrt = np.asarray(xrt)
+    r = xrt[..., 1]
+    return np.stack((xrt[..., 0], r, r * xrt[..., 2]), axis=-1)

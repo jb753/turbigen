@@ -19,7 +19,7 @@ import turbigen._util
 from turbigen import Config, Result
 from turbigen._run import pipeline
 from turbigen._cuts import Cuts
-from turbigen.blade import to_xrrt
+from turbigen._util import to_xrrt
 from turbigen._loading import locate_arc_length, measure_clark_profile
 
 """Coarse enough to be quick, fine enough for a nearest node to land close."""

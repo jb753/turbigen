@@ -61,7 +61,7 @@ from turbigen.camber import (
 )
 from turbigen import _shapespace as shapespace
 from turbigen.blade import CHORD_FRACTION
-from turbigen.camber import N_SIGMA, BernsteinShape, CamberDesign, CamberLine
+from turbigen.camber import _N_SIGMA, BernsteinShape, CamberDesign, CamberLine
 
 M = np.linspace(0.0, 1.0, 51)
 
@@ -370,7 +370,7 @@ def test_intrinsic_table_is_converged(ends):
     shape = IntrinsicCamber(order=8, coeff=_coeff(8))
     tanchi = _tan(ends)
     coarse = _chi(shape.dydm(CHORD_FRACTION, *tanchi))
-    fine = _chi(shape.dydm(CHORD_FRACTION, *tanchi, n_sigma=64 * N_SIGMA))
+    fine = _chi(shape.dydm(CHORD_FRACTION, *tanchi, n_sigma=64 * _N_SIGMA))
     assert np.max(np.abs(coarse - fine)) < 1e-8
 
 

@@ -290,7 +290,7 @@ def test_a_clark_blade_is_shaped_and_counted():
     lopsidedness below a statement about the thickness. The pressure-side
     blend, `blend_circum`, puts most of that side's thickness on
     circumferentially and so lengthens its `theta` departure without changing
-    how thick that side is --- see `turbigen.blade.normal_fraction`.
+    how thick that side is --- see `turbigen.blade._normal_fraction`.
     """
     machine = build(blades=blades()).design()
     row = machine.rows[0]

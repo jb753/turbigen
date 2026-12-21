@@ -200,7 +200,7 @@ class CircularArc(CamberDesign):
         return s / np.sqrt(1.0 - s * s)
 
 
-N_SIGMA = 512
+_N_SIGMA = 512
 """Intervals in arc length on which :class:`IntrinsicCamber` tabulates its
 angle before inverting for meridional distance. Set by the convergence test
 in ``test_camber.py``."""
@@ -347,7 +347,7 @@ class IntrinsicCamber(BernsteinShape):
     ``- 1`` interior values here, or none at all for a circular arc.
     """
 
-    def dydm(self, m, tanchi_LE, tanchi_TE, n_sigma=N_SIGMA):
+    def dydm(self, m, tanchi_LE, tanchi_TE, n_sigma=_N_SIGMA):
         shapespace.validate_domain(m)
         m = np.asarray(m, dtype=float)
         m_k, cubic = _intrinsic_table(
