@@ -60,6 +60,7 @@ from turbigen.mesh._ohp import gap as ohpgap
 from turbigen.mesh._ohp import smooth as ohpsmooth
 from turbigen.mesh._hmesh import _by_theta
 from turbigen.mesh import Mesher
+from turbigen._util import lock_fields
 from turbigen.node import Node
 from turbigen.mesh._ohp.plane import (
     CORNER_COS,
@@ -177,6 +178,10 @@ class _Layout:
 
     cut: int = 0
     """How many nodes the cut through the O block has been moved on, once refined."""
+
+    def __post_init__(self):
+        # Frozen stops a field being reassigned; this stops one being written
+        lock_fields(self)
 
     def i_corners_coarse(self):
         """O block `i` of the corners C3, C4, C1, C2 on the coarse mesh."""

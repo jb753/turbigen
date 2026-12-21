@@ -1269,6 +1269,10 @@ class Blade:
     """How the edge offsets and rotation carry beyond them, null for as
     :attr:`extrapolate_section` says; see :attr:`BladeDesign.extrapolate_sweep`."""
 
+    def __post_init__(self):
+        # Frozen stops a field being reassigned; this stops one being written
+        turbigen._util.lock_fields(self)
+
     @property
     def n_section(self):
         """Number of sections this blade was defined by."""
@@ -1560,12 +1564,15 @@ class Blade:
             self._fit_guess["extent"] = extent
             self._fit_guess["near"] = None if caps is None else [c[0] for c in caps]
             line = (s_line, m_line, s_LE, length)
-            self._by_spf[key] = (
-                camber,
-                thickness,
-                caps,
-                line,
-                (s_of_m, lam / extent, lam, dydm, chi),
+            # Locked, as the fields are: every caller shares these
+            self._by_spf[key] = turbigen._util.lock_arrays(
+                (
+                    camber,
+                    thickness,
+                    caps,
+                    line,
+                    (s_of_m, lam / extent, lam, dydm, chi),
+                )
             )
         return self._by_spf[key]
 
@@ -1641,7 +1648,7 @@ class Blade:
         Kept once worked out, as :meth:`_at_spf` is and for the same reasons:
         a mesher asks for the surfaces and the camber line at every span it
         meshes, from each step that places nodes on them. The arrays are the
-        cached ones, so callers copy what they hand on.
+        cached ones, locked, so callers copy what they hand on.
 
         The one place the camber line and the surfaces are built together, so
         :meth:`evaluate_camber` and :meth:`evaluate_section` cannot answer with
@@ -1661,7 +1668,9 @@ class Blade:
             if len(self._section_by_spf) >= _N_SPF_KEPT:
                 self._section_by_spf.clear()
             layout = self._lay_out(spf)
-            self._section_by_spf[key] = (layout[0], self._lift_surfaces(spf, *layout))
+            self._section_by_spf[key] = turbigen._util.lock_arrays(
+                (layout[0], self._lift_surfaces(spf, *layout))
+            )
         return self._section_by_spf[key]
 
     def _lay_out(self, spf):

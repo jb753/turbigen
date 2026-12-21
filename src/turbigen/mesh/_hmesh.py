@@ -21,6 +21,7 @@ import numpy as np
 
 from turbigen.mesh import _clusterfunc as clusterfunc
 from turbigen.mesh import Mesher
+from turbigen._util import lock_fields
 
 logger = logging.getLogger("turbigen")
 
@@ -64,6 +65,10 @@ class _RowGeometry:
     dm_LE: float
     """Streamwise grid spacing at LE, normalised by meridional chord."""
 
+    def __post_init__(self):
+        # Frozen stops a field being reassigned; this stops one being written
+        lock_fields(self)
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class _RowGrids:
@@ -91,6 +96,10 @@ class _RowGrids:
     cusps: list
     """The :class:`_CuspSection` at each span, or None without a cusp."""
 
+    def __post_init__(self):
+        # Frozen stops a field being reassigned; this stops one being written
+        lock_fields(self)
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class _RowCoords:
@@ -101,6 +110,11 @@ class _RowCoords:
     pitch_frac_relax: np.ndarray
     njtip: int
     ite: int
+
+    def __post_init__(self):
+        # Locked where they are rather than copied: the grids are the largest
+        # arrays a mesh builds, and the mesher hands them over done with
+        lock_fields(self, copy=False)
 
 
 class H(Mesher):
@@ -1538,6 +1552,10 @@ class _Surfaces:
     m: tuple
     """Arc length along each, from 0 at the nose to 1 at the trailing edge."""
 
+    def __post_init__(self):
+        # Frozen stops a field being reassigned; this stops one being written
+        lock_fields(self)
+
     @classmethod
     def of(cls, xrt_u, xrt_l):
         # Put geometric leading edge where it should be
@@ -1737,6 +1755,10 @@ class _CuspSection:
     L_cusp: float
     """How far the tip is past the TE, as a fraction of the downstream gap
     chord in the grid's streamwise coordinate."""
+
+    def __post_init__(self):
+        # Frozen stops a field being reassigned; this stops one being written
+        lock_fields(self)
 
     def theta(self, side, x):
         """Return the angle of `side` at `x`, on the cubic."""

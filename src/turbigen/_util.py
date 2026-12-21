@@ -1,9 +1,12 @@
 """Small helpers with no home of their own.
 
-A table formatter for the per-row quantities the design stages log, and the
-coordinate change that turns an angle into a distance. Nothing here knows
-about a config, a design or a machine.
+A table formatter for the per-row quantities the design stages log, the
+coordinate change that turns an angle into a distance, and the lock a frozen
+object puts on the arrays it holds. Nothing here knows about a config, a design
+or a machine.
 """
+
+import dataclasses
 
 import numpy as np
 
@@ -81,3 +84,80 @@ def to_xrrt(xrt):
     xrt = np.asarray(xrt)
     r = xrt[..., 1]
     return np.stack((xrt[..., 0], r, r * xrt[..., 2]), axis=-1)
+
+
+#
+# IMMUTABILITY
+#
+
+
+def lock_arrays(value):
+    """Make every array in `value` read-only where it is, and return `value`.
+
+    For what an object builds and keeps for itself, such as a cache, which no
+    caller holds yet. `value` may be an array or a nest of tuples, lists and
+    dicts of them; anything else is left alone. What a caller hands in goes
+    through :func:`locked_copy` instead, so the caller's own array is untouched.
+    """
+    if isinstance(value, np.ndarray):
+        if value.dtype == object:
+            for item in value.flat:
+                lock_arrays(item)
+        else:
+            value.setflags(write=False)
+    elif isinstance(value, (tuple, list)):
+        for item in value:
+            lock_arrays(item)
+    elif isinstance(value, dict):
+        for item in value.values():
+            lock_arrays(item)
+    return value
+
+
+def locked_copy(value):
+    """Return `value` with every array in it replaced by a read-only copy.
+
+    An array that is already read-only and owns its memory is kept as it is:
+    nothing can write to it, so there is nothing to copy it away from. The
+    containers of a nest are rebuilt, so the caller's are not changed either.
+    """
+    if isinstance(value, np.ndarray):
+        if not value.flags.writeable and value.base is None:
+            return value
+        out = value.copy()
+        if out.dtype == object:
+            for i, item in enumerate(out.flat):
+                out.flat[i] = locked_copy(item)
+        out.setflags(write=False)
+        return out
+    if isinstance(value, tuple):
+        return tuple(locked_copy(item) for item in value)
+    if isinstance(value, list):
+        return [locked_copy(item) for item in value]
+    if isinstance(value, dict):
+        return {key: locked_copy(item) for key, item in value.items()}
+    return value
+
+
+def lock_fields(obj, copy=True):
+    """Lock the arrays in every dataclass field of `obj`: its __post_init__.
+
+    A frozen dataclass stops a field being reassigned but not an array in it
+    being written, so an object meant to be shared, as a machine is between
+    every stage that reads it, locks what it holds. By default each field is
+    replaced by a :func:`locked_copy`, so constructing the object leaves the
+    caller's arrays as they were and nothing the caller still holds can change
+    it. With `copy` false they are locked where they are, for an internal
+    object whose arrays are large and handed over by code that is done with
+    them.
+    """
+    for field in dataclasses.fields(obj):
+        value = getattr(obj, field.name)
+        if not copy:
+            lock_arrays(value)
+            continue
+        locked = locked_copy(value)
+        if locked is not value:
+            # Past the __setattr__ a frozen dataclass blocks, as in a
+            # __post_init__ that normalises its fields
+            object.__setattr__(obj, field.name, locked)

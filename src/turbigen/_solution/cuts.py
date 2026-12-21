@@ -31,6 +31,7 @@ import numpy as np
 import turbigen._solution.surfaces
 from turbigen.machine import CUT_OFFSET
 from turbigen.node import Node
+from turbigen._util import lock_fields
 
 CUTS_NAME = "cuts.npz"
 """The file a run saves its cuts to, beside its config."""
@@ -221,6 +222,10 @@ class Cuts:
 
     Omega: np.ndarray
     """Angular velocity each row was solved at [rad/s]."""
+
+    def __post_init__(self):
+        # Frozen stops a field being reassigned; this stops one being written
+        lock_fields(self)
 
     @classmethod
     def from_grid(cls, grid, machine, spec=None):

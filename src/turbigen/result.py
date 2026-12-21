@@ -6,6 +6,7 @@ import numpy as np
 
 from turbigen.machine import Machine
 from turbigen.meanline import MeanLine
+from turbigen._util import lock_fields
 
 
 @dataclasses.dataclass(frozen=True)
@@ -125,6 +126,10 @@ class Result:
     was then and not as it ran, so a record that must name an exact commit
     belongs in the config's `notes`, written by whatever knows the checkout.
     """
+
+    def __post_init__(self):
+        # Frozen stops a field being reassigned; this stops one being written
+        lock_fields(self)
 
     @property
     def nominal(self) -> MeanLine:

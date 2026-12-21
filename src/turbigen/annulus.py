@@ -105,6 +105,7 @@ from scipy.interpolate import PchipInterpolator
 
 import turbigen._util
 from turbigen.node import Node
+from turbigen._util import lock_arrays, lock_fields
 
 logger = logging.getLogger("turbigen")
 
@@ -509,6 +510,10 @@ class Annulus:
     n_row: int
     """Number of blade rows."""
 
+    def __post_init__(self):
+        # Frozen stops a field being reassigned; this stops one being written
+        lock_fields(self)
+
     #
     # STRUCTURE
     #
@@ -672,7 +677,8 @@ class Annulus:
             s_tab.append(sq[:-1])
         m_tab.append([float(self.n_segment)])
         s_tab.append([self.s[-1]])
-        return np.concatenate(m_tab), np.concatenate(s_tab)
+        # Locked, as the fields are: a cache shared by every caller
+        return lock_arrays((np.concatenate(m_tab), np.concatenate(s_tab)))
 
     @functools.cached_property
     def _seed_tree(self):
@@ -686,8 +692,8 @@ class Annulus:
         spf = np.linspace(0.0, 1.0, _N_SEED_SPF)
         xr = self.evaluate_xr(m[:, None], spf[None, :])
         m_grid = np.broadcast_to(m[:, None], xr.shape[:-1])
-        pts = np.ascontiguousarray(xr.reshape(-1, 2), dtype=np.float32)
-        return KDTree(pts), m_grid.ravel()
+        pts = lock_arrays(np.ascontiguousarray(xr.reshape(-1, 2), dtype=np.float32))
+        return KDTree(pts), lock_arrays(m_grid.ravel())
 
     @functools.cached_property
     def _xr_stations(self):
@@ -700,7 +706,8 @@ class Annulus:
         going through the `__setattr__` that freezing blocks.
         """
         m = np.arange(1, 2 * self.n_row + 1, dtype=float)
-        return self.evaluate_xr(m, spf=0.0), self.evaluate_xr(m, spf=1.0)
+        # Locked: the station properties hand out views of these
+        return lock_arrays((self.evaluate_xr(m, spf=0.0), self.evaluate_xr(m, spf=1.0)))
 
     #
     # GEOMETRY AT THE STATIONS

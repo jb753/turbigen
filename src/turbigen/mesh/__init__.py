@@ -25,6 +25,7 @@ import ember.patch
 import numpy as np
 from pykdtree.kdtree import KDTree
 
+from turbigen._util import lock_fields
 from turbigen.node import Node
 
 logger = logging.getLogger("turbigen")
@@ -51,6 +52,10 @@ class WallSpacing:
 
     casing: float
     """Spacing at the casing."""
+
+    def __post_init__(self):
+        # Frozen stops a field being reassigned; this stops one being written
+        lock_fields(self)
 
 
 class EndwallStretch(Node):
