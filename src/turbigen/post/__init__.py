@@ -11,15 +11,12 @@ class Post(Node):
 
 That is what lets one be run alone in a notebook, lets the caller decide
 whether the figures become a PDF, and lets a test assert on a figure without
-touching the filesystem. The package this replaces threads a `PdfPages` through
-every processor, so none of those are possible.
+touching the filesystem.
 
 It takes the config as well as the result, because the most useful plots
 compare design intent against what was achieved, and intent lives in the
-config. That is safe here only because a `Config` is frozen: the hazard in the
-old interface is not reading the config but that its post-processors call
-`config.apply_recamber()` and `config.undo_recamber()`, mutating the geometry
-from inside a plot.
+config. That is safe because a `Config` is frozen: a plot can read the design
+but never change it.
 """
 
 import contextlib
@@ -392,8 +389,8 @@ class RowPlot(DataPost):
 
     @classmethod
     def from_dict(cls, data):
-        # A plot of a row at some span used to choose its own; refused with
-        # where the choice went, rather than as any unknown key
+        # A plot of a row has no span fractions of its own; refused naming
+        # where they are set, rather than as any unknown key
         if isinstance(data, dict) and "spf" in data:
             asked = list(data["spf"] or ())
             raise ValueError(
@@ -842,16 +839,16 @@ class MeshPlot(DataPost):
     """Grid lines of an H or OHP mesh, meridional and blade-to-blade.
 
     Drawn from the cuts a run saves, so no grid is needed. The meridional view
-    is the periodic surface, :func:`turbigen._solution.surfaces.cut_periodic`, which on an
+    is the pitchwise-periodic surface, which on an
     OHP mesh runs unbroken from inlet to outlet; on an H mesh it stops at the
     blade, whose surface fills the gap. Each blade-to-blade view is a saved
-    section, :attr:`turbigen._solution.cuts.Cuts.section`, whose lines are the grid's own
+    section, at one of ``cuts.spf``, whose lines are the grid's own
     cut at that span, its span fraction in the title, in the conformal coordinates
     ``(m', theta)`` that :class:`SpanContourPlot` draws, along the annulus line
     at that span fraction through the whole machine: a cell keeps its shape on the
     stream surface at any radius, so a radial row is not stretched out where
     its radius is large, and the grid reads directly against a contour map.
-    Rows are turned to lie level with one another, :func:`_row_shifts`.
+    Rows are turned to lie level with one another.
     The meridional view is drawn to scale. Every grid line, for one passage of
     each row. Then, for each row, the same blade-to-blade view closed in on
     its leading and trailing edges on each plane, and for each row with a
@@ -1613,9 +1610,9 @@ class ShapeFactorPlot(SectionWallPlot):
 
     line: bool = False
     """Draw the linear target from behind the shock to the trailing edge,
-    :func:`~turbigen._solution.surfaces.shape_factor_line`, with the points at a third and
-    two thirds of the way along it, and give the subsonic Mach smoothness area,
-    :func:`~turbigen._solution.surfaces.mach_smoothness`, in the legend."""
+    with the points at a third and two thirds of the way along it, and give
+    the subsonic Mach smoothness area, between the isentropic Mach number and
+    a cubic fit to it, in the legend."""
 
     def _extract_span(self, config, result, ctx, i_row, spf):
         walls = ctx[spf][i_row]
@@ -1677,8 +1674,8 @@ def _levels(fields, n_level, clip_percentile):
 class SpanContourPlot(DataPost):
     """Contours of a flow variable on each saved blade-to-blade section.
 
-    At the span fractions the run cut, :attr:`turbigen._solution.cuts.Cuts.section`, the
-    rows turned to lie level with one another, :func:`_row_shifts`.
+    At the span fractions the run cut, ``cuts.spf``, the rows turned to lie
+    level with one another.
     """
 
     type: ClassVar[str] = "span_contour"
@@ -1857,8 +1854,7 @@ class SpanwiseTargetPlot(DataPost):
     For spanwise_work and spanwise_swirl, one figure per iterator: what it
     measures along its row's outlet, as an offset from the mean line, and the
     target it drives the knots to. That target is the configured shape moved
-    by the whole span's mean, as :meth:`~turbigen.iterate._OutletIterator.measure`
-    explains, so a converged run sits on the line drawn. Faces the fit leaves
+    by the whole span's mean, so a converged run sits on the line drawn. Faces the fit leaves
     out are drawn faint.
 
     For spanwise_inflow, one figure per station and profile it copies: the CFD
@@ -1977,15 +1973,15 @@ class SpanwisePlot(DataPost):
     Everything is referred to `result.mixed_out`, the mixed-out mean line the grid
     achieved, so the datum and the field being averaged are the same flow. A
     result that has not been mixed out yields no figures. The planes are the
-    ones the mean line was mixed out on, :attr:`turbigen._solution.cuts.Cuts.plane`.
+    ones the mean line was mixed out on, the inlet and outlet of each row.
     """
 
     type: ClassVar[str] = "spanwise"
     data_class = SpanwiseData
 
     station: tuple[int, ...] = ()
-    """Stations to pitch-average at, indexing :attr:`turbigen._solution.cuts.Cuts.plane`:
-    twice the row index for its inlet, one more for its outlet."""
+    """Stations to pitch-average at: twice the row index for its inlet, one
+    more for its outlet."""
 
     variable: str = "Ys"
     """Quantity to plot: ``Ys``, ``CP``, ``CPo``, ``Cho``, ``Vm``, ``Vt``,
@@ -2130,8 +2126,7 @@ class TraverseContourPlot(DataPost):
     a wake --- is seen over the whole passage at once, rather than as the
     pitch average :class:`SpanwisePlot` draws or one span at a time as in
     :class:`SpanContourPlot`. The cut is the one the spanwise iterators take,
-    :attr:`turbigen._solution.cuts.Cuts.plane`, so the picture is of the same flow they
-    measure.
+    so the picture is of the same flow they measure.
     """
 
     type: ClassVar[str] = "traverse_contour"
@@ -2145,9 +2140,8 @@ class TraverseContourPlot(DataPost):
     )
 
     station: tuple[int, ...] = (1,)
-    """Stations to draw, indexing :attr:`turbigen._solution.cuts.Cuts.plane`: twice the
-    row index for its inlet, one more for its outlet. The default is the first
-    row's outlet."""
+    """Stations to draw: twice the row index for its inlet, one more for its
+    outlet. The default is the first row's outlet."""
 
     variable: str = "Ys"
     """``Ys``, the entropy rise over the row's inlet in units of its
@@ -2570,10 +2564,7 @@ def processors(config):
 
     A configured entry *replaces* the standard plot of its own type rather than
     adding to it, so naming one in a config tunes it instead of producing two
-    of them. That was the rule in the package this replaces as well, but it got
-    there by inserting into the user's own list from `__post_init__`, so the
-    config that ran was not the config that was written. Nothing is mutated
-    here: the standard set is a property of the report, and `post_process`
+    of them. Nothing is mutated: the standard set is a property of the report, and `post_process`
     means what it says.
     """
     configured = {p.type for p in config.post_process}

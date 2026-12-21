@@ -15,11 +15,8 @@ config protocol supplies the rest --- ``type:`` dispatch, unknown keys rejected
 by name, values converted against ember's own annotations, and every resolved
 default written into the archived config.
 
-That matters more than it sounds. The wrapper in the package this replaces
-restates the field list by hand, and it has rotted: of its 27 fields only 9
-still exist in ember, 11 of ember's real settings cannot be reached from a
-config file at all, and the module no longer imports. A schema copied by hand
-is a schema that drifts, and nothing was checking.
+That matters more than it sounds: a schema copied by hand is a schema that
+drifts from the solver it describes, with nothing to check it.
 """
 
 import logging

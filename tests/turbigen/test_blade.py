@@ -528,7 +528,7 @@ def test_diffusion_factor_refuses_a_velocity_ratio_it_cannot_meet(machine):
         count.count(mean_line_row, machine.rows[0].blade)
 
 
-@pytest.mark.parametrize("name", ReferenceLength.LENGTHS)
+@pytest.mark.parametrize("name", ReferenceLength._LENGTHS)
 def test_each_tip_reference_gives_the_expected_gap(name):
     row = blade(tip=0.02, reference_length={"tip": name})
     machine = build(blades=[row, blade()]).design()
@@ -1649,7 +1649,7 @@ def test_a_valid_thickness_evaluates_without_bound_checks():
     t = thickness.thick(np.linspace(0.0, 1.0, 501))
 
     assert t.max() <= thickness.t_max + 1e-10
-    assert thickness.peak() == pytest.approx(t.max(), abs=1e-6)
+    assert thickness._peak() == pytest.approx(t.max(), abs=1e-6)
 
 
 def test_the_peak_is_found_exactly_not_sampled():
@@ -1662,9 +1662,9 @@ def test_the_peak_is_found_exactly_not_sampled():
 
     dense = thickness.thick(np.linspace(0.0, 1.0, 200001)).max()
 
-    assert thickness.peak() == pytest.approx(dense, abs=1e-9)
+    assert thickness._peak() == pytest.approx(dense, abs=1e-9)
     # Built to hit t_max at s_tmax, so the peak is the declared one.
-    assert thickness.peak() == pytest.approx(thickness.t_max, abs=1e-9)
+    assert thickness._peak() == pytest.approx(thickness.t_max, abs=1e-9)
 
 
 def test_an_invalid_interpolated_section_names_the_span_fraction():

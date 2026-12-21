@@ -301,7 +301,7 @@ class _Tune(Node):
 
     Matched all round, blade nodes that face each other across the blade are drawn
     level along the camber line as the sections are smoothed, more from the hub to
-    the casing: see :func:`~turbigen.mesh._ohp.smooth.level_pairs`."""
+    the casing."""
 
     tip_match_least: float = 30.0
     """Lowest corner of a section, in degrees, smoothed and refined, for `tip_match` 0 to
@@ -346,7 +346,7 @@ class _Tune(Node):
 
     corner_mid: float = 0.1
     """How far round the blade from either edge a corner must be to count as part
-    way along it, for :attr:`_Tune.cor_fac_mid`; the leading edge taken half way
+    way along it, for `cor_fac_mid`; the leading edge taken half way
     round."""
 
     polish_coarse_rings: int = 2
@@ -358,15 +358,15 @@ class _Tune(Node):
     polish_taper: float = 30.0
     """Weight of the polish's penalty on how far each node moves, growing to
     this at the edge of the polished region, so the spacing along the grid
-    lines does not step where it stops. See :func:`elliptic.polish`."""
+    lines does not step where it stops."""
 
     polish_max_iter: int = 250
-    """Most iterations of each polish's optimiser. See :func:`elliptic.polish`."""
+    """Most iterations of each polish's optimiser."""
 
     polish_smooth: int = 2
     """Passes of smoothing of the cell lengths each polish aims for, along
     each grid line, so it squares cells without keeping the steps in
-    spacing round them. See :func:`elliptic.polish`. None if zero."""
+    spacing round them. None if zero."""
 
     polish_gtol: float = 1e-4
     """Each polish stops once no component of the gradient of its cost, over
@@ -396,8 +396,7 @@ class _Tune(Node):
     cell off the blade towards the blade's normal at their blade node, at the
     distance they lie. Sliding the blade nodes squares the grid there only where
     the nodes off the blade lie over distinct points of it; round an edge much
-    smaller than a coarse cell, this squares it. See
-    :func:`ember._ohmesh.settle_sweeps`."""
+    smaller than a coarse cell, this squares it."""
 
     turn_fine: float = 10.0
     """Most the blade turns across one refined cell along it, degrees: an edge
@@ -463,7 +462,7 @@ class OHPassage(Mesher):
     meshes_sweep: ClassVar[bool] = True
 
     tune: _Tune = dataclasses.field(default_factory=_Tune)
-    """The numbers the mesher is tuned by; see :class:`_Tune`."""
+    """The numbers the mesher is tuned by."""
 
     dspf_mid: float = 0.03
     """Spanwise grid spacing at midspan, as a fraction of span."""

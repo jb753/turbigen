@@ -22,10 +22,9 @@ iterator. That table is also what such a fit would
 consume, which is why every run records its errors whether or not anything is
 iterating.
 
-The package this replaces mutates a live config from inside `update()`, which a
-frozen :class:`~turbigen.config.Config` cannot allow and which is the same
-confusion between a design and its result that the rebuild exists to remove.
-Here an iterator returns a new config and owns no state at all.
+An iterator returns a new config and owns no state at all: a frozen
+:class:`~turbigen.config.Config` cannot be changed from inside one, which keeps
+a design and its result apart.
 """
 
 import dataclasses
@@ -78,15 +77,16 @@ class Iterator(Node):
     """Base for design iterators.
 
     A member declares the knobs it owns, measures the error those knobs should
-    null, and leaves every decision about how far to move to :func:`~turbigen.iterate._loop.step`.
+    null, and leaves every decision about how far to move to the loop that
+    steps the design.
     """
 
     from_solution: ClassVar[bool] = True
     """Whether this iterator's error is measured from the CFD solution.
 
     False for one measured from the design alone. Such an iterator converges in
-    pure numpy, so it is run to convergence by :func:`~turbigen.iterate._loop.resolve` *inside* every
-    pass rather than across them --- which is what keeps its knob consistent
+    pure numpy, so it is run to convergence *inside* every pass rather than
+    across them --- which is what keeps its knob consistent
     with a blade the solution iterators have since recambered.
 
     Declared rather than inferred, for the same reason :meth:`paths` is: what
@@ -97,8 +97,8 @@ class Iterator(Node):
     targets: ClassVar[tuple[str, ...]] = ()
     """Fields of this iterator that say what the design is aiming for.
 
-    A sweep over a target is a sweep over designs, so
-    :mod:`turbigen._run.database` measures distance along these as well as along
+    A sweep over a target is a sweep over designs, so a warm start from a
+    ``database:`` measures distance along these as well as along
     the machine itself. Everything else an iterator holds --- gains, clips,
     tolerances --- is how the answer is reached, not what it is, and two runs
     differing only in those are one design.
@@ -122,11 +122,11 @@ class Iterator(Node):
 
     **One number or one per knob.** A scalar is a single declared prior, spread
     over every knob the iterator owns; a sequence carries them separately, in
-    the order :meth:`~turbigen.iterate._loop.unknowns` returns. A design is declared with the scalar,
+    the order :meth:`unknowns` returns. A design is declared with the scalar,
     because a prior is a statement about a *kind* of knob and the count is
     rarely known while writing a file. A sequence is matched to the knobs it
-    was written for --- see :meth:`_gain_each`, which refuses the mismatch it
-    can see and cannot see the rest.
+    was written for: one of the wrong length is refused, but one written for
+    different knobs of the same number cannot be told apart.
     """
 
     clip: float = 0.0
@@ -168,7 +168,7 @@ class Iterator(Node):
         """Return the config leaves this iterator moves, as `node.flatten`
         spells them.
 
-        The same knobs as :meth:`~turbigen.iterate._loop.unknowns`, named the other way round. A knob
+        The same knobs as :meth:`unknowns`, named the other way round. A knob
         is often a reduction over several leaves --- ``dchi_TE[0]`` is the mean
         recamber of a row, spread over ``blades[0].sections[*].dchi_TE`` ---
         so the two namings cannot be derived from one another, and what reads
@@ -239,7 +239,7 @@ class Iterator(Node):
         """Return the gain of each unknown, by name.
 
         A scalar :attr:`gain` is spread over every knob; a sequence is matched
-        to them in the order :meth:`~turbigen.iterate._loop.unknowns` returns, which is the order a
+        to them in the order :meth:`unknowns` returns, which is the order a
         config file has to declare it in.
         """
         names = list(self.unknowns(config))
@@ -272,11 +272,9 @@ class Iterator(Node):
 class Iteration(Node):
     """Closing the loop between a design and the CFD that tests it.
 
-    A mapping rather than the bare list of iterators it used to be, because
-    the loop has a setting of its own --- how many passes to allow --- and a
-    list has nowhere to put one. It lived at the top of the file instead,
-    where it read as a property of the case rather than of the iteration, and
-    where it was the one top-level key belonging to no stage of the design.
+    A mapping rather than a bare list of iterators, because the loop has a
+    setting of its own --- how many passes to allow --- and a list has nowhere
+    to put one.
 
     The other two commands with settings of their own, `chic:` and `batch:`,
     are mappings for the same reason; this makes the three alike.
@@ -532,8 +530,8 @@ class Incidence(Iterator):
     that the mean line does not see what the tip and the hub are doing.
 
     On the blade rather than on a plane ahead of it, because where the flow
-    attaches is the thing being controlled. A flow angle read upstream --- what
-    this class used to do --- answers a slightly different question at every
+    attaches is the thing being controlled. A flow angle read upstream
+    answers a slightly different question at every
     distance it is read from, and the distance was a setting nobody had grounds
     to choose.
 
@@ -817,8 +815,8 @@ def _same_spf(a, b):
 class ClarkProfile(RowIterator):
     """Shape a two-sided thickness to a Clark loading distribution.
 
-    Drives a :class:`~turbigen.thickness.ClarkThickness` towards
-    :mod:`turbigen.iterate._clark` on both surfaces at once, with the leading-edge
+    Drives a :class:`~turbigen.thickness.ClarkThickness` towards the loading
+    distribution of :cite:`Clark2019` on both surfaces at once, with the leading-edge
     recamber and the camber line between.
 
     **Knobs** are the shape-space coefficients
@@ -833,8 +831,8 @@ class ClarkProfile(RowIterator):
     refuses to sit beside an :class:`Incidence` iterator.
 
     **The blade count** sets the level, since thickness cannot create
-    circulation: `Co` follows the circulation error from
-    :class:`~turbigen._solution.loading.ClarkMeasurement`. The shape knobs see residuals
+    circulation: `Co` follows the circulation error of the measured loading.
+    The shape knobs see residuals
     against a target morphed to the circulation drawn (:meth:`morph`).
     Distances run from the geometric leading edge, so the target does not move
     with the thickness.
@@ -869,13 +867,12 @@ class ClarkProfile(RowIterator):
 
     The value Clark's ramp line takes at its reference station, which is what
     sets how hard the suction surface accelerates out of the nose. Not a Mach
-    number the curve is required to reach at that station: see `Z_LE` in
-    :mod:`turbigen.iterate._clark` for why the two are not the same thing.
+    number the curve is required to reach at that station.
 
     Carries the `Ma_2 / Ma_1` factor, Clark (2019) parameter 3, so the same
     number means the same style of leading edge across rows of differing
     duty. Divided back out once,
-    on the way into :mod:`turbigen.iterate._clark`, which works in plain `Ma / Ma_TE`
+    on the way into the target curve, which works in plain `Ma / Ma_TE`
     throughout --- a curve whose pieces are built from differences between its
     own parameters cannot carry two normalisations at once.
     """
@@ -884,8 +881,8 @@ class ClarkProfile(RowIterator):
     """Target pressure-surface Mach number on the pre-acceleration plateau [--].
 
     Carries the `Ma_2 / Max_1` factor --- the exit Mach number over the inlet
-    *axial* one, both relative --- and is divided by it on the way into
-    :mod:`turbigen.iterate._clark`. Not the `Ma_2 / Ma_1` :attr:`Ma_LE` carries, though
+    *axial* one, both relative --- and is divided by it on the way into the
+    target curve. Not the `Ma_2 / Ma_1` :attr:`Ma_LE` carries, though
     the two agree wherever the flow enters a row nearly axially.
 
     **Why the plateau is referred to a different velocity from the ramp.** What
@@ -1491,7 +1488,7 @@ class ClarkProfile(RowIterator):
         criteria.
 
         A sequence :attr:`gain` declares every knob instead --- `Co` at index
-        zero and `dchi_LE` at one, as :meth:`~turbigen.iterate._loop.unknowns` orders them, or
+        zero and `dchi_LE` at one, as :meth:`unknowns` orders them, or
         `dchi_LE` at zero without the :attr:`level` --- and then carries both
         itself, leaving `gain_Co` and `gain_dchi_LE` unread.
         """
@@ -1524,7 +1521,7 @@ class ClarkProfile(RowIterator):
 
         `Co` is not among them: it is not a leaf of a thickness distribution,
         and every method walking this to touch a coefficient would otherwise
-        have to skip it by hand. :meth:`~turbigen.iterate._loop.unknowns` puts it in front.
+        have to skip it by hand. :meth:`unknowns` puts it in front.
 
         The order is load-bearing, because a sequence :attr:`gain` is matched
         to it. The three ends come before the interior so that their index does
@@ -1897,17 +1894,16 @@ class Throttle(Iterator):
     """Settle a throttled exit at its mass flow.
 
     Not a correction: the throttle's controller moves the exit pressure inside
-    each run, and the next pass starts from where it got to
-    (:class:`turbigen._run.loop._Chain`). This only measures and judges, so the
-    gain is zero and the stepper leaves the knob alone --- as it leaves a
-    design-only knob, which :func:`~turbigen.iterate._loop.resolve` also moves inside the run. What it
-    adds is that a design is settled only at its operating point, and the
+    each run, and the next pass starts from where it got to. This only
+    measures and judges, so the gain is zero and the knob is left alone ---
+    as a design-only knob is, which is also moved inside the run. What it adds
+    is that a design is settled only at its operating point, and the
     iteration table shows how far off that is.
 
-    Added by :func:`~turbigen.iterate._loop.iterators` whenever the exit is throttled, so it need not
-    be named. Its tolerance is the operating point's
-    :attr:`~turbigen.bconds.OperatingPoint.throttle_tol`, and its error
-    :func:`turbigen._run.bconds.mdot_error`, a fraction of the target mass flow.
+    Added whenever the exit is throttled, so it need not be named. Its
+    tolerance is the operating point's
+    :attr:`~turbigen.bconds.OperatingPoint.throttle_tol`, and its error is the
+    mass flow's departure from its target, as a fraction of the target.
     """
 
     type: ClassVar[str] = "throttle"
@@ -1966,14 +1962,7 @@ class SurfaceReynolds(Iterator):
     That circularity is what makes this an iterator rather than a formula, and
     the reason it is *this* kind of iterator is that closing it costs no CFD.
     Everything it reads --- :meth:`turbigen.machine.Machine.Re_surf` --- comes
-    off the design, so :func:`~turbigen.iterate._loop.resolve` converges it in pure numpy inside every
-    pass, and the solution iterators never see it.
-
-    The package this replaces meant to do this arithmetically and never
-    finished: `turbigen.config.set_mu_from_Re_surf` raises
-    `NotImplementedError` on its first line and is called whenever a config
-    names `Re_surf`, so every configuration that asks for one has been dead.
-    There is accordingly nothing to stay bug-compatible with.
+    off the design, so it is converged in pure numpy inside every pass, and the solution iterators never see it.
     """
 
     type: ClassVar[str] = "Re_surf"
@@ -2084,7 +2073,7 @@ class Repeat(Iterator):
     exit, so the inlet profile is a fixed point to find rather than an input.
 
     **The copy is the existing step rule.** With the error taken as
-    ``inlet - outlet``, :func:`~turbigen.iterate._loop.step`'s ``u -= gain * e`` at ``gain = 1`` gives
+    ``inlet - outlet``, the loop's step ``u -= gain * e`` at ``gain = 1`` gives
     ``u_new = outlet``; a smaller gain relaxes it.
 
     **Modal coefficients, not samples**, are passed upstream: few, independent,
@@ -2114,8 +2103,7 @@ class Repeat(Iterator):
     """Absolute path to a POD basis file, or None for Legendre modes.
 
     Fixed for a sweep: the coefficients a run writes are in these modes, and a
-    database only blends samples whose profiles share them. See
-    :func:`turbigen._pod.build_basis` for making one.
+    database only blends samples whose profiles share them.
     """
 
     gain: float = 0.8
@@ -2360,7 +2348,7 @@ class _SpanwiseIterator(Iterator):
     """Base for the iterators that move knots of a spline spanwise design.
 
     Their knobs are leaves of the config, one apiece, so the two namings
-    coincide and :meth:`paths` is :meth:`~turbigen.iterate._loop.unknowns` read as a set. No `type`,
+    coincide and :meth:`paths` is :meth:`unknowns` read as a set. No `type`,
     so it is never read from a file itself.
     """
 

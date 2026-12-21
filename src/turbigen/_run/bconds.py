@@ -45,9 +45,7 @@ RF_RADIAL_EQUILIBRIUM = 0.1
 
 The profile is re-derived from the solution every step, so it is a boundary
 condition that follows the flow it is imposed on, and a loose relaxation is
-what stops the two chasing each other. A hundredth is what the package this
-replaces used; ember's own default is a tenth, which is its default for a
-patch used on its own rather than under a design loop.
+what stops the two chasing each other. A tenth is ember's own default.
 """
 
 

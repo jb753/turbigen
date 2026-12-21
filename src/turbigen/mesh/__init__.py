@@ -12,11 +12,9 @@ doing rather more than it does for a pure design::
     mesher.forward(machine, spacing)  # the author writes this
 
 Everything shared sits here: the wall spacings implied by ``yplus``, and the
-four steps that turn a freshly generated grid into a usable one. The package
-this replaces leaves all of it to the caller --- ``config.setup_mesh`` computes
-the spacings, assembles a six-argument call, then remembers to set the
-reference length, check the cell volumes and compute wall distance. A second
-mesher would have to be given all of that again, and any caller can forget it.
+four steps that turn a freshly generated grid into a usable one: setting the
+reference length, checking the cell volumes and computing wall distance. So a
+mesher writes none of it, and no caller can forget it.
 """
 
 import dataclasses

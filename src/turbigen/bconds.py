@@ -457,8 +457,8 @@ class Legendre(Modal):
 class Pod(Modal):
     """A profile given as coefficients of modes tabulated in a basis file.
 
-    The modes are whatever shapes a set of runs actually produced --- see
-    :func:`turbigen._pod.build_basis` --- so a few of them follow endwall and
+    The modes are whatever shapes a set of runs actually produced, so a few
+    of them follow endwall and
     tip features that a low-order polynomial can only ring around.
 
     **The coefficients mean nothing without the file**, so the file is named
@@ -496,9 +496,10 @@ class OperatingPoint(Node):
 
     A design states one condition; a machine has a whole characteristic. This
     is how to reach the rest of it without redesigning anything, which is why
-    it is read here and not by any design stage --- and why it sits outside
-    :data:`turbigen._run.database.SUBTREE`, so that two runs of one machine at
-    different back pressures are not read as two different designs.
+    it is read here and not by any design stage --- and why a warm start from
+    a ``database:`` does not measure distance along it, so that two runs of
+    one machine at different back pressures are not read as two different
+    designs.
     """
 
     # The exit static pressure is moved so that

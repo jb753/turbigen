@@ -80,10 +80,9 @@ class Seed:
     Built by :func:`turbigen._run.database.nearest_field` and applied by
     :meth:`apply` in place of :func:`turbigen._run.guess.apply`.
 
-    A path and nothing else. The neighbour's own achieved mean line used to be
-    carried alongside, to divide by; it is not, because it describes the field
-    on the neighbour's grid and :meth:`apply` needs to know what the field is on
-    *this* one.
+    A path and nothing else. The neighbour's own achieved mean line is not
+    carried alongside, because it describes the field on the neighbour's grid
+    and :meth:`apply` needs to know what the field is on *this* one.
     """
 
     field: object

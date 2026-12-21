@@ -157,7 +157,9 @@ class Taylor(ThicknessDesign):
 
     With :attr:`fac_nose` above one, the front spline is evaluated at a
     squashed arc length ``g(s)`` rather than at `s`, for a blunter front
-    behind the same nose radius; see :meth:`squash`.
+    behind the same nose radius: ``g(s) = s (1 + (fac_nose - 1) (1 - x)^3)``
+    with ``x = s / s_tmax`` ahead of maximum thickness, and ``g(s) = s``
+    behind it.
     """
 
     type: ClassVar[str] = "taylor"
@@ -188,10 +190,10 @@ class Taylor(ThicknessDesign):
     behind the nose: a blunter leading edge, for the same `R_LE`, which stays
     the true radius of the nose. One leaves the distribution as it was, and
     less than one sharpens the front instead; it must be between zero and
-    five for ``g`` to stay one-to-one. See :meth:`squash`.
+    five for ``g`` to stay one-to-one.
     """
 
-    def squash(self, s):
+    def _squash(self, s):
         """Return the squashed arc length ``g(s)`` the splines are evaluated at.
 
         Ahead of maximum thickness, with ``x = s / s_tmax``,
@@ -204,7 +206,7 @@ class Taylor(ThicknessDesign):
         themselves, and `t_max`, `s_tmax` and `kappa_max` mean what they did;
         the third derivative of ``g`` jumps there, as the splines' already do.
         ``g`` maps the domain onto itself, so the distribution takes the same
-        values as the unsquashed splines and :meth:`peak` holds for both. It
+        values as the unsquashed splines and :meth:`_peak` holds for both. It
         runs slowest, ``g' = 1 - (fac_nose - 1) / 4``, at ``x = 1/2`` for
         `fac_nose` above one, and at the nose, ``g' = fac_nose``, below.
         """
@@ -265,7 +267,7 @@ class Taylor(ThicknessDesign):
                 f"fac_nose must be between zero and five for the squashed arc "
                 f"length to stay one-to-one, got fac_nose={self.fac_nose}."
             )
-        peak = self.peak()
+        peak = self._peak()
         if peak > self.t_max + _PEAK_TOL:
             raise ValueError(
                 f"This thickness distribution peaks at {peak:.4g}, above the "
@@ -274,7 +276,7 @@ class Taylor(ThicknessDesign):
                 f"smaller R_LE, a larger s_tmax, or a different kappa_max."
             )
 
-    def peak(self):
+    def _peak(self):
         """Return the largest half-thickness anywhere in ``0 <= s <= 1`` [--].
 
         Exact rather than sampled. The square root in :meth:`thick` is what
@@ -322,11 +324,11 @@ class Taylor(ThicknessDesign):
 
         return float(best)
 
-    def tau(self, s):
+    def _tau(self, s):
         """Return thickness in shape space at squashed arc length `s`.
 
         The splines themselves, before the squash of :attr:`fac_nose`: the
-        distribution at arc length `s` is this at ``squash(s)``.
+        distribution at arc length `s` is this at ``_squash(s)``.
         """
         s = np.asarray(s, dtype=float)
         coeff_front, coeff_rear = self._coeff
@@ -344,8 +346,8 @@ class Taylor(ThicknessDesign):
         """
         shapespace.validate_domain(s)
 
-        g = self.squash(s)
-        t = shapespace.thickness_from_tau(g, self.tau(g), self.t_TE)
+        g = self._squash(s)
+        t = shapespace.thickness_from_tau(g, self._tau(g), self.t_TE)
 
         # No bound check here. Whether the distribution stays under its own
         # t_max is a property of the parameters, not of the points asked for,
@@ -354,7 +356,7 @@ class Taylor(ThicknessDesign):
         return float(t.item()) if np.isscalar(s) else t
 
     def ramp_TE(self, s):
-        return shapespace.ramp_TE(self.squash(s), self.t_TE)
+        return shapespace.ramp_TE(self._squash(s), self.t_TE)
 
     def scaled(self, factor):
         # Shape space is a half-thickness over a dimensionless class function,
@@ -626,7 +628,7 @@ class ClarkThickness(ThicknessDesign):
             coeff=tuple(tuple(float(v) for v in row[1:-1]) for row in (c - line)),
         )
 
-    def tau(self, s):
+    def _tau(self, s):
         """Return shape space of each surface at normalised arc length `s`.
 
         Suction first, as :meth:`thick_both` returns them.
@@ -660,7 +662,7 @@ class ClarkThickness(ThicknessDesign):
         s_array = np.asarray(s, dtype=float)
         t = tuple(
             shapespace.thickness_from_tau(
-                s_array, np.stack(self.tau(s_array)), self.t_TE
+                s_array, np.stack(self._tau(s_array)), self.t_TE
             )
         )
 

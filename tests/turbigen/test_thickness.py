@@ -162,7 +162,7 @@ def test_coefficients_move_only_the_interior():
     )
 
     for coeff in (((), ()), ((2.0, -1.5), (-1.0, 3.0)), ((0.0, 9.0), (9.0, 0.0))):
-        for side in design(coeff=coeff).tau(ends):
+        for side in design(coeff=coeff)._tau(ends):
             np.testing.assert_allclose(side, expected, atol=1e-15)
 
 
@@ -432,7 +432,7 @@ def test_coefficients_evaluate_the_same_curve():
     would be shaping a different aerofoil from the one that gets meshed.
     """
     thickness = design()
-    for row, side in zip(thickness.tau_coeff, thickness.tau(M)):
+    for row, side in zip(thickness.tau_coeff, thickness._tau(M)):
         np.testing.assert_allclose(
             shapespace.evaluate_bernstein(row, M), side, atol=1e-14
         )

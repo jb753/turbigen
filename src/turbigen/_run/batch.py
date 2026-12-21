@@ -9,19 +9,19 @@ The two point opposite ways, which is why they are separate modules and
 separate verbs. Reading *deduces* --- the design variables are whatever the
 runs differ in, the ranges whatever they cover. Writing must be *told*, because
 an empty archive differs in nothing. So `batch:` declares what varies, and that
-is not a relapse into the old `IndependentConfig`: a design of experiments is a
-statement of intent, not an observation.
+is no contradiction: a design of experiments is a statement of intent, not
+an observation.
 
 There are two ways to say what varies, and they are the two questions anyone
 asks of a design. `bounds:` gives a box to fill quasi-randomly, which is what
 builds an archive worth interpolating in. `values:` names the points outright,
-which is the parameter study you run to see a trend --- and which used to be a
-shell loop over ``-s``, writing every design into one directory and clobbering
-the last, because output goes beside the config it was given and a loop varies
-the value without varying the path.
+which is the parameter study you run to see a trend. A shell loop over ``-s``
+would write every design into one directory, each clobbering the last,
+because output goes beside the config it was given and a loop varies the
+value without varying the path.
 
 Nothing here runs anything. A verb that both chose designs and executed them
-would be a scheduler, and the package this replaces already has two of those.
+would be a scheduler; running them is what ``--queue`` and ``job:`` are for.
 """
 
 import dataclasses
@@ -71,8 +71,8 @@ class Batch(Node):
     Points are drawn from the box quasi-randomly, in an order whose every
     prefix fills it, so a batch can be extended without being regenerated.
 
-    Paths are spelled as :func:`~turbigen._run.paths.flatten` writes them, the same
-    as `database.variables`, so a design variable is named identically wherever
+    Paths are spelled as ``--set`` takes them, ``blades[0].sections[1].dchi_TE``,
+    the same as `database.variables`, so a design variable is named identically wherever
     it appears.
 
     A key may join several paths with commas, which ties them: one value is

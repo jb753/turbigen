@@ -47,9 +47,7 @@ run_log = logging.getLogger("turbigen.run")
 
 Separated from the session's own messages by name rather than by level, so that
 `iterate` can quieten the console for a hundred runs while the log file still
-records every one of them in full. The package this replaces gets the same
-effect by raising the level and emitting its results as *warnings*, which is
-why a genuine warning there is indistinguishable from a startup banner.
+records every one of them in full, and a genuine warning still reads as one.
 """
 
 
@@ -102,10 +100,7 @@ def prepare(config, restart_path=None, warm=None):
     Shared by every verb that needs a grid, so there is one definition of
     "ready to solve" rather than one per verb. `report` stops here and `run`
     carries on, which is what makes the grid a report draws the one `run`
-    actually solves. Written out twice instead, the two would drift -- which is
-    what happened to `turbigen.main`, where the pipeline appears in both
-    branches of one `if` and again in ninety-three unreachable lines that no
-    longer match either.
+    actually solves. Written out twice instead, the two would drift.
 
     The grid is None when the config has no `mesh:` section. Whether that is an
     error belongs to the verb: `run` cannot proceed without one, while a report
@@ -624,8 +619,7 @@ def solve(
     """Design, mesh and solve `config`, writing everything into `out_dir`.
 
     The whole of a run, so that `iterate` composes runs rather than writing a
-    second copy of one -- which is how `turbigen.main` came to hold the same
-    pipeline three times over, two of them unreachable and already drifted.
+    second copy of one, which would drift from it.
 
     `trajectory` is what the design loop has been through so far, if anything,
     which the report draws the loop's own convergence from. Passed in rather
@@ -771,10 +765,7 @@ def design_variable_rows(config, result):
 
     Diagnostics get a nominal column for free. `backward` returns reaction,
     pressure ratio and efficiency alongside the design variables, and those are
-    where a mismatch usually shows first. The package this replaces reached
-    them through a second loop over "additional vars not in nominal" and left
-    the nominal column blank, so the one comparison worth making was the one it
-    could not print.
+    where a mismatch usually shows first, so they are compared like the rest.
 
     And it is sound, because there are two states and not three: `solve_for`
     raises if it cannot hit its targets and `_check_round_trip` raises if the

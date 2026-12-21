@@ -3,10 +3,8 @@
 A :class:`Machine` collects what the design stages produce. It is deliberately
 not a :class:`~turbigen.node.Node`: it never appears in a config file, has no
 ``type``, and needs no serialisation. Keeping results out of the config objects
-is the point of the architecture --- the package this replaces held its nominal
-and actual mean lines on the config itself, and wrote an annulus designer's
-fitted splines onto the designer, so a config *was* its result and could only
-ever hold one.
+is the point of the architecture: a config that held its own result could
+only ever hold one.
 """
 
 import dataclasses
@@ -37,12 +35,11 @@ reaches, besides its sections'."""
 
 @dataclasses.dataclass(frozen=True)
 class Machine:
-    """Everything the design stages produced.
+    """Everything the design stages produced: what
+    :meth:`turbigen.config.Config.design` returns.
 
-    Named after :class:`turbigen.geometry.Machine`, which collects the same
-    sort of thing for the mesher, but widened: this one holds the mean line
-    too, and will grow blade count, tip gaps and splitters as those stages are
-    ported. The two are not interchangeable while both exist.
+    The mean line always; the annulus, the blade rows and the spanwise flow
+    when the config designs that far.
     """
 
     mean_line: MeanLine

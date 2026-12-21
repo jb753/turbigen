@@ -17,11 +17,9 @@ script once.
 
 Two things this deliberately does not do.
 
-**It is never implied.** The package this replaces submits whenever a ``job:``
-key is present, so ``turbigen config.yaml`` silently re-execs itself inside a
-job and every entry point needs a ``--no-job`` escape hatch to break the
-recursion. Here the key says *how* to submit and ``--queue`` says *whether*, so
-there is one level and no negative flag.
+**It is never implied.** The key says *how* to submit and ``--queue`` says
+*whether*, so a run never re-executes itself inside a job and there is no
+negative flag.
 
 **It never reaches the design.** A partition is a property of where you are,
 not of the machine, so nothing here is read by any design stage, and
@@ -202,10 +200,9 @@ class Slurm(Job):
     therefore needs nothing here but ``type: slurm``.
 
     One array rather than one submission per config, and the array indexes
-    *lines of a file* rather than directory names. The package this replaces
-    indexes numbered directories and so refuses anything but a consecutive
-    range --- which the batches `turbigen batch` writes are not, since a point
-    that will not design is skipped and never retried.
+    *lines of a file* rather than numbered directories, so the members need
+    not be a consecutive range --- which the batches `turbigen batch` writes
+    are not, since a point that will not design is skipped and never retried.
     """
 
     type: ClassVar[str] = "slurm"
@@ -332,9 +329,8 @@ class Tsp(Job):
     """Queue locally through task-spooler.
 
     A real queue --- slots, job ids, listing, cancellation --- for the price of
-    a small Debian package, in place of the flock'd text file, PID file, SIGHUP
-    cancel-all and systemd unit that the package this replaces hand-rolls to
-    the same end. Watch it with ``tsp -l``, read a job with ``tsp -c ID``, stop
+    a small Debian package, rather than a lock file, a PID file and a service
+    written by hand to the same end. Watch it with ``tsp -l``, read a job with ``tsp -c ID``, stop
     the rest with ``tsp -C``, and set how many run at once with ``tsp -S``.
     That last one belongs to the user: task-spooler keeps one server per user,
     shared with everything else they have queued, so submitting a batch here

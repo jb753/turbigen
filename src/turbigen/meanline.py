@@ -797,7 +797,7 @@ class MeanLine(ember.block.Block):
         -------
         str
             Stagnation pressure and temperature, Mach number, and flow angle
-            in both frames, formatted via ``turbigen._util.format_table``.
+            in both frames, as a table with a column for each station.
 
         """
         ml = self.flat

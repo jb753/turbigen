@@ -879,12 +879,14 @@ class SectionDesign(Node):
 class ReferenceLength(Node):
     """The lengths a blade's sizes are fractions of.
 
-    Each field names one of :attr:`LENGTHS`. A thickness is one length at
+    Each field names one of ``chord_mid``, the mid-span meridional chord of
+    the row, ``span_avg``, the mean of its inlet and outlet spans, ``span_in``
+    or ``span_out``, either one alone, or ``metre``. A thickness is one length at
     every section, so the same number means the same thickness at hub and
     tip; the shape it is put into is laid out on each section's own length.
     """
 
-    LENGTHS: ClassVar[tuple[str, ...]] = (
+    _LENGTHS: ClassVar[tuple[str, ...]] = (
         "chord_mid",
         "span_avg",
         "span_in",
@@ -902,14 +904,14 @@ class ReferenceLength(Node):
 
     def __post_init__(self):
         for name in ("thickness", "tip"):
-            if getattr(self, name) not in self.LENGTHS:
+            if getattr(self, name) not in self._LENGTHS:
                 raise ValueError(
                     f"reference_length.{name}={getattr(self, name)!r} must be "
-                    f"one of {list(self.LENGTHS)}."
+                    f"one of {list(self._LENGTHS)}."
                 )
 
     @staticmethod
-    def metres(name, mean_line_row, row_annulus):
+    def _metres(name, mean_line_row, row_annulus):
         """Return the reference length `name` for one row [m]."""
         span = np.asarray(mean_line_row.span, dtype=float)
         return float(
@@ -1045,11 +1047,11 @@ class BladeDesign(Node):
         )
 
         ref = self.reference_length
-        tip_gap = self.tip * ref.metres(ref.tip, mean_line_row, row_annulus)
+        tip_gap = self.tip * ref._metres(ref.tip, mean_line_row, row_annulus)
 
         blade = Blade(
             row_annulus=row_annulus,
-            thickness_ref=ref.metres(ref.thickness, mean_line_row, row_annulus),
+            thickness_ref=ref._metres(ref.thickness, mean_line_row, row_annulus),
             spf=spf,
             dchi=dchi,
             mean_line_row=mean_line_row,
@@ -1604,8 +1606,8 @@ class Blade:
         sweeps a longer path --- and a camber line whose metal angle *falls*
         from leading to trailing edge is convex on the upper side. Read off the
         angles rather than by comparing the two surface lengths, because the
-        assignment is needed in :meth:`_lay_out` *before* either surface
-        exists: it is what tells the thickness distribution's two answers which
+        assignment is needed while the section is laid out, *before* either
+        surface exists: it is what tells the thickness distribution's two answers which
         side of the camber line to sit on. Checked against the length
         comparison on both rows of the example machine, which turn opposite
         ways, at three span fractions apiece; the two agree everywhere.

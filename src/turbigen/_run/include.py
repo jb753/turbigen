@@ -15,11 +15,9 @@ from another, which would fail validation somewhere unrelated to the mistake.
 Lists replace wholesale, since merging ``blades:`` by index is a trap and the
 row you meant is never the row you would get.
 
-The package this replaces has two rules under one word: its includes merge into
-each other by plain ``dict.update``, so a second one defining ``solver:`` wins
-wholesale, while the including file merges a level deep. The asymmetry is the
-loop being written twice rather than a decision, and there is no spelling that
-tells you which you are getting.
+The same rule holds at every level, between two included files as between
+an including file and what it includes, so there is never a question of which
+one you are getting.
 
 Ambiguity is refused rather than resolved, in the two places it can arise. A
 key written twice in one file raises, at any depth. And two files in the *same*

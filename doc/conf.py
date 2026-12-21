@@ -180,6 +180,7 @@ extensions = [
     "sphinxcontrib.bibtex",
     "sphinxcontrib.programoutput",
     "sphinxarg.ext",
+    "turbigen_members",
     "turbigen_schema",
 ]
 

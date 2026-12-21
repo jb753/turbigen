@@ -96,8 +96,7 @@ class PerfectFluid(Fluid):
     # once it exists, and the mesher applies them to the grid, which is the
     # object whose conditioning matters. Declaring them here would put five
     # values in every config file that a user cannot usefully set and that are
-    # replaced before they are ever read -- which is what the package this
-    # replaces does, defaulting all five to 1.0 and overwriting every one.
+    # replaced before they are ever read.
 
     def eos(self) -> ember.fluid.PerfectFluid:
         return ember.fluid.PerfectFluid(

@@ -81,17 +81,13 @@ LOG_NAME = "log_turbigen.txt"
 """What a run calls its transcript, beside everything else it wrote."""
 
 RESTART_NAME = restart.RESTART_NAME
-"""Re-exported from :mod:`turbigen._run.restart`, where the name now lives so that
+"""Re-exported from :mod:`turbigen._run.restart`, where the name lives so that
 :func:`turbigen._run.database.nearest_field` can find a neighbour's field without
 importing the CLI."""
 
 
 #
 # CONFIG OVERRIDES
-#
-# Reimplemented rather than imported from turbigen.main, which installs a
-# sys.excepthook at module scope: importing it would change exception handling
-# for the whole process as a side effect.
 #
 
 
@@ -120,9 +116,8 @@ BATCH_PREFIX = "batch_"
 PLACEHOLDER = "%"
 """Where a number goes in a directory name `-o` was given.
 
-One spelling, not two. The package this replaces accepted `%` and `*` for
-overlapping jobs, and which of them numbered a run was a thing to remember
-rather than to work out.
+One spelling, not two, so which character numbers a run is never a thing to
+remember.
 """
 
 NUMBERING_ATTEMPTS = 64
@@ -507,11 +502,8 @@ def clobbered_dirs(args, paths):
 def check_clobber(args, directories):
     """Raise if this invocation would replace an answer already recorded.
 
-    One rule, whatever the number of targets. It used to be that a single
-    target overwrote silently and several refused, on the grounds that a batch
-    is cluster hours and one re-run is a recoverable mistake --- but the count
-    of paths on the command line is a poor proxy for how much is at stake, and
-    "did I mean all of these" is not what it measures. Now anything that would
+    One rule, whatever the number of targets: the count of paths on the
+    command line is a poor proxy for how much is at stake. Anything that would
     replace an answer says so, and `-o` is how you run a variant without
     replacing one.
 
@@ -788,9 +780,8 @@ def submit(config, paths, verb, options=(), parsable=False, after=()):
     """Send every path to the queue `config` names, and run none of them.
 
     The `job:` section says *how* to submit and `--queue` says *whether*, so
-    submission is never implied by a config file. The package this replaces
-    submits whenever the key is present, which makes a run re-exec itself and
-    obliges every entry point to carry a `--no-job` escape hatch.
+    submission is never implied by a config file: a run never re-executes
+    itself inside a job, and no entry point needs a flag to stop it.
     """
     if config.job is None:
         raise ValueError(
@@ -866,8 +857,7 @@ def task_options(args):
     `--force` **is** carried, unlike the two above. Replacing an answer needs
     saying wherever the run actually happens, and a submitted job re-checks on
     the cluster: without this a queued re-run would refuse itself, hours later
-    and out of sight. It used to be dropped on the grounds that a single target
-    overwrote anyway, which stopped being true when that special case went.
+    and out of sight.
 
     Rebuilt from the parsed arguments rather than by editing `sys.argv`, so an
     option written any of the ways argparse accepts it comes out in one form.
@@ -1416,8 +1406,8 @@ def _quieten_the_runs():
     An iterate is tens of runs, and printing each one in full buries the few
     lines that describe the iteration itself. Filtered by logger name on the
     console handler alone, so `log_turbigen.txt` still holds every run
-    complete --- where the package this replaces raises the level instead, and
-    loses the detail from its log file as well as from the screen.
+    complete; raising the level instead would lose the detail from the log
+    file as well as from the screen.
 
     Warnings and errors are never filtered, whoever emits them.
     """

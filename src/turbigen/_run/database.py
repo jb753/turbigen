@@ -11,17 +11,14 @@ So a run is a *sample*: its config records the knobs it ended on, and its
 scattered map of converged designs, and a new design is warm-started by
 blending the nearest.
 
-Nothing is declared. The package this replaces asks for the independent
-variables in the file, as `IndependentConfig`, with limits for each; here the
-design variables are whatever the finished runs *differ in*, and the range to
+Nothing is declared: the design variables are whatever the finished runs *differ in*, and the range to
 normalise them by is whatever range they cover. What is not a design variable
 is told rather than guessed: an :class:`~turbigen.iterate.Iterator` declares
 which config leaves it moves, and those are outputs of the iteration rather
 than inputs to it.
 
 The prediction is a linear trend plus inverse distance weighting of what the
-trend misses --- see :func:`_predict` for why that, and not the polynomial
-surrogate it replaces.
+trend misses --- see :func:`_predict` for why that.
 """
 
 import logging

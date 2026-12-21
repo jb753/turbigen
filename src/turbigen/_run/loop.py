@@ -303,8 +303,7 @@ def converge_design(
 
     The whole of an iteration, so that `chic` composes it rather than writing a
     second copy --- the same reason `solve` is one function that `iterate` calls
-    repeatedly. Written out twice, the two would drift, which is what happened
-    to `turbigen.main`.
+    repeatedly. Written out twice, the two would drift.
 
     A config with nothing to correct still gets its design point solved once,
     because the sweep that follows needs a field to start from and an answer to

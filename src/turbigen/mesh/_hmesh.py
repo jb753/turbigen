@@ -4,13 +4,9 @@ One block per blade row, each an H mesh: the streamwise index runs from the
 upstream boundary to the downstream one, the pitchwise index between the two
 sides of the passage, and the spanwise index from hub to casing.
 
-The mesh mathematics is carried over from the package this replaces. What is
-new is the boundary of the class: it reads geometry from a
-:class:`~turbigen.machine.Machine` and wall spacings from a
-:class:`~turbigen.mesh.WallSpacing` handed to it by
-:meth:`~turbigen.mesh.Mesher.mesh`, rather than from an adapter object built
-by the config, and it no longer plots, logs memory use, or carries the three
-options that no configuration ever set.
+It reads geometry from a :class:`~turbigen.machine.Machine` and wall spacings
+from a :class:`~turbigen.mesh.WallSpacing` handed to it by
+:meth:`~turbigen.mesh.Mesher.mesh`.
 """
 
 import dataclasses
@@ -270,10 +266,9 @@ class H(Mesher):
     :attr:`ni_cusp` cells, growing from the trailing edge cell at about
     :attr:`ER_stream`, scaled together to put one on the tip at every
     span. Each side is a cubic matching the blade's slope and curvature where it
-    leaves it, and the tip is fixed as above; see :class:`_CuspSection`. It needs a blunt trailing edge whose surfaces
-    converge: a blade closing to a point is refused by
-    :meth:`_check_trailing_edges`, and surfaces that never meet, or whose
-    cubics would cross before the tip, by :func:`_cusp_section`.
+    leaves it, and the tip is fixed as above. It needs a blunt trailing edge
+    whose surfaces converge: a blade closing to a point is refused, and so are
+    surfaces that never meet, or whose cubics would cross before the tip.
     """
 
     ni_down_extra: int = 0
@@ -287,8 +282,7 @@ class H(Mesher):
     nk_tip: int = 0
     """Number of points across the blade thickness in a gridded tip block.
 
-    Zero pinches the blade to nothing over the clearance, which is what this
-    mesher has always done: the two sides of the section are brought together
+    Zero pinches the blade to nothing over the clearance: the two sides of the section are brought together
     and the collapsed faces made periodic, so the flow crosses where the blade
     used to be. Non-zero gives the clearance a block of its own, filling the
     blade-shaped prism between the tip and the casing, and the blade keeps the
@@ -297,7 +291,7 @@ class H(Mesher):
     The prism closes to a line at the leading edge and at the trailing edge or
     cusp tip, so the block is degenerate at both ends of `i`. Those faces carry
     no flux, having no area, and are marked as such rather than left to look
-    like walls; see :meth:`_tip_block`.
+    like walls.
 
     A count, not a flag, because the thickness has to be resolved: nine is the
     least a multigrid level can halve twice, and `gap_contraction` and

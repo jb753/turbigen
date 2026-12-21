@@ -489,8 +489,7 @@ class Annulus:
 
     The stations are at the integers, and a segment may hold more control
     points in between, as the outlet duct does to set its area. Only the
-    stations are read from it: between them `m` follows arc length, see
-    :attr:`_m_s`.
+    stations are read from it: between them `m` follows arc length.
     """
 
     curves: object = dataclasses.field(repr=False)
@@ -695,8 +694,8 @@ class Annulus:
         """Hub and casing coordinates at every row inlet and outlet.
 
         Cached: every station property below reads it, so printing the annulus
-        table used to evaluate the splines ten times over for five rows of
-        numbers. Caching is safe because the annulus is frozen, and possible
+        table would otherwise evaluate the splines ten times over for five rows
+        of numbers. Caching is safe because the annulus is frozen, and possible
         because `cached_property` writes the instance dict directly rather than
         going through the `__setattr__` that freezing blocks.
         """

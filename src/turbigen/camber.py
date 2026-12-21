@@ -112,11 +112,8 @@ class BernsteinShape(CamberDesign):
     Holds the :attr:`order` and :attr:`coeff` and checks they agree. What the
     coefficients perturb, and so their units, is each subclass's to say.
 
-    To read a lower-order design as a higher-order one, raise its
-    coefficients with :func:`turbigen._curves.shapespace.elevate_bernstein`, which
-    leaves the curve unchanged, and construct the shape from those::
-
-        c = shapespace.elevate_bernstein((0.0, *coeff, 0.0), order)[1:-1]
+    A lower-order design can be read as a higher-order one by degree
+    elevation of its Bernstein coefficients, which leaves the curve unchanged.
     """
 
     order: int = 3
