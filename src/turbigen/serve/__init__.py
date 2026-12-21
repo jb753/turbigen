@@ -30,7 +30,7 @@ from pathlib import Path
 
 import numpy as np
 
-from turbigen import node, post, runs
+from turbigen import _report, node, runs
 from turbigen._run import pipeline
 from turbigen._plotdata import SIGNIFICANT, plain
 
@@ -39,7 +39,7 @@ logger = logging.getLogger("turbigen.serve")
 STATIC = Path(__file__).parent / "static"
 """The page and its script."""
 
-SERVED = (post.POST_DATA_NAME, "output.yaml", "log_turbigen.txt")
+SERVED = (_report.POST_DATA_NAME, "output.yaml", "log_turbigen.txt")
 """What the page reads of a run's directory, and all that is served or
 exported of one: never a field, a grid or the cuts."""
 
@@ -462,9 +462,9 @@ def export_rst(root, out):
         name = root.name if name == "." else name
         path = out / f"{name}.rst"
         path.parent.mkdir(parents=True, exist_ok=True)
-        data = (run.answered_by or run.directory) / post.POST_DATA_NAME
+        data = (run.answered_by or run.directory) / _report.POST_DATA_NAME
         if data.is_file():
-            files = {f"{name}/{post.POST_DATA_NAME}": data.read_bytes()}
+            files = {f"{name}/{_report.POST_DATA_NAME}": data.read_bytes()}
             # In a file of its own, as one line is longer than docutils reads
             _write(path.with_suffix(".html"), _embedded(files))
         _write(path, _snippet(name, run))
@@ -487,7 +487,7 @@ def _snippet(name, run):
     if rows:
         parts.append(_table(("Variable", "Design", "CFD"), rows))
 
-    data = directory / post.POST_DATA_NAME
+    data = directory / _report.POST_DATA_NAME
     if data.is_file():
         saved = _plot_types(data)
         parts.append(_raw('<div class="turbigen-plotbar"></div>'))

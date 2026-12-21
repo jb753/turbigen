@@ -161,11 +161,11 @@ def _stamped(directory, config):
     The design is resolved, and so the machine designed, only if one of the
     files is there to compare it with.
     """
-    from turbigen import post
+    from turbigen import _report
     from turbigen import _cuts as cuts
     from turbigen._run import restart
 
-    files = (directory / cuts.CUTS_NAME, directory / post.POST_DATA_NAME)
+    files = (directory / cuts.CUTS_NAME, directory / _report.POST_DATA_NAME)
     if config is None or not any(file.is_file() for file in files):
         return False, False
 
@@ -175,7 +175,7 @@ def _stamped(directory, config):
         logger.warning(f"{directory} did not design, so its files are unstamped: {err}")
         return False, False
 
-    readers = (cuts.Cuts.read_stamp, post.read_report_stamp)
+    readers = (cuts.Cuts.read_stamp, _report.read_report_stamp)
     return tuple(
         file.is_file() and reader(file) == stamp for file, reader in zip(files, readers)
     )

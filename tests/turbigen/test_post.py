@@ -25,7 +25,7 @@ from test_blade import build
 from test_cli import ITERATE_CASE, RUN_CASE
 from test_mesh import MESH, TIP
 
-from turbigen import Config, Post, Result, iterate, mixout, post
+from turbigen import Config, Post, Result, _postdata, _report, iterate, mixout, post
 from turbigen.post import (
     AnnulusPlot,
     CamberPlot,
@@ -1205,7 +1205,7 @@ def test_mesh_plot_data_keeps_the_smallest_cells_through_a_file(bladed, meshed):
     a step of where it was, however far into the machine the piece is."""
     plot = MeshPlot()
     data = plot.extract(bladed, meshed)
-    back = from_plain(post.MeshData, json.loads(json.dumps(to_plain(data))))
+    back = from_plain(_postdata.MeshData, json.loads(json.dumps(to_plain(data))))
 
     for section, cut in zip(back.sections, meshed.cuts.section):
         xr_curve = span_curve(meshed.machine.annulus, section.spf)
@@ -1269,7 +1269,7 @@ def test_thickness_plot_draws_the_total_thickness_of_each_row(bladed, meshed):
 def test_a_two_sided_thickness_draws_each_half_and_no_total():
     """Each surface's half, doubled to the total's scale, in the span's one
     style; the sum between them is left out."""
-    from turbigen.post import ThicknessData, ThicknessSpan
+    from turbigen._postdata import ThicknessData, ThicknessSpan
 
     s = np.linspace(0.0, 1.0, 11)
     t_s, t_p = 0.06 * np.sin(np.pi * s), 0.04 * np.sin(np.pi * s)
@@ -1517,14 +1517,14 @@ def test_a_report_saves_what_it_plotted(bladed, solved, tmp_path):
     plots = (SurfacePlot(), SpanContourPlot(cmap="magma"), MeshPlot())
     config = dataclasses.replace(bladed, post_process=plots)
 
-    post.write_report([(config, solved)], tmp_path)
-    entries = post.read_report_data(tmp_path / post.POST_DATA_NAME)
+    _report.write_report([(config, solved)], tmp_path)
+    entries = _report.read_report_data(tmp_path / _report.POST_DATA_NAME)
 
     # Every plot that extracted something, in the order drawn
     running = post.processors(config)
     extracted = [(p, p.extract(config, solved)) for p in running]
     extracted = [(p, data) for p, data in extracted if data is not None]
-    assert list(entries) == [post.data_key(p) for p, _ in extracted]
+    assert list(entries) == [_report.data_key(p) for p, _ in extracted]
 
     n_figure = 0
     for (processor, data), (p, fresh) in zip(entries.values(), extracted):
@@ -1539,19 +1539,19 @@ def test_a_report_saves_what_it_plotted(bladed, solved, tmp_path):
 def test_saved_plot_data_is_stamped_with_the_design(bladed, solved, tmp_path):
     from turbigen._run import restart
 
-    post.write_report([(bladed, solved)], tmp_path)
+    _report.write_report([(bladed, solved)], tmp_path)
 
-    path = tmp_path / post.POST_DATA_NAME
-    assert post.read_report_stamp(path) == restart.design_stamp(bladed)
+    path = tmp_path / _report.POST_DATA_NAME
+    assert _report.read_report_stamp(path) == restart.design_stamp(bladed)
 
 
 def test_plots_on_one_grid_share_its_nodes_in_the_file(bladed, solved, tmp_path):
     """The contours between the blades are on the nodes the mesh plot draws, so
     a file of both has those once, and reads back whole."""
     plots = (MeshPlot(), SpanContourPlot(), TraverseContourPlot())
-    entries = {post.data_key(p): (p, p.extract(bladed, solved)) for p in plots}
-    path = tmp_path / post.POST_DATA_NAME
-    post._save_report_data(path, entries, "stamp")
+    entries = {_report.data_key(p): (p, p.extract(bladed, solved)) for p in plots}
+    path = tmp_path / _report.POST_DATA_NAME
+    _report._save_report_data(path, entries, "stamp")
 
     with gzip.open(path, "rt") as stream:
         lines = {line["type"]: line["data"] for line in map(json.loads, list(stream)[1:])}
@@ -1559,8 +1559,8 @@ def test_plots_on_one_grid_share_its_nodes_in_the_file(bladed, solved, tmp_path)
         for block in section["blocks"]:
             assert "same" in block["piece"] and "x" not in block["piece"]
 
-    back = post.read_report_data(path)
-    (_, saved), (_, read) = (d[post.data_key(SpanContourPlot())] for d in (entries, back))
+    back = _report.read_report_data(path)
+    (_, saved), (_, read) = (d[_report.data_key(SpanContourPlot())] for d in (entries, back))
     for a, b in zip(saved.sections, read.sections, strict=True):
         for p, q in zip(a.blocks, b.blocks, strict=True):
             np.testing.assert_array_equal(p.piece.x, q.piece.x)
@@ -1607,54 +1607,54 @@ def test_a_blade_is_shaded_along_the_walls_it_stands_between():
 def test_contoured_values_keep_to_a_fraction_of_a_band(solved):
     """Stored in steps of the field's range, far finer than it is drawn in."""
     values = np.asarray(solved.cuts.section[0].pieces[0].Ma_rel, dtype=float)
-    field = post.NodeField.of(values)
+    field = _postdata.NodeField.of(values)
 
     error = np.abs(field.absolute() - values).max()
-    assert error <= np.ptp(values) / post.FIELD_STEPS
+    assert error <= np.ptp(values) / _postdata.FIELD_STEPS
 
 
 def test_cosmetic_settings_share_a_key_and_others_do_not():
-    key = post.data_key(SpanContourPlot())
+    key = _report.data_key(SpanContourPlot())
 
-    assert post.data_key(SpanContourPlot(cmap="magma", n_passage=3)) == key
-    assert post.data_key(SpanContourPlot(variable="P")) != key
-    assert post.data_key(SurfacePlot()) != key
+    assert _report.data_key(SpanContourPlot(cmap="magma", n_passage=3)) == key
+    assert _report.data_key(SpanContourPlot(variable="P")) != key
+    assert _report.data_key(SurfacePlot()) != key
     assert key.startswith("span_contour@")
-    assert post.data_key(IterationPlot()) == "chain@iterationplot"
+    assert _report.data_key(IterationPlot()) == "chain@iterationplot"
 
 
 def test_plot_data_of_another_format_is_refused(tmp_path):
-    path = tmp_path / post.POST_DATA_NAME
-    header = {"format": post.POST_DATA_FORMAT + 1, "design_stamp": "x"}
+    path = tmp_path / _report.POST_DATA_NAME
+    header = {"format": _report.POST_DATA_FORMAT + 1, "design_stamp": "x"}
     with gzip.open(path, "wt") as stream:
         stream.write(json.dumps(header) + "\n")
 
     with pytest.raises(ValueError, match="post data format"):
-        post.read_report_data(path)
-    assert post.read_report_stamp(path) is None
+        _report.read_report_data(path)
+    assert _report.read_report_stamp(path) is None
 
 
 def test_saved_plot_data_is_one_line_a_plot_after_a_header(bladed, solved, tmp_path):
     """Read as it is by the browser: each line JSON, no NaN, with the type
     the page draws it by."""
-    post.write_report([(bladed, solved)], tmp_path)
+    _report.write_report([(bladed, solved)], tmp_path)
 
-    with gzip.open(tmp_path / post.POST_DATA_NAME, "rt") as stream:
+    with gzip.open(tmp_path / _report.POST_DATA_NAME, "rt") as stream:
         header, *plots = [json.loads(line) for line in stream]
-    assert header["format"] == post.POST_DATA_FORMAT
+    assert header["format"] == _report.POST_DATA_FORMAT
     assert plots
-    entries = post.read_report_data(tmp_path / post.POST_DATA_NAME)
+    entries = _report.read_report_data(tmp_path / _report.POST_DATA_NAME)
     assert [plot["key"] for plot in plots] == list(entries)
     for plot, (processor, _) in zip(plots, entries.values()):
-        assert plot["type"] == post.plot_type(processor)
+        assert plot["type"] == _report.plot_type(processor)
         assert set(plot) == {"key", "type", "settings", "data"}
 
 
 def test_a_plot_drawn_at_another_turbigen_fails_naming_the_field(
     bladed, solved, tmp_path
 ):
-    post.write_report([(bladed, solved)], tmp_path)
-    path = tmp_path / post.POST_DATA_NAME
+    _report.write_report([(bladed, solved)], tmp_path)
+    path = tmp_path / _report.POST_DATA_NAME
     with gzip.open(path, "rt") as stream:
         lines = [json.loads(line) for line in stream]
     lines[1]["data"]["renamed"] = lines[1]["data"].popitem()[1]
@@ -1662,7 +1662,7 @@ def test_a_plot_drawn_at_another_turbigen_fails_naming_the_field(
         stream.writelines(json.dumps(line) + "\n" for line in lines)
 
     with pytest.raises(TypeError, match="renamed"):
-        post.read_report_data(path)
+        _report.read_report_data(path)
 
 
 def test_a_report_with_nothing_extracted_saves_no_data(tmp_path, monkeypatch):
@@ -1672,7 +1672,7 @@ def test_a_report_with_nothing_extracted_saves_no_data(tmp_path, monkeypatch):
 
     assert main.main(["report", str(case)]) == 0
 
-    assert not (tmp_path / post.POST_DATA_NAME).exists()
+    assert not (tmp_path / _report.POST_DATA_NAME).exists()
 
 
 def test_the_iteration_history_is_saved_as_a_chain(iterating, tmp_path, monkeypatch):
@@ -1682,8 +1682,8 @@ def test_the_iteration_history_is_saved_as_a_chain(iterating, tmp_path, monkeypa
     config, names = iterating
     trajectory = trajectory_of(config, names, 4)
 
-    post.write_report(trajectory, tmp_path)
-    entries = post.read_report_data(tmp_path / post.POST_DATA_NAME)
+    _report.write_report(trajectory, tmp_path)
+    entries = _report.read_report_data(tmp_path / _report.POST_DATA_NAME)
 
     processor, data = entries["chain@iterationplot"]
     assert isinstance(processor, IterationPlot)

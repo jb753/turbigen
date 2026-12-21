@@ -22,7 +22,7 @@ import ember.convergence_history
 import numpy as np
 
 import turbigen
-from turbigen import bconds, case, iterate, mixout, post
+from turbigen import _report, bconds, case, iterate, mixout
 from turbigen import _cuts as cuts
 from turbigen._mesh import nozzle
 from turbigen._run import guess, restart
@@ -734,7 +734,7 @@ def _write_output(config, result, out_dir, svg=False, trajectory=(), report=True
     case.write(config_path, config, result)
     run_log.info(f"Wrote resolved configuration to {config_path}")
 
-    post.write_report([*trajectory, (config, result)], out_dir, svg=svg, draw=report)
+    _report.write_report([*trajectory, (config, result)], out_dir, svg=svg, draw=report)
 
 
 def grid_string(grid):

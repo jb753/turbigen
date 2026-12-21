@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from test_blade import build
 
-from turbigen import Result, case, iterate, node, post, runs
+from turbigen import Result, _report, case, iterate, node, runs
 from turbigen._run import restart
 from turbigen.runs import Status
 
@@ -317,8 +317,8 @@ def stamp(config):
 def write_stamped(path, design_stamp):
     """Write a file holding nothing but `design_stamp`, as the cuts or the
     post data file would hold it."""
-    if path.name == post.POST_DATA_NAME:
-        header = {"format": post.POST_DATA_FORMAT, "design_stamp": design_stamp}
+    if path.name == _report.POST_DATA_NAME:
+        header = {"format": _report.POST_DATA_FORMAT, "design_stamp": design_stamp}
         with gzip.open(path, "wt") as stream:
             stream.write(json.dumps(header) + "\n")
     else:

@@ -20,15 +20,15 @@ from pathlib import Path
 import pytest
 from test_runs import answer, make, solved, unsolved
 
-from turbigen import case, post, serve
+from turbigen import _report, case, serve
 from turbigen._run import restart
 
 
 def report(directory, text="plots"):
     """Write a post data file into `directory` holding `text` after its
     header; what a report holds does not matter to serving it."""
-    header = {"format": post.POST_DATA_FORMAT, "design_stamp": "x"}
-    with gzip.open(directory / post.POST_DATA_NAME, "wt") as stream:
+    header = {"format": _report.POST_DATA_FORMAT, "design_stamp": "x"}
+    with gzip.open(directory / _report.POST_DATA_NAME, "wt") as stream:
         stream.write(json.dumps(header) + "\n" + text + "\n")
 
 
@@ -151,10 +151,10 @@ def test_each_run_says_how_long_it_took(tmp_path):
 
 @pytest.mark.parametrize("relative", ["a", "b/c"])
 def test_a_report_is_served_at_its_path_as_it_is(server, tree, relative):
-    status, body = server(f"{relative}/{post.POST_DATA_NAME}")
+    status, body = server(f"{relative}/{_report.POST_DATA_NAME}")
 
     assert status == 200
-    assert body == (tree / relative / post.POST_DATA_NAME).read_bytes()
+    assert body == (tree / relative / _report.POST_DATA_NAME).read_bytes()
 
 
 def test_the_page_is_served(server):
@@ -167,9 +167,9 @@ def test_the_page_is_served(server):
     [
         f"a/{restart.RESTART_NAME}",
         "a/input.yaml",
-        f"b/{post.POST_DATA_NAME}",
-        f"../{post.POST_DATA_NAME}",
-        f"a/../../{post.POST_DATA_NAME}",
+        f"b/{_report.POST_DATA_NAME}",
+        f"../{_report.POST_DATA_NAME}",
+        f"a/../../{_report.POST_DATA_NAME}",
         "api/runs",
     ],
 )
@@ -192,7 +192,7 @@ def test_an_export_mirrors_the_runs(tree, tmp_path):
     for name in serve.PAGE:
         assert (out / name).is_file()
     for relative in ("a", "b/c"):
-        for name in (post.POST_DATA_NAME, "output.yaml"):
+        for name in (_report.POST_DATA_NAME, "output.yaml"):
             exported = out / relative / name
             assert exported.read_bytes() == (tree / relative / name).read_bytes()
         assert not (out / relative / restart.RESTART_NAME).exists()
@@ -206,8 +206,8 @@ def test_exporting_again_copies_only_what_changed(tree, tmp_path):
 
     report(tree / "a", "changed")
     assert serve.export(tree, out) == 1
-    assert (out / "a" / post.POST_DATA_NAME).read_bytes() == (
-        tree / "a" / post.POST_DATA_NAME
+    assert (out / "a" / _report.POST_DATA_NAME).read_bytes() == (
+        tree / "a" / _report.POST_DATA_NAME
     ).read_bytes()
 
 
@@ -218,7 +218,7 @@ def test_a_root_that_is_a_run_exports_its_files_at_the_top(tmp_path):
 
     serve.export(root, out)
 
-    assert (out / post.POST_DATA_NAME).is_file()
+    assert (out / _report.POST_DATA_NAME).is_file()
     (run,) = json.loads((out / serve.LISTING).read_text())["runs"]
     assert run["id"] == ""
 
@@ -311,7 +311,7 @@ def test_a_snippet_s_page_holds_its_plot_data(plotted, tmp_path):
     held = json.loads(html[html.index(">") + 1 : html.index("</script>")])
     (key,) = held
     # Where plots.js looks for the run the snippet's elements name
-    assert key == f"b/c/{post.POST_DATA_NAME}"
+    assert key == f"b/c/{_report.POST_DATA_NAME}"
     assert 'data-run="b/c"' in (out / "b/c.rst").read_text()
     data = (plotted / key).read_bytes()
     assert base64.b64decode(held[key]) == data

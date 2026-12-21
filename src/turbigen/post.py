@@ -24,13 +24,9 @@ from inside a plot.
 
 import contextlib
 import dataclasses
-import gzip
-import hashlib
 import importlib.resources
 import itertools
-import json
 import logging
-import sys
 from pathlib import Path
 from typing import ClassVar
 
@@ -44,31 +40,66 @@ import turbigen.blade
 import turbigen._cuts
 import turbigen._util
 from turbigen.node import Node
-from turbigen._plotdata import PlotData, from_plain, plain, to_plain
+from turbigen._postdata import (
+    AnnulusData,
+    CamberData,
+    CamberSpan,
+    ConvergenceData,
+    Curve,
+    FIELD_STEPS,
+    GridEdge,
+    GridPiece,
+    IterationData,
+    IterationGroup,
+    IterationKnob,
+    IterationOverview,
+    IterationPage,
+    MeshData,
+    MeshSection,
+    NodeField,
+    Polyline,
+    SectionSpan,
+    SectionsData,
+    SpanContourBlock,
+    SpanContourData,
+    SpanContourSection,
+    SpanwiseData,
+    SpanwiseStation,
+    SuctionData,
+    SuctionSpan,
+    SurfaceData,
+    SurfaceSpan,
+    TargetData,
+    TargetFigure,
+    ThicknessData,
+    ThicknessSpan,
+    TraverseContourData,
+    TraverseCut,
+    TriangleData,
+    TriangleStation,
+    WallData,
+    WallSpan,
+)
 
 logger = logging.getLogger("turbigen")
-
-run_log = logging.getLogger("turbigen.run")
-"""What one run produced, as :data:`turbigen._run.pipeline.run_log` records it; the
-same logger, named here because this module cannot import that one."""
 
 _STYLE = importlib.resources.files("turbigen") / "turbigen.mplstyle"
 """Shipped plotting style, applied by :func:`styled`."""
 
-N_CHORD_PLOT = 201
+_N_CHORD_PLOT = 201
 """Chordwise points to draw a curve along a blade with, clustered towards both
 edges as the blade's own are."""
 
-PLOT_STRIDE = (turbigen.blade.N_CHORD - 1) // (N_CHORD_PLOT - 1)
+_PLOT_STRIDE = (turbigen.blade.N_CHORD - 1) // (_N_CHORD_PLOT - 1)
 """Every how many of a section's points to draw it with: the section is
 evaluated at a resolution for geometry, not for a line on a page."""
 
-PLOT_FRACTION = turbigen.blade.CHORD_FRACTION[::PLOT_STRIDE]
+_PLOT_FRACTION = turbigen.blade.CHORD_FRACTION[::_PLOT_STRIDE]
 """Chord fractions a curve along a blade is drawn at: every
-:data:`PLOT_STRIDE`-th of the blade's own, so a camber or thickness line is
+:data:`_PLOT_STRIDE`-th of the blade's own, so a camber or thickness line is
 sampled where its section is, close together at the edges where it bends."""
 
-MAS_STEP = 0.1
+_MAS_STEP = 0.1
 """Step the isentropic Mach axis is rounded up to on a surface distribution.
 
 Fixed at the bottom and rounded at the top rather than left to autoscale: the
@@ -78,14 +109,14 @@ on the row that stagnated harder. Zero is where the stagnation point sits and
 is the one meaningful bottom.
 """
 
-CLIP_RTOL = 1e-6
+_CLIP_RTOL = 1e-6
 """Relative slack on a step's size when deciding that a clip bounded it.
 
 The stepper moves a clipped knob by exactly its clip, but the value comes back
 through a config and a sum of floats, so it need only arrive within rounding.
 """
 
-N_SPAN_ANNULUS = 10
+_N_SPAN_ANNULUS = 10
 """Spanwise stations for the blade outline drawn on the annulus plot.
 
 A meridional view flattens the section away, so this only has to be enough to
@@ -260,23 +291,6 @@ class DataPost(Post):
         return [] if data is None else self.draw(data)
 
 
-class Curve(PlotData):
-    """One line on a plot, abscissa against ordinate."""
-
-    x: np.ndarray
-    y: np.ndarray
-
-
-class RowSpan(PlotData):
-    """Base for what a :class:`RowPlot` draws of one row at one span fraction."""
-
-    i_row: int
-    """Row the section belongs to."""
-
-    spf: float
-    """Span fraction of the section [--]."""
-
-
 class RowPlot(DataPost):
     """Base for post-processors drawing one figure per blade row, a curve per
     span fraction.
@@ -286,7 +300,7 @@ class RowPlot(DataPost):
     nothing drawn on it, since an empty frame in the report is worse than none
     and a legend with no lines in it warns. A subclass says what to extract
     through :attr:`~DataPost.data_class`, which holds the sections as
-    ``spans``, a tuple of a :class:`RowSpan`, and the hooks `_prepare`, `_row_ready`, `_extract_span`
+    ``spans``, a tuple of a :class:`~turbigen._postdata.RowSpan`, and the hooks `_prepare`, `_row_ready`, `_extract_span`
     and `_extras`, and how to draw it through the class variables and the
     hooks `_setup`, `_draw_span` and `_finish`.
 
@@ -410,7 +424,7 @@ class RowPlot(DataPost):
         ax.set_xlim(0.0, 1.0)
 
     def _extract_span(self, config, result, ctx, i_row, spf):
-        """Return row `i_row` at span fraction `spf`, a :class:`RowSpan`, or
+        """Return row `i_row` at span fraction `spf`, a :class:`~turbigen._postdata.RowSpan`, or
         None if there was no section there."""
         raise NotImplementedError(f"{type(self).__name__} must implement _extract_span")
 
@@ -474,7 +488,7 @@ def _blade_annulus_lines(blade):
     replaces, which had to recamber the blade first; a `Blade` is already the
     shape it will be meshed as.
     """
-    spf = np.linspace(0.0, 1.0, N_SPAN_ANNULUS)
+    spf = np.linspace(0.0, 1.0, _N_SPAN_ANNULUS)
 
     # Chordwise position of each line at every span station: leading edge at 0,
     # trailing edge at 1, and the two diagonals crossing between them.
@@ -494,50 +508,10 @@ def _blade_annulus_outline(blade):
     the hub from leading to trailing edge, up that, back along the casing and
     down the leading edge. The walls are followed and not cut across, as they
     curve through a radial row."""
-    s = np.linspace(0.0, 1.0, N_SPAN_ANNULUS)
+    s = np.linspace(0.0, 1.0, _N_SPAN_ANNULUS)
     xr_hub, xr_casing = (blade.evaluate_camber(spf, m=s)[:, :2] for spf in (0.0, 1.0))
     xr_LE, _, _, xr_TE = _blade_annulus_lines(blade)
     return np.concatenate((xr_hub, xr_TE, xr_casing[::-1], xr_LE[::-1]))
-
-
-class Polyline(PlotData):
-    """One line on a meridional view.
-
-    Its coordinates apart rather than as `(x, r)` pairs, as a plot takes them,
-    and so that each point is not a bracketed pair of its own when written out.
-    """
-
-    x: np.ndarray
-    """Axial coordinate of each point [m]."""
-
-    r: np.ndarray
-    """Radius of each point [m]."""
-
-    @classmethod
-    def of(cls, xr):
-        """Return the line through `xr`, `(x, r)` along the last axis."""
-        xr = np.asarray(xr)
-        return cls(x=xr[..., 0], r=xr[..., 1])
-
-
-class AnnulusData(PlotData):
-    """What :class:`AnnulusPlot` draws."""
-
-    hub: Polyline
-
-    casing: Polyline
-
-    cuts: tuple[Polyline, ...]
-    """Hub-to-casing line at each of the plot's `m_cut`."""
-
-    blades: tuple[Polyline, ...]
-    """Edges and diagonals of every blade row."""
-
-    outlines: tuple[Polyline, ...]
-    """Closed outline of each blade row, to shade it by."""
-
-    ends: tuple[Polyline, ...]
-    """Hub-to-casing lines closing the annulus at inlet and exit."""
 
 
 class AnnulusPlot(DataPost):
@@ -622,19 +596,6 @@ class AnnulusPlot(DataPost):
         return [fig]
 
 
-class SectionSpan(RowSpan):
-    """One section of a :class:`SectionsPlot`."""
-
-    surfaces: tuple[Curve, ...]
-    """Each surface of the section in conformal coordinates, ``(m', theta)``."""
-
-
-class SectionsData(PlotData):
-    """What :class:`SectionsPlot` draws."""
-
-    spans: tuple[SectionSpan, ...]
-
-
 class SectionsPlot(RowPlot):
     """Blade-to-blade sections of each row.
 
@@ -656,7 +617,7 @@ class SectionsPlot(RowPlot):
         xr_curve = turbigen._cuts.span_curve(result.machine.annulus, spf)
         surfaces = []
         for xrt in result.machine.rows[i_row].blade.evaluate_section(spf):
-            xrt = xrt[::PLOT_STRIDE, :3]
+            xrt = xrt[::_PLOT_STRIDE, :3]
             surfaces.append(
                 Curve(
                     x=ember.util.unwrap_meridional(xr_curve, xrt[:, :2]),
@@ -847,159 +808,7 @@ def _step_colours(step_ok, step_max):
     return matplotlib.colors.Normalize(1.0, step_max), cmap
 
 
-CELL_QUANTA = 100
-"""Quanta in the shortest cell edge of a :class:`GridPiece`: each node is
-stored to within half of one, a two-hundredth of the smallest cell."""
-
-
-def _quantum(x, y):
-    """Return the step the nodes `x`, `y` of a piece are stored in: the
-    shortest of its cell edges over :data:`CELL_QUANTA`, rounded to three
-    figures so that it survives the rounding of a data file exactly."""
-    P = np.stack((x, y), axis=-1)
-    edges = np.concatenate(
-        [np.linalg.norm(np.diff(P, axis=a), axis=-1).ravel() for a in (0, 1)]
-    )
-    edges = edges[edges > 0.0]
-    if len(edges):
-        q = edges.min() / CELL_QUANTA
-    else:
-        # A piece of one node, or all of them coincident
-        q = 1e-6 * max(np.abs(P).max(), 1.0)
-    return float(f"{q:.3g}")
-
-
-def _encode(a, q):
-    """Return `a` in whole steps `q`, differenced along both axes."""
-    n = np.round(a / q).astype(np.int64)
-    return np.diff(np.diff(n, axis=0, prepend=0), axis=1, prepend=0)
-
-
-def _decode(n, q):
-    """Undo :func:`_encode`."""
-    return q * np.cumsum(np.cumsum(n, axis=0), axis=1).astype(float)
-
-
-class GridPiece(PlotData):
-    """One block of a cut grid, one passage of it, as drawn.
-
-    Its nodes in whole steps of :attr:`quantum`, a hundredth of its shortest
-    cell edge, each differenced from the node before it along `i` and then
-    along `k`: a file of nearly uniform cells is then mostly small, repeated
-    integers, and every cell keeps its length to a two-hundredth of the
-    smallest wherever in the machine the block is. :meth:`absolute` gives the
-    nodes back."""
-
-    quantum: float
-    """The step :attr:`x` and :attr:`y` count in."""
-
-    x: np.ndarray
-    """Abscissa of each node, encoded, ``(ni, nk)``: axial coordinate [m] or
-    ``m'`` [--]."""
-
-    y: np.ndarray
-    """Ordinate of each node, encoded, ``(ni, nk)``: radius [m] or pitchwise
-    angle [rad]."""
-
-    pitch: float
-    """Pitch of the block's row [rad], zero on a meridional surface."""
-
-    label: str
-    """Name of the block the piece was cut from."""
-
-    @classmethod
-    def of(cls, x, y, pitch=0.0, label=""):
-        x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
-        q = _quantum(x, y)
-        return cls(
-            quantum=q,
-            x=_encode(x, q),
-            y=_encode(y, q),
-            pitch=float(pitch),
-            label=str(label),
-        )
-
-    def absolute(self):
-        """Return the nodes `(x, y)` as coordinates."""
-        return _decode(self.x, self.quantum), _decode(self.y, self.quantum)
-
-
-FIELD_STEPS = 2000
-"""Steps a :class:`NodeField` is stored in over its range: a hundredth of one
-of the twenty or so bands it is drawn in."""
-
-
-class NodeField(PlotData):
-    """A value at each node of a grid, in whole steps of :attr:`quantum`,
-    differenced as a :class:`GridPiece` is and for the same reason."""
-
-    quantum: float
-    """The step :attr:`values` counts in."""
-
-    values: np.ndarray
-    """The value at each node, encoded, ``(ni, nk)``."""
-
-    @classmethod
-    def of(cls, values, span=None):
-        """Return `values` encoded, for a range of `span`, their own if not
-        given: that of them all, where one field is in several pieces."""
-        values = np.asarray(values, dtype=float)
-        span = float(np.ptp(values)) if span is None else float(span)
-        q = float(f"{span / FIELD_STEPS:.3g}") or 1.0
-        return cls(quantum=q, values=_encode(values, q))
-
-    def absolute(self):
-        """Return the value at each node."""
-        return _decode(self.values, self.quantum)
-
-
-class GridEdge(PlotData):
-    """A leading or trailing edge of a row on a blade-to-blade grid."""
-
-    row: int
-    """Index of the row."""
-
-    name: str
-    """``Leading Edge`` or ``Trailing Edge``."""
-
-    centre: np.ndarray
-    """The edge, ``(m', theta)``, in the passage of the grid drawn."""
-
-    chord: float
-    """The row's chord in ``m'`` at this span, for the size of a close-up."""
-
-
-class MeshSection(PlotData):
-    """One blade-to-blade grid, a section or a tip gap's casing."""
-
-    spf: float
-    """Span fraction it was cut at, one on a casing [--]."""
-
-    casing: bool
-    """Whether it is a tip gap's casing rather than a section."""
-
-    pieces: tuple[GridPiece, ...]
-    """Its blocks, ``(m', theta)``."""
-
-    edges: tuple[GridEdge, ...]
-    """The edges to close in on: of every row on a section, of the gapped row
-    alone on a casing."""
-
-
-class MeshData(PlotData):
-    """What :class:`MeshPlot` draws."""
-
-    title: str
-    """Title of the meridional view, which says what surfaces it is of."""
-
-    meridional: tuple[GridPiece, ...]
-    """The meridional view's surfaces, ``(x, r)``."""
-
-    sections: tuple[MeshSection, ...]
-    """The blade-to-blade sections, then each gapped row's casing."""
-
-
-SNAP_HALF = 0.03
+_SNAP_HALF = 0.03
 """Half-width, as a fraction of chord, of the window round an edge in which
 the grid's nodes say which passage the edge is drawn in."""
 
@@ -1220,7 +1029,7 @@ class MeshPlot(DataPost):
 
     @staticmethod
     def _edges(machine, i_row, spf, xr_curve, slices):
-        """Return a :class:`GridEdge` for each edge of row `i_row` at span
+        """Return a :class:`~turbigen._postdata.GridEdge` for each edge of row `i_row` at span
         fraction `spf`, on the slices drawn. On the blade's span, `spf` held
         to 0 to 1: a plane on an endwall can measure a hair beyond it."""
         spf = float(np.clip(spf, 0.0, 1.0))
@@ -1231,7 +1040,7 @@ class MeshPlot(DataPost):
         mp = ember.util.unwrap_meridional(xr_curve, xr)
         theta = blade._surface_theta(np.array([[spf, 0.0], [spf, 1.0]])).mean(axis=-1)
         chord = abs(float(mp[1] - mp[0]))
-        half = SNAP_HALF * chord
+        half = _SNAP_HALF * chord
         out = []
         for name, mp_e, theta_e in zip(("Leading Edge", "Trailing Edge"), mp, theta):
             # The blade's own angle is one pitch or another from the passage
@@ -1254,7 +1063,7 @@ class MeshPlot(DataPost):
 def _read_reference(path):
     """Return the two columns of the CSV at `path` as a reference curve.
 
-    A tuple of none or one :class:`Curve`, none when there is no `path` or no
+    A tuple of none or one :class:`~turbigen._postdata.Curve`, none when there is no `path` or no
     file there. Relative to the working directory, not the config: a run
     copies its config into a fresh directory, so the config's own location
     says nothing about where its data is. A file that is not there is warned
@@ -1274,25 +1083,6 @@ def _plot_reference(ax, reference):
     """Draw each of the `reference` curves on `ax`."""
     for curve in reference:
         ax.plot(curve.x, curve.y, "k--", label="Reference")
-
-
-class CamberSpan(RowSpan):
-    """One section of a :class:`CamberPlot`."""
-
-    m: np.ndarray
-    """Meridional distance as a fraction of meridional chord [--]."""
-
-    chi: np.ndarray
-    """Metal angle [deg]."""
-
-
-class CamberData(PlotData):
-    """What :class:`CamberPlot` draws."""
-
-    spans: tuple[CamberSpan, ...]
-
-    reference: tuple[Curve, ...]
-    """The `reference_csv`, if there is one."""
 
 
 class CamberPlot(RowPlot):
@@ -1334,7 +1124,7 @@ class CamberPlot(RowPlot):
             ax.set_ylabel(r"Metal Angle, $\chi$ / deg")
 
     def _extract_span(self, config, result, ctx, i_row, spf):
-        m = PLOT_FRACTION
+        m = _PLOT_FRACTION
         camber, _ = result.machine.rows[i_row].blade._get_cam_thick(spf)
         return CamberSpan(i_row=i_row, spf=spf, m=m, chi=camber.chi(m))
 
@@ -1350,28 +1140,6 @@ class CamberPlot(RowPlot):
     def _finish(self, ax, data, spans):
         _plot_reference(ax, data.reference)
         ax.legend()
-
-
-class ThicknessSpan(RowSpan):
-    """One section of a :class:`ThicknessPlot`."""
-
-    s: np.ndarray
-    """Camber line arc length as a fraction of its whole [--]."""
-
-    t_s: np.ndarray
-    """Suction side half of the thickness over the reference length [--]."""
-
-    t_p: np.ndarray
-    """Pressure side half of the thickness over the reference length [--]."""
-
-
-class ThicknessData(PlotData):
-    """What :class:`ThicknessPlot` draws."""
-
-    spans: tuple[ThicknessSpan, ...]
-
-    reference: tuple[Curve, ...]
-    """The `reference_csv`, if there is one."""
 
 
 class ThicknessPlot(RowPlot):
@@ -1401,7 +1169,7 @@ class ThicknessPlot(RowPlot):
     directory. Empty for none."""
 
     def _extract_span(self, config, result, ctx, i_row, spf):
-        s = PLOT_FRACTION
+        s = _PLOT_FRACTION
         _, thickness = result.machine.rows[i_row].blade._get_cam_thick(spf)
         t_s, t_p = thickness.thick_both(s)
         return ThicknessSpan(i_row=i_row, spf=spf, s=s, t_s=t_s, t_p=t_p)
@@ -1422,31 +1190,6 @@ class ThicknessPlot(RowPlot):
         _plot_reference(ax, data.reference)
         ax.set_ylim(bottom=0.0)
         ax.legend()
-
-
-class TriangleStation(PlotData):
-    """One mean-line station of a :class:`VelocityTrianglePlot`."""
-
-    label: str
-    """Which row and end, e.g. ``Row 0 inlet``."""
-
-    Vm: float
-    """Meridional velocity [m/s]."""
-
-    Vt: float
-    """Absolute circumferential velocity [m/s]."""
-
-    Vt_rel: float
-    """Relative circumferential velocity [m/s]."""
-
-    rotating: bool
-    """Whether the row turns, so has a blade speed and a relative frame."""
-
-
-class TriangleData(PlotData):
-    """What :class:`VelocityTrianglePlot` draws, every station in flow order."""
-
-    stations: tuple[TriangleStation, ...]
 
 
 class VelocityTrianglePlot(DataPost):
@@ -1561,25 +1304,6 @@ class VelocityTrianglePlot(DataPost):
         ax.set_ylim(y_label - 0.15 * pitch, all_vt.max() + 0.15 * pitch)
 
         return [fig]
-
-
-class ConvergenceData(PlotData):
-    """What :class:`ConvergencePlot` draws, one entry per logged record."""
-
-    step: np.ndarray
-    """Step each record was logged at."""
-
-    residual: np.ndarray
-    """Residual of each conserved variable, record by conserved variable."""
-
-    err_mass: np.ndarray
-    """Mass flow error as a fraction of the mean through-flow, signed."""
-
-    err_work: np.ndarray
-    """Work coefficient as a fractional error on its final value, signed."""
-
-    err_loss: np.ndarray
-    """Loss coefficient as a fractional error on its final value, signed."""
 
 
 class ConvergencePlot(DataPost):
@@ -1705,7 +1429,7 @@ def _matching(config, cls, i_row, spf):
 def _clark_profile(config, result, i_row, spf, mas):
     """Return what a `clark_profile` iterator is aiming this section at.
 
-    Two tuples of :class:`Curve`, both in isentropic Mach number: the target
+    Two tuples of :class:`~turbigen._postdata.Curve`, both in isentropic Mach number: the target
     on each surface, and the samples the iterator measured, one curve of them
     or none. Both empty if no `clark_profile` reads this section.
 
@@ -1764,7 +1488,7 @@ def _clark_profile(config, result, i_row, spf, mas):
 
 
 def _draw_clark_profile(ax, span, color):
-    """Draw the `clark_profile` target and samples of a :class:`SurfaceSpan`."""
+    """Draw the `clark_profile` target and samples of a :class:`~turbigen._postdata.SurfaceSpan`."""
     for target in span.target:
         ax.plot(target.x, target.y, linestyle="--", color=color, linewidth=1.0)
     if span.target:
@@ -1781,65 +1505,6 @@ def _draw_clark_profile(ax, span, color):
             color=color,
             label=f"samples, spf={span.spf:.2f}",
         )
-
-
-class SurfaceSpan(RowSpan):
-    """One section of a :class:`SurfacePlot`."""
-
-    zeta: np.ndarray
-    """Surface distance from the stagnation point, signed by surface, as
-    :func:`~turbigen._util.normalise_surface_distance` gives it [--]."""
-
-    mas: np.ndarray
-    """Isentropic Mach number [--]."""
-
-    target: tuple[Curve, ...]
-    """Isentropic Mach number a `clark_profile` iterator aims each surface at,
-    against surface fraction; empty if none reads this section."""
-
-    samples: tuple[Curve, ...]
-    """The points that iterator measured, as one curve; empty if none."""
-
-
-class SurfaceData(PlotData):
-    """What :class:`SurfacePlot` draws."""
-
-    spans: tuple[SurfaceSpan, ...]
-
-
-class WallSpan(RowSpan):
-    """One section of a :class:`YplusPlot`."""
-
-    zeta: np.ndarray
-    """Surface distance from the stagnation point, signed by surface [--]."""
-
-    yplus: np.ndarray
-    """Wall distance of the first cell [--]."""
-
-
-class WallData(PlotData):
-    """What :class:`YplusPlot` draws."""
-
-    spans: tuple[WallSpan, ...]
-
-
-class SuctionSpan(RowSpan):
-    """One section of a :class:`ShapeFactorPlot`, along its suction side."""
-
-    zeta: np.ndarray
-    """Surface distance from the stagnation point [--]."""
-
-    mas: np.ndarray
-    """Isentropic Mach number [--]."""
-
-    h: np.ndarray
-    """Kinematic shape factor [--]."""
-
-
-class SuctionData(PlotData):
-    """What :class:`ShapeFactorPlot` draws."""
-
-    spans: tuple[SuctionSpan, ...]
 
 
 class SurfacePlot(RowPlot):
@@ -1895,7 +1560,7 @@ class SurfacePlot(RowPlot):
         finite = finite[np.isfinite(finite)]
         top = float(finite.max()) if finite.size else 0.0
         if top > 0.0:
-            ax.set_ylim(0.0, np.ceil(top / MAS_STEP) * MAS_STEP)
+            ax.set_ylim(0.0, np.ceil(top / _MAS_STEP) * _MAS_STEP)
         ax.legend()
 
 
@@ -1974,35 +1639,6 @@ class ShapeFactorPlot(SectionWallPlot):
         ax.axhline(2.2, color="0.5", lw=0.5, zorder=0)
         ax.set_ylim(1.0, 3.0)
         ax.legend()
-
-
-class SpanContourBlock(PlotData):
-    """One block of a blade-to-blade section, one passage of it."""
-
-    piece: GridPiece
-    """Its nodes, ``(m', theta)``, those :class:`MeshPlot` draws the grid by,
-    so that a file holding both has them once."""
-
-    field: NodeField
-    """The variable contoured."""
-
-
-class SpanContourSection(PlotData):
-    """One saved blade-to-blade section of a :class:`SpanContourPlot`."""
-
-    spf: float
-    """Span fraction the section was cut at [--]."""
-
-    blocks: tuple[SpanContourBlock, ...]
-
-
-class SpanContourData(PlotData):
-    """What :class:`SpanContourPlot` draws."""
-
-    variable: str
-    """Block property contoured."""
-
-    sections: tuple[SpanContourSection, ...]
 
 
 def _levels(fields, n_level, clip_percentile):
@@ -2206,47 +1842,6 @@ _TARGET_LABELS = {
 """Axis labels for what each spanwise iterator measures."""
 
 
-class TargetFigure(PlotData):
-    """One figure of a :class:`SpanwiseTargetPlot`: a profile and its target."""
-
-    spf: np.ndarray
-    """Span fraction of each face the profile was measured on [--]."""
-
-    values: np.ndarray
-    """The profile measured, at each face."""
-
-    fitted: np.ndarray
-    """Whether each face is one the iterator fits its knots to."""
-
-    knots: np.ndarray
-    """Span fraction of each knot [--]."""
-
-    target: np.ndarray
-    """The target at each knot."""
-
-    s: np.ndarray
-    """Span fractions the curve through the knots is sampled at [--]."""
-
-    curve: np.ndarray
-    """The curve through the knots, at `s`."""
-
-    measured_label: str
-    """Legend entry for the profile, e.g. ``Actual``."""
-
-    target_label: str
-    """Legend entry for the target, e.g. ``Target``."""
-
-    title: str
-
-    xlabel: str
-
-
-class TargetData(PlotData):
-    """What :class:`SpanwiseTargetPlot` draws."""
-
-    figures: tuple[TargetFigure, ...]
-
-
 class SpanwiseTargetPlot(DataPost):
     """Target against actual for every spanwise iterator.
 
@@ -2359,34 +1954,6 @@ class SpanwiseTargetPlot(DataPost):
             figures.append(fig)
 
         return figures
-
-
-class SpanwiseStation(PlotData):
-    """One design station of a :class:`SpanwisePlot`."""
-
-    k: int
-    """Station, indexing :attr:`turbigen._cuts.Cuts.plane`."""
-
-    i_row: int
-    """Row the station belongs to."""
-
-    spf: np.ndarray
-    """Span fraction of each face [--]."""
-
-    values: np.ndarray
-    """The quantity, pitch-averaged over each face."""
-
-    label: str
-    """Axis label for the quantity, reference velocity symbol filled in."""
-
-
-class SpanwiseData(PlotData):
-    """What :class:`SpanwisePlot` draws."""
-
-    variable: str
-    """Quantity averaged."""
-
-    stations: tuple[SpanwiseStation, ...]
 
 
 class SpanwisePlot(DataPost):
@@ -2542,40 +2109,6 @@ def _station_plane(r, x, dt, radial):
     if radial:
         return r * dt, x
     return r * np.sin(dt), r * np.cos(dt)
-
-
-class TraverseCut(PlotData):
-    """One design station of a :class:`TraverseContourPlot`."""
-
-    k: int
-    """Station, indexing :attr:`turbigen._cuts.Cuts.plane`."""
-
-    i_row: int
-    """Row the station belongs to."""
-
-    r: np.ndarray
-    """Radius of each pitchwise line of nodes [m]."""
-
-    x: np.ndarray
-    """Axial coordinate of each pitchwise line of nodes [m]."""
-
-    t: NodeField
-    """Pitchwise angle of each node [rad]."""
-
-    field: NodeField
-    """The variable contoured."""
-
-    pitch: float
-    """Blade pitch of the station's row, to repeat the passage by [rad]."""
-
-
-class TraverseContourData(PlotData):
-    """What :class:`TraverseContourPlot` draws."""
-
-    variable: str
-    """``Ys``, or the block property contoured."""
-
-    stations: tuple[TraverseCut, ...]
 
 
 class TraverseContourPlot(DataPost):
@@ -2823,60 +2356,6 @@ class PostChain:
         return [] if data is None else self.draw(data)
 
 
-class IterationKnob(PlotData):
-    """One knob's errors over the iterations of an :class:`IterationPlot`."""
-
-    name: str
-
-    error: np.ndarray
-    """Error at each iteration, NaN where the knob was not measured."""
-
-    clipped: np.ndarray
-    """Whether the step taken from each iteration was clipped; empty where no
-    step of this knob was checked against a clip."""
-
-
-class IterationPage(PlotData):
-    """The knobs of one iterator that share a tolerance, drawn on one page."""
-
-    tolerance: float
-    """The tolerance they share, NaN if they have none."""
-
-    knobs: tuple[IterationKnob, ...]
-
-
-class IterationOverview(PlotData):
-    """One knob on the overview page, against its own tolerance."""
-
-    name: str
-
-    error: np.ndarray
-    """Error at each iteration, NaN where the knob was not measured."""
-
-    tolerance: float
-
-
-class IterationGroup(PlotData):
-    """One iterator of an :class:`IterationPlot`."""
-
-    iterator: str
-    """Its type."""
-
-    overview: tuple[IterationOverview, ...]
-    """Its knobs with a tolerance, for the overview page."""
-
-    pages: tuple[IterationPage, ...]
-
-
-class IterationData(PlotData):
-    """What :class:`IterationPlot` draws."""
-
-    n: int
-    """Number of iterations."""
-
-    groups: tuple[IterationGroup, ...]
-
-
 class IterationPlot(PostChain):
     """How each iterator's errors moved, iteration by iteration.
 
@@ -2936,7 +2415,7 @@ class IterationPlot(PostChain):
                 for name, clip in iterator.clips(config_i).items():
                     if not clip or name not in before or name not in after:
                         continue
-                    if abs(after[name] - before[name]) >= (1.0 - CLIP_RTOL) * clip:
+                    if abs(after[name] - before[name]) >= (1.0 - _CLIP_RTOL) * clip:
                         clipped.setdefault(name, np.zeros(n, dtype=bool))[i] = True
 
         groups = []
@@ -3088,315 +2567,3 @@ def processors(config):
     configured = {p.type for p in config.post_process}
     standard = [p for p in STANDARD if p.type not in configured]
     return standard + list(config.post_process)
-
-
-POST_DATA_NAME = "post.json.gz"
-"""The file a report saves what it extracted to, beside `post.pdf`.
-
-Gzipped JSON lines: a header of :data:`POST_DATA_FORMAT` and the design stamp,
-then one line per plot, ``{key, type, settings, data}``, in the order the
-report drew them. JSON so a browser can draw from it as it is, needing nothing
-of numpy; a line per plot so the stamp is read without the rest."""
-
-POST_DATA_FORMAT = 1
-"""How a post data file is laid out, the header line and a line per plot.
-
-Only the layout: what a plot's data holds is checked by reading it back into
-its class, which fails naming the field when a file is older than the code.
-Such a file is drawn again by running ``turbigen report``."""
-
-
-def plot_type(processor):
-    """Return the name a post data file gives `processor`'s plot.
-
-    A post-processor's own `type`; a chain plot has none, so its class name
-    without "Plot", as `iteration` for :class:`IterationPlot`.
-    """
-    return getattr(processor, "type", None) or type(
-        processor
-    ).__name__.lower().removesuffix("plot")
-
-
-def data_key(processor):
-    """Return the key `processor`'s data is saved under in a post data file.
-
-    A :class:`DataPost`'s type, then a digest of its settings that change what
-    it extracts: two processors that would extract the same thing share a key,
-    whatever their cosmetic settings, and two that would not do not. A
-    :class:`PostChain` has no settings, so is keyed by its class alone.
-    """
-    if isinstance(processor, PostChain):
-        return f"chain@{type(processor).__name__.lower()}"
-    settings = processor.to_dict()
-    settings.pop("type", None)
-    for name in processor.cosmetic_fields:
-        settings.pop(name)
-    text = json.dumps(settings, sort_keys=True, separators=(",", ":"))
-    return f"{processor.type}@{hashlib.sha1(text.encode()).hexdigest()[:12]}"
-
-
-def _share_nodes(data, seen):
-    """Write each grid's nodes once: in `data`, plain as :func:`to_plain`
-    returns it, the nodes of every :class:`GridPiece` already in `seen` become
-    ``same``, the number of the piece in the file that has them. Plots on the
-    same grid, its lines and the contours of a flow on it, then share them."""
-    if isinstance(data, list):
-        # An array, which is most of a file, holds no pieces
-        for item in data if data and isinstance(data[0], dict) else ():
-            _share_nodes(item, seen)
-    elif isinstance(data, dict):
-        if {"quantum", "x", "y"} <= set(data):
-            nodes = json.dumps([data.pop(key) for key in ("quantum", "x", "y")])
-            if nodes in seen:
-                data["same"] = seen[nodes]
-            else:
-                seen[nodes] = len(seen)
-                data["quantum"], data["x"], data["y"] = json.loads(nodes)
-            return
-        for item in data.values():
-            _share_nodes(item, seen)
-
-
-def _restore_nodes(data, seen):
-    """Undo :func:`_share_nodes`, `seen` the pieces with nodes read so far."""
-    if isinstance(data, list):
-        for item in data if data and isinstance(data[0], dict) else ():
-            _restore_nodes(item, seen)
-    elif isinstance(data, dict):
-        if "same" in data:
-            data.update(seen[data.pop("same")])
-        elif {"quantum", "x", "y"} <= set(data):
-            seen.append({key: data[key] for key in ("quantum", "x", "y")})
-        else:
-            for item in data.values():
-                _restore_nodes(item, seen)
-
-
-def _save_report_data(path, entries, stamp):
-    """Write `entries`, ``{key: (processor, data)}``, to `path` with `stamp`.
-
-    Each plot is its key, its type, the processor's settings, cosmetic ones
-    included, so it is drawn back as it was, and its data, rounded as
-    :func:`~turbigen._plotdata.to_plain` rounds it. A chain has no settings.
-    """
-    header = {"format": POST_DATA_FORMAT, "design_stamp": stamp}
-    with gzip.open(path, "wt", encoding="utf-8") as stream:
-        stream.write(json.dumps(header) + "\n")
-        seen = {}
-        for key, (processor, data) in entries.items():
-            drawn = to_plain(data)
-            _share_nodes(drawn, seen)
-            settings = {} if isinstance(processor, PostChain) else processor.to_dict()
-            line = {
-                "key": key,
-                "type": plot_type(processor),
-                "settings": plain(settings),
-                "data": drawn,
-            }
-            stream.write(json.dumps(line, allow_nan=False, separators=(",", ":")))
-            stream.write("\n")
-
-
-def _read_header(stream, path):
-    """Return the header of the post data file open as `stream`, or raise
-    ValueError if it is laid out as this turbigen does not read."""
-    header = json.loads(stream.readline() or "{}")
-    found = header.get("format")
-    if found != POST_DATA_FORMAT:
-        raise ValueError(
-            f"{path} is post data format {found}, and this turbigen reads "
-            f"format {POST_DATA_FORMAT}."
-        )
-    return header
-
-
-def read_report_stamp(path):
-    """Return the design stamp a report saved `path` with, or None.
-
-    Only the header line is read, so asking whether a report is this design's
-    costs nothing of the plots after it. A file laid out otherwise has no
-    stamp this turbigen can vouch for.
-    """
-    with gzip.open(path, "rt", encoding="utf-8") as stream:
-        try:
-            header = _read_header(stream, path)
-        except ValueError:
-            return None
-    return header.get("design_stamp")
-
-
-def read_report_data(path):
-    """Return what a report saved to `path`, ``{key: (processor, data)}``.
-
-    In the order the report drew them. Each processor is rebuilt from the
-    settings saved with it, so ``processor.draw(data)`` draws the figures the
-    report did. A file laid out otherwise is refused, and a plot whose data
-    no longer fits its class fails naming the field.
-    """
-    chains = {plot_type(chain): chain for chain in STANDARD_CHAIN}
-    entries = {}
-    with gzip.open(path, "rt", encoding="utf-8") as stream:
-        _read_header(stream, path)
-        seen = []
-        for text in stream:
-            line = json.loads(text)
-            _restore_nodes(line["data"], seen)
-            if line["key"].startswith("chain@"):
-                processor = chains[line["type"]]
-            else:
-                processor = Post.from_dict(line["settings"])
-            data = from_plain(processor.data_class, line["data"])
-            entries[line["key"]] = (processor, data)
-    return entries
-
-
-def write_report(trajectory, out_dir, svg=False, history=None, draw=True):
-    """Run the post-processors and collect their figures into one PDF.
-
-    `trajectory` is the sequence of ``(config, result)`` pairs the run has been
-    through, oldest first and never empty. A :class:`~turbigen.post.Post` draws
-    one design and is handed the last of them; a
-    :class:`~turbigen.post.PostChain` draws the sequence and is handed all of
-    them. Passing the sequence rather than a pair is what lets the loop be
-    drawn without a `Result` carrying anything about designs other than its
-    own.
-
-    `history`, if given, is the sequence the chain plots draw in its place:
-    what a finished run recorded, read back by a report drawn after it, whose
-    `trajectory` is only the design it rebuilt.
-
-    Nothing is produced without an output directory, so the figures are only
-    made when there is somewhere to put them. With one, a report is always
-    written: the standard plots cost a fraction of a solve, and a run whose
-    output nobody looks at is worse than a page nobody needed.
-
-    `svg` additionally writes each figure as its own file, for a document that
-    places them one at a time. Off by default, by the same rule: a directory of
-    pictures nobody opens is worse than the one PDF that holds them. The names
-    carry the post-processor that drew each figure rather than a page number,
-    so adding a plot cannot silently rename the images after it.
-
-    What each processor with a `data_class` extracted is saved too, as
-    `post.json.gz`, stamped with the design as the cuts are, so the figures can be
-    drawn again without the run: see :func:`read_report_data`. A plain
-    :class:`Post`, without one, is only drawn.
-
-    `draw` False, as ``--no-report`` asks, saves that data, draws nothing.
-    """
-    import turbigen._run.restart
-
-    config, result = trajectory[-1]
-    path = out_dir / "post.pdf"
-
-    if not draw:
-        # Not left beside a field it was not drawn from
-        path.unlink(missing_ok=True)
-        entries = {}
-        for processor in processors(config):
-            _extract_into(entries, processor, config, result)
-        for processor in STANDARD_CHAIN:
-            _extract_into(
-                entries, processor, trajectory if history is None else history
-            )
-        if entries:
-            data_path = out_dir / POST_DATA_NAME
-            _save_report_data(
-                data_path, entries, turbigen._run.restart.design_stamp(config)
-            )
-            run_log.info(f"Wrote what the report would plot to {data_path}")
-        run_log.info("No report drawn, as asked.")
-        return None
-
-    # Imported here so that the CLI does not pay for matplotlib until there is
-    # something to plot.
-    import matplotlib
-
-    # Only claim the backend if nothing has chosen one yet. pyplot in sys.modules
-    # means a caller -- a notebook driving main(), say -- is already plotting,
-    # and switching it out from under them would be rude.
-    if "matplotlib.pyplot" not in sys.modules:
-        matplotlib.use("Agg")
-
-    from matplotlib.backends.backend_pdf import PdfPages
-
-    entries = {}
-
-    def figures(processor, *args):
-        """Draw `processor` on `args`, keeping what it extracted."""
-        if getattr(processor, "data_class", None) is None:
-            return processor.report(*args)
-        data = processor.extract(*args)
-        if data is None:
-            return []
-        entries[data_key(processor)] = (processor, data)
-        return processor.draw(data)
-
-    n_page = 0
-    # styled() spans figure creation, not just savefig: rcParams are read as
-    # artists are built. The user's own matplotlibrc still wins inside it.
-    with styled(), PdfPages(path) as pdf:
-        for i_processor, processor in enumerate(processors(config)):
-            logger.debug(f"Running post-processor {processor}")
-            stem = out_dir / f"post_{i_processor:02d}_{processor.type}"
-            n_page += _save_figures(
-                pdf, figures(processor, config, result), stem if svg else None
-            )
-
-        # After the per-design pages, and named apart from them: a chain plot
-        # is not in `processors`, so numbering its figures alongside would let
-        # adding one rename the images of the plots before it.
-        for i_processor, processor in enumerate(STANDARD_CHAIN):
-            logger.debug(f"Running chain post-processor {processor}")
-            name = type(processor).__name__.lower()
-            stem = out_dir / f"chain_{i_processor:02d}_{name}"
-            n_page += _save_figures(
-                pdf,
-                figures(processor, trajectory if history is None else history),
-                stem if svg else None,
-            )
-
-    if entries:
-        data_path = out_dir / POST_DATA_NAME
-        _save_report_data(
-            data_path, entries, turbigen._run.restart.design_stamp(config)
-        )
-        run_log.info(f"Wrote what the report plotted to {data_path}")
-
-    # Nothing to draw is normal -- a mean-line design gives every standard plot
-    # nothing to work with -- and matplotlib writes no file for an empty
-    # document, so there is no report to announce and none to find.
-    if not n_page:
-        run_log.info("No figures were produced, so no report was written.")
-        return None
-
-    run_log.info(f"Wrote report to {path}")
-    return path
-
-
-def _extract_into(entries, processor, *args):
-    """Keep in `entries` what `processor` extracts from `args`, if it extracts
-    anything: what :func:`write_report` saves when it draws nothing."""
-    if getattr(processor, "data_class", None) is None:
-        return
-    data = processor.extract(*args)
-    if data is not None:
-        entries[data_key(processor)] = (processor, data)
-
-
-def _save_figures(pdf, figures, svg_stem=None):
-    """Write each of `figures` to `pdf`, and return how many there were.
-
-    With `svg_stem`, each also goes to ``<svg_stem>_<i>.svg``. Figures are
-    closed as they are written rather than collected and closed at the end, so
-    a long report holds one at a time.
-    """
-    import matplotlib.pyplot as plt
-
-    n_figure = 0
-    for i_figure, figure in enumerate(figures):
-        pdf.savefig(figure)
-        if svg_stem is not None:
-            figure.savefig(f"{svg_stem}_{i_figure}.svg")
-        plt.close(figure)
-        n_figure += 1
-    return n_figure

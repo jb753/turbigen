@@ -6,7 +6,7 @@ implemented: `design`, `report`, `run`, `iterate` and `batch`.
 This module is the command line and nothing else: arguments, where each run's
 directory is, logging and submission. What happens to one case --- preparing a
 grid, solving it, measuring it, recovering a stored answer --- is
-:mod:`turbigen._run.pipeline`, and drawing it is :func:`turbigen.post.write_report`.
+:mod:`turbigen._run.pipeline`, and drawing it is :func:`turbigen._report.write_report`.
 Runs of many cases, the design loop and a characteristic sweep, are
 :mod:`turbigen._run.loop`.
 
@@ -56,7 +56,7 @@ import ember.yaml_util
 import yaml
 
 import turbigen
-from turbigen import case, iterate, job, node, post
+from turbigen import _report, case, iterate, job, node
 from turbigen._run import batch, include, loop, pipeline, plugins, restart
 from turbigen.config import Config
 from turbigen._run.pipeline import HISTORY_NAME, OUTPUT_NAME, run_log
@@ -1085,7 +1085,7 @@ def _report_one(args, config_path):
         # The loop is drawn from what the run recorded, as its answer is kept
         # when it cannot be reproduced: the history of how the design got here
         # is a record, not something drawing again could recompute
-        post.write_report(
+        _report.write_report(
             [(config, result)],
             out_dir,
             svg=args.svg,
@@ -1674,7 +1674,7 @@ def _add_report_argument(parser):
         action="store_true",
         help=(
             "draw no post.pdf, saving only what it would plot to "
-            f"{post.POST_DATA_NAME}; 'report' draws it later"
+            f"{_report.POST_DATA_NAME}; 'report' draws it later"
         ),
     )
 

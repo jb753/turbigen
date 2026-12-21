@@ -15,7 +15,7 @@ import textwrap
 import pytest
 import yaml
 
-from turbigen import iterate
+from turbigen import _report, iterate
 from turbigen import _cli as cli
 from turbigen import main
 from turbigen._run import loop, pipeline, plugins, restart
@@ -1037,7 +1037,6 @@ def test_no_report_draws_nothing_but_saves_what_it_would_plot(ran_case):
     """--no-report is for a run whose figures nobody will open: no post.pdf, the
     one left by the run before removed, and the data still there for a report
     drawn later."""
-    from turbigen import post
 
     out = ran_case.parent
     assert (out / "post.pdf").is_file()
@@ -1045,7 +1044,7 @@ def test_no_report_draws_nothing_but_saves_what_it_would_plot(ran_case):
     assert main.main(["run", str(ran_case), "-f", "--no-report"]) == 0
 
     assert not (out / "post.pdf").exists()
-    assert post.read_report_data(out / post.POST_DATA_NAME)
+    assert _report.read_report_data(out / _report.POST_DATA_NAME)
 
     assert main.main(["report", str(ran_case)]) == 0
     assert (out / "post.pdf").is_file()
@@ -1949,7 +1948,7 @@ def test_a_report_hands_the_chain_the_whole_trajectory(tmp_path, monkeypatch):
     # not merely about the shape of it.
     trajectory = [(config, Result(error={"k": float(i)})) for i in range(3)]
 
-    post.write_report(trajectory, tmp_path)
+    _report.write_report(trajectory, tmp_path)
 
     assert seen["chain"] == trajectory
     assert seen["post"][1] is trajectory[-1][1]
@@ -1959,8 +1958,8 @@ def _iterations_drawn(directory):
     """The iteration plot's data in the report saved in `directory`, or None."""
     from turbigen import post
 
-    entries = post.read_report_data(directory / post.POST_DATA_NAME)
-    found = entries.get(post.data_key(post.IterationPlot()))
+    entries = _report.read_report_data(directory / _report.POST_DATA_NAME)
+    found = entries.get(_report.data_key(post.IterationPlot()))
     return None if found is None else found[1]
 
 
@@ -3475,21 +3474,18 @@ def test_report_out_dir_numbers_a_new_directory_each_time(ran_case, tmp_path):
 
 def test_a_run_saves_its_plot_data_stamped_as_its_cuts(ran_case):
     """The extracts beside the cuts they came from, of the same design."""
-    from turbigen import post
     from turbigen import _cuts as cuts
 
     out = ran_case.parent
-    path = out / post.POST_DATA_NAME
-    stamp = post.read_report_stamp(path)
+    path = out / _report.POST_DATA_NAME
+    stamp = _report.read_report_stamp(path)
     assert stamp == cuts.Cuts.read_stamp(out / pipeline.CUTS_NAME)
-    assert post.read_report_data(path)
+    assert _report.read_report_data(path)
 
 
 def test_a_settled_design_promotes_its_plot_data(settled_case):
-    from turbigen import post
-
     out = settled_case.parent
 
     assert main.main(["iterate", str(settled_case), "-s", "iterate.max_iter=3"]) == 0
 
-    assert post.read_report_data(out / post.POST_DATA_NAME)
+    assert _report.read_report_data(out / _report.POST_DATA_NAME)
