@@ -45,7 +45,7 @@ from test_blade import FLUID, MEAN_LINE, blade, build
 import turbigen._solution.loading
 from turbigen import Config, DesignError, Result, bconds, iterate, node
 from turbigen.iterate import _loop
-from turbigen import _shapespace as shapespace
+from turbigen._curves import shapespace
 from turbigen._solution.cuts import CutSpec
 
 NO_BLADES = types.SimpleNamespace(blade=[None, None])

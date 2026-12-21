@@ -9,7 +9,7 @@ function and its endpoint values invert each other.
 import numpy as np
 import pytest
 
-from turbigen import _shapespace as shapespace
+from turbigen._curves import shapespace
 
 M = np.linspace(0.0, 1.0, 51)
 """Positions to compare curves at, ends included."""

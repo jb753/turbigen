@@ -16,7 +16,7 @@ from test_blade import SPF, blade, build
 import turbigen.blade
 from turbigen import ThicknessDesign
 from turbigen.thickness import ClarkThickness, Impeller
-from turbigen import _shapespace as shapespace
+from turbigen._curves import shapespace
 
 CLARK = {
     "type": "clark",

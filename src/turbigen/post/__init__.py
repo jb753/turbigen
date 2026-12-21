@@ -1872,7 +1872,8 @@ class SpanwiseTargetPlot(DataPost):
     data_class = TargetData
 
     def extract(self, config, result):
-        from turbigen import _spancurve, iterate
+        from turbigen import iterate
+        from turbigen._curves import spancurve
         from turbigen.iterate import _loop
 
         kinds = (iterate._OutletIterator, iterate.SpanwiseInflow)
@@ -1900,7 +1901,7 @@ class SpanwiseTargetPlot(DataPost):
                 knots=knots,
                 target=line,
                 s=s,
-                curve=_spancurve.spline(knots, line)(s),
+                curve=spancurve.spline(knots, line)(s),
                 measured_label=labels[0],
                 target_label=labels[1],
                 title=title,

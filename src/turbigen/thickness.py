@@ -35,7 +35,7 @@ from typing import ClassVar
 
 import numpy as np
 
-from turbigen import _shapespace as shapespace
+from turbigen._curves import shapespace
 from turbigen.node import Node
 
 logger = logging.getLogger("turbigen")
@@ -524,7 +524,7 @@ class ClarkThickness(ThicknessDesign):
 
         One array, not one per surface: it is a property of the basis, and both
         rows carry the same number of coefficients by construction. See
-        :func:`turbigen._shapespace.control_m` for why these sit strictly inside
+        :func:`turbigen._curves.shapespace.control_m` for why these sit strictly inside
         the ends.
 
         Public because an iterator shaping this distribution against a loading
@@ -547,8 +547,8 @@ class ClarkThickness(ThicknessDesign):
             c_k = \\tau_{LE} + (\\tau_{TE} - \\tau_{LE}) k / n + p_k
 
         with `p_0` and `p_n` zero. That makes ``c[0]`` exactly
-        :func:`~turbigen._shapespace.tau_LE` of the leading edge radius and
-        ``c[-1]`` exactly :func:`~turbigen._shapespace.tau_TE` of the trailing
+        :func:`~turbigen._curves.shapespace.tau_LE` of the leading edge radius and
+        ``c[-1]`` exactly :func:`~turbigen._curves.shapespace.tau_TE` of the trailing
         edge --- the two ends are not special cases of the curve, they *are* its
         first and last coefficients.
 
@@ -636,7 +636,7 @@ class ClarkThickness(ThicknessDesign):
         # The straight line between the two endpoints the physics fixes. It is
         # added to the evaluated perturbation rather than to its coefficients,
         # which is what keeps the coefficients purely the perturbation --- see
-        # `turbigen._shapespace`.
+        # `turbigen._curves.shapespace`.
         tau_LE = shapespace.tau_LE(self.R_LE)
 
         # One line for both surfaces: they leave the same nose and arrive at

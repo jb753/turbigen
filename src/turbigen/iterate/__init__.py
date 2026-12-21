@@ -39,8 +39,8 @@ import turbigen._run.bconds
 import turbigen.iterate._clark
 import turbigen._solution.cuts
 import turbigen._solution.loading
-import turbigen._shapespace
-import turbigen._spancurve
+import turbigen._curves.shapespace
+import turbigen._curves.spancurve
 import turbigen.spanwise
 import turbigen._solution.surfaces
 from turbigen.design import DesignError
@@ -1179,7 +1179,7 @@ class ClarkProfile(RowIterator):
         """
         self._check_R_LE_lim(thickness)
         lo, hi = thickness.R_LE_lim
-        R_LE = float(turbigen._shapespace.R_LE_from_tau(coeff[0, 0]))
+        R_LE = float(turbigen._curves.shapespace.R_LE_from_tau(coeff[0, 0]))
         bounded = min(max(R_LE, lo), hi)
         if bounded == R_LE:
             return coeff
@@ -1190,7 +1190,7 @@ class ClarkProfile(RowIterator):
             f"{bounded:.4g}."
         )
         coeff = coeff.copy()
-        coeff[:, 0] = turbigen._shapespace.tau_LE(bounded)
+        coeff[:, 0] = turbigen._curves.shapespace.tau_LE(bounded)
         return coeff
 
     def _check_R_LE_lim(self, thickness):
@@ -2510,7 +2510,7 @@ def _fitted_faces(knots, spf):
 def _fit(knots, profile, values, weights):
     """Return knot values fitted to `values` over a profile's faces."""
     keep = _fitted_faces(knots, profile["spf"])
-    return turbigen._spancurve.fit_knots(
+    return turbigen._curves.spancurve.fit_knots(
         knots,
         np.asarray(profile["spf"])[keep],
         np.asarray(values)[keep],
@@ -2653,8 +2653,8 @@ class SpanwiseInflow(_SpanwiseIterator):
         Vm = np.asarray(profile["Vm"])
         fitted = _fit(knots, profile, Vm, profile["area"])
         shape = config.spanwise.stations[k].Vm
-        level = turbigen._spancurve.area_average(knots, shape, station)
-        return profile, Vm * level / turbigen._spancurve.area_average(
+        level = turbigen._curves.spancurve.area_average(knots, shape, station)
+        return profile, Vm * level / turbigen._curves.spancurve.area_average(
             knots, fitted, station
         )
 
@@ -2731,7 +2731,9 @@ class _OutletIterator(_SpanwiseIterator):
         Vm_shape = config.spanwise.stations[k].Vm
 
         def mean(values):
-            return turbigen._spancurve.mass_average(knots, values, Vm_shape, station)
+            return turbigen._curves.spancurve.mass_average(
+                knots, values, Vm_shape, station
+            )
 
         outlet, values = self.profile(result)
         measured = _fit(knots, outlet, values, outlet["mdot"])

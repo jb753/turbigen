@@ -58,7 +58,7 @@ from typing import ClassVar
 
 import numpy as np
 
-from turbigen._spancurve import area_average, spline, station_radius
+from turbigen._curves.spancurve import area_average, spline, station_radius
 from turbigen.node import Node
 
 

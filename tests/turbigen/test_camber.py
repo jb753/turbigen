@@ -59,7 +59,7 @@ from turbigen.camber import (
     IntrinsicCamber,
     Quadratic,
 )
-from turbigen import _shapespace as shapespace
+from turbigen._curves import shapespace
 from turbigen.blade import CHORD_FRACTION
 from turbigen.camber import _N_SIGMA, BernsteinShape, CamberDesign, CamberLine
 
