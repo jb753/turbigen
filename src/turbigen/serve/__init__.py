@@ -30,9 +30,10 @@ from pathlib import Path
 
 import numpy as np
 
-from turbigen import _report, node, runs
+from turbigen import node, runs
+from turbigen.post import _report
 from turbigen._run import pipeline
-from turbigen._plotdata import SIGNIFICANT, plain
+from turbigen.post._plotdata import SIGNIFICANT, plain
 
 logger = logging.getLogger("turbigen.serve")
 

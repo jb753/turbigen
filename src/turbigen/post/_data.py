@@ -1,15 +1,15 @@
 """What each post-processor extracts, as the plain data it draws from.
 
-One :class:`~turbigen._plotdata.PlotData` per plot, with the parts it repeats
+One :class:`~turbigen.post._plotdata.PlotData` per plot, with the parts it repeats
 over: a :class:`~turbigen.post.DataPost` names its own as `data_class`,
 extracts one and draws it. They are what a report saves to `post.json.gz` and
 what the run browser draws from, so a field renamed here is a file format
-change: see :data:`turbigen._report.POST_DATA_FORMAT`.
+change: see :data:`turbigen.post._report.POST_DATA_FORMAT`.
 """
 
 import numpy as np
 
-from turbigen._plotdata import PlotData
+from turbigen.post._plotdata import PlotData
 
 
 class Curve(PlotData):

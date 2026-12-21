@@ -12,7 +12,7 @@ import json
 import logging
 import sys
 
-from turbigen._plotdata import from_plain, plain, to_plain
+from turbigen.post._plotdata import from_plain, plain, to_plain
 from turbigen import post
 from turbigen.post import Post, PostChain, processors, styled
 
@@ -71,7 +71,7 @@ def data_key(processor):
 
 def _share_nodes(data, seen):
     """Write each grid's nodes once: in `data`, plain as :func:`to_plain`
-    returns it, the nodes of every :class:`~turbigen._postdata.GridPiece` already in `seen` become
+    returns it, the nodes of every :class:`~turbigen.post._data.GridPiece` already in `seen` become
     ``same``, the number of the piece in the file that has them. Plots on the
     same grid, its lines and the contours of a flow on it, then share them."""
     if isinstance(data, list):
@@ -111,7 +111,7 @@ def _save_report_data(path, entries, stamp):
 
     Each plot is its key, its type, the processor's settings, cosmetic ones
     included, so it is drawn back as it was, and its data, rounded as
-    :func:`~turbigen._plotdata.to_plain` rounds it. A chain has no settings.
+    :func:`~turbigen.post._plotdata.to_plain` rounds it. A chain has no settings.
     """
     header = {"format": POST_DATA_FORMAT, "design_stamp": stamp}
     with gzip.open(path, "wt", encoding="utf-8") as stream:

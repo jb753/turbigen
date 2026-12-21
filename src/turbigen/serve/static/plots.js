@@ -704,7 +704,7 @@ function iterationHeatmap(s, one) {
 // as two grids on one axis cannot be read
 
 // A piece's nodes as coordinates, [ni][nk]: stored as whole steps of its
-// quantum, differenced along i and then k, as turbigen._postdata.GridPiece
+// quantum, differenced along i and then k, as turbigen.post._data.GridPiece
 function decoded(n, q) {
   const out = n.map((row) => row.slice());
   for (const row of out) for (let k = 1; k < row.length; k++) row[k] += row[k - 1];
@@ -936,7 +936,7 @@ const FIGURES = {
   traverse_contour: traverseContourFigures,
 };
 
-// How post.json.gz is laid out, as turbigen._report.POST_DATA_FORMAT
+// How post.json.gz is laid out, as turbigen.post._report.POST_DATA_FORMAT
 const POST_DATA_FORMAT = 1;
 
 // The text of a fetched file that may be gzipped. Unpacked here when it is,
@@ -950,7 +950,7 @@ async function gunzipped(response) {
 }
 
 // Each grid's nodes are in the file once, a plot on the same ones saying
-// which they are; put back in each, as turbigen._report._restore_nodes does
+// which they are; put back in each, as turbigen.post._report._restore_nodes does
 function restoreNodes(data, seen) {
   if (Array.isArray(data)) {
     // An array of numbers, which is most of a file, holds none

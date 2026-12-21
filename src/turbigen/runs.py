@@ -161,7 +161,7 @@ def _stamped(directory, config):
     The design is resolved, and so the machine designed, only if one of the
     files is there to compare it with.
     """
-    from turbigen import _report
+    from turbigen.post import _report
     from turbigen._solution import cuts
     from turbigen._run import restart
 

@@ -6,7 +6,7 @@ implemented: `design`, `report`, `run`, `iterate` and `batch`.
 This module is the command line and nothing else: arguments, where each run's
 directory is, logging and submission. What happens to one case --- preparing a
 grid, solving it, measuring it, recovering a stored answer --- is
-:mod:`turbigen._run.pipeline`, and drawing it is :func:`turbigen._report.write_report`.
+:mod:`turbigen._run.pipeline`, and drawing it is :func:`turbigen.post._report.write_report`.
 Runs of many cases, the design loop and a characteristic sweep, are
 :mod:`turbigen._run.loop`.
 
@@ -56,7 +56,8 @@ import ember.yaml_util
 import yaml
 
 import turbigen
-from turbigen import _report, case, iterate, job, node
+from turbigen import case, iterate, job, node
+from turbigen.post import _report
 from turbigen._run import batch, include, loop, pipeline, plugins, restart
 from turbigen.config import Config
 from turbigen._run.pipeline import HISTORY_NAME, OUTPUT_NAME, run_log

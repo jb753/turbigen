@@ -40,7 +40,7 @@ import turbigen.blade
 import turbigen._solution.cuts
 import turbigen._solution.surfaces
 from turbigen.node import Node
-from turbigen._postdata import (
+from turbigen.post._data import (
     AnnulusData,
     CamberData,
     CamberSpan,
@@ -226,7 +226,7 @@ class DataPost(Post):
     Two steps where a `Post` has one:
 
     * :meth:`extract` reads the config and result and returns a
-      :class:`~turbigen._plotdata.PlotData` of the physical quantities to plot,
+      :class:`~turbigen.post._plotdata.PlotData` of the physical quantities to plot,
       or None if there is nothing to plot, saying why in the log;
     * :meth:`draw` turns that into figures, reading nothing else: no config,
       no result, no file. Whatever a figure shows that depends on the design
@@ -243,7 +243,7 @@ class DataPost(Post):
     """
 
     data_class: ClassVar[type] = None
-    """The :class:`~turbigen._plotdata.PlotData` :meth:`extract` returns, which
+    """The :class:`~turbigen.post._plotdata.PlotData` :meth:`extract` returns, which
     is what a file of it is read back as."""
 
     cosmetic_fields: ClassVar[tuple[str, ...]] = ()
@@ -300,7 +300,7 @@ class RowPlot(DataPost):
     nothing drawn on it, since an empty frame in the report is worse than none
     and a legend with no lines in it warns. A subclass says what to extract
     through :attr:`~DataPost.data_class`, which holds the sections as
-    ``spans``, a tuple of a :class:`~turbigen._postdata.RowSpan`, and the hooks `_prepare`, `_row_ready`, `_extract_span`
+    ``spans``, a tuple of a :class:`~turbigen.post._data.RowSpan`, and the hooks `_prepare`, `_row_ready`, `_extract_span`
     and `_extras`, and how to draw it through the class variables and the
     hooks `_setup`, `_draw_span` and `_finish`.
 
@@ -424,7 +424,7 @@ class RowPlot(DataPost):
         ax.set_xlim(0.0, 1.0)
 
     def _extract_span(self, config, result, ctx, i_row, spf):
-        """Return row `i_row` at span fraction `spf`, a :class:`~turbigen._postdata.RowSpan`, or
+        """Return row `i_row` at span fraction `spf`, a :class:`~turbigen.post._data.RowSpan`, or
         None if there was no section there."""
         raise NotImplementedError(f"{type(self).__name__} must implement _extract_span")
 
@@ -1029,7 +1029,7 @@ class MeshPlot(DataPost):
 
     @staticmethod
     def _edges(machine, i_row, spf, xr_curve, slices):
-        """Return a :class:`~turbigen._postdata.GridEdge` for each edge of row `i_row` at span
+        """Return a :class:`~turbigen.post._data.GridEdge` for each edge of row `i_row` at span
         fraction `spf`, on the slices drawn. On the blade's span, `spf` held
         to 0 to 1: a plane on an endwall can measure a hair beyond it."""
         spf = float(np.clip(spf, 0.0, 1.0))
@@ -1063,7 +1063,7 @@ class MeshPlot(DataPost):
 def _read_reference(path):
     """Return the two columns of the CSV at `path` as a reference curve.
 
-    A tuple of none or one :class:`~turbigen._postdata.Curve`, none when there is no `path` or no
+    A tuple of none or one :class:`~turbigen.post._data.Curve`, none when there is no `path` or no
     file there. Relative to the working directory, not the config: a run
     copies its config into a fresh directory, so the config's own location
     says nothing about where its data is. A file that is not there is warned
@@ -1432,7 +1432,7 @@ def _matching(config, cls, i_row, spf):
 def _clark_profile(config, result, i_row, spf, mas):
     """Return what a `clark_profile` iterator is aiming this section at.
 
-    Two tuples of :class:`~turbigen._postdata.Curve`, both in isentropic Mach number: the target
+    Two tuples of :class:`~turbigen.post._data.Curve`, both in isentropic Mach number: the target
     on each surface, and the samples the iterator measured, one curve of them
     or none. Both empty if no `clark_profile` reads this section.
 
@@ -1491,7 +1491,7 @@ def _clark_profile(config, result, i_row, spf, mas):
 
 
 def _draw_clark_profile(ax, span, color):
-    """Draw the `clark_profile` target and samples of a :class:`~turbigen._postdata.SurfaceSpan`."""
+    """Draw the `clark_profile` target and samples of a :class:`~turbigen.post._data.SurfaceSpan`."""
     for target in span.target:
         ax.plot(target.x, target.y, linestyle="--", color=color, linewidth=1.0)
     if span.target:
@@ -2344,7 +2344,7 @@ class PostChain:
     """
 
     data_class = None
-    """The :class:`~turbigen._plotdata.PlotData` :meth:`extract` returns."""
+    """The :class:`~turbigen.post._plotdata.PlotData` :meth:`extract` returns."""
 
     def extract(self, trajectory):
         """Return the data to draw `trajectory` from, or None if there is none.

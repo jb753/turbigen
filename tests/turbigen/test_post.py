@@ -25,7 +25,9 @@ from test_blade import build
 from test_cli import ITERATE_CASE, RUN_CASE
 from test_mesh import MESH, TIP
 
-from turbigen import Config, Post, Result, _postdata, _report, iterate, post
+from turbigen import Config, Post, Result, iterate, post
+from turbigen.post import _data
+from turbigen.post import _report
 from turbigen._solution import mixout
 from turbigen.post import (
     AnnulusPlot,
@@ -44,7 +46,7 @@ from turbigen.post import (
 from turbigen import main
 from turbigen._run import pipeline
 from turbigen._solution.cuts import Cuts, CutSpec, span_curve
-from turbigen._plotdata import PlotData, from_plain, to_plain
+from turbigen.post._plotdata import PlotData, from_plain, to_plain
 from turbigen.post import IterationPlot, ShapeFactorPlot
 
 FLUID = {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5}
@@ -1206,7 +1208,7 @@ def test_mesh_plot_data_keeps_the_smallest_cells_through_a_file(bladed, meshed):
     a step of where it was, however far into the machine the piece is."""
     plot = MeshPlot()
     data = plot.extract(bladed, meshed)
-    back = from_plain(_postdata.MeshData, json.loads(json.dumps(to_plain(data))))
+    back = from_plain(_data.MeshData, json.loads(json.dumps(to_plain(data))))
 
     for section, cut in zip(back.sections, meshed.cuts.section):
         xr_curve = span_curve(meshed.machine.annulus, section.spf)
@@ -1270,7 +1272,7 @@ def test_thickness_plot_draws_the_total_thickness_of_each_row(bladed, meshed):
 def test_a_two_sided_thickness_draws_each_half_and_no_total():
     """Each surface's half, doubled to the total's scale, in the span's one
     style; the sum between them is left out."""
-    from turbigen._postdata import ThicknessData, ThicknessSpan
+    from turbigen.post._data import ThicknessData, ThicknessSpan
 
     s = np.linspace(0.0, 1.0, 11)
     t_s, t_p = 0.06 * np.sin(np.pi * s), 0.04 * np.sin(np.pi * s)
@@ -1608,10 +1610,10 @@ def test_a_blade_is_shaded_along_the_walls_it_stands_between():
 def test_contoured_values_keep_to_a_fraction_of_a_band(solved):
     """Stored in steps of the field's range, far finer than it is drawn in."""
     values = np.asarray(solved.cuts.section[0].pieces[0].Ma_rel, dtype=float)
-    field = _postdata.NodeField.of(values)
+    field = _data.NodeField.of(values)
 
     error = np.abs(field.absolute() - values).max()
-    assert error <= np.ptp(values) / _postdata.FIELD_STEPS
+    assert error <= np.ptp(values) / _data.FIELD_STEPS
 
 
 def test_cosmetic_settings_share_a_key_and_others_do_not():

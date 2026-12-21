@@ -15,7 +15,8 @@ import textwrap
 import pytest
 import yaml
 
-from turbigen import _report, iterate
+from turbigen import iterate
+from turbigen.post import _report
 from turbigen import _cli as cli
 from turbigen import main
 from turbigen._run import loop, pipeline, plugins, restart

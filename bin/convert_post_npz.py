@@ -27,7 +27,8 @@ from pathlib import Path
 import numpy as np
 
 from turbigen import post
-from turbigen._plotdata import _is_data, _member
+from turbigen.post import _data, _report
+from turbigen.post._plotdata import _is_data, _member
 
 OLD_NAME = "post.npz"
 """What the reports were saved as."""
@@ -40,11 +41,11 @@ def unflatten(cls, arrays, prefix):
     """Return the `cls` the npz writer flattened into `arrays` at `prefix`.
 
     One array per leaf, under its path of field names and tuple indices, with
-    a tuple's length under its own key. A :class:`~turbigen.post.Polyline` was
+    a tuple's length under its own key. A :class:`~turbigen.post._data.Polyline` was
     one ``(x, r)`` array, `xr`, and the annulus walls bare ``(x, r)`` arrays.
     """
-    if cls is post.Polyline and f"{prefix}xr" in arrays:
-        return post.Polyline.of(arrays[f"{prefix}xr"])
+    if cls is _data.Polyline and f"{prefix}xr" in arrays:
+        return _data.Polyline.of(arrays[f"{prefix}xr"])
     fields = {}
     for name, annotation in cls._hints.items():
         key = f"{prefix}{name}"
@@ -54,8 +55,8 @@ def unflatten(cls, arrays, prefix):
                 unflatten(member, arrays, f"{key}/{i}/")
                 for i in range(int(arrays[key]))
             )
-        elif annotation is post.Polyline and key in arrays:
-            fields[name] = post.Polyline.of(arrays[key])
+        elif annotation is _data.Polyline and key in arrays:
+            fields[name] = _data.Polyline.of(arrays[key])
         elif _is_data(annotation):
             fields[name] = unflatten(annotation, arrays, f"{key}/")
         elif annotation is np.ndarray:
@@ -95,13 +96,13 @@ def read(path):
 
 def convert(path, force):
     """Write `path`'s conversion beside it; return what happened."""
-    target = path.with_name(post.POST_DATA_NAME)
+    target = path.with_name(_report.POST_DATA_NAME)
     if target.exists() and not force:
         return "skipped"
     stamp, entries = read(path)
-    post._save_report_data(target, entries, stamp)
+    _report._save_report_data(target, entries, stamp)
     # Read back as a report is, so a conversion that will not read is caught here
-    post.read_report_data(target)
+    _report.read_report_data(target)
     return "converted"
 
 
@@ -132,7 +133,7 @@ def main():
         counts[outcome] += 1
         if outcome == "converted":
             before += path.stat().st_size
-            after += path.with_name(post.POST_DATA_NAME).stat().st_size
+            after += path.with_name(_report.POST_DATA_NAME).stat().st_size
             if args.remove:
                 path.unlink()
 
