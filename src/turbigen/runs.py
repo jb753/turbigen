@@ -24,7 +24,7 @@ import enum
 import logging
 from pathlib import Path
 
-from turbigen import node
+from turbigen._run import paths as config_paths
 from turbigen.iterate import _loop
 from turbigen._run import batch
 
@@ -91,7 +91,7 @@ class Run:
     """Whether a `post.json.gz` beside it is stamped as this design's."""
 
 
-def classify(path):
+def _classify(path):
     """Read the case file at `path` and return ``(status, config, result)``.
 
     A file that will not read is a run with no answer, not an error: a list
@@ -134,11 +134,11 @@ def read(path):
     output = directory / OUTPUT_NAME
 
     if path.name == batch.INPUT_NAME and not output.is_file():
-        _, config, _ = classify(path)
+        _, config, _ = _classify(path)
         status, result, answered_by = Status.NONE, None, None
     else:
         source = output if path.name == batch.INPUT_NAME else path
-        status, config, result = classify(source)
+        status, config, result = _classify(source)
         answered_by = directory if result is not None else None
 
     cuts, post = _stamped(directory, config)
@@ -246,11 +246,11 @@ def find(pattern=f"**/{batch.INPUT_NAME}", anchor="."):
 def varying(runs):
     """Return the config paths the runs that have a config differ in, sorted.
 
-    See :func:`turbigen.node.varying`. A run not yet solved counts, its
+    See :func:`turbigen._run.paths.varying`. A run not yet solved counts, its
     config being what it will solve; one that would not read has none.
     """
-    return node.varying(
-        node.flatten(run.config) for run in runs if run.config is not None
+    return config_paths.varying(
+        config_paths.flatten(run.config) for run in runs if run.config is not None
     )
 
 

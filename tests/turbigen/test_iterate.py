@@ -43,7 +43,8 @@ import pytest
 from test_blade import FLUID, MEAN_LINE, blade, build
 
 import turbigen._solution.loading
-from turbigen import Config, DesignError, Result, bconds, iterate, node
+from turbigen import Config, DesignError, Result, bconds, iterate
+from turbigen._run import paths as config_paths
 from turbigen._solution import profiles as solution_profiles
 from turbigen.iterate import _loop
 from turbigen._curves import shapespace
@@ -219,9 +220,9 @@ def test_two_iterators_claiming_one_knob_is_refused(config):
 
 def _probe(iterator, config):
     """Return the config leaves `with_unknowns` actually writes."""
-    before = node.flatten(config)
+    before = config_paths.flatten(config)
     shifted = {name: value + 1.0 for name, value in iterator.unknowns(config).items()}
-    after = node.flatten(iterator.with_unknowns(config, shifted))
+    after = config_paths.flatten(iterator.with_unknowns(config, shifted))
     return {path for path, value in before.items() if after.get(path) != value}
 
 
@@ -257,7 +258,7 @@ def test_paths_match_what_is_moved(config):
 
 def test_paths_are_real_leaves(config):
     """A misspelled path would silently exclude nothing at all."""
-    leaves = set(node.flatten(config))
+    leaves = set(config_paths.flatten(config))
 
     for iterator in config.iterate.correct:
         assert iterator.paths(config) <= leaves
@@ -713,7 +714,7 @@ def test_resolve_moves_the_viscosity_and_nothing_else():
 
     resolved = _loop.resolve(config)
 
-    before, after = node.flatten(config), node.flatten(resolved)
+    before, after = config_paths.flatten(config), config_paths.flatten(resolved)
     moved = {path for path, value in before.items() if after.get(path) != value}
     assert moved == {"fluid.mu"}
     assert resolved.fluid.mu != config.fluid.mu
@@ -1248,11 +1249,11 @@ def test_clark_writes_what_it_says_it_writes(clark):
     thickness it is trying to predict as an input.
     """
     iterator = clark.iterate.correct[0]
-    before = node.flatten(clark)
+    before = config_paths.flatten(clark)
 
     moved = set()
     for name, value in iterator.unknowns(clark).items():
-        after = node.flatten(iterator.with_unknowns(clark, {name: value + 0.02}))
+        after = config_paths.flatten(iterator.with_unknowns(clark, {name: value + 0.02}))
         moved |= {path for path in before if before[path] != after.get(path)}
 
     assert moved == iterator.paths(clark)
@@ -1336,11 +1337,11 @@ def test_clark_names_its_knobs_by_section_beside_another(spans):
 
 def test_clark_moves_only_the_sections_nearest_it(spans):
     """Each owns its own section, and `paths` says so."""
-    before = node.flatten(spans)
+    before = config_paths.flatten(spans)
     for i_section, iterator in enumerate(spans.iterate.correct):
         moved = set()
         for name, value in iterator.unknowns(spans).items():
-            after = node.flatten(iterator.with_unknowns(spans, {name: value + 0.02}))
+            after = config_paths.flatten(iterator.with_unknowns(spans, {name: value + 0.02}))
             moved |= {path for path in before if before[path] != after.get(path)}
 
         assert moved == iterator.paths(spans)

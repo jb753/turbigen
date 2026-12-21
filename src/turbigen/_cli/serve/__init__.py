@@ -30,7 +30,8 @@ from pathlib import Path
 
 import numpy as np
 
-from turbigen import node, runs
+from turbigen import runs
+from turbigen._run import paths as config_paths
 from turbigen.post import _report
 from turbigen._run import pipeline
 from turbigen.post._plotdata import SIGNIFICANT, plain
@@ -167,7 +168,7 @@ class Catalogue:
         """
         params = dict(achieved)
         if run.config is not None:
-            leaves = node.flatten(run.config)
+            leaves = config_paths.flatten(run.config)
             # Only what the config has: what the run achieved is not in it
             params.update({path: leaves[path] for path in columns if path in leaves})
         return {

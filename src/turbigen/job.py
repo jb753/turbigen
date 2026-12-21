@@ -44,13 +44,13 @@ from turbigen.node import Node
 logger = logging.getLogger("turbigen.job")
 """What was submitted, where, and what the queue called it."""
 
-TASKS_NAME = "tasks.txt"
+_TASKS_NAME = "tasks.txt"
 """Where a SLURM array keeps the config path of each of its tasks."""
 
-SCRIPT_NAME = "submit.sh"
+_SCRIPT_NAME = "submit.sh"
 """What the generated sbatch script is called."""
 
-DEFAULT_COMMAND = "turbigen"
+_DEFAULT_COMMAND = "turbigen"
 """The console script, for when this is not running as one."""
 
 
@@ -81,7 +81,7 @@ class Submitted:
         return self.text
 
 
-def run_process(argv, cwd):
+def _run_process(argv, cwd):
     """Run `argv` in `cwd` and return its stdout, raising if it failed.
 
     The one place this module reaches outside the process, so a test replaces
@@ -181,12 +181,12 @@ class Job(Node):
         # Resolved, because a job starts in a directory of the queue's
         # choosing, and often a shell of one too: a relative argv[0] or one
         # found on an interactive PATH need not resolve there.
-        found = shutil.which(sys.argv[0]) or shutil.which(DEFAULT_COMMAND)
+        found = shutil.which(sys.argv[0]) or shutil.which(_DEFAULT_COMMAND)
 
         # Nothing found means this is not running as the console script at all
         # -- `python -m`, or a notebook -- so name the script and let the
         # queue's own PATH find it, rather than submitting `-c` as a command.
-        return str(Path(found).resolve()) if found else DEFAULT_COMMAND
+        return str(Path(found).resolve()) if found else _DEFAULT_COMMAND
 
     def argv(self, config, verb, options):
         """Return the command line one task runs."""
@@ -246,13 +246,13 @@ class Slurm(Job):
         # that made them rather than wherever you happened to be standing.
         base = _common_dir(tasks)
 
-        tasks_path = base / TASKS_NAME
+        tasks_path = base / _TASKS_NAME
         tasks_path.write_text(
             "".join(f"{Path(task.config).resolve()}\n" for task in tasks)
         )
         logger.debug(f"Wrote {len(tasks)} task(s) to {tasks_path}")
 
-        script_path = base / SCRIPT_NAME
+        script_path = base / _SCRIPT_NAME
         script_path.write_text(self.script(base.name, verb, options, tasks_path))
         logger.debug(f"Wrote the submission script to {script_path}")
 
@@ -265,7 +265,7 @@ class Slurm(Job):
         argv = ["sbatch", f"--array={array}"]
         if after:
             argv.append(f"--dependency=afterok:{':'.join(after)}")
-        out = run_process([*argv, SCRIPT_NAME], base)
+        out = _run_process([*argv, _SCRIPT_NAME], base)
 
         # sbatch says "Submitted batch job 12345". One task is the whole
         # array; more are its members, each a job of its own to depend on.
@@ -277,7 +277,7 @@ class Slurm(Job):
         text = f"SLURM job {job_id} ({len(tasks)} array task(s)) in {base}"
         return [Submitted(text, tuple(jobs))]
 
-    def script(self, name, verb, options, tasks=TASKS_NAME):
+    def script(self, name, verb, options, tasks=_TASKS_NAME):
         """Return the sbatch script for an array over the lines of `tasks`."""
         # $CONFIG is left unquoted by shlex.join and quoted by hand, so the
         # shell expands it: quoting it as a literal is exactly the bug that
@@ -361,7 +361,7 @@ class Tsp(Job):
 
             # Queued from the config's own directory, so a job inherits the cwd
             # a hand-typed run would have had.
-            job_id = run_process(argv, Path(task.config).resolve().parent)
+            job_id = _run_process(argv, Path(task.config).resolve().parent)
             ids.append(
                 Submitted(f"tsp job {job_id} ({task.name})", ((job_id, task.config),))
             )

@@ -31,7 +31,7 @@ from numpy.polynomial import legendre
 from scipy.linalg import solve_triangular
 from scipy.optimize import linprog, nnls
 
-from turbigen import node
+from turbigen._run import paths as config_paths
 from turbigen.iterate import _loop
 from turbigen._run import batch
 from turbigen._run.database import Database, gather
@@ -59,7 +59,7 @@ class Table:
     """Inputs and outputs of the finished runs of a batch, one row per run."""
 
     paths: tuple
-    """Design variables, as `batch.paths` orders and `node.flatten` spells them."""
+    """Design variables, as `batch.paths` orders and `paths.flatten` spells them."""
 
     lo: np.ndarray
     """Lower bound of each design variable, shape ``(n_var,)``."""
@@ -195,7 +195,7 @@ def _outputs(config, result):
     out = dict(_loop.unknowns(config))
 
     leaves = {}
-    node._leaves({"error": result.error}, "", leaves)
+    config_paths.collect_leaves({"error": result.error}, "", leaves)
     out.update(leaves)
 
     if result.mixed_out is not None:

@@ -15,7 +15,8 @@ import numpy as np
 import pytest
 from test_blade import build
 
-from turbigen import Result, case, iterate, node, runs
+from turbigen import Result, case, iterate, runs
+from turbigen._run import paths as config_paths
 from turbigen.iterate import _loop
 from turbigen.post import _report
 from turbigen._run import restart
@@ -384,5 +385,5 @@ def test_node_varying_rules():
         {"same": 1.0, "differs": 2.0, "switch": False, "text": "b"},
     ]
 
-    assert node.varying(flats) == ("differs",)
-    assert node.varying([]) == ()
+    assert config_paths.varying(flats) == ("differs",)
+    assert config_paths.varying([]) == ()

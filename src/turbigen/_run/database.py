@@ -29,7 +29,8 @@ from pathlib import Path
 
 import numpy as np
 
-from turbigen import iterate, node
+from turbigen import iterate
+from turbigen._run import paths as config_paths
 from turbigen.iterate import _loop
 from turbigen.node import Node
 
@@ -186,11 +187,13 @@ class Database(Node):
 
         # A query cannot be placed on an axis its own config does not have; a
         # sample missing one is already left out by `varying`.
-        query = set(node.flatten(config))
+        query = set(config_paths.flatten(config))
 
         return tuple(
             path
-            for path in node.varying(node.flatten(sample) for sample in samples)
+            for path in config_paths.varying(
+                config_paths.flatten(sample) for sample in samples
+            )
             if path in query
             and path not in owned
             and (_root(path) in SUBTREE or path in targets)
@@ -342,7 +345,7 @@ def gather(configs, paths):
     :mod:`~turbigen._surrogate`, so that a design variable is read off a sample
     the same way whichever of them is reading it.
     """
-    flat = [node.flatten(config) for config in configs]
+    flat = [config_paths.flatten(config) for config in configs]
     return np.array([[leaves[path] for path in paths] for leaves in flat], float)
 
 

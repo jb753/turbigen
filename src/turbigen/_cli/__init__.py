@@ -56,7 +56,8 @@ import ember.yaml_util
 import yaml
 
 import turbigen
-from turbigen import case, iterate, job, node
+from turbigen import case, iterate, job
+from turbigen._run import paths as config_paths
 from turbigen.iterate import _loop
 from turbigen.post import _report
 from turbigen._run import batch, include, loop, pipeline, plugins, restart
@@ -105,7 +106,7 @@ def apply_overrides(data, overrides):
         key, separator, raw = item.partition("=")
         if not separator:
             raise ValueError(f"override {item!r} is not in KEY=VALUE form")
-        node.set_by_path(data, key, yaml.safe_load(raw))
+        config_paths.set_by_path(data, key, yaml.safe_load(raw))
 
 
 #

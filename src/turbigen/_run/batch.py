@@ -33,7 +33,7 @@ import warnings
 import numpy as np
 import yaml
 
-from turbigen import node
+from turbigen._run import paths as config_paths
 from turbigen.design import DesignError
 from turbigen.node import FrozenDict, Node
 
@@ -71,7 +71,7 @@ class Batch(Node):
     Points are drawn from the box quasi-randomly, in an order whose every
     prefix fills it, so a batch can be extended without being regenerated.
 
-    Paths are spelled as :func:`~turbigen.node.flatten` writes them, the same
+    Paths are spelled as :func:`~turbigen._run.paths.flatten` writes them, the same
     as `database.variables`, so a design variable is named identically wherever
     it appears.
 
@@ -156,7 +156,7 @@ class Batch(Node):
                 "bounds: to fill a box, or values: to run named points."
             )
 
-        leaves = node.flatten(config)
+        leaves = config_paths.flatten(config)
         seen = set()
 
         for path in self.paths():
@@ -547,7 +547,9 @@ def taken_points(directories, spec):
                 continue
 
             flat = {}
-            node._leaves(yaml.safe_load(member.read_text()) or {}, "", flat)
+            config_paths.collect_leaves(
+                yaml.safe_load(member.read_text()) or {}, "", flat
+            )
             missing = [leaf for leaf in leaves if leaf not in flat]
             if missing:
                 logger.warning(
@@ -617,7 +619,7 @@ def _build(config, datum, paths, values):
         # serialises. A named whole number is left as it was typed: `values:`
         # allows integers, and a blade count must stay one.
         for leaf in members(path):
-            node.set_by_path(
+            config_paths.set_by_path(
                 data, leaf, value if isinstance(value, int) else float(value)
             )
 

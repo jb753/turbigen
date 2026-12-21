@@ -47,7 +47,8 @@ import numpy as np
 import pytest
 from test_blade import SPF, blade, build
 
-from turbigen import DesignError, Result, iterate, node, post, spanwise
+from turbigen import DesignError, Result, iterate, post, spanwise
+from turbigen._run import paths as config_paths
 from turbigen._solution import profiles as solution_profiles
 from turbigen._curves import spancurve
 from turbigen.iterate import _loop
@@ -426,9 +427,9 @@ ITERATORS = (
 
 def _probe(iterator, config):
     """Return the config leaves `with_unknowns` actually writes."""
-    before = node.flatten(config)
+    before = config_paths.flatten(config)
     shifted = {name: value + 0.1 for name, value in iterator.unknowns(config).items()}
-    after = node.flatten(iterator.with_unknowns(config, shifted))
+    after = config_paths.flatten(iterator.with_unknowns(config, shifted))
     return {path for path, value in before.items() if after.get(path) != value}
 
 
@@ -441,7 +442,7 @@ def test_paths_match_what_is_moved(iterator):
 
 def test_paths_are_real_leaves():
     config = spline_config(correct=[it.to_dict() for it in ITERATORS])
-    leaves = set(node.flatten(config))
+    leaves = set(config_paths.flatten(config))
 
     for iterator in config.iterate.correct:
         assert iterator.paths(config) <= leaves
