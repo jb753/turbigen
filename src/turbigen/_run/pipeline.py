@@ -22,7 +22,8 @@ import ember.convergence_history
 import numpy as np
 
 import turbigen
-from turbigen import _report, bconds, case, iterate, mixout
+from turbigen import _report, case, iterate, mixout
+from turbigen._run import bconds
 from turbigen import _cuts as cuts
 from turbigen._mesh import nozzle
 from turbigen._run import guess, restart

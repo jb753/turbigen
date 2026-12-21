@@ -1038,7 +1038,7 @@ def test_a_stationary_stretch_stands_still_where_its_row_turns():
     """A stationary stretch of the outlet duct's hub is a wall that `bconds`
     sets still, from the grid line nearest its `m` to the outlet, beside an
     inviscid stretch of the casing on the same duct."""
-    from turbigen import bconds
+    from turbigen._run import bconds
 
     machine = build(blades=TIP, mesh=MESH).design()
     endwalls = {

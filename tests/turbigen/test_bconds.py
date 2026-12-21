@@ -59,6 +59,7 @@ import pytest
 from test_blade import blade, build
 
 from turbigen import bconds
+from turbigen._run import bconds as run_bconds
 from turbigen._run import guess
 from turbigen.config import Config
 
@@ -101,7 +102,7 @@ def wall_speeds(block):
 
 def test_inlet_gets_the_design_stagnation_state(shrouded):
     machine, grid = shrouded
-    bconds.apply(grid, machine)
+    run_bconds.apply(grid, machine)
 
     inlet = machine.mean_line.inlet
     for patch in grid.patches.inlet:
@@ -125,7 +126,7 @@ def test_the_inlet_flow_is_carried_back_along_a_radial_duct():
     ).design()
     edge = machine.mean_line.inlet
 
-    inlet = bconds.design_inlet(machine)
+    inlet = run_bconds.design_inlet(machine)
 
     assert inlet.r > 1.1 * edge.r
     assert inlet.r * inlet.Vt == pytest.approx(float(edge.r * edge.Vt), rel=1e-5)
@@ -143,11 +144,11 @@ def test_the_inlet_patch_gets_the_domain_inlet_angle(shrouded, monkeypatch, DAlp
     machine, grid = shrouded
     edge = float(machine.mean_line.inlet.Alpha)
     monkeypatch.setattr(
-        bconds, "design_inlet", lambda _: types.SimpleNamespace(Alpha=edge + 2.0)
+        run_bconds, "design_inlet", lambda _: types.SimpleNamespace(Alpha=edge + 2.0)
     )
     profile = DAlpha and bconds.Sampled(spf=(0.0, 1.0), DAlpha=DAlpha)
 
-    bconds.apply(grid, machine, inlet_profile=profile)
+    run_bconds.apply(grid, machine, inlet_profile=profile)
 
     expected = edge + 2.0 + (3.0 if DAlpha else 0.0)
     for patch in grid.patches.inlet:
@@ -156,7 +157,7 @@ def test_the_inlet_patch_gets_the_domain_inlet_angle(shrouded, monkeypatch, DAlp
 
 def test_outlet_gets_the_design_static_pressure(shrouded):
     machine, grid = shrouded
-    bconds.apply(grid, machine)
+    run_bconds.apply(grid, machine)
 
     for patch in grid.patches.outlet:
         assert patch.P == pytest.approx(float(machine.mean_line.outlet.P), rel=1e-6)
@@ -169,7 +170,7 @@ def test_a_grid_without_an_inlet_is_refused(shrouded):
         patches = type("P", (), {"inlet": (), "outlet": ()})()
 
     with pytest.raises(ValueError, match="at least one of each"):
-        bconds.apply(Bare(), machine)
+        run_bconds.apply(Bare(), machine)
 
 
 #
@@ -179,7 +180,7 @@ def test_a_grid_without_an_inlet_is_refused(shrouded):
 
 def test_each_row_turns_at_its_design_speed(shrouded):
     machine, grid = shrouded
-    bconds.apply(grid, machine)
+    run_bconds.apply(grid, machine)
 
     Omega = np.asarray(machine.mean_line.Omega, dtype=float)[0]
     for blocks, Omega_row in zip(grid.rows, Omega):
@@ -200,7 +201,7 @@ def test_a_shrouded_rotor_turns_every_wall(shrouded):
     every rotor here would silently acquire a stationary casing.
     """
     machine, grid = shrouded
-    bconds.apply(grid, machine)
+    run_bconds.apply(grid, machine)
 
     assert not grid.patches.rotating
 
@@ -212,7 +213,7 @@ def test_a_shrouded_rotor_turns_every_wall(shrouded):
 def test_a_tip_gap_leaves_the_casing_standing_still(gapped):
     """Five walls turn with the blade; the casing over the gap does not."""
     machine, grid = gapped
-    bconds.apply(grid, machine)
+    run_bconds.apply(grid, machine)
 
     rotor = grid[1]
     speeds = wall_speeds(rotor)
@@ -224,7 +225,7 @@ def test_a_tip_gap_leaves_the_casing_standing_still(gapped):
 
 def test_a_stator_turns_nothing(gapped):
     machine, grid = gapped
-    bconds.apply(grid, machine)
+    run_bconds.apply(grid, machine)
 
     assert list(wall_speeds(grid[0]).values()) == pytest.approx([0.0] * 6)
 
@@ -241,7 +242,7 @@ def test_speed_can_be_changed_without_re_meshing(gapped):
     Omega = np.asarray(machine.mean_line.Omega, dtype=float)[0]
     slower.mean_line.set_Omega(0.5 * Omega)
 
-    bconds.apply(grid, slower)
+    run_bconds.apply(grid, slower)
 
     assert float(grid[1].Omega) == pytest.approx(0.5 * Omega[1], rel=1e-5)
     # The casing is still stationary, not scaled with the shaft.
@@ -265,7 +266,7 @@ def test_a_placed_patch_is_unvalued_until_bconds_runs():
     assert len(casing) == 1
     assert np.isnan(casing[0].Omega)
 
-    bconds.apply(grid, machine)
+    run_bconds.apply(grid, machine)
 
     assert np.isfinite(grid.patches.rotating[0].Omega)
 
@@ -274,7 +275,7 @@ def test_the_row_count_must_match(shrouded):
     machine, grid = shrouded
 
     with pytest.raises(ValueError, match="one speed per row"):
-        bconds.apply_rotation(grid, machine.mean_line.Omega[0, :1])
+        run_bconds.apply_rotation(grid, machine.mean_line.Omega[0, :1])
 
 
 #
@@ -306,10 +307,10 @@ class Stub:
 def test_no_operating_point_is_the_design_point(shrouded):
     machine, _ = shrouded
 
-    assert bconds.exit_pressure(machine, None) == pytest.approx(
+    assert run_bconds.exit_pressure(machine, None) == pytest.approx(
         float(machine.mean_line.outlet.P)
     )
-    assert bconds.exit_pressure(machine, bconds.OperatingPoint()) == pytest.approx(
+    assert run_bconds.exit_pressure(machine, bconds.OperatingPoint()) == pytest.approx(
         float(machine.mean_line.outlet.P)
     )
 
@@ -323,7 +324,7 @@ def test_the_pressure_change_scales_linearly(shrouded, adjust):
     Po_in = float(machine.mean_line.inlet.Po)
     DP_design = Po_in - float(machine.mean_line.outlet.P)
 
-    P_out = bconds.exit_pressure(machine, bconds.OperatingPoint(DP_adjust=adjust))
+    P_out = run_bconds.exit_pressure(machine, bconds.OperatingPoint(DP_adjust=adjust))
 
     assert (Po_in - P_out) / DP_design == pytest.approx(1.0 + adjust)
 
@@ -337,7 +338,7 @@ def test_a_machine_that_raises_pressure_gets_more_rise():
     """
     compressor = Stub(Po_in=1.0e5, P_out=1.3e5)
 
-    raised = bconds.exit_pressure(compressor, bconds.OperatingPoint(DP_adjust=0.5))
+    raised = run_bconds.exit_pressure(compressor, bconds.OperatingPoint(DP_adjust=0.5))
 
     assert raised > 1.3e5
     assert (1.0e5 - raised) / (1.0e5 - 1.3e5) == pytest.approx(1.5)
@@ -346,10 +347,10 @@ def test_a_machine_that_raises_pressure_gets_more_rise():
 def test_a_turbine_and_a_compressor_move_oppositely():
     """Positive always means *more* pressure change, which is opposite
     directions in exit pressure and the same direction in duty."""
-    turbine = bconds.exit_pressure(
+    turbine = run_bconds.exit_pressure(
         Stub(1.0e5, 0.7e5), bconds.OperatingPoint(DP_adjust=0.1)
     )
-    compressor = bconds.exit_pressure(
+    compressor = run_bconds.exit_pressure(
         Stub(1.0e5, 1.3e5), bconds.OperatingPoint(DP_adjust=0.1)
     )
 
@@ -359,16 +360,16 @@ def test_a_turbine_and_a_compressor_move_oppositely():
 
 def test_an_adjustment_past_vacuum_is_refused():
     with pytest.raises(ValueError, match="not a pressure"):
-        bconds.exit_pressure(Stub(1.0e5, 0.7e5), bconds.OperatingPoint(DP_adjust=3.0))
+        run_bconds.exit_pressure(Stub(1.0e5, 0.7e5), bconds.OperatingPoint(DP_adjust=3.0))
 
 
 def test_the_operating_point_reaches_the_outlet_patches(shrouded):
     machine, grid = shrouded
     point = bconds.OperatingPoint(DP_adjust=0.1)
 
-    bconds.apply(grid, machine, point)
+    run_bconds.apply(grid, machine, point)
 
-    expected = bconds.exit_pressure(machine, point)
+    expected = run_bconds.exit_pressure(machine, point)
     for patch in grid.patches.outlet:
         assert patch.P == pytest.approx(expected, rel=1e-6)
 
@@ -418,21 +419,21 @@ def test_no_operating_point_leaves_the_exit_unthrottled(shrouded):
     """The default, and what every config written before this said."""
     machine, grid = shrouded
 
-    bconds.apply(grid, machine)
+    run_bconds.apply(grid, machine)
     assert throttled(grid) == [None]
 
-    bconds.apply(grid, machine, bconds.OperatingPoint())
+    run_bconds.apply(grid, machine, bconds.OperatingPoint())
     assert throttled(grid) == [None]
 
-    assert bconds.exit_mdot(machine, None) is None
-    assert bconds.exit_mdot(machine, bconds.OperatingPoint()) is None
+    assert run_bconds.exit_mdot(machine, None) is None
+    assert run_bconds.exit_mdot(machine, bconds.OperatingPoint()) is None
 
 
 def test_zero_adjustment_throttles_to_the_design_mass_flow(shrouded):
     machine, _ = shrouded
     point = bconds.OperatingPoint(mdot_adjust=0.0)
 
-    assert bconds.exit_mdot(machine, point) == pytest.approx(
+    assert run_bconds.exit_mdot(machine, point) == pytest.approx(
         float(machine.mean_line.outlet.mdot)
     )
 
@@ -444,7 +445,7 @@ def test_the_target_scales_with_the_adjustment(shrouded, adjust):
     machine, _ = shrouded
     mdot_design = float(machine.mean_line.outlet.mdot)
 
-    mdot = bconds.exit_mdot(machine, bconds.OperatingPoint(mdot_adjust=adjust))
+    mdot = run_bconds.exit_mdot(machine, bconds.OperatingPoint(mdot_adjust=adjust))
 
     assert mdot / mdot_design == pytest.approx(1.0 + adjust)
 
@@ -454,11 +455,11 @@ def test_the_throttle_gains_reach_the_patch(shrouded):
     machine, grid = shrouded
     (patch,) = grid.patches.outlet
 
-    bconds.apply(grid, machine, bconds.OperatingPoint(mdot_adjust=0.0))
+    run_bconds.apply(grid, machine, bconds.OperatingPoint(mdot_adjust=0.0))
     assert (patch.Kp, patch.Ki) == pytest.approx((0.5, 0.002))
 
     point = bconds.OperatingPoint(mdot_adjust=0.0, throttle_Kp=25.0, throttle_Ki=0.1)
-    bconds.apply(grid, machine, point)
+    run_bconds.apply(grid, machine, point)
     assert (patch.Kp, patch.Ki) == pytest.approx((25.0, 0.1))
 
 
@@ -467,7 +468,7 @@ def test_the_target_reaching_the_patch_is_per_passage(shrouded):
     integrates the faces the mesh has, which is one passage, while the mean
     line's mass flow is the whole annulus."""
     machine, grid = shrouded
-    bconds.apply(grid, machine, bconds.OperatingPoint(mdot_adjust=0.0))
+    run_bconds.apply(grid, machine, bconds.OperatingPoint(mdot_adjust=0.0))
 
     (patch,) = grid.patches.outlet
     Nb = int(patch.block.Nb)
@@ -483,7 +484,7 @@ def test_a_throttled_exit_still_starts_from_the_design_pressure(shrouded):
     patch must leave here with a pressure on it as well as a target."""
     machine, grid = shrouded
 
-    bconds.apply(grid, machine, bconds.OperatingPoint(mdot_adjust=0.1))
+    run_bconds.apply(grid, machine, bconds.OperatingPoint(mdot_adjust=0.1))
 
     for patch in grid.patches.outlet:
         assert patch.P == pytest.approx(float(machine.mean_line.outlet.P), rel=1e-6)
@@ -495,10 +496,10 @@ def test_a_throttle_can_be_cleared_without_re_meshing(shrouded):
     point would be the one thing that did not come back."""
     machine, grid = shrouded
 
-    bconds.apply(grid, machine, bconds.OperatingPoint(mdot_adjust=0.2))
+    run_bconds.apply(grid, machine, bconds.OperatingPoint(mdot_adjust=0.2))
     assert throttled(grid) != [None]
 
-    bconds.apply(grid, machine, bconds.OperatingPoint(DP_adjust=0.1))
+    run_bconds.apply(grid, machine, bconds.OperatingPoint(DP_adjust=0.1))
     assert throttled(grid) == [None]
 
 
@@ -509,7 +510,7 @@ def test_only_one_outlet_patch_can_be_throttled(shrouded):
     (patch,) = grid.patches.outlet
 
     with pytest.raises(ValueError, match="only be throttled through one"):
-        bconds.apply_throttle(
+        run_bconds.apply_throttle(
             [patch, patch], machine, bconds.OperatingPoint(mdot_adjust=0.0)
         )
 
@@ -520,10 +521,10 @@ def test_a_pressure_and_a_mass_flow_can_be_stated_together(shrouded):
     machine, grid = shrouded
     point = bconds.OperatingPoint(DP_adjust=0.1, mdot_adjust=0.0)
 
-    bconds.apply(grid, machine, point)
+    run_bconds.apply(grid, machine, point)
 
     (patch,) = grid.patches.outlet
-    assert patch.P == pytest.approx(bconds.exit_pressure(machine, point), rel=1e-6)
+    assert patch.P == pytest.approx(run_bconds.exit_pressure(machine, point), rel=1e-6)
     assert patch.mdot_target is not None
 
 
@@ -668,10 +669,10 @@ def test_an_unthrottled_run_has_nothing_to_read_back(shrouded):
     """The exit pressure was an input, so there is nothing the run decided."""
     machine, grid = shrouded
 
-    bconds.apply(grid, machine)
-    assert bconds.achieved(grid, machine, None) is None
-    assert bconds.achieved(grid, machine, bconds.OperatingPoint()) is None
-    assert bconds.achieved(grid, machine, bconds.OperatingPoint(DP_adjust=0.1)) is None
+    run_bconds.apply(grid, machine)
+    assert run_bconds.achieved(grid, machine, None) is None
+    assert run_bconds.achieved(grid, machine, bconds.OperatingPoint()) is None
+    assert run_bconds.achieved(grid, machine, bconds.OperatingPoint(DP_adjust=0.1)) is None
 
 
 def test_the_pressure_a_throttle_settled_at_comes_back_as_DP_adjust(shrouded):
@@ -679,14 +680,14 @@ def test_the_pressure_a_throttle_settled_at_comes_back_as_DP_adjust(shrouded):
     run --- which is the whole reason for recording it."""
     machine, grid = shrouded
     point = bconds.OperatingPoint(mdot_adjust=0.0)
-    bconds.apply(grid, machine, point)
+    run_bconds.apply(grid, machine, point)
 
-    design = bconds.exit_pressure(machine, point)
+    design = run_bconds.exit_pressure(machine, point)
     settle(grid, machine, design - 1000.0)
 
-    now = bconds.achieved(grid, machine, point)
+    now = run_bconds.achieved(grid, machine, point)
 
-    assert bconds.exit_pressure(machine, now) == pytest.approx(
+    assert run_bconds.exit_pressure(machine, now) == pytest.approx(
         design - 1000.0, rel=1e-6
     )
     # And it is still the same run: the throttle is not cleared by reading it.
@@ -698,13 +699,13 @@ def test_the_datum_is_the_nominal_pressure_change(shrouded):
     DP_adjust, so a sweep reads on one scale rather than a moving one."""
     machine, grid = shrouded
     point = bconds.OperatingPoint(mdot_adjust=0.0)
-    bconds.apply(grid, machine, point)
+    run_bconds.apply(grid, machine, point)
 
     Po_in = float(machine.mean_line.inlet.Po)
     DP_design = Po_in - float(machine.mean_line.outlet.P)
     settle(grid, machine, Po_in - 1.1 * DP_design)
 
-    now = bconds.achieved(grid, machine, point)
+    now = run_bconds.achieved(grid, machine, point)
 
     assert now.DP_adjust == pytest.approx(0.1, rel=1e-4)
 
@@ -721,9 +722,9 @@ def test_a_starting_guess_does_not_bias_what_is_read_back(shrouded):
     seen = []
     for guess in (0.0, 0.08):
         point = bconds.OperatingPoint(DP_adjust=guess, mdot_adjust=0.0)
-        bconds.apply(grid, machine, point)
+        run_bconds.apply(grid, machine, point)
         settle(grid, machine, target)
-        seen.append(bconds.achieved(grid, machine, point).DP_adjust)
+        seen.append(run_bconds.achieved(grid, machine, point).DP_adjust)
 
     assert seen[0] == pytest.approx(seen[1], rel=1e-6)
 
@@ -734,15 +735,15 @@ def test_a_throttle_that_has_not_arrived_is_read_back_all_the_same(shrouded):
     is judged apart, on the result."""
     machine, grid = shrouded
     point = bconds.OperatingPoint(mdot_adjust=0.0)
-    bconds.apply(grid, machine, point)
+    run_bconds.apply(grid, machine, point)
 
-    settle(grid, machine, bconds.exit_pressure(machine, point) - 1000.0, ratio=1.05)
+    settle(grid, machine, run_bconds.exit_pressure(machine, point) - 1000.0, ratio=1.05)
     (patch,) = grid.patches.outlet
 
-    now = bconds.achieved(grid, machine, point)
+    now = run_bconds.achieved(grid, machine, point)
 
     assert now.DP_adjust == pytest.approx(
-        bconds.DP_adjust_at(machine, float(patch.P_throttle))
+        run_bconds.DP_adjust_at(machine, float(patch.P_throttle))
     )
     assert now.DP_adjust != 0.0
 
@@ -756,7 +757,7 @@ def test_the_mass_flow_error_is_rebuilt_from_the_result(shrouded):
     config = build(mesh=MESH)
 
     def error(point, **result):
-        return bconds.mdot_error(
+        return run_bconds.mdot_error(
             dataclasses.replace(config, operating_point=point), Result(**result)
         )
 
@@ -816,7 +817,7 @@ def test_no_profile_leaves_the_inlet_uniform(shrouded):
     """The regression test for the whole change."""
     machine, grid = shrouded
 
-    bconds.apply(grid, machine, bconds.OperatingPoint(DP_adjust=0.1))
+    run_bconds.apply(grid, machine, bconds.OperatingPoint(DP_adjust=0.1))
 
     for patch in grid.patches.inlet:
         assert np.ptp(np.asarray(patch.Po)) == pytest.approx(0.0)
@@ -828,7 +829,7 @@ def test_a_deficit_of_one_loses_the_whole_dynamic_head(shrouded):
     machine, grid = shrouded
     inlet = machine.mean_line.inlet
 
-    bconds.apply(grid, machine, None, with_profile(**BOUNDARY_LAYER))
+    run_bconds.apply(grid, machine, None, with_profile(**BOUNDARY_LAYER))
 
     Po = spanwise(grid.patches.inlet[0], "Po")
 
@@ -843,7 +844,7 @@ def test_a_deficit_of_one_loses_the_whole_dynamic_head(shrouded):
 def test_an_omitted_column_stays_uniform(shrouded):
     machine, grid = shrouded
 
-    bconds.apply(grid, machine, None, with_profile(**BOUNDARY_LAYER))
+    run_bconds.apply(grid, machine, None, with_profile(**BOUNDARY_LAYER))
 
     patch = grid.patches.inlet[0]
     assert np.ptp(np.asarray(patch.Po)) > 1.0
@@ -855,7 +856,7 @@ def test_an_angle_perturbation_is_added_in_degrees(shrouded):
     machine, grid = shrouded
     nominal = float(machine.mean_line.inlet.Alpha)
 
-    bconds.apply(grid, machine, None, with_profile(spf=(0.0, 1.0), DAlpha=(-2.0, 3.0)))
+    run_bconds.apply(grid, machine, None, with_profile(spf=(0.0, 1.0), DAlpha=(-2.0, 3.0)))
 
     Alpha = np.asarray(grid.patches.inlet[0].Alpha)
     assert Alpha.min() == pytest.approx(nominal - 2.0, abs=1e-3)
@@ -875,7 +876,7 @@ def test_equal_perturbations_in_Po_and_To_are_isentropic(shrouded):
     shape = (0.0, -0.3, -0.3, 0.0)
     spf = (0.0, 0.2, 0.8, 1.0)
 
-    bconds.apply(grid, machine, None, with_profile(spf=spf, DPo=shape, DTo=shape))
+    run_bconds.apply(grid, machine, None, with_profile(spf=spf, DPo=shape, DTo=shape))
 
     patch = grid.patches.inlet[0]
     s = entropy(np.asarray(patch.Po), np.asarray(patch.To))
@@ -890,7 +891,7 @@ def test_a_loss_alone_is_not_isentropic(shrouded):
     """The counterpart, or the test above would pass on a uniform inlet."""
     machine, grid = shrouded
 
-    bconds.apply(grid, machine, None, with_profile(**BOUNDARY_LAYER))
+    run_bconds.apply(grid, machine, None, with_profile(**BOUNDARY_LAYER))
 
     patch = grid.patches.inlet[0]
     s = entropy(np.asarray(patch.Po), np.asarray(patch.To))
@@ -905,7 +906,7 @@ def test_the_profile_is_interpolated_onto_the_patch(shrouded):
     inlet = machine.mean_line.inlet
     q = float(inlet.Po) - float(inlet.P)
 
-    bconds.apply(grid, machine, None, with_profile(spf=(0.0, 1.0), DPo=(-1.0, 0.0)))
+    run_bconds.apply(grid, machine, None, with_profile(spf=(0.0, 1.0), DPo=(-1.0, 0.0)))
 
     patch = grid.patches.inlet[0]
     expected = float(inlet.Po) + (patch.spf - 1.0) * q
@@ -1049,10 +1050,10 @@ def test_the_two_forms_are_one_idea(shrouded):
     spf = np.linspace(0.0, 1.0, 401)
     samples = bconds.Sampled(spf=tuple(spf), DPo=tuple(series.column("DPo", spf)))
 
-    bconds.apply(grid, machine, None, series)
+    run_bconds.apply(grid, machine, None, series)
     from_series = spanwise(grid.patches.inlet[0], "Po").copy()
 
-    bconds.apply(grid, machine, None, samples)
+    run_bconds.apply(grid, machine, None, samples)
     from_samples = spanwise(grid.patches.inlet[0], "Po")
 
     assert from_series == pytest.approx(from_samples, rel=1e-5)
@@ -1236,10 +1237,10 @@ def test_a_pod_profile_is_one_idea_with_the_others(shrouded, tmp_path):
     spf = np.linspace(0.0, 1.0, 2001)
     samples = bconds.Sampled(spf=tuple(spf), DPo=tuple(series.column("DPo", spf)))
 
-    bconds.apply(grid, machine, None, series)
+    run_bconds.apply(grid, machine, None, series)
     from_series = spanwise(grid.patches.inlet[0], "Po").copy()
 
-    bconds.apply(grid, machine, None, samples)
+    run_bconds.apply(grid, machine, None, samples)
     from_samples = spanwise(grid.patches.inlet[0], "Po")
 
     assert from_series == pytest.approx(from_samples, rel=1e-5)

@@ -44,7 +44,7 @@ import pytest
 from test_bconds import meshed
 from test_blade import build
 
-from turbigen import bconds
+from turbigen._run import bconds
 from turbigen._run.chic import Chic
 from turbigen._mesh import nozzle
 from turbigen._run import chic, loop

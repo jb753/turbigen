@@ -23,7 +23,7 @@ from test_blade import build
 from test_cli import RUN_CASE
 from test_mesh import MESH, TIP
 
-from turbigen import bconds
+from turbigen._run import bconds
 from turbigen._mesh.hmesh import H
 from turbigen import _cli as cli
 from turbigen import main

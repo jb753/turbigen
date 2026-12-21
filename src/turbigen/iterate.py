@@ -35,7 +35,7 @@ from typing import ClassVar
 import ember.average
 import numpy as np
 
-import turbigen.bconds
+import turbigen._run.bconds
 import turbigen._clark
 import turbigen._cuts
 import turbigen._loading
@@ -2253,7 +2253,7 @@ class Throttle(Iterator):
     Added by :func:`iterators` whenever the exit is throttled, so it need not
     be named. Its tolerance is the operating point's
     :attr:`~turbigen.bconds.OperatingPoint.throttle_tol`, and its error
-    :func:`turbigen.bconds.mdot_error`, a fraction of the target mass flow.
+    :func:`turbigen._run.bconds.mdot_error`, a fraction of the target mass flow.
     """
 
     type: ClassVar[str] = "throttle"
@@ -2290,7 +2290,7 @@ class Throttle(Iterator):
         return {NAME_DP_ADJUST: float(point.DP_adjust)}
 
     def error(self, config, result):
-        error = turbigen.bconds.mdot_error(config, result)
+        error = turbigen._run.bconds.mdot_error(config, result)
         if error is None:
             return {}
         return {NAME_DP_ADJUST: error}

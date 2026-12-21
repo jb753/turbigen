@@ -24,7 +24,7 @@ import pytest
 import yaml
 
 from turbigen import _util as util
-from turbigen import bconds
+from turbigen._run import bconds
 from turbigen._cuts import Cuts, span_curve
 from turbigen._mesh import ohpgap
 from turbigen._mesh.ohpplane import _cell_angles

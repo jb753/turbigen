@@ -19,7 +19,8 @@ from pathlib import Path
 
 import ember.yaml_util
 
-from turbigen import bconds, case, iterate
+from turbigen import case, iterate
+from turbigen._run import bconds
 from turbigen._mesh import nozzle
 from turbigen._run import batch, chic, database, include, pipeline, restart, warm_field
 from turbigen._run.pipeline import (
@@ -836,9 +837,9 @@ def _outlet_DP_adjust(config, result):
     pressure `result` reached at the machine outlet.
 
     The mixed-out mean line carried down the open duct to the exit plane, as
-    the design's own exit pressure is (:func:`turbigen.bconds.design_exit`),
+    the design's own exit pressure is (:func:`turbigen._run.bconds.design_exit`),
     and measured on the same scale as every other `DP_adjust`
-    (:func:`turbigen.bconds.DP_adjust_at`). Loss-free along the duct, so near
+    (:func:`turbigen._run.bconds.DP_adjust_at`). Loss-free along the duct, so near
     the pressure that passes the same flow on the open duct rather than at it:
     where a choke leg departs from, one step from which is its first point.
     """

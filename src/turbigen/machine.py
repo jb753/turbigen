@@ -79,7 +79,7 @@ class Machine:
         """The design's flow at the domain inlet, a scalar mean line: the first
         station carried back along the inlet duct, conserving mass, stagnation
         enthalpy, angular momentum and entropy. See
-        :func:`turbigen.bconds.design_inlet`. Cached, because the boundary
+        :func:`turbigen._run.bconds.design_inlet`. Cached, because the boundary
         conditions ask for it more than once and each answer is a solve."""
         if self.annulus is None:
             return self.mean_line.inlet
@@ -89,7 +89,7 @@ class Machine:
     def design_exit(self):
         """The design's flow at the domain exit, a scalar mean line: the last
         station carried on along the exit duct. See
-        :func:`turbigen.bconds.design_exit`. Cached for the same reason as
+        :func:`turbigen._run.bconds.design_exit`. Cached for the same reason as
         :attr:`design_inlet`."""
         if self.annulus is None:
             return self.mean_line.outlet
