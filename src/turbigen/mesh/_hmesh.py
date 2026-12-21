@@ -1526,6 +1526,67 @@ def _split_at_nose(xrt_u, xrt_l, ind_split, sign):
     return upper, lower
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class _Surfaces:
+    """A section's two surfaces, split at the nose and joined at the trailing
+    edge, each with its arc length as a fraction of its own: the part of
+    :func:`_theta_limits` that depends on the section alone, built once for a
+    section whose limits are looked up many times."""
+
+    xrt: tuple
+    """Upper and lower surfaces, each (n, 3) points ``(x, r, theta)``."""
+    m: tuple
+    """Arc length along each, from 0 at the nose to 1 at the trailing edge."""
+
+    @classmethod
+    def of(cls, xrt_u, xrt_l):
+        # Put geometric leading edge where it should be
+        # Must handle axial and radial inlets differently
+
+        # If x varies more than r near LE, is axial, split on min x; otherwise
+        # is radial, split on the extreme r the blade starts from
+        if np.ptp(xrt_u[:10, 0]) > np.ptp(xrt_u[:10, 1]):
+            ind_split, sign = 0, 1.0
+        elif xrt_u[0, 1] < xrt_u[-1, 1]:
+            ind_split, sign = 1, 1.0
+        else:
+            ind_split, sign = 1, -1.0
+
+        # Split the two surfaces afresh at the geometric leading edge, found
+        # between the samples rather than at the nearest of them, so the
+        # upstream grid, which holds the pitchwise angle there, does not move
+        # with how finely the section is sampled
+        xrt_u, xrt_l = _split_at_nose(xrt_u, xrt_l, ind_split, sign)
+
+        # Join the curves together at trailing edge
+        if xrt_u[:, ind_split].max() > xrt_l[:, ind_split].max():
+            xrt_l = np.concatenate((xrt_l, xrt_u[-1:]))
+        else:
+            xrt_u = np.concatenate((xrt_u, xrt_l[-1:]))
+
+        # Evaluate normalised meridional distances for each surface
+        m_u = ember.util.cum_arc_length(xrt_u[:, :2])
+        m_l = ember.util.cum_arc_length(xrt_l[:, :2])
+        m_u /= m_u[-1]
+        m_l /= m_l[-1]
+        return cls((xrt_u, xrt_l), (m_u, m_l))
+
+    def m_in(self, mlim):
+        """Arc length along each surface in the grid's `m`, the blade spanning
+        `mlim`."""
+        return tuple(mlim[0] + np.ptp(mlim) * m for m in self.m)
+
+    def theta_at(self, tq, mlim):
+        """Angle of each surface at `tq`, held at its end value outside the
+        blade."""
+        theta_u, theta_l = (
+            np.interp(tq, m, xrt[:, 2]) for m, xrt in zip(self.m_in(mlim), self.xrt)
+        )
+        if np.any(theta_u < theta_l):
+            raise ValueError("Blade is thicker than the calculated pitch.")
+        return theta_u, theta_l
+
+
 def _theta_limits(
     tq,
     xrt_u,
@@ -1538,44 +1599,10 @@ def _theta_limits(
 ):
     """Evaluate pitchwise limits given upper/lower surface section coordinates,
     each (n, 3) points ``(x, r, theta)``."""
-
-    # Put geometric leading edge where it should be
-    # Must handle axial and radial inlets differently
-
-    # If x varies more than r near LE, is axial, split on min x; otherwise is
-    # radial, split on the extreme r the blade starts from
-    if np.ptp(xrt_u[:10, 0]) > np.ptp(xrt_u[:10, 1]):
-        ind_split, sign = 0, 1.0
-    elif xrt_u[0, 1] < xrt_u[-1, 1]:
-        ind_split, sign = 1, 1.0
-    else:
-        ind_split, sign = 1, -1.0
-
-    # Split the two surfaces afresh at the geometric leading edge, found
-    # between the samples rather than at the nearest of them, so the upstream
-    # grid, which holds the pitchwise angle there, does not move with how
-    # finely the section is sampled
-    xrt_u, xrt_l = _split_at_nose(xrt_u, xrt_l, ind_split, sign)
-
-    # Join the curves together at trailing edge
-    if xrt_u[:, ind_split].max() > xrt_l[:, ind_split].max():
-        xrt_l = np.concatenate((xrt_l, xrt_u[-1:]))
-    else:
-        xrt_u = np.concatenate((xrt_u, xrt_l[-1:]))
-
-    # Evaluate normalised meridional distances for each surface
-    m_u = ember.util.cum_arc_length(xrt_u[:, :2])
-    m_l = ember.util.cum_arc_length(xrt_l[:, :2])
-    m_u /= m_u[-1]
-    m_l /= m_l[-1]
-
-    m_u = mlim[0] + np.ptp(mlim) * m_u
-    m_l = mlim[0] + np.ptp(mlim) * m_l
-
-    # Interpolate the pitchwise limits
-    # Values outside unit interval constant at boundary values
-    theta_u = np.interp(tq, m_u, xrt_u[:, 2])
-    theta_l = np.interp(tq, m_l, xrt_l[:, 2])
+    surfaces = _Surfaces.of(xrt_u, xrt_l)
+    xrt_u, xrt_l = surfaces.xrt
+    m_u, m_l = surfaces.m_in(mlim)
+    theta_u, theta_l = surfaces.theta_at(tq, mlim)
 
     # TE corner = sharpest turning point (peak curvature) of theta(m) in the
     # last ~20% chord, found on each surface and refined to sub-sample. Pick the
@@ -1591,9 +1618,6 @@ def _theta_limits(
         tte = tte_l
     else:
         tte = tte_u
-
-    if np.any(theta_u < theta_l):
-        raise ValueError("Blade is thicker than the calculated pitch.")
 
     r_u = np.interp(tq, m_u, xrt_u[:, 1])
     r_l = np.interp(tq, m_l, xrt_l[:, 1])
@@ -1651,9 +1675,13 @@ CUSP_SAMPLES = 64
 """Tip positions, evenly along the cusp as it would be uncapped, that a cusp
 capped by :attr:`H.AR_cusp_max` searches for its shortest."""
 
-CUSP_BISECT = 40
-"""Halvings a cusp capped by :attr:`H.AR_cusp_max` finds its tip in, to a
-2^40th of the length it would have uncapped."""
+CUSP_SPLIT = 16
+"""Parts the bracket on a capped cusp's tip is cut into at each refinement."""
+
+CUSP_REFINE = 10
+"""Refinements a cusp capped by :attr:`H.AR_cusp_max` finds its tip in, each
+narrowing the bracket to one of :data:`CUSP_SPLIT` parts: to a 16^10 = 2^40th of
+the length it would have uncapped."""
 
 
 def _pitch_normal_max(blade, pitch_theta, spf=(0.0, 0.5, 1.0)):
@@ -1746,15 +1774,21 @@ def _cusp_section(
     dmp = np.hypot(np.diff(x), np.diff(r)) / (0.5 * (r[1:] + r[:-1]))
     mp = np.concatenate(((0.0,), np.cumsum(dmp)))
     mp -= np.interp(m_edge[1], u, mp)
-    xrt_u, xrt_l = _by_theta(blade, spf)
+    surfaces = _Surfaces.of(*_by_theta(blade, spf))
 
     def fit(u_end):
         """Value, slope and second derivative of each side at `u_end`."""
         u_fit = u_end - h
-        th = np.stack(_theta_limits(u_fit, xrt_u, xrt_l, m_edge)[:2])
+        th = np.stack(surfaces.theta_at(u_fit, m_edge))
         x0 = np.interp(u_end, u, mp)
         X = np.interp(u_fit, u, mp) - x0
-        c2, c1, c0 = np.polyfit(X, th.T, 2)
+        # The quadratic through the three points, by divided differences, and
+        # its value and slope at X = 0
+        d01 = (th[:, 1] - th[:, 0]) / (X[1] - X[0])
+        d12 = (th[:, 2] - th[:, 1]) / (X[2] - X[1])
+        c2 = (d12 - d01) / (X[2] - X[0])
+        c1 = d01 - c2 * (X[0] + X[1])
+        c0 = th[:, 0] - d01 * X[0] + c2 * X[0] * X[1]
         return x0, c0, c1, 2.0 * c2
 
     x_c, th_c, s_c, kap_c = fit(m_corner)
@@ -1775,7 +1809,8 @@ def _cusp_section(
 
     def closed_on(x):
         """Tip angle, cubic coefficients and trailing edges long of the cusp
-        with its tip at `x`, midway between the tangent lines there.
+        with its tip at `x`, midway between the tangent lines there; for an
+        array of tips, an array of each, the coefficients (n, 2).
 
         Its length is the chord from the middle of the TE to the tip, and the
         width the TE's pitchwise width turned across that chord: in the
@@ -1784,29 +1819,35 @@ def _cusp_section(
         width is the cubic's own, the corner side being carried over the
         closure on it, so it narrows as a nearer tip bends the cubic harder.
         """
-        th = np.mean(th0 + s * (x - x0))
-        X = x - x0
-        cx = (th - th0 - s * X - 0.5 * kap * X**2) / X**3
+        # Written for the two sides along the last axis, so that one call
+        # takes every sample; a mean of two is their sum halved
+        x = np.asarray(x, dtype=float)
+        X = x[..., None] - x0
+        th_sides = th0 + s * X
+        th = 0.5 * (th_sides[..., 0] + th_sides[..., 1])
+        cx = (th[..., None] - th0 - s * X - 0.5 * kap * X**2) / X**3
         Xt = x_t - x0
         th_te = th0 + s * Xt + 0.5 * kap * Xt**2 + cx * Xt**3
         dx = x - x_t
-        q = (th - np.mean(th_te)) / dx
-        width = abs(th_te[1] - th_te[0])
+        q = (th - 0.5 * (th_te[..., 0] + th_te[..., 1])) / dx
+        width = np.abs(th_te[..., 1] - th_te[..., 0])
         with np.errstate(divide="ignore"):
             AR = dx * (1.0 + q**2) / width
-        return th, cx, AR
+        # Scalars back for a scalar tip, as numpy floats
+        return th[()], cx, AR[()]
 
     # Unless that is more than `AR_max` trailing edges along the cusp: then
     # the tip is put where it is exactly that long. Brought in from where the
     # tangents meet, the cusp first shortens, but only so far: the cubic
     # narrows the TE as it bends harder, and the tip, midway between the
     # tangent lines, ends up off to one side of the TE's middle. So the
-    # shortest is found on samples, and the tip halved for between it and
-    # where the tangents meet.
+    # shortest is found on samples, and the tip bracketed between it and where
+    # the tangents meet, the bracket cut into parts and narrowed to the one the
+    # cap falls in, every part tried in one call.
     th_tip, c, AR = closed_on(x_tip)
     if AR > AR_max:
         xs = x_t + (x_tip - x_t) * np.arange(1, CUSP_SAMPLES + 1) / CUSP_SAMPLES
-        AR_xs = np.array([closed_on(x)[2] for x in xs])
+        AR_xs = closed_on(xs)[2]
         i_min = int(np.argmin(AR_xs))
         if AR_xs[i_min] > AR_max:
             raise ValueError(
@@ -1816,9 +1857,16 @@ def _cusp_section(
                 f"or mesh it square with cusp: false."
             )
         lo, hi = xs[i_min], x_tip
-        for _ in range(CUSP_BISECT):
-            mid = 0.5 * (lo + hi)
-            lo, hi = (mid, hi) if closed_on(mid)[2] <= AR_max else (lo, mid)
+        cuts = np.arange(1, CUSP_SPLIT) / CUSP_SPLIT
+        for _ in range(CUSP_REFINE):
+            x_cut = lo + (hi - lo) * cuts
+            # The first cut past the cap, if any, closes the bracket
+            over = closed_on(x_cut)[2] > AR_max
+            i_over = int(np.argmax(over)) if over.any() else len(x_cut)
+            if i_over > 0:
+                lo = x_cut[i_over - 1]
+            if i_over < len(x_cut):
+                hi = x_cut[i_over]
         x_tip = lo
         th_tip, c, _ = closed_on(x_tip)
 
@@ -1832,9 +1880,9 @@ def _cusp_section(
     other = 1 - k
     th_other = cusp.theta(other, xq)
     upstream = xq < 0.0
-    th_other[upstream] = _theta_limits(
-        np.interp(xq[upstream], mp, u), xrt_u, xrt_l, m_edge
-    )[other]
+    th_other[upstream] = surfaces.theta_at(np.interp(xq[upstream], mp, u), m_edge)[
+        other
+    ]
     th_k = cusp.theta(k, xq)
     gap = th_k - th_other if k == 0 else th_other - th_k
     if np.any(gap <= 0.0):
