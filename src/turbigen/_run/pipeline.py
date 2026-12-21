@@ -26,7 +26,7 @@ from turbigen import _report, case, iterate
 from turbigen._solution import mixout
 from turbigen._run import bconds
 from turbigen._solution import cuts
-from turbigen._mesh import nozzle
+from turbigen._run import nozzle
 from turbigen._run import guess, restart
 from turbigen.result import Result
 

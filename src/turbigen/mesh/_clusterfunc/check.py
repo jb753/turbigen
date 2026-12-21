@@ -1,6 +1,6 @@
 import numpy as np
 
-from turbigen._mesh.clusterfunc.exceptions import ClusteringException
+from turbigen.mesh._clusterfunc.exceptions import ClusteringException
 
 
 def unit_single(x, Dmin, Dmax, ERmax, rtol=1e-9):

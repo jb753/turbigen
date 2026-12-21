@@ -5,9 +5,9 @@ import itertools
 import numpy as np
 import pytest
 
-from turbigen._mesh.clusterfunc import double, plateau, single, symmetric
-from turbigen._mesh.clusterfunc.exceptions import ClusteringException
-from turbigen._mesh.clusterfunc.util import ER
+from turbigen.mesh._clusterfunc import double, plateau, single, symmetric
+from turbigen.mesh._clusterfunc.exceptions import ClusteringException
+from turbigen.mesh._clusterfunc.util import ER
 
 RTOL = 1e-9
 

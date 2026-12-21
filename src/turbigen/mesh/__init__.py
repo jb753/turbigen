@@ -637,3 +637,9 @@ def _casing_warp(d, r, band):
     blend = r * (np.minimum(d, D2) - D1).clip(0.0) + (c - r) * S_int
     outer = c * (d - D2).clip(0.0)
     return inner + blend + outer
+
+
+# Imported last, for their side effect: each mesher registers its ``type:`` as
+# its class is defined, and each subclasses Mesher, defined above.
+from turbigen.mesh import _hmesh  # noqa: E402, F401
+from turbigen.mesh._ohp import passage  # noqa: E402, F401

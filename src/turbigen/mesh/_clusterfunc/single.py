@@ -3,11 +3,11 @@
 import ember.util
 import numpy as np
 
-import turbigen._mesh.clusterfunc.check
-import turbigen._mesh.clusterfunc.double
-import turbigen._mesh.clusterfunc.plateau
-import turbigen._mesh.clusterfunc.util
-from turbigen._mesh.clusterfunc.exceptions import ClusteringException
+import turbigen.mesh._clusterfunc.check
+import turbigen.mesh._clusterfunc.double
+import turbigen.mesh._clusterfunc.plateau
+import turbigen.mesh._clusterfunc.util
+from turbigen.mesh._clusterfunc.exceptions import ClusteringException
 
 
 def fixed(dmin, dmax, ERmax, N, x0=0.0, x1=1.0, check=True):
@@ -109,7 +109,7 @@ def plateau_fixed(dmin, dmax, ERmax, N, x0=0.0, x1=1.0, width=None):
     uniform plateau at the maximum spacing, which holds to x1. The expansion
     ratio is lowered from its limit to fit the interval exactly, so with more
     points than the plateau needs the ramp ends short of it. See
-    :mod:`turbigen._mesh.clusterfunc.plateau`.
+    :mod:`turbigen.mesh._clusterfunc.plateau`.
 
     Parameters
     ----------
@@ -137,7 +137,7 @@ def plateau_fixed(dmin, dmax, ERmax, N, x0=0.0, x1=1.0, width=None):
     Dx = _interval(x0, x1)
     Dxa = np.abs(Dx)
     kwargs = {} if width is None else {"width": width}
-    return x0 + Dx * turbigen._mesh.clusterfunc.plateau.unit_fixed(
+    return x0 + Dx * turbigen.mesh._clusterfunc.plateau.unit_fixed(
         dmin / Dxa, None, dmax / Dxa, ERmax, N, **kwargs
     )
 
@@ -149,7 +149,7 @@ def plateau_free(dmin, dmax, ERmax, x0=0.0, x1=1.0, mult=8, width=None):
     multiple of `mult` cells, that meet the start spacing, the maximum spacing
     and the expansion ratio limit. From x0 the spacing grows geometrically and
     turns over onto a uniform plateau at the maximum spacing, which holds to
-    x1. See :mod:`turbigen._mesh.clusterfunc.plateau`.
+    x1. See :mod:`turbigen.mesh._clusterfunc.plateau`.
 
     Parameters
     ----------
@@ -177,7 +177,7 @@ def plateau_free(dmin, dmax, ERmax, x0=0.0, x1=1.0, mult=8, width=None):
     Dx = _interval(x0, x1)
     Dxa = np.abs(Dx)
     kwargs = {} if width is None else {"width": width}
-    return x0 + Dx * turbigen._mesh.clusterfunc.plateau.unit_free(
+    return x0 + Dx * turbigen.mesh._clusterfunc.plateau.unit_free(
         dmin / Dxa, None, dmax / Dxa, ERmax, mult, **kwargs
     )
 
@@ -217,7 +217,7 @@ def _vinokur(ds, N):
     """One sided analytic clustering function after Vinokur.
 
     The one-sided case of the two-sided function in
-    :func:`turbigen._mesh.clusterfunc.double._vinokur`: the start slope of `u` is
+    :func:`turbigen.mesh._clusterfunc.double._vinokur`: the start slope of `u` is
     `1/B`, which fixes the start spacing, and nothing constrains the end.
     """
 
@@ -229,12 +229,12 @@ def _vinokur(ds, N):
         u = xi
     elif B < 1.0:
         # sin(D)/D = B
-        D = turbigen._mesh.clusterfunc.double._invert_sinx_x(B)
+        D = turbigen.mesh._clusterfunc.double._invert_sinx_x(B)
         assert np.isclose(np.sin(D) / D, B, rtol=1e-1)
         u = 1.0 + np.tan(0.5 * D * (xi - 1.0)) / np.tan(0.5 * D)
     else:
         # sinh(D)/D = B
-        D = turbigen._mesh.clusterfunc.double._invert_sinhx_x(B)
+        D = turbigen.mesh._clusterfunc.double._invert_sinhx_x(B)
         assert np.isclose(np.sinh(D) / D, B, rtol=1e-1)
         u = 1.0 + np.tanh(0.5 * D * (xi - 1.0)) / np.tanh(0.5 * D)
 
@@ -250,7 +250,7 @@ def _unit_vinokur(dmin, N, rtol=1e-2):
 
     The inverse of sinh(x)/x is approximate and the discrete first spacing is
     not the continuous slope, so the target is corrected until the first
-    spacing comes out within `rtol`, as :func:`turbigen._mesh.clusterfunc.double.
+    spacing comes out within `rtol`, as :func:`turbigen.mesh._clusterfunc.double.
     _unit_fixed` does for both ends.
     """
     if N < 2:
@@ -405,7 +405,7 @@ def _unit_fixed(dmin, dmax, ERmax, N, check=True):
         )
 
     if check:
-        turbigen._mesh.clusterfunc.check.unit_single(x, dmin, dmax, ERmax)
+        turbigen.mesh._clusterfunc.check.unit_single(x, dmin, dmax, ERmax)
 
     return x
 

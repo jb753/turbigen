@@ -11,10 +11,11 @@ import ember.util
 import numpy as np
 from pykdtree.kdtree import KDTree
 
-from turbigen._mesh import clusterfunc, elliptic
+from turbigen.mesh import _clusterfunc as clusterfunc
+from turbigen.mesh import _elliptic as elliptic
 from turbigen.blade import CHORD_FRACTION
 
-from turbigen._mesh.hmesh import _by_theta
+from turbigen.mesh._hmesh import _by_theta
 
 # scipy is imported in the functions that use it, so that importing turbigen,
 # as every command does, does not pay for it.

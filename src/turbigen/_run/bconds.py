@@ -25,7 +25,7 @@ import logging
 
 import numpy as np
 
-from turbigen._mesh import nozzle
+from turbigen._run import nozzle
 
 logger = logging.getLogger("turbigen")
 

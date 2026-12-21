@@ -46,7 +46,7 @@ from test_blade import build
 
 from turbigen._run import bconds
 from turbigen._run.chic import Chic
-from turbigen._mesh import nozzle
+from turbigen._run import nozzle
 from turbigen._run import chic, loop
 from turbigen.bconds import OperatingPoint
 from turbigen.solver import Ember

@@ -32,7 +32,7 @@ import yaml
 from scipy.spatial import cKDTree
 
 from turbigen.config import Config
-from turbigen._mesh.ohpmesh import OHPassage, _cell_angles, _Tune
+from turbigen.mesh._ohp.passage import OHPassage, _cell_angles, _Tune
 
 HERE = Path(__file__).resolve().parent
 BASELINE = HERE / "ohp_mesh_baseline.json"

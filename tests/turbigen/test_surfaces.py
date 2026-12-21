@@ -17,7 +17,7 @@ from test_blade import build
 from test_mesh import CUSP, MESH, TIP
 
 from turbigen._run import bconds
-from turbigen._mesh.hmesh import H
+from turbigen.mesh._hmesh import H
 from turbigen._solution import surfaces
 from turbigen._run import guess
 

@@ -287,7 +287,7 @@ def clear_way(machine):
     and casing, over the pitch; none if they touch."""
     from scipy.spatial import KDTree
 
-    from turbigen._mesh.ohpplane import ConformalMap, _closed_wall
+    from turbigen.mesh._ohp.plane import ConformalMap, _closed_wall
 
     least = np.inf
     for i, row in enumerate(machine.rows):
@@ -399,7 +399,7 @@ def run_one(folder, plot_all=False):
     sys.path.insert(0, str(HERE))
     from ohp_mesh import measure_grid
 
-    from turbigen._mesh.clusterfunc.exceptions import ClusteringException
+    from turbigen.mesh._clusterfunc.exceptions import ClusteringException
     from turbigen.config import Config
 
     warnings.simplefilter("ignore", RuntimeWarning)

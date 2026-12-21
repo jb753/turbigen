@@ -61,7 +61,7 @@ import turbigen._util
 from turbigen import Config, post
 from turbigen._solution import mixout
 from turbigen._solution import loading
-from turbigen._mesh import nozzle
+from turbigen._run import nozzle
 from turbigen._run import guess, pipeline, warm_field
 from turbigen.mesh import _i_at_m
 from turbigen.result import Result

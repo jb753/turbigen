@@ -60,7 +60,7 @@ from test_ohpmesh import MESH as MESH_OHP
 
 import turbigen.blade
 import turbigen._run.guess
-from turbigen._mesh.ohpmesh import OHPassage
+from turbigen.mesh._ohp.passage import OHPassage
 from turbigen._run import guess
 from turbigen.mesh import Mesher
 

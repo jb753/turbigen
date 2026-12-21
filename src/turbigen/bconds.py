@@ -542,7 +542,7 @@ class OperatingPoint(Node):
     closes more slowly may want it looser."""
 
     # A third way: squeeze the exit duct into a choked nozzle, morphing the
-    # mesh (see turbigen._mesh.nozzle), so the throat fixes mdot sqrt(To)/Po and the
+    # mesh (see turbigen._run.nozzle), so the throat fixes mdot sqrt(To)/Po and the
     # exit pressure is set low enough not to matter. None for no nozzle.
     nozzle_area: float | None = None
     """Throat area of a choked exit nozzle, as a fraction of the outlet area

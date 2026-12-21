@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from turbigen._mesh.clusterfunc import double
+from turbigen.mesh._clusterfunc import double
 
 
 @pytest.mark.parametrize("N", [5, 17, 33])

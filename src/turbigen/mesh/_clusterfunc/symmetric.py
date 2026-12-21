@@ -2,10 +2,10 @@
 
 import numpy as np
 
-import turbigen._mesh.clusterfunc.check
-import turbigen._mesh.clusterfunc.double
-import turbigen._mesh.clusterfunc.plateau
-import turbigen._mesh.clusterfunc.util
+import turbigen.mesh._clusterfunc.check
+import turbigen.mesh._clusterfunc.double
+import turbigen.mesh._clusterfunc.plateau
+import turbigen.mesh._clusterfunc.util
 
 
 def fixed(dmin, N, x0=0.0, x1=1.0):
@@ -32,7 +32,7 @@ def fixed(dmin, N, x0=0.0, x1=1.0):
         Grid vector of clustered points.
 
     """
-    return turbigen._mesh.clusterfunc.double.fixed(dmin, dmin, N, x0, x1)
+    return turbigen.mesh._clusterfunc.double.fixed(dmin, dmin, N, x0, x1)
 
 
 def free(dmin, dmax, ERmax, x0=0.0, x1=1.0, mult=8):
@@ -63,13 +63,13 @@ def free(dmin, dmax, ERmax, x0=0.0, x1=1.0, mult=8):
         Grid vector of clustered points.
 
     """
-    return turbigen._mesh.clusterfunc.double.free(dmin, dmin, dmax, ERmax, x0, x1, mult)
+    return turbigen.mesh._clusterfunc.double.free(dmin, dmin, dmax, ERmax, x0, x1, mult)
 
 
 def plateau_fixed(dmin, dmax, ERmax, N, x0=0.0, x1=1.0, width=None):
     """Symmetric plateau clustering with fixed number of points.
 
-    As :func:`turbigen._mesh.clusterfunc.double.plateau_fixed` with the same spacing
+    As :func:`turbigen.mesh._clusterfunc.double.plateau_fixed` with the same spacing
     at both ends, and exactly symmetric about the midpoint.
 
     Parameters
@@ -95,17 +95,17 @@ def plateau_fixed(dmin, dmax, ERmax, N, x0=0.0, x1=1.0, width=None):
         Grid vector of clustered points.
 
     """
-    Dxa = np.abs(turbigen._mesh.clusterfunc.double._interval(x0, x1))
-    xu = turbigen._mesh.clusterfunc.double.plateau_fixed(
+    Dxa = np.abs(turbigen.mesh._clusterfunc.double._interval(x0, x1))
+    xu = turbigen.mesh._clusterfunc.double.plateau_fixed(
         dmin / Dxa, dmin / Dxa, dmax / Dxa, ERmax, N, 0.0, 1.0, width
     )
-    return _scale(turbigen._mesh.clusterfunc.plateau.symmetrise(xu), x0, x1)
+    return _scale(turbigen.mesh._clusterfunc.plateau.symmetrise(xu), x0, x1)
 
 
 def plateau_free(dmin, dmax, ERmax, x0=0.0, x1=1.0, mult=8, width=None):
     """Symmetric plateau clustering with free number of points.
 
-    As :func:`turbigen._mesh.clusterfunc.double.plateau_free` with the same spacing
+    As :func:`turbigen.mesh._clusterfunc.double.plateau_free` with the same spacing
     at both ends, and exactly symmetric about the midpoint.
 
     Parameters
@@ -131,11 +131,11 @@ def plateau_free(dmin, dmax, ERmax, x0=0.0, x1=1.0, mult=8, width=None):
         Grid vector of clustered points.
 
     """
-    Dxa = np.abs(turbigen._mesh.clusterfunc.double._interval(x0, x1))
-    xu = turbigen._mesh.clusterfunc.double.plateau_free(
+    Dxa = np.abs(turbigen.mesh._clusterfunc.double._interval(x0, x1))
+    xu = turbigen.mesh._clusterfunc.double.plateau_free(
         dmin / Dxa, dmin / Dxa, dmax / Dxa, ERmax, 0.0, 1.0, mult, width
     )
-    return _scale(turbigen._mesh.clusterfunc.plateau.symmetrise(xu), x0, x1)
+    return _scale(turbigen.mesh._clusterfunc.plateau.symmetrise(xu), x0, x1)
 
 
 def _scale(xu, x0, x1):

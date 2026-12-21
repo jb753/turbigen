@@ -20,7 +20,7 @@ import ember.util
 import numpy as np
 from pykdtree.kdtree import KDTree
 
-from turbigen._mesh.ohpplane import (
+from turbigen.mesh._ohp.plane import (
     DTYPE,
     _at_arc,
     _beyond_O,
@@ -96,7 +96,7 @@ class Section:
         For its settings.
     lay : _Layout
     plane : dict
-        As :meth:`~turbigen._mesh.ohpmesh.OHPassage.section` returns it.
+        As :meth:`~turbigen.mesh._ohp.passage.OHPassage.section` returns it.
     same : Section, optional
         Another of the row, for how its blocks join and what follows from it, which
         do not change up the span and take long to find.

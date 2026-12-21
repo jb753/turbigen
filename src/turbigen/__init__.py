@@ -28,7 +28,6 @@ from turbigen import (  # noqa: F401
     spanwise,
     thickness,
 )
-from turbigen._mesh import hmesh, ohpmesh  # noqa: F401
 from turbigen.annulus import AnnulusDesign
 from turbigen.bconds import InletProfile
 from turbigen.blade import BladeCount

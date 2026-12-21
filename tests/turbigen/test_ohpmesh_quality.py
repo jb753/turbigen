@@ -26,8 +26,8 @@ import yaml
 from turbigen._solution import surfaces
 from turbigen._run import bconds
 from turbigen._solution.cuts import Cuts, span_curve
-from turbigen._mesh import ohpgap
-from turbigen._mesh.ohpplane import _cell_angles
+from turbigen.mesh._ohp import gap as ohpgap
+from turbigen.mesh._ohp.plane import _cell_angles
 from turbigen._run import guess
 from turbigen.config import Config
 

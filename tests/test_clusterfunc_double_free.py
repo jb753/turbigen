@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-import turbigen._mesh.clusterfunc.double as double
-from turbigen._mesh.clusterfunc.exceptions import ClusteringException
+import turbigen.mesh._clusterfunc.double as double
+from turbigen.mesh._clusterfunc.exceptions import ClusteringException
 
 
 @pytest.fixture

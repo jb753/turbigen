@@ -21,7 +21,7 @@ import ember.yaml_util
 
 from turbigen import case, iterate
 from turbigen._run import bconds
-from turbigen._mesh import nozzle
+from turbigen._run import nozzle
 from turbigen._run import batch, chic, database, include, pipeline, restart, warm_field
 from turbigen._run.pipeline import (
     CUTS_NAME,
