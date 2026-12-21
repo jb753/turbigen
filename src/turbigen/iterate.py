@@ -33,14 +33,15 @@ import logging
 from typing import ClassVar
 
 import ember.average
-import ember.cut
 import numpy as np
 
-import turbigen.clark
-import turbigen.loading
-import turbigen.shapespace
+import turbigen.bconds
+import turbigen._clark
+import turbigen._cuts
+import turbigen._loading
+import turbigen._shapespace
 import turbigen.spanwise
-import turbigen.util
+import turbigen._util
 from turbigen.design import DesignError
 from turbigen.node import Node
 from turbigen.result import Result
@@ -96,7 +97,7 @@ class Iterator(Node):
     """Fields of this iterator that say what the design is aiming for.
 
     A sweep over a target is a sweep over designs, so
-    :mod:`turbigen.database` measures distance along these as well as along
+    :mod:`turbigen._run.database` measures distance along these as well as along
     the machine itself. Everything else an iterator holds --- gains, clips,
     tolerances --- is how the answer is reached, not what it is, and two runs
     differing only in those are one design.
@@ -216,6 +217,15 @@ class Iterator(Node):
         targets it was given. Does nothing by default.
         """
 
+    def reached(self, config, result):
+        """Return the value of each unknown that `result` ran at, by name.
+
+        The config's own, unless the run moved a knob itself, as a throttle
+        moves the exit pressure: then the value the error was measured at,
+        which is what a table setting the two side by side should show.
+        """
+        return self.unknowns(config)
+
     def tolerances(self, config):
         """Return the tolerance on each unknown, by name."""
         return {name: self.tolerance for name in self.unknowns(config)}
@@ -309,6 +319,40 @@ class Iteration(Node):
             raise ValueError(
                 f"Two spanwise outlet iterators set the same row, rows {rows}."
             )
+        self._check_spans(config)
+
+    def _check_spans(self, config):
+        """Raise if an iterator measures a row at a span the run does not cut.
+
+        The span fractions of the cuts are the only ones a run draws at, so one
+        an iterator reads off but nothing draws would leave its target and what
+        it steers out of the report.
+        """
+        if not config.blades:
+            return
+        spans = np.array(
+            config.cuts.span_fractions(
+                section.spf for blade in config.blades for section in blade.sections
+            )
+        )
+        wall = turbigen._cuts.SPF_WALL
+        for k, iterator in enumerate(self.correct):
+            if not isinstance(iterator, RowIterator):
+                continue
+            if not 0.0 <= iterator.spf <= 1.0:
+                raise ValueError(
+                    f"iterate.correct[{k}] ({iterator.type}) spf is a span "
+                    f"fraction, hub to casing, so must satisfy 0 <= spf <= 1, got "
+                    f"{iterator.spf}."
+                )
+            spf = float(np.clip(iterator.spf, wall, 1.0 - wall))
+            if not np.isclose(spans, spf, rtol=0.0, atol=1e-9).any():
+                raise ValueError(
+                    f"iterate.correct[{k}] ({iterator.type}) measures row "
+                    f"{iterator.i_row} at spf={iterator.spf}, but the run cuts and "
+                    f"draws only at {[round(float(s), 4) for s in spans]}; add "
+                    f"{iterator.spf} to cuts.spf."
+                )
 
 
 #
@@ -317,6 +361,23 @@ class Iteration(Node):
 # Everything below is generic. It knows names, numbers and tolerances, and
 # nothing about angles, blades or mean lines.
 #
+
+
+def iterators(config):
+    """Return the iterators acting on `config`: its own, and a
+    :class:`Throttle` if its exit is throttled and it does not name one.
+
+    Implicit because a throttled design is always meant to settle at its mass
+    flow, and an entry every throttled config needed would be one some forgot.
+    Only the iteration sees it: `iterate.correct` itself is as written, so a
+    throttled config with nothing else to correct is still a single run.
+    """
+    correct = tuple(config.iterate.correct)
+    point = config.operating_point
+    throttled = point is not None and point.mdot_adjust is not None
+    if throttled and not any(isinstance(it, Throttle) for it in correct):
+        correct += (Throttle(),)
+    return correct
 
 
 def selected(config, from_solution):
@@ -333,7 +394,7 @@ def selected(config, from_solution):
             config.iterate,
             correct=tuple(
                 iterator
-                for iterator in config.iterate.correct
+                for iterator in iterators(config)
                 if iterator.from_solution == from_solution
             ),
         ),
@@ -347,7 +408,7 @@ def unknowns(config):
     result depend on the order they happen to appear in.
     """
     merged = {}
-    for iterator in config.iterate.correct:
+    for iterator in iterators(config):
         for name, value in iterator.unknowns(config).items():
             if name in merged:
                 raise ValueError(
@@ -375,7 +436,7 @@ def errors(config, result, strict=True):
     knows nothing of iterators, and the report it takes away is the same.
     """
     merged = {}
-    for iterator in config.iterate.correct:
+    for iterator in iterators(config):
         try:
             merged.update(iterator.error(config, result))
         except Exception as err:
@@ -392,11 +453,13 @@ def converged(config, result):
     """Return whether every measured error is within its tolerance.
 
     An unknown whose error was not measured counts as unconverged: the run had
-    nothing to say about it, which is not the same as it being right.
+    nothing to say about it, which is not the same as it being right. A
+    throttled exit counts too, through the :class:`Throttle` that
+    :func:`iterators` adds.
     """
     measured = measured_errors(config, result)
 
-    for iterator in config.iterate.correct:
+    for iterator in iterators(config):
         for name, tolerance in iterator.tolerances(config).items():
             if name not in measured or not np.abs(measured[name]) <= tolerance:
                 return False
@@ -420,7 +483,7 @@ def properties(config):
     """Return the gain, clip and tolerance of every unknown, by name."""
     gain, clip, tolerance = {}, {}, {}
 
-    for iterator in config.iterate.correct:
+    for iterator in iterators(config):
         gains = iterator.gains(config)
         clips = iterator.clips(config)
         tolerances = iterator.tolerances(config)
@@ -485,7 +548,7 @@ def step(config, result):
         logger.debug("Nothing measured to correct towards, so nothing moves.")
         return config
 
-    for iterator in config.iterate.correct:
+    for iterator in iterators(config):
         mine = {
             name: moved[name] for name in iterator.unknowns(config) if name in moved
         }
@@ -503,10 +566,10 @@ def format_table(config, result):
     take the log line away from exactly the run someone needs to read.
     """
     measured = measured_errors(config, result, strict=False)
-    values = unknowns(config)
 
-    tolerances = {}
-    for iterator in config.iterate.correct:
+    values, tolerances = {}, {}
+    for iterator in iterators(config):
+        values.update(iterator.reached(config, result))
         tolerances.update(iterator.tolerances(config))
 
     width = max(len(name) for name in values) if values else 0
@@ -556,6 +619,11 @@ def resolve(config, max_iter=10):
     if not inner.iterate.correct:
         return config
 
+    # A throttled exit would bring its Throttle back to the subset, through
+    # `iterators`, and that measures a solution there is not one of here.
+    # Designing does not read the operating point, so it is put back at the end.
+    inner = dataclasses.replace(inner, operating_point=None)
+
     for _ in range(max_iter):
         # No solver, no grid, no output directory: designing is the whole run.
         result = Result(machine=inner.design())
@@ -565,7 +633,11 @@ def resolve(config, max_iter=10):
             # The full list goes back on, so what comes out of here is the
             # config that was handed in with some of its leaves moved, rather
             # than one that has quietly lost the iterators it will need next.
-            return dataclasses.replace(inner, iterate=config.iterate)
+            return dataclasses.replace(
+                inner,
+                iterate=config.iterate,
+                operating_point=config.operating_point,
+            )
 
         inner = step(inner, result)
 
@@ -665,11 +737,11 @@ def _check_i_row(i_row, n_row):
         )
 
 
-def _require_grid(result, what):
-    """Raise :class:`MeasurementError` unless `result` has a grid to cut."""
-    if result.grid is None or result.machine is None:
+def _require_cuts(result, what):
+    """Raise :class:`MeasurementError` unless `result` has cuts to read."""
+    if result.cuts is None or result.machine is None:
         raise MeasurementError(
-            f"there is no solved grid to cut, so {what} is unmeasured."
+            f"there is no solved grid, cut or saved, so {what} is unmeasured."
         )
 
 
@@ -781,7 +853,7 @@ class Deviation(Iterator):
         return _recamber_paths(config, "dchi_TE")
 
     def error(self, config, result):
-        if result.actual is None or result.machine is None:
+        if result.mixed_out is None or result.machine is None:
             raise MeasurementError(
                 "there is no mixed-out mean line to read an exit angle off, so "
                 "the deviation of every row is unmeasured."
@@ -790,7 +862,7 @@ class Deviation(Iterator):
         nominal = result.machine.mean_line
         return {
             f"dchi_TE[{i_row}]": float(
-                result.actual[:, i_row].Alpha_rel[1] - nominal[:, i_row].Alpha_rel[1]
+                result.mixed_out[:, i_row].Alpha_rel[1] - nominal[:, i_row].Alpha_rel[1]
             )
             for i_row in range(len(config.blades))
         }
@@ -890,11 +962,9 @@ class Incidence(Iterator):
         }
 
     def error(self, config, result):
-        _require_grid(result, "the incidence onto every row")
+        _require_cuts(result, "the incidence onto every row")
 
-        # One cut of each blade, not one per section: the cut is the expensive
-        # part of the measurement and does not depend on span.
-        surfaces = turbigen.util.cut_blade_surfs(result.grid)
+        surfaces = result.cuts.blade
 
         measured = {}
         for i_row, i_section, section in _sections(config):
@@ -957,7 +1027,7 @@ def _incidence(result, surface, i_row, spf, tolerance=0.0):
     if surface is None:
         return np.nan
 
-    cut, xr = turbigen.util.cut_section(surface[0], annulus, i_row, spf)
+    cut, xr = turbigen._util.cut_section(surface[0], annulus, i_row, spf)
     if cut is None:
         # Above a clearance gap the blade has no surface to cut, the span there
         # being trimmed off as flow rather than wall.
@@ -966,25 +1036,25 @@ def _incidence(result, surface, i_row, spf, tolerance=0.0):
     # The thickness vanishes at m = 0, so the first point of either surface is
     # the nose. It anchors the stagnation search window, which is what makes
     # the search robust on a strongly asymmetric leading edge.
-    xrt_nose = blade.evaluate_section(spf)[0][:3, 0]
+    xrt_nose = blade.evaluate_section(spf)[0][0, :3]
 
-    i_stag, found = turbigen.util.get_i_stag(cut, xrt_LE=xrt_nose)
+    i_stag, found = turbigen._util.get_i_stag(cut, xrt_LE=xrt_nose)
     if not found[0]:
         return np.nan
 
     # Refined to between nodes, because the integer index is a step function of
     # the flow: a leading edge that moves by less than a cell would show no
     # change at all, and then a whole cell's worth at once.
-    zeta_stag = turbigen.util.get_zeta_stag(cut, i_stag)
+    zeta_stag = turbigen._util.get_zeta_stag(cut, i_stag)
 
     # Downstream meridional direction at the leading edge, off the same
     # annulus curve the cut was taken along. Arc length around a nose is
     # positive on both sides of it and cannot say which way is downstream.
-    e_m = xr[:, 1] - xr[:, 0]
+    e_m = xr[1] - xr[0]
     e_m = e_m / np.linalg.norm(e_m)
 
     chi = float(blade.evaluate_chi(spf)[0])
-    flow = float(turbigen.util.surface_normal_yaw(cut, zeta_stag, e_m, chi)[0])
+    flow = float(turbigen._util.surface_normal_yaw(cut, zeta_stag, e_m, chi)[0])
 
     _report_resolution(cut, i_stag, e_m, chi, i_row, spf, tolerance)
 
@@ -1012,13 +1082,13 @@ def _report_resolution(cut, i_stag, e_m, chi, i_row, spf, tolerance):
     coarse has no meaning here on its own: a nose good to five degrees is ample
     for a design that wants ten and hopeless for one that wants one.
     """
-    zeta_line = turbigen.util.get_zeta(cut)
+    zeta_line = turbigen._util.get_zeta(cut)
     i = int(np.clip(i_stag[0], 1, cut.shape[0] - 2))
 
     # One call an arc length: `surface_normal_yaw` reads one point per j-line,
     # and the two wanted here are two points on the same one.
     neighbours = [
-        turbigen.util.surface_normal_yaw(cut, zeta_line[k, :], e_m, chi)[0]
+        turbigen._util.surface_normal_yaw(cut, zeta_line[k, :], e_m, chi)[0]
         for k in (i - 1, i + 1)
     ]
     turn = 0.5 * abs(neighbours[1] - neighbours[0])
@@ -1098,7 +1168,7 @@ class ClarkProfile(RowIterator):
     """Shape a two-sided thickness to a Clark loading distribution.
 
     Drives a :class:`~turbigen.thickness.ClarkThickness` towards
-    :mod:`turbigen.clark` on both surfaces at once, with the leading-edge
+    :mod:`turbigen._clark` on both surfaces at once, with the leading-edge
     recamber and the camber line between.
 
     **Knobs** are the shape-space coefficients
@@ -1114,7 +1184,7 @@ class ClarkProfile(RowIterator):
 
     **The blade count** sets the level, since thickness cannot create
     circulation: `Co` follows the circulation error from
-    :class:`~turbigen.loading.ClarkMeasurement`. The shape knobs see residuals
+    :class:`~turbigen._loading.ClarkMeasurement`. The shape knobs see residuals
     against a target morphed to the circulation drawn (:meth:`morph`).
     Distances run from the geometric leading edge, so the target does not move
     with the thickness.
@@ -1130,11 +1200,7 @@ class ClarkProfile(RowIterator):
     targets: ClassVar[tuple[str, ...]] = ("Ma_peak", "z_peak", "Ma_LE", "Ma_PS")
 
     Ma_peak: float = 1.2
-    """Target peak Mach number over the trailing edge value [--].
-
-    One more than the diffusion factor
-    :class:`turbigen.metric.DiffusionFactor` records.
-    """
+    """Target peak Mach number over the trailing edge value [--]."""
 
     Ma_peak_max: float = 1.1
     """Largest suction peak Mach number the target may ask for [--].
@@ -1154,12 +1220,12 @@ class ClarkProfile(RowIterator):
     The value Clark's ramp line takes at its reference station, which is what
     sets how hard the suction surface accelerates out of the nose. Not a Mach
     number the curve is required to reach at that station: see `Z_LE` in
-    :mod:`turbigen.clark` for why the two are not the same thing.
+    :mod:`turbigen._clark` for why the two are not the same thing.
 
     Carries the `Ma_2 / Ma_1` factor, Clark (2019) parameter 3, so the same
     number means the same style of leading edge across rows of differing
     duty. Divided back out once,
-    on the way into :mod:`turbigen.clark`, which works in plain `Ma / Ma_TE`
+    on the way into :mod:`turbigen._clark`, which works in plain `Ma / Ma_TE`
     throughout --- a curve whose pieces are built from differences between its
     own parameters cannot carry two normalisations at once.
     """
@@ -1169,7 +1235,7 @@ class ClarkProfile(RowIterator):
 
     Carries the `Ma_2 / Max_1` factor --- the exit Mach number over the inlet
     *axial* one, both relative --- and is divided by it on the way into
-    :mod:`turbigen.clark`. Not the `Ma_2 / Ma_1` :attr:`Ma_LE` carries, though
+    :mod:`turbigen._clark`. Not the `Ma_2 / Ma_1` :attr:`Ma_LE` carries, though
     the two agree wherever the flow enters a row nearly axially.
 
     **Why the plateau is referred to a different velocity from the ramp.** What
@@ -1471,7 +1537,7 @@ class ClarkProfile(RowIterator):
         """
         self._check_R_LE_lim(thickness)
         lo, hi = thickness.R_LE_lim
-        R_LE = float(turbigen.shapespace.R_LE_from_tau(coeff[0, 0]))
+        R_LE = float(turbigen._shapespace.R_LE_from_tau(coeff[0, 0]))
         bounded = min(max(R_LE, lo), hi)
         if bounded == R_LE:
             return coeff
@@ -1482,7 +1548,7 @@ class ClarkProfile(RowIterator):
             f"{bounded:.4g}."
         )
         coeff = coeff.copy()
-        coeff[:, 0] = turbigen.shapespace.tau_LE(bounded)
+        coeff[:, 0] = turbigen._shapespace.tau_LE(bounded)
         return coeff
 
     def _check_R_LE_lim(self, thickness):
@@ -1513,13 +1579,18 @@ class ClarkProfile(RowIterator):
         return paths
 
     def error(self, config, result):
-        _require_grid(result, f"the loading profile of row {self.i_row}")
+        _require_cuts(result, f"the loading profile of row {self.i_row}")
         self._check(config)
         if self.level:
             _circulation_count(config, self.i_row)
 
-        measured = turbigen.loading.measure_clark_profile(
-            result, self.i_row, self.spf, self._section(config).thickness.m_ctl
+        # The control points are fractions of the camber line's arc length,
+        # and the surfaces are measured against meridional distance
+        m_ctl = result.machine.rows[self.i_row].blade.evaluate_m_of_s(
+            self.spf, self._section(config).thickness.s_ctl
+        )
+        measured = turbigen._loading.measure_clark_profile(
+            result, self.i_row, self.spf, m_ctl
         )
         if measured is None:
             raise MeasurementError(
@@ -1650,7 +1721,7 @@ class ClarkProfile(RowIterator):
         **Closed form**, because both surfaces are linear in both parameters
         and so the loop is linear in `d`: one step measures the slope exactly.
 
-        **Clamped** to keep the curve one :mod:`turbigen.clark` accepts: the
+        **Clamped** to keep the curve one :mod:`turbigen._clark` accepts: the
         ramp line positive at the nose and the plateau positive. A level too
         large for that is logged, and what the morph cannot carry is left in
         the shape.
@@ -1676,7 +1747,7 @@ class ClarkProfile(RowIterator):
     def _morph_bounds(self, machine):
         """Return the open interval of morphs that keep the curve valid.
 
-        What :mod:`turbigen.clark` refuses, and no more, so that any target
+        What :mod:`turbigen._clark` refuses, and no more, so that any target
         the iterator was built with has a morph of nil inside the interval:
         the ramp line positive at the nose, and the plateau positive. Pulled
         in from each by a margin, so a clamped morph is safely inside rather
@@ -1690,9 +1761,9 @@ class ClarkProfile(RowIterator):
         # sigma linear in Ma_LE. A bound on Ma_LE from below for a peak behind
         # the ramp's reference station, from above for one ahead of it.
         k = (
-            turbigen.clark.C_RAMP
-            * turbigen.clark.Z_LE
-            / (self.z_peak - turbigen.clark.Z_LE)
+            turbigen._clark.C_RAMP
+            * turbigen._clark.Z_LE
+            / (self.z_peak - turbigen._clark.Z_LE)
         )
         bound = k * self.Ma_peak / (1.0 + k) - Ma_LE
         if 1.0 + k > 0.0:
@@ -1720,8 +1791,8 @@ class ClarkProfile(RowIterator):
         part company as it rises.
         """
         return (
-            self.Ma_LE / turbigen.loading.mach_ratio(machine, self.i_row),
-            self.Ma_PS / turbigen.loading.mach_ratio_axial(machine, self.i_row),
+            self.Ma_LE / turbigen._loading.mach_ratio(machine, self.i_row),
+            self.Ma_PS / turbigen._loading.mach_ratio_axial(machine, self.i_row),
         )
 
     def _target(self, z, machine, d):
@@ -1732,8 +1803,8 @@ class ClarkProfile(RowIterator):
         z = np.asarray(z, dtype=float)
         return np.stack(
             (
-                turbigen.clark.suction(z[0], self.Ma_peak, self.z_peak, Ma_LE, Ma_PS),
-                turbigen.clark.pressure(z[1], self.Ma_peak, self.z_peak, Ma_LE, Ma_PS),
+                turbigen._clark.suction(z[0], self.Ma_peak, self.z_peak, Ma_LE, Ma_PS),
+                turbigen._clark.pressure(z[1], self.Ma_peak, self.z_peak, Ma_LE, Ma_PS),
             )
         )
 
@@ -1952,14 +2023,14 @@ class ClarkProfile(RowIterator):
         caused it, so it is caught while the step that caused it is still in
         hand.
         """
-        m = np.linspace(0.0, 1.0, 201)[1:-1]
+        s = np.linspace(0.0, 1.0, 201)[1:-1]
         for i_section, section in sections.items():
-            for i_surf, t in enumerate(section.thickness.thick_both(m)):
+            for i_surf, t in enumerate(section.thickness.thick_both(s)):
                 if np.any(t <= 0.0):
                     surface = ("suction", "pressure")[i_surf]
                     return (
                         f"section {i_section}'s {surface} surface with no "
-                        f"thickness at m={m[int(np.argmin(t))]:.2f}"
+                        f"thickness at s={s[int(np.argmin(t))]:.2f}"
                     )
         return None
 
@@ -2101,13 +2172,13 @@ class MeanLine(Iterator):
         return set(self.unknowns(config))
 
     def error(self, config, result):
-        if result.actual is None:
+        if result.mixed_out is None:
             raise MeasurementError(
                 "there is no mixed-out mean line, so the design variables "
                 f"{sorted(self.variables)} are unmeasured."
             )
 
-        achieved = config.mean_line.backward(result.actual)
+        achieved = config.mean_line.backward(result.mixed_out)
 
         merged = {}
         for name in self.variables:
@@ -2161,6 +2232,67 @@ class MeanLine(Iterator):
         if count == 1:
             return [f"mean_line.{name}"]
         return [f"mean_line.{name}[{i}]" for i in range(count)]
+
+
+NAME_DP_ADJUST = "operating_point.DP_adjust"
+"""Table key of the exit pressure knob. See :class:`Throttle`."""
+
+
+class Throttle(Iterator):
+    """Settle a throttled exit at its mass flow.
+
+    Not a correction: the throttle's controller moves the exit pressure inside
+    each run, and the next pass starts from where it got to
+    (:class:`turbigen._run.loop._Chain`). This only measures and judges, so the
+    gain is zero and the stepper leaves the knob alone --- as it leaves a
+    design-only knob, which :func:`resolve` also moves inside the run. What it
+    adds is that a design is settled only at its operating point, and the
+    iteration table shows how far off that is.
+
+    Added by :func:`iterators` whenever the exit is throttled, so it need not
+    be named. Its tolerance is the operating point's
+    :attr:`~turbigen.bconds.OperatingPoint.throttle_tol`, and its error
+    :func:`turbigen.bconds.mdot_error`, a fraction of the target mass flow.
+    """
+
+    type: ClassVar[str] = "throttle"
+
+    gain: float = 0.0
+
+    def unknowns(self, config):
+        point = config.operating_point
+        if point is None or point.mdot_adjust is None:
+            return {}
+        return {NAME_DP_ADJUST: float(point.DP_adjust)}
+
+    def with_unknowns(self, config, values):
+        if NAME_DP_ADJUST not in values:
+            return config
+        point = dataclasses.replace(
+            config.operating_point, DP_adjust=float(values[NAME_DP_ADJUST])
+        )
+        return dataclasses.replace(config, operating_point=point)
+
+    def paths(self, config):
+        return set(self.unknowns(config))
+
+    def tolerances(self, config):
+        return {
+            name: float(config.operating_point.throttle_tol)
+            for name in self.unknowns(config)
+        }
+
+    def reached(self, config, result):
+        point = result.operating_point
+        if not self.unknowns(config) or point is None:
+            return self.unknowns(config)
+        return {NAME_DP_ADJUST: float(point.DP_adjust)}
+
+    def error(self, config, result):
+        error = turbigen.bconds.mdot_error(config, result)
+        if error is None:
+            return {}
+        return {NAME_DP_ADJUST: error}
 
 
 NAME_LOG_MU = "fluid.log_mu"
@@ -2293,11 +2425,10 @@ class SurfaceReynolds(Iterator):
 def span_fractions(cut):
     """Return the span fraction of each *face* of a structured span cut.
 
-    By arc length along the cut, not by index: `ember.cut
-    .interpolate_to_structured` clusters its nodes cosine-wise, which on a
-    seventeen-point cut differs from uniform by a tenth of the span --- and
-    differs most at the endwalls, which is exactly where a profile is doing
-    something.
+    By arc length along the cut, not by index: the cut's spanwise nodes are
+    the mesh's, clustered towards the endwalls, so an index fraction differs
+    from the span fraction most at the walls, which is exactly where a profile
+    is doing something.
 
     Faces rather than nodes because :func:`ember.average.mass_average` reduces
     over faces, so a nodal span fraction would be one longer than what it
@@ -2321,7 +2452,7 @@ having.
 """
 
 
-def exit_profile(result, modes, order, offset=None):
+def exit_profile(result, modes, order):
     """Return the modal coefficients of the profile leaving `result`.
 
     Cut the last station, mass-average each quantity over the pitch, subtract
@@ -2343,8 +2474,6 @@ def exit_profile(result, modes, order, offset=None):
     order : int
         Number of modes to fit. The constant is fitted and dropped, a profile
         being a redistribution rather than a level.
-    offset : float or None
-        Cut plane offset in blade chords; `machine.CUT_OFFSET` by default.
 
     Returns
     -------
@@ -2352,7 +2481,7 @@ def exit_profile(result, modes, order, offset=None):
         One tuple of `order` coefficients per column of :attr:`Repeat.COLUMNS`.
 
     """
-    spf, deficit, _ = exit_deficit(result, offset)
+    spf, deficit, _ = exit_deficit(result)
 
     inner = slice(WALL_TRIM, spf.size - WALL_TRIM)
     return {
@@ -2361,43 +2490,31 @@ def exit_profile(result, modes, order, offset=None):
     }
 
 
-def _station_cut(result, k, offset=None):
-    """Return the cut at station `k` of `result`, raw and structured.
+def _station_cut(result, k):
+    """Return the structured traverse cut at station `k` of `result`.
 
     Parameters
     ----------
     result : Result
         A solved run.
     k : int
-        Index into :meth:`~turbigen.machine.Machine.cut_planes`: twice the
-        row index for its inlet, one more for its outlet, -1 for the exit.
-    offset : float or None
-        Cut plane offset in blade chords; `machine.CUT_OFFSET` by default.
+        Index into :attr:`turbigen._cuts.Cuts.plane`: twice the row index for
+        its inlet, one more for its outlet, -1 for the exit.
 
     Returns
     -------
     cut : ember.block.Block
-        The unstructured cut, for mixing out.
-    structured : ember.block.Block
-        The same cut regridded with span along axis 0 and pitch along axis 1,
-        so that the pitch is an axis to average over.
+        The cut, with span along axis 0 and pitch along axis 1, so that the
+        pitch is an axis to average over.
     spf : (nspan,) array
-        Span fraction of each spanwise face of `structured`.
+        Span fraction of each spanwise face of `cut`.
 
     """
-    xr = result.machine.cut_planes(offset)[k]
-
-    cut = ember.cut.unstructured(result.grid, xr)
-    if cut is None:
-        raise ValueError(f"The cut plane at {xr.tolist()} misses the grid.")
-
-    nj, nk = 137, 113  # Brute force to avoid any loss of resolution
-    structured = ember.cut.interpolate_to_structured(cut, (nj, nk))
-
-    return cut, structured, span_fractions(structured)
+    cut = result.cuts.plane[k]
+    return cut, span_fractions(cut)
 
 
-def exit_deficit(result, offset=None):
+def exit_deficit(result):
     """Return the pitch-averaged spanwise profile leaving `result`, unfitted.
 
     The measurement :func:`exit_profile` fits, kept apart so that the sampled
@@ -2408,8 +2525,6 @@ def exit_deficit(result, offset=None):
     ----------
     result : Result
         A solved run.
-    offset : float or None
-        Cut plane offset in blade chords; `machine.CUT_OFFSET` by default.
 
     Returns
     -------
@@ -2423,19 +2538,9 @@ def exit_deficit(result, offset=None):
         ``q`` and dynamic temperature ``dT`` the deficits are normalised by.
 
     """
-    grid, machine = result.grid, result.machine
-    xr = machine.cut_planes(offset)[-1]
-
-    cut = ember.cut.unstructured(grid, xr)
-    if cut is None:
-        raise ValueError(f"The exit cut plane at {xr.tolist()} misses the grid.")
-
-    # Structured so that the pitch is an axis to average over.
-    nj, nk = 137, 113  # Brute force to avoid any loss of resolution
-    structured = ember.cut.interpolate_to_structured(cut, (nj, nk))
-
+    cut = result.cuts.plane[-1]
     mean = ember.average.mix_out(cut)
-    spf = span_fractions(structured)
+    spf = span_fractions(cut)
 
     def pitchwise(name):
         """Mass-average one quantity over the pitch, leaving the span.
@@ -2443,9 +2548,7 @@ def exit_deficit(result, offset=None):
         Mass-weighted rather than area-weighted, so a low-momentum wake cannot
         pull the profile around --- the same choice `_incidence` makes.
         """
-        return ember.average.mass_average(
-            getattr(structured, name), structured, axes=(1,)
-        )
+        return ember.average.mass_average(getattr(cut, name), cut, axes=(1,))
 
     # The scales are the exit station's own, and both vanish with the flow.
     q = float(mean.Po) - float(mean.P)
@@ -2508,14 +2611,7 @@ class Repeat(Iterator):
 
     Fixed for a sweep: the coefficients a run writes are in these modes, and a
     database only blends samples whose profiles share them. See
-    :func:`turbigen.pod.build_basis` for making one.
-    """
-
-    offset: float = 0.5
-    """Where to read the exit profile, in blade chords past the trailing edge.
-
-    Far enough that the blade wakes have begun to mix but the plane is still in
-    the machine. The package this replaces reads at the same distance.
+    :func:`turbigen._pod.build_basis` for making one.
     """
 
     gain: float = 0.8
@@ -2642,9 +2738,9 @@ class Repeat(Iterator):
         return set(self.unknowns(config))
 
     def error(self, config, result):
-        _require_grid(result, "the exit profile that feeds the inlet")
+        _require_cuts(result, "the exit profile that feeds the inlet")
 
-        measured = exit_profile(result, self.modes(), self.order, self.offset)
+        measured = exit_profile(result, self.modes(), self.order)
         current = self.unknowns(config)
 
         # Inlet minus the exit profile this stage is fed by, so that
@@ -2726,8 +2822,8 @@ def station_profile(result, k):
         ``ho``.
 
     """
-    _require_grid(result, f"the spanwise profile at station {k}")
-    _, structured, spf = _station_cut(result, k)
+    _require_cuts(result, f"the spanwise profile at station {k}")
+    structured, spf = _station_cut(result, k)
 
     def pitchwise(values):
         return ember.average.mass_average(values, structured, axes=(1,))
@@ -2916,7 +3012,7 @@ class SpanwiseInflow(_SpanwiseIterator):
         )
 
     def error(self, config, result):
-        _require_grid(result, "the spanwise inflow")
+        _require_cuts(result, "the spanwise inflow")
         merged = {}
         for k, field in self._owned(config):
             profile, values = self.measure(config, result, k, field)
@@ -2980,7 +3076,7 @@ class _OutletIterator(_SpanwiseIterator):
         the target moved by the difference between the two, and the row as a
         whole meets the mean line.
         """
-        _require_grid(result, f"the {self.type} of row {self.i_row}")
+        _require_cuts(result, f"the {self.type} of row {self.i_row}")
         mean_line = result.machine.mean_line
         k = 2 * self.i_row + 1
         station = _station(mean_line, k)

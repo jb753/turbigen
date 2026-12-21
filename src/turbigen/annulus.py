@@ -36,8 +36,9 @@ include the inlet and outlet ducts.
   the pitch angle, so this method works for radial machines.
 
 * :class:`ImpellerAnnulus` is an aspect-ratio annulus for a single radial
-  impeller: the area through the row is linear in radius, the outlet duct's
-  hub is straight and stands still, and the casing makes the nozzle.
+  rotor, a compressor impeller or a radial-inflow turbine: the area through
+  the row is linear in radius, the outlet duct's hub is straight, and the
+  casing makes the nozzle.
 
 Two more parameters are configurable:
 
@@ -97,11 +98,12 @@ import functools
 import logging
 from typing import ClassVar
 
+import ember.util
 import numpy as np
 from pykdtree.kdtree import KDTree
 from scipy.interpolate import PchipInterpolator
 
-import turbigen.util
+import turbigen._util
 from turbigen.node import Node
 
 logger = logging.getLogger("turbigen")
@@ -179,7 +181,8 @@ through it. The inlet duct, straight and of constant area, is split as
 finely, so that the row's added points do not bow its hub and casing."""
 
 BETA_RADIAL = 45.0
-"""Least pitch angle at the exit of an :class:`ImpellerAnnulus` [deg]."""
+"""Least pitch angle at the radial end of an :class:`ImpellerAnnulus`, the
+exit of a compressor impeller or the inlet of a radial turbine rotor [deg]."""
 
 
 def _row_area_points(plain, xhub, rhub, xcas, rcas, Ds, m_knot, span, r_mid):
@@ -213,13 +216,14 @@ def _row_area_points(plain, xhub, rhub, xcas, rcas, Ds, m_knot, span, r_mid):
         # and the normal at each new point
         m_fine = m_le + np.linspace(0.0, 1.0, 201)
         xr = plain.evaluate_xr(m_fine, 0.5)
-        ds = np.hypot(*np.diff(xr, axis=1))
-        s_fine = turbigen.util.cumsum0(ds)
+        x_fine, r_fine = xr[..., 0], xr[..., 1]
+        ds = np.hypot(np.diff(x_fine), np.diff(r_fine))
+        s_fine = ember.util.cumsum0(ds)
         s_new = f * s_fine[-1]
-        x_new = np.interp(s_new, s_fine, xr[0])
-        r_new = np.interp(s_new, s_fine, xr[1])
-        dx = np.interp(s_new, s_fine, np.gradient(xr[0], s_fine))
-        dr = np.interp(s_new, s_fine, np.gradient(xr[1], s_fine))
+        x_new = np.interp(s_new, s_fine, x_fine)
+        r_new = np.interp(s_new, s_fine, r_fine)
+        dx = np.interp(s_new, s_fine, np.gradient(x_fine, s_fine))
+        dr = np.interp(s_new, s_fine, np.gradient(r_fine, s_fine))
         Beta = np.arctan2(dr, dx)
 
         A_le = 2.0 * np.pi * r_mid[k] * span[k]
@@ -266,10 +270,10 @@ def _fit_pchips(s_init, xhub, rhub, xcas, rcas, Ds_target, rtol=1e-6, max_iter=2
             x_hub, r_hub, x_cas, r_cas = curves(sq)
             xm = 0.5 * (x_hub + x_cas)
             rm = 0.5 * (r_hub + r_cas)
-            Ds_actual[k] = turbigen.util.arc_length(np.stack([xm, rm]))
+            Ds_actual[k] = ember.util.arc_length(np.stack([xm, rm], axis=-1))
 
         Ds_norm = Ds_actual / Ds_actual.sum() * np.asarray(Ds_target).sum()
-        s_new = turbigen.util.cumsum0(Ds_norm)
+        s_new = ember.util.cumsum0(Ds_norm)
         err = np.max(np.abs(s_new - s)) / s[-1]
         s = s_new
         if err < rtol:
@@ -330,8 +334,8 @@ class RowAnnulus:
 
         Returns
         -------
-        xr : ndarray, shape (2, ...)
-            Axial and radial coordinates, stacked on the first axis.
+        xr : ndarray, shape (..., 2)
+            Axial and radial coordinates of each point, on the last axis.
 
         """
         return self.evaluate_xr_annulus(self.m_LE + np.asarray(m, dtype=float), spf)
@@ -353,7 +357,7 @@ class RowAnnulus:
         all along it.
         """
         m_line = np.linspace(-1.0, 2.0, N_SWEPT_PTS)
-        s_line = turbigen.util.cum_arc_length(self.evaluate_xr(m_line, spf))
+        s_line = ember.util.cum_arc_length(self.evaluate_xr(m_line, spf))
         s_LE, s_TE = np.interp([0.0, 1.0], m_line, s_line)
         chord = s_TE - s_LE
 
@@ -438,7 +442,7 @@ class RowAnnulus:
         m_out = np.where(s < s_sec[0], (s - s_sec[0]) / length, m_out)
         return np.where(s > s_sec[-1], 1.0 + (s - s_sec[-1]) / length, m_out)
 
-    def evaluate_mspf(self, x, r, tol=1e-6):
+    def evaluate_mspf(self, xr, tol=1e-6):
         """Return row annulus coordinates of meridional points.
 
         The row-local counterpart of :meth:`Annulus.evaluate_mspf`, and the
@@ -448,8 +452,8 @@ class RowAnnulus:
 
         Parameters
         ----------
-        x, r : array_like
-            Axial and radial coordinates, broadcast against each other.
+        xr : array_like, shape (..., 2)
+            Axial and radial coordinates of each point, on the last axis.
         tol : float
             Newton step, as a fraction of the whole arc-length range, below
             which a point is placed. The steps converge quadratically, so the
@@ -457,13 +461,12 @@ class RowAnnulus:
 
         Returns
         -------
-        mspf : ndarray, shape (2, ...)
-            Row meridional coordinate and span fraction, stacked on the first
-            axis.
+        m, spf : ndarray, shape (...)
+            Row meridional coordinate and span fraction.
 
         """
-        m, spf = self.evaluate_mspf_annulus(x, r, tol)
-        return np.stack([m - self.m_LE, spf])
+        m, spf = self.evaluate_mspf_annulus(xr, tol)
+        return np.asarray(m - self.m_LE), spf
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -507,12 +510,6 @@ class Annulus:
     n_row: int
     """Number of blade rows."""
 
-    stationary_hub_out: bool = dataclasses.field(default=False, repr=False)
-    """Whether the outlet duct's hub stands still unless the mesh says
-    otherwise, as a vaneless diffuser's behind an impeller does. A mesher
-    reads it when :attr:`turbigen.mesh.Mesher.endwalls` gives the outlet hub
-    no stretch of its own."""
-
     #
     # STRUCTURE
     #
@@ -543,8 +540,8 @@ class Annulus:
 
         Returns
         -------
-        xr : ndarray, shape (2, ...)
-            Axial and radial coordinates, stacked on the first axis.
+        xr : ndarray, shape (..., 2)
+            Axial and radial coordinates of each point, on the last axis.
 
         """
         m = np.asarray(m, dtype=float)
@@ -554,17 +551,18 @@ class Annulus:
         # this thousands of times, and on short arrays that halves the cost.
         sq = np.interp(m, *self._m_s)
         xhub, rhub, xcas, rcas = self._hub_casing(sq)
-        xr = np.empty((2, *np.broadcast_shapes(m.shape, spf.shape)))
+        xr = np.empty((*np.broadcast_shapes(m.shape, spf.shape), 2))
         w = 1.0 - spf
-        np.add(w * xhub, spf * xcas, out=xr[0, ...])
-        np.add(w * rhub, spf * rcas, out=xr[1, ...])
+        np.add(w * xhub, spf * xcas, out=xr[..., 0])
+        np.add(w * rhub, spf * rcas, out=xr[..., 1])
         return xr
 
-    def evaluate_mspf(self, x, r, tol=1e-6):
+    def evaluate_mspf(self, xr, tol=1e-6):
         """Return annulus coordinates of meridional points.
 
         The inverse of :meth:`evaluate_xr`, so that
-        ``evaluate_mspf(*evaluate_xr(m, spf))`` gives back ``(m, spf)``.
+        ``evaluate_mspf(evaluate_xr(m, spf))`` gives back ``(m, spf)``, and
+        ``evaluate_xr(*evaluate_mspf(xr))`` gives back ``xr``.
 
         At fixed `m` a point is a linear blend of the hub and casing, so `m` is
         where the point lies on the straight line between them, found by
@@ -576,8 +574,8 @@ class Annulus:
 
         Parameters
         ----------
-        x, r : array_like
-            Axial and radial coordinates, broadcast against each other.
+        xr : array_like, shape (..., 2)
+            Axial and radial coordinates of each point, on the last axis.
         tol : float
             Newton step, as a fraction of the whole arc-length range, below
             which a point is placed. The steps converge quadratically, so the
@@ -585,20 +583,20 @@ class Annulus:
 
         Returns
         -------
-        mspf : ndarray, shape (2, ...)
-            Normalised meridional coordinate and span fraction, stacked on the
-            first axis, in single precision if `x` and `r` both are, else in
-            double; NaN for a point upstream of the inlet or downstream of the
-            outlet, which :meth:`evaluate_xr` cannot reach.
+        m, spf : ndarray, shape (...)
+            Normalised meridional coordinate and span fraction, in single
+            precision if `xr` is, else in double; NaN for a point upstream of
+            the inlet or downstream of the outlet, which :meth:`evaluate_xr`
+            cannot reach.
 
         """
-        x, r = np.asarray(x), np.asarray(r)
-        dtype = np.result_type(x, r, np.float32)
-        xb, rb = np.broadcast_arrays(x.astype(float), r.astype(float))
-        P = np.stack([xb.ravel(), rb.ravel()])
+        xr = np.asarray(xr)
+        dtype = np.result_type(xr, np.float32)
+        shape = xr.shape[:-1]
+        P = xr.astype(float).reshape(-1, 2)
 
         tree, m_seed = self._seed_tree
-        _, i_seed = tree.query(np.ascontiguousarray(P.T, dtype=np.float32))
+        _, i_seed = tree.query(np.ascontiguousarray(P, dtype=np.float32))
         sq = np.interp(m_seed[i_seed], *self._m_s)
 
         # Newton on the cross product of the point, from the hub, with the
@@ -613,7 +611,7 @@ class Annulus:
             s_a = sq[active]
             xh, rh, xc, rc = self._hub_casing(s_a)
             dxh, drh, dxc, drc = self._hub_casing(s_a, nu=1)
-            px, pr = P[0, active] - xh, P[1, active] - rh
+            px, pr = P[active, 0] - xh, P[active, 1] - rh
             ax, ar = xc - xh, rc - rh
             f = px * ar - pr * ax
             df = -dxh * ar + drh * ax + px * (drc - drh) - pr * (dxc - dxh)
@@ -625,7 +623,7 @@ class Annulus:
 
         xh, rh, xc, rc = self._hub_casing(sq)
         ax, ar = xc - xh, rc - rh
-        spf = ((P[0] - xh) * ax + (P[1] - rh) * ar) / (ax**2 + ar**2)
+        spf = ((P[:, 0] - xh) * ax + (P[:, 1] - rh) * ar) / (ax**2 + ar**2)
         m = np.interp(sq, *self._m_s[::-1])
 
         # Outside the annulus at either end, by more than the coordinates'
@@ -637,7 +635,7 @@ class Annulus:
         lost[active] = True
         m[lost] = spf[lost] = np.nan
 
-        return np.stack([m.reshape(xb.shape), spf.reshape(xb.shape)]).astype(dtype)
+        return m.reshape(shape).astype(dtype), spf.reshape(shape).astype(dtype)
 
     def _hub_casing(self, sq, nu=0):
         """Return ``(x_hub, r_hub, x_cas, r_cas)`` at arc-length parameter
@@ -670,7 +668,7 @@ class Annulus:
             knots = self.s[(self._m_knot >= k) & (self._m_knot <= k + 1)]
             sq = np.append((knots[:-1, None] + np.outer(np.diff(knots), u)), knots[-1])
             xh, rh, xc, rc = self._hub_casing(sq)
-            arc = turbigen.util.cum_arc_length(0.5 * np.stack((xh + xc, rh + rc)))
+            arc = ember.util.cum_arc_length(0.5 * np.stack((xh + xc, rh + rc), axis=-1))
             m_tab.append(k + arc[:-1] / arc[-1])
             s_tab.append(sq[:-1])
         m_tab.append([float(self.n_segment)])
@@ -688,8 +686,8 @@ class Annulus:
         m = np.linspace(0.0, self.m_max, N_SEED_M * self.n_segment + 1)
         spf = np.linspace(0.0, 1.0, N_SEED_SPF)
         xr = self.evaluate_xr(m[:, None], spf[None, :])
-        m_grid = np.broadcast_to(m[:, None], xr.shape[1:])
-        pts = np.ascontiguousarray(xr.reshape(2, -1).T, dtype=np.float32)
+        m_grid = np.broadcast_to(m[:, None], xr.shape[:-1])
+        pts = np.ascontiguousarray(xr.reshape(-1, 2), dtype=np.float32)
         return KDTree(pts), m_grid.ravel()
 
     @functools.cached_property
@@ -712,12 +710,12 @@ class Annulus:
     @property
     def r_hub(self):
         """Hub radii at all row inlet and outlet stations [m]."""
-        return self._xr_stations[0][1]
+        return self._xr_stations[0][..., 1]
 
     @property
     def r_tip(self):
         """Casing radii at all row inlet and outlet stations [m]."""
-        return self._xr_stations[1][1]
+        return self._xr_stations[1][..., 1]
 
     @property
     def r_mid(self):
@@ -750,7 +748,7 @@ class Annulus:
         """
         xr_hub = self.evaluate_xr(m, 0.0)
         xr_cas = self.evaluate_xr(m, 1.0)
-        return np.sqrt(np.sum((xr_cas - xr_hub) ** 2.0, axis=0))
+        return np.sqrt(np.sum((xr_cas - xr_hub) ** 2.0, axis=-1))
 
     def evaluate_Am(self, m):
         """Return the annulus area normal to the meridional flow at `m` [m^2].
@@ -776,8 +774,8 @@ class Annulus:
         """
         xr_hub = self.evaluate_xr(m, 0.0)
         xr_cas = self.evaluate_xr(m, 1.0)
-        r_mid = 0.5 * (xr_hub[1] + xr_cas[1])
-        span = np.sqrt(np.sum((xr_cas - xr_hub) ** 2.0, axis=0))
+        r_mid = 0.5 * (xr_hub[..., 1] + xr_cas[..., 1])
+        span = np.sqrt(np.sum((xr_cas - xr_hub) ** 2.0, axis=-1))
         return 2.0 * np.pi * r_mid * span
 
     def evaluate_chords(self, spf):
@@ -789,7 +787,7 @@ class Annulus:
         chords = np.zeros(self.n_segment)
         for i in range(self.n_segment):
             mq = np.linspace(i, i + 1, 100)
-            chords[i] = turbigen.util.arc_length(self.evaluate_xr(mq, spf))
+            chords[i] = ember.util.arc_length(self.evaluate_xr(mq, spf))
         return chords
 
     def extract_row(self, i_row):
@@ -831,7 +829,7 @@ class Annulus:
             ("cx/m", cx_row, ".4f"),
             ("AR", span_row / cx_row, ".4f"),
         ]
-        return turbigen.util.format_table("Annulus:", self.n_row, properties)
+        return turbigen._util.format_table("Annulus:", self.n_row, properties)
 
 
 class AnnulusDesign(Node):
@@ -872,13 +870,14 @@ class PchipAnnulus(AnnulusDesign):
     nozzle_start: float = 0.5
     """Fraction of the outlet duct's length at constant area [--]."""
 
-    merge_weight: float = 0.0
+    merge_weight: float = 1.0
     """Blend towards a curve fitted through the endpoints only [--].
 
-    At 0 the hub and casing pass through every station. At 1 they follow a
-    curve fitted through the first and last segments alone, which smooths
-    curvature across the rows at the cost of missing the intermediate
-    stations. Values between blend the two.
+    At 1 the hub and casing follow a curve fitted through the first and last
+    segments alone, which is smooth across the rows at the cost of missing the
+    mean line's area, by a few per cent, at the stations between. At 0 they pass
+    through every station. Values between blend the two. All are the same on
+    an annulus of one row, which has no stations between.
     """
 
     def segment_lengths(self, span_avg, cos_Beta_avg):
@@ -940,7 +939,7 @@ class PchipAnnulus(AnnulusDesign):
 
         # Integrate for the mid-span axial coordinates, origin at the first
         # row leading edge
-        x_mid = turbigen.util.cumsum0(Dx)
+        x_mid = ember.util.cumsum0(Dx)
         x_mid -= x_mid[1]
 
         # Control points at the stations, with straight ducts at constant pitch
@@ -973,7 +972,7 @@ class PchipAnnulus(AnnulusDesign):
         xcas = x_mid - 0.5 * span_ext * sin_B
         rcas = r_mid_ext + 0.5 * span_ext * cos_B
 
-        s_init = turbigen.util.cumsum0(Ds)
+        s_init = ember.util.cumsum0(Ds)
         s, curves = _fit_pchips(s_init, xhub, rhub, xcas, rcas, Ds)
 
         # A design that sets the lines inside its rows adds points there,
@@ -984,7 +983,7 @@ class PchipAnnulus(AnnulusDesign):
         )
         if added is not None:
             xhub, rhub, xcas, rcas, Ds, m_knot = added
-            s_init = turbigen.util.cumsum0(Ds)
+            s_init = ember.util.cumsum0(Ds)
             s, curves = _fit_pchips(s_init, xhub, rhub, xcas, rcas, Ds)
 
         # A second fit through the endpoints only, for the merged blend. When
@@ -1010,11 +1009,7 @@ class PchipAnnulus(AnnulusDesign):
             curves_merged,
             self.merge_weight,
             n_row,
-            self._stationary_hub_out,
         )
-
-    _stationary_hub_out: ClassVar[bool] = False
-    """What the designed :attr:`Annulus.stationary_hub_out` is."""
 
     def _check_mean_line(self, Beta, n_row):
         """Refuse a mean line this design cannot make an annulus round, given
@@ -1095,32 +1090,36 @@ class AspectRatio(PchipAnnulus):
 
 
 class ImpellerAnnulus(AspectRatio):
-    """Annulus of a single radial impeller and the vaneless diffuser behind it.
+    """Annulus of a single radial rotor: a compressor impeller and the vaneless
+    diffuser behind it, or a radial-inflow turbine rotor and the vaneless
+    space ahead of it.
 
     Lengths are set by aspect ratio, as :class:`AspectRatio`'s. Two things are
     fixed rather than left to the fit:
 
-    * Through the impeller the area is linear in the mid-line radius, from
+    * Through the rotor the area is linear in the mid-line radius, from
       the leading edge's to the trailing edge's: it changes only as the
-      passage moves out, as the relative flow's capacity does. Fitted through
+      passage moves out or in, as the relative flow's capacity does. Fitted through
       the stations alone, an impeller holds its area through the inducer and
       takes the whole change in a short stretch round the bend.
     * The outlet duct's hub runs straight on from the trailing edge at the
-      exit pitch angle, a flat diffuser wall for a radial exit, and the
-      casing makes the whole of the nozzle's change of area.
+      exit pitch angle, a flat diffuser wall for a radial exit or a straight
+      exhaust for an axial one, and the casing makes the whole of the
+      nozzle's change of area.
 
-    The outlet duct's hub also stands still unless the mesh says otherwise;
-    see :attr:`Annulus.stationary_hub_out`. The nozzle contracts from the
-    trailing edge unless :attr:`nozzle_start` says otherwise. There is no
-    merge blend, since it would move the points that set the area.
+    The nozzle contracts from the trailing edge unless :attr:`nozzle_start`
+    says otherwise. There is no merge blend, since it would move the points
+    that set the area. A vaneless diffuser's hub standing still is a choice
+    of the mesh, under :attr:`turbigen.mesh.Mesher.endwalls`.
     """
 
     type: ClassVar[str] = "impeller"
 
-    _stationary_hub_out: ClassVar[bool] = True
-
     nozzle_start: float = 0.0
     """Fraction of the outlet duct's length at constant area [--]."""
+
+    merge_weight: float = 0.0
+    """Zero, the only value an impeller annulus takes [--]."""
 
     def __post_init__(self):
         super().__post_init__()
@@ -1139,10 +1138,11 @@ class ImpellerAnnulus(AspectRatio):
             raise ValueError(
                 f"An impeller annulus has one row, but the mean line has {n_row}."
             )
-        if not abs(Beta[-1]) > BETA_RADIAL:
+        if not (abs(Beta[0]) > BETA_RADIAL or abs(Beta[-1]) > BETA_RADIAL):
             raise ValueError(
-                f"An impeller annulus needs a radial exit, but the exit pitch "
-                f"angle is {Beta[-1]:.3g} degrees, not over {BETA_RADIAL:g}."
+                f"An impeller annulus needs a radial inlet or a radial exit, but the "
+                f"pitch angles are {Beta[0]:.3g} and {Beta[-1]:.3g} degrees, "
+                f"neither over {BETA_RADIAL:g}."
             )
 
     def _row_points(self, plain, xhub, rhub, xcas, rcas, Ds, m_knot, span, r_mid):

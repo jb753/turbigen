@@ -1,3 +1,41 @@
+/* turbigen's colours on pydata-sphinx-theme, from turbigen-brand.css, which
+ * the run browser maps onto Bootstrap the same way.
+ *
+ * Links are the logo's blue darkened until it reads on white; the logo's own
+ * blue marks the rule under the top bar, as in the browser. Pointed at, a link
+ * turns slate rather than the theme's purple, so the page has one hue. */
+html[data-theme="light"] {
+    --pst-color-primary: var(--turbigen-blue-text);
+    --pst-color-primary-bg: var(--turbigen-blue-wash);
+    --pst-color-secondary: var(--turbigen-slate);
+    --pst-color-link-higher-contrast: var(--turbigen-slate);
+}
+
+/* On the dark page the logo's blue reads as it is, and slate would vanish */
+html[data-theme="dark"] {
+    --pst-color-primary: var(--turbigen-blue);
+    --pst-color-secondary: #9fc9e8;
+}
+
+/* The same system font as the browser, named in one place */
+html {
+    --pst-font-family-base: var(--turbigen-font-text);
+    --pst-font-family-heading: var(--turbigen-font-text);
+}
+
+.bd-header {
+    border-bottom: 3px solid var(--turbigen-blue);
+}
+
+/* The version, as text or as a picker, sized to sit in the top bar */
+.turbigen-versions .turbigen-version {
+    color: var(--pst-color-text-muted);
+    font-size: 0.875rem;
+}
+.turbigen-versions select {
+    width: auto;
+}
+
 /* Long lines wrap instead of scrolling out of sight.
  *
  * The theme lets a code block scroll sideways, which hides the end of a line
@@ -18,35 +56,6 @@ div.literal-block-wrapper div.highlight pre {
     word-break: break-word;
 }
 
-/* Headings are bold at every level, and graded by size alone.
- *
- * Alabaster sets all six to `font-weight: normal`, in the body's own face and
- * colour, and gives h5 and h6 the body's size as well --- so at those levels a
- * heading is indistinguishable from the paragraph under it. The schema
- * reference reaches them: a blade's camber is `blades:` > `sections:` >
- * `camber:` > `type: quadratic`, four containments down.
- *
- * Weight is the axis the theme leaves unspent, but it has to be spent on every
- * level at once. Bolding only the deep ones inverts the hierarchy wherever a
- * bold child meets a normal parent -- h5 `type: Co` at 112% reads louder than
- * its h4 parent `count:` at 130%, which is exactly backwards. Uniform weight
- * leaves size as the only ranking signal, which is the theme's own ladder:
- * 240 / 180 / 150 / 130 / 112 / 100.
- */
-div.body h1,
-div.body h2,
-div.body h3,
-div.body h4,
-div.body h5,
-div.body h6 {
-    font-weight: bold;
-}
-
-/* The bottom two rungs the theme leaves flat at 100%, so `camber:` and the
- * `type: quadratic` inside it would otherwise rank the same. */
-div.body h5 { font-size: 112%; }
-div.body h6 { font-size: 100%; }
-
 /* Keys in the generated schema tables are monospace whether or not they link.
  *
  * A key that holds further keys is written as a reference so the reader can
@@ -57,6 +66,38 @@ div.body h6 { font-size: 100%; }
  */
 table.config-keys td:first-child a,
 p.config-choices a {
-    font-family: var(--code-font-family, monospace);
+    font-family: var(--pst-font-family-monospace, monospace);
     font-size: 0.9em;
+}
+
+/* Plots of a run, drawn by plots.js. Their bar of tick boxes stays below the
+ * top bar, which the theme's own scrolling box would stop */
+.bd-main .bd-content .bd-article-container:has(.turbigen-plots) {
+    overflow-x: visible;
+    --pinned-height: var(--pst-header-height);
+}
+details.turbigen-log summary {
+    cursor: pointer;
+}
+details.turbigen-log pre {
+    max-height: 40em;
+    overflow-y: auto;
+}
+
+/* The logo is a mark over a word, which the theme's bar is too low to read */
+html {
+    --pst-header-height: 5rem;
+}
+.bd-header .navbar-brand {
+    padding: 0.4rem 0;
+}
+
+/* The front page's logo, with room under it before the introduction */
+img.front-logo {
+    margin-bottom: 3rem;
+}
+
+/* The front page's title, which its logo says already */
+section.front-title > h1 {
+    display: none;
 }

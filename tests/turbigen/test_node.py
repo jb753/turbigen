@@ -318,7 +318,9 @@ def test_options_lists_the_family():
     A subset check, not equality: the registry is deliberately open, so any
     plugin or test that defines a design adds to it.
     """
-    assert {"axial_turbine", "turbine_cascade"} <= set(MeanLineDesign.options())
+    assert {"axial_turbine", "axial_row", "radial_turbine"} <= set(
+        MeanLineDesign.options()
+    )
     assert {"perfect", "real"} <= set(Fluid.options())
 
 
@@ -467,7 +469,7 @@ def test_a_mapping_field_is_frozen_and_hashable():
 
 def test_a_mapping_default_is_frozen_too():
     """A default bypasses the conversion from a file, so it must start frozen."""
-    from turbigen.batch import Batch
+    from turbigen._run.batch import Batch
     from turbigen.node import FrozenDict
 
     assert isinstance(Config.from_dict(CASE).notes, FrozenDict)

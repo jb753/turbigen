@@ -32,7 +32,7 @@ import yaml
 from scipy.spatial import cKDTree
 
 from turbigen.config import Config
-from turbigen.ohpmesh import OHPassage, _cell_angles, _Tune
+from turbigen._mesh.ohpmesh import OHPassage, _cell_angles, _Tune
 
 HERE = Path(__file__).resolve().parent
 BASELINE = HERE / "ohp_mesh_baseline.json"
@@ -118,10 +118,7 @@ def _worst_corner(block):
     and reads a sound mesh as degenerate.
     """
     xyz = _cartesian(block.xrt)
-    return min(
-        float(_cell_angles(np.moveaxis(xyz[:, j, :], -1, 0)).min())
-        for j in range(block.shape[1])
-    )
+    return min(float(_cell_angles(xyz[:, j, :]).min()) for j in range(block.shape[1]))
 
 
 def _block_steps(block):

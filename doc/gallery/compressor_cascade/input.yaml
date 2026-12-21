@@ -1,0 +1,157 @@
+---
+annulus:
+  AR_gap:
+  - 1.0
+  - 1.0
+  AR_row:
+  - 1.0
+  merge_weight: 0.0
+  nozzle_ratio: 1.0
+  nozzle_start: 0.5
+  type: aspect_ratio
+batch: null
+blades:
+- count:
+    DFL: 0.45
+    spf: 0.5
+    type: DFL
+  extrapolate_section: const
+  extrapolate_sweep: null
+  m_stack: 0.5
+  reference_length:
+    thickness: chord_mid
+    tip: span_avg
+  sections:
+  - camber:
+      aft_loading: 0.0
+      type: quadratic
+    dchi_LE: 0.0
+    dchi_TE: -12.303577423095703
+    dm_LE: 0.0
+    dm_TE: 0.0
+    dtheta: 0.0
+    spf: 0.5
+    thickness:
+      R_LE: 0.0055
+      blend_circum: false
+      fac_nose: 1.0
+      kappa_max: -0.4
+      round_TE: true
+      s_tmax: 0.4
+      t_TE: 0.01
+      t_max: 0.05
+      tanwedge: 0.0
+      type: taylor
+  tip: 0.0
+chic: null
+cuts:
+  offset: 0.05
+  spf: []
+database: null
+fluid:
+  Pr: 0.7
+  cp: 1005.0
+  gamma: 1.4
+  mu: 1.8e-05
+  type: perfect
+inlet_profile: null
+iterate:
+  correct:
+  - clip: 0.0
+    gain: -1.0
+    i_row: 0
+    target: 1000000.0
+    tolerance: 0.01
+    type: Re_surf
+  - clip: 2.0
+    gain: 1.0
+    tolerance: 0.5
+    type: deviation
+  - clip: 0.1
+    gain: 1.0
+    tolerance: 0.05
+    type: mean_line
+    variables:
+    - Ys
+  max_iter: 10
+job: null
+mean_line:
+  AVDR: 1.0
+  Lam: 0.5
+  Ma_blade: 0.6
+  Po1: 100000.0
+  To1: 300.0
+  Ys: 0.0030971551313996315
+  htr: 0.99
+  phi: 0.5
+  psi: 0.2596
+  r_rms: 5.0
+  rotor: false
+  type: axial_row
+mesh:
+  cut: 0.3
+  ds: 0.02
+  ds_LE: 0.01
+  ds_TE: 0.001
+  ds_free: 2.5
+  dspf_mid: 0.1
+  endwalls:
+    inlet: null
+    outlet: null
+  frac_relax_out: 0.0
+  inviscid_endwalls: true
+  m_relax_out: 0.0
+  n_width: 15.0
+  njtip_min: 9
+  resolution_factor: 1.0
+  type: ohp
+  yplus: 30.0
+notes: {}
+operating_point: null
+post_process:
+- clip_percentile: 1.0
+  cmap: viridis
+  n_level: 21
+  n_passage: 2
+  type: span_contour
+  variable: Ma_rel
+- closeup: 0.03
+  debug: false
+  linewidth: 0.05
+  step_max: 1.4
+  step_ok: 1.25
+  type: mesh
+restart: restart.npz
+solver:
+  adaptive_smoothing: true
+  cfl: 4.0
+  dampin: 25.0
+  delta_filt: 0.1
+  expon_mgrid: 2.0
+  fac_mgrid: 0.25
+  fac_visc: 1.0
+  gain_filt: 0.0
+  inviscid: false
+  lag_mgrid: 0.5
+  n_levels: 3
+  n_stage: 4
+  n_step: 500
+  n_step_avg: 100
+  n_step_dt: 5
+  n_step_log: 50
+  n_step_retry: 0
+  n_step_soft: 0
+  rf_exchange: 0.01
+  rf_inlet: 0.05
+  rf_mix: 0.1
+  rf_outlet: 0.05
+  sf2: 1.0
+  sf2_T: null
+  sf4: 0.005
+  sf_resid: 1.0
+  type: ember
+  wall_law: fit
+spanwise:
+  n: -1.0
+  type: vortex_expon
+...

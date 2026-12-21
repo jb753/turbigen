@@ -47,16 +47,20 @@ Test cases:
 - test_the_pressure_a_throttle_settled_at_comes_back_as_DP_adjust: the inverse
 - test_the_datum_is_the_nominal_pressure_change: one scale, the design's
 - test_a_starting_guess_does_not_bias_what_is_read_back: in is not out
-- test_a_throttle_that_has_not_arrived_is_not_read_back: and says why
+- test_a_throttle_that_has_not_arrived_is_read_back_all_the_same: nearer
+- test_the_mass_flow_error_is_rebuilt_from_the_result: no field of its own
 """
 
 import dataclasses
+import types
 
 import numpy as np
 import pytest
 from test_blade import blade, build
 
 from turbigen import bconds
+from turbigen._run import guess
+from turbigen.config import Config
 
 MESH = {"type": "h", "resolution_factor": 0.5, "dspf_mid": 0.1}
 """Coarse, because none of this depends on the mesh being fine."""
@@ -104,6 +108,50 @@ def test_inlet_gets_the_design_stagnation_state(shrouded):
         assert patch.Po == pytest.approx(float(inlet.Po), rel=1e-6)
         assert patch.To == pytest.approx(float(inlet.To), rel=1e-6)
         assert patch.Alpha == pytest.approx(float(inlet.Alpha), abs=1e-4)
+
+
+def test_the_inlet_flow_is_carried_back_along_a_radial_duct():
+    """Ahead of a radial turbine the flow speeds up and thins on its way in, so
+    the angle that delivers the design's swirl to the rotor is steeper at the
+    domain inlet than at the leading edge."""
+    from test_radial_turbine import DATUM
+
+    machine = Config.from_dict(
+        {
+            "fluid": {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5},
+            "mean_line": {"type": "radial_turbine", **DATUM},
+            "annulus": {"type": "impeller", "AR_row": [0.35], "AR_gap": [0.5, 0.5]},
+        }
+    ).design()
+    edge = machine.mean_line.inlet
+
+    inlet = bconds.design_inlet(machine)
+
+    assert inlet.r > 1.1 * edge.r
+    assert inlet.r * inlet.Vt == pytest.approx(float(edge.r * edge.Vt), rel=1e-5)
+    assert inlet.rho * inlet.Vm * inlet.Am == pytest.approx(
+        float(edge.rho * edge.Vm * edge.Am), rel=1e-4
+    )
+    assert inlet.Po == pytest.approx(float(edge.Po), rel=1e-5)
+    assert inlet.Alpha > edge.Alpha + 0.5
+
+
+@pytest.mark.parametrize("DAlpha", [None, (3.0, 3.0)])
+def test_the_inlet_patch_gets_the_domain_inlet_angle(shrouded, monkeypatch, DAlpha):
+    """The angle the flow has at the domain inlet, not at the leading edge, and
+    an inlet profile's perturbation on top of that."""
+    machine, grid = shrouded
+    edge = float(machine.mean_line.inlet.Alpha)
+    monkeypatch.setattr(
+        bconds, "design_inlet", lambda _: types.SimpleNamespace(Alpha=edge + 2.0)
+    )
+    profile = DAlpha and bconds.Sampled(spf=(0.0, 1.0), DAlpha=DAlpha)
+
+    bconds.apply(grid, machine, inlet_profile=profile)
+
+    expected = edge + 2.0 + (3.0 if DAlpha else 0.0)
+    for patch in grid.patches.inlet:
+        np.testing.assert_allclose(np.asarray(patch.Alpha), expected, atol=1e-3)
 
 
 def test_outlet_gets_the_design_static_pressure(shrouded):
@@ -251,6 +299,8 @@ class Stub:
         self.mean_line = type("M", (), {"inlet": end(Po_in), "outlet": end(P_out)})()
         # No annulus, so the exit is the last station as given
         self.annulus = None
+        self.design_inlet = self.mean_line.inlet
+        self.design_exit = self.mean_line.outlet
 
 
 def test_no_operating_point_is_the_design_point(shrouded):
@@ -342,7 +392,7 @@ def test_the_operating_point_round_trips():
 def test_the_operating_point_is_not_a_design_variable():
     """Outside `database.SUBTREE`, so two runs of one machine at different back
     pressures are one design run twice rather than two designs."""
-    from turbigen import database
+    from turbigen._run import database
 
     assert "operating_point" not in database.SUBTREE
 
@@ -498,7 +548,7 @@ def test_the_throttle_round_trips():
 def test_a_characteristic_sweep_takes_the_throttle_off():
     """A swept point is a pressure, so the controller comes off at each one:
     left on, it would hold one mass flow and tabulate it as a map."""
-    from turbigen import chic
+    from turbigen._run import chic
 
     config = dataclasses.replace(
         build(mesh=MESH),
@@ -514,7 +564,8 @@ def test_a_characteristic_sweep_takes_the_throttle_off():
 def test_each_iteration_starts_from_where_the_last_settled(tmp_path, monkeypatch):
     """A pass whose throttle recorded nothing leaves the last pressure standing,
     and what an iteration's input states is what it started from."""
-    from turbigen import Result, loop
+    from turbigen import Result
+    from turbigen._run import loop
 
     point = bconds.OperatingPoint(DP_adjust=0.05, mdot_adjust=0.0)
     config = dataclasses.replace(build(mesh=MESH), operating_point=point)
@@ -557,7 +608,8 @@ def test_each_iteration_starts_from_where_the_last_settled(tmp_path, monkeypatch
 def test_a_restart_starts_the_throttle_from_the_run_beside_it(
     monkeypatch, point, stored, converged, expected
 ):
-    from turbigen import Result, loop
+    from turbigen import Result
+    from turbigen._run import loop
 
     DP_adjust, mdot_adjust = point
     config = dataclasses.replace(
@@ -588,18 +640,28 @@ def test_a_restart_starts_the_throttle_from_the_run_beside_it(
 #
 
 
-def settle(patch, level):
-    """Put the controller at `level` [Pa], as a converged march would leave it.
+def settle(grid, machine, level, ratio=1.0):
+    """Put the throttle at `level` [Pa], as a converged march would leave it.
 
-    The correction is derived from the gains and the error sum rather than
-    stored, so moving the level means moving what it is derived from --- and
-    with the measured flow on target, which is what `achieved` requires before
-    it will read anything back.
+    Through the patch's public interface only. The exit is prescribed at
+    `level` and the target set to the mass flow the face carries, divided by
+    `ratio`; one controller step then measures that flow, so with `ratio` one
+    the error is exactly zero, nothing moves, and the throttle reads as arrived
+    at `level`. The guess gives the face a flow to measure.
     """
-    dP = level - float(np.ravel(patch._P_raw)[0])
-    patch._mdot = patch._mdot_target
-    patch._Kp, patch._Ki = 0.0, 1.0
-    patch._eps_int = dP / float(patch.block.fluid.P_ref)
+    guess.apply(grid, machine)
+    (patch,) = grid.patches.outlet
+    Kp, Ki = patch.Kp, patch.Ki
+    patch.set_P(level)
+
+    # One step against any target, to measure the flow through the face
+    patch.set_throttle(1.0, Kp=Kp, Ki=Ki)
+    patch.update_target()
+    mdot = patch.get_throttle_stats()["mdot_throttle"]
+
+    # Setting the throttle clears the error sum, so this step starts afresh
+    patch.set_throttle(mdot / ratio, Kp=Kp, Ki=Ki)
+    patch.update_target()
 
 
 def test_an_unthrottled_run_has_nothing_to_read_back(shrouded):
@@ -619,9 +681,8 @@ def test_the_pressure_a_throttle_settled_at_comes_back_as_DP_adjust(shrouded):
     point = bconds.OperatingPoint(mdot_adjust=0.0)
     bconds.apply(grid, machine, point)
 
-    (patch,) = grid.patches.outlet
     design = bconds.exit_pressure(machine, point)
-    settle(patch, design - 1000.0)
+    settle(grid, machine, design - 1000.0)
 
     now = bconds.achieved(grid, machine, point)
 
@@ -639,10 +700,9 @@ def test_the_datum_is_the_nominal_pressure_change(shrouded):
     point = bconds.OperatingPoint(mdot_adjust=0.0)
     bconds.apply(grid, machine, point)
 
-    (patch,) = grid.patches.outlet
     Po_in = float(machine.mean_line.inlet.Po)
     DP_design = Po_in - float(machine.mean_line.outlet.P)
-    settle(patch, Po_in - 1.1 * DP_design)
+    settle(grid, machine, Po_in - 1.1 * DP_design)
 
     now = bconds.achieved(grid, machine, point)
 
@@ -662,27 +722,60 @@ def test_a_starting_guess_does_not_bias_what_is_read_back(shrouded):
     for guess in (0.0, 0.08):
         point = bconds.OperatingPoint(DP_adjust=guess, mdot_adjust=0.0)
         bconds.apply(grid, machine, point)
-        (patch,) = grid.patches.outlet
-        settle(patch, target)
+        settle(grid, machine, target)
         seen.append(bconds.achieved(grid, machine, point).DP_adjust)
 
     assert seen[0] == pytest.approx(seen[1], rel=1e-6)
 
 
-def test_a_throttle_that_has_not_arrived_is_not_read_back(shrouded, caplog):
-    """A controller still moving has not chosen a pressure, and recording where
-    it happened to be would archive a point the run was never at."""
+def test_a_throttle_that_has_not_arrived_is_read_back_all_the_same(shrouded):
+    """Where a controller still moving got to is nearer the answer than the
+    guess it started from, the only other value to record; whether it arrived
+    is judged apart, on the result."""
     machine, grid = shrouded
     point = bconds.OperatingPoint(mdot_adjust=0.0)
     bconds.apply(grid, machine, point)
 
+    settle(grid, machine, bconds.exit_pressure(machine, point) - 1000.0, ratio=1.05)
     (patch,) = grid.patches.outlet
-    settle(patch, bconds.exit_pressure(machine, point) - 1000.0)
-    patch._mdot = patch._mdot_target * 1.05
 
-    with caplog.at_level("WARNING", logger="turbigen"):
-        assert bconds.achieved(grid, machine, point) is None
-    assert "not recorded" in caplog.text
+    now = bconds.achieved(grid, machine, point)
+
+    assert now.DP_adjust == pytest.approx(
+        bconds.DP_adjust_at(machine, float(patch.P_throttle))
+    )
+    assert now.DP_adjust != 0.0
+
+
+def test_the_mass_flow_error_is_rebuilt_from_the_result(shrouded):
+    """The mixed-out flow against the target, so a stored result, read back
+    without its machine, is judged as the run that wrote it was."""
+    from turbigen import Result
+
+    machine, _ = shrouded
+    config = build(mesh=MESH)
+
+    def error(point, **result):
+        return bconds.mdot_error(
+            dataclasses.replace(config, operating_point=point), Result(**result)
+        )
+
+    # A design run at its own mass flow is on target, and one asking for 5%
+    # more is short of it by 1/1.05, with or without a machine to hand.
+    designed = dict(machine=machine, mixed_out=machine.mean_line)
+    assert error(bconds.OperatingPoint(mdot_adjust=0.0), **designed) == pytest.approx(
+        0.0, abs=1e-6
+    )
+    more = bconds.OperatingPoint(mdot_adjust=0.05)
+    assert error(more, **designed) == pytest.approx(1.0 / 1.05 - 1.0, rel=1e-5)
+    assert error(more, mixed_out=machine.mean_line) == pytest.approx(
+        1.0 / 1.05 - 1.0, rel=1e-5
+    )
+
+    # Nothing to say without a throttle or without an answer
+    assert error(None, **designed) is None
+    assert error(bconds.OperatingPoint(DP_adjust=0.1), **designed) is None
+    assert error(more, machine=machine) is None
 
 
 #
@@ -887,7 +980,8 @@ def test_the_profile_is_not_part_of_the_operating_point():
 def test_a_profile_survives_a_characteristic_sweep():
     """`chic` replaces the operating point alone, so a top-level profile is
     carried through untouched -- by design now, rather than by luck."""
-    from turbigen import Chic, chic
+    from turbigen._run.chic import Chic
+    from turbigen._run import chic
 
     config = dataclasses.replace(
         build(mesh=MESH),

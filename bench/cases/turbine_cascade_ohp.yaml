@@ -7,12 +7,15 @@ fluid:
   mu: 1.8e-5
 
 mean_line:
-  type: turbine_cascade
-  span: [0.1, 0.11]
-  Alpha: [40.0, -65.0]
-  Ma2: 0.6
-  Ys: 0.029
+  type: axial_row
+  rotor: false
+  phi: 0.766
+  psi: -2.285
+  Lam: 0.5
+  Ma_blade: 0.3198
   htr: 0.95
+  r_rms: 2.0
+  Ys: 0.029
   Po1: 1.0e5
   To1: 300.0
 
@@ -27,8 +30,8 @@ blades:
       Co: 0.7
     sections:
       - spf: 0.5
-        dchi_LE: 10.0
-        dchi_TE: -2.0
+        dchi_LE: -10.0
+        dchi_TE: 2.0
         camber:
           type: quadratic
           aft_loading: 0.0
@@ -36,7 +39,7 @@ blades:
           type: taylor
           R_LE: 0.05
           t_max: 0.12
-          m_tmax: 0.3
+          s_tmax: 0.3
           kappa_max: 0.0
           t_TE: 0.03
           tanwedge: 0.18

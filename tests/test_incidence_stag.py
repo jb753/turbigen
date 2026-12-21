@@ -1,7 +1,6 @@
 """Test that incidence_unstructured extracts stagnation coordinates via get_i_stag."""
 
 import ember.block
-import ember.cut
 import ember.fluid
 import ember.grid
 import ember.util
@@ -38,18 +37,14 @@ def make_blade_surf(ni=41, nj=11, i_stag_true=20):
 
 
 def test_get_i_stag_on_meridional_cut():
-    """structured_meridional cut then get_i_stag returns correct stag coordinates."""
+    """A meridional line of the surface, then get_i_stag returns correct stag coordinates."""
     ni, nj = 41, 11
     i_stag_true = 20
     surf = make_blade_surf(ni=ni, nj=nj, i_stag_true=i_stag_true)
 
-    # Meridional cut midway through the radial extent of the block
-    r_mid = 0.5 * (surf.r.min() + surf.r.max())
-    xr_cut = np.array([[surf.x.min(), r_mid], [surf.x.max(), r_mid]])
-    C = ember.cut.structured_meridional(surf, xr_cut)
-    assert len(C) == 1, "Expected exactly one cut block"
-
-    cut = C[0]
+    # Midway through the radial extent of the block, which on this uniform
+    # mesh of odd nj is the gridline j = nj // 2 exactly.
+    cut = surf[:, nj // 2, :]
     assert cut.ndim == 2
 
     istag = get_i_stag(cut)[0]
@@ -84,9 +79,7 @@ def test_get_zeta_stag_subcell_recovery():
     surf.set_Vr(Vr)
     surf.set_Vt(Vt)
 
-    r_mid = 0.5 * (surf.r.min() + surf.r.max())
-    xr_cut = np.array([[surf.x.min(), r_mid], [surf.x.max(), r_mid]])
-    cut = ember.cut.structured_meridional(surf, xr_cut)[0]
+    cut = surf[:, nj // 2, :]
 
     istag = get_i_stag(cut)
     zeta_s = get_zeta_stag(cut, istag)

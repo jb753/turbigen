@@ -16,11 +16,14 @@ shows the result.
 Test cases:
 - test_there_are_examples: the glob would otherwise pass by finding nothing
 - test_an_example_designs: every example loads and designs
+- test_an_example_restates_no_default: every line of one says something
 """
 
+import copy
 from pathlib import Path
 
 import pytest
+import yaml
 
 from turbigen import Config
 
@@ -42,3 +45,43 @@ def test_an_example_designs(path):
     machine = Config.from_file(path).design()
 
     assert machine.mean_line is not None
+
+
+def _paths(value, path=()):
+    """Where every key of a nested config is."""
+    if isinstance(value, dict):
+        for key, child in value.items():
+            yield (*path, key)
+            yield from _paths(child, (*path, key))
+    elif isinstance(value, list):
+        for i, child in enumerate(value):
+            yield from _paths(child, (*path, i))
+
+
+def _without(data, path):
+    # Copied down the path, so a key is dropped from one user of an anchor alone
+    data = copy.copy(data)
+    node = data
+    for key in path[:-1]:
+        node[key] = copy.copy(node[key])
+        node = node[key]
+    del node[path[-1]]
+    return data
+
+
+@pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.stem)
+def test_an_example_restates_no_default(path):
+    """An example shows what its case needs, so a key that leaves the config as it
+    was when dropped is one a reader is told to think about for nothing."""
+    data = yaml.safe_load(path.read_text())
+    whole = repr(Config.from_dict(copy.deepcopy(data)))
+
+    restated = []
+    for key in _paths(data):
+        try:
+            same = repr(Config.from_dict(_without(data, key))) == whole
+        except Exception:  # A required key, refused in whatever way its type does
+            continue
+        if same:
+            restated.append(".".join(map(str, key)))
+    assert not restated, f"{path.name} restates defaults: {restated}"

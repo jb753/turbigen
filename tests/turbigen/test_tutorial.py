@@ -41,9 +41,14 @@ from pathlib import Path
 
 import pytest
 
-from turbigen import Config, plugins
+from turbigen import Config
+from turbigen._run import plugins
 
-RUN_TURBIGEN = [sys.executable, "-c", "from turbigen.cli import main; raise SystemExit(main())"]
+RUN_TURBIGEN = [
+    sys.executable,
+    "-c",
+    "from turbigen.main import main; raise SystemExit(main())",
+]
 """Invoke the CLI in a fresh interpreter; there is no ``turbigen.__main__``."""
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -62,7 +67,7 @@ def test_plugin_is_found_in_the_step_directory():
     machine that does not. The tutorial tells the reader to copy the directory
     somewhere and run it, which is only true if the match is inside.
     """
-    found = plugins.find_plugin_dir(STEP1 / "input.yaml")
+    found = plugins.find_plugin_dir(STEP1 / "case.yaml")
 
     assert found == STEP1 / "turbigen_plugins"
 
@@ -93,7 +98,7 @@ def test_the_report_produces_the_figures_the_page_depends_on(tmp_path):
     """
     case_dir = shutil.copytree(STEP5, tmp_path / "step5")
     result = subprocess.run(
-        [*RUN_TURBIGEN, "report", "--svg", str(case_dir / "input.yaml")],
+        [*RUN_TURBIGEN, "report", "--svg", str(case_dir / "case.yaml")],
         capture_output=True,
         text=True,
     )
@@ -115,7 +120,7 @@ def test_the_skeleton_stops_at_forward():
     as calling `forward`: a config rejected earlier would print a different
     error and the page would be wrong about it.
     """
-    config = Config.from_file(STEP1 / "input.yaml")
+    config = Config.from_file(STEP1 / "case.yaml")
 
     with pytest.raises(NotImplementedError, match="Implement the forward method"):
         config.design()
@@ -193,7 +198,7 @@ def _options(block):
 def _design_transcripts():
     """Yield ``(cwd, returncode)`` for every ``turbigen design`` block."""
     for command, block in PROGRAM_OUTPUT.findall(TUTORIAL_RST.read_text()):
-        if command.strip() == "turbigen design input.yaml":
+        if command.strip() == "turbigen design case.yaml":
             opts = _options(block)
             yield opts["cwd"], int(opts["returncode"])
 
@@ -215,7 +220,7 @@ def test_a_design_transcript_exits_as_the_page_says(cwd, returncode):
     A subprocess each, as the build does: the steps carry a plugin apiece, all
     registering the same `fan` type, so one interpreter cannot load two.
     """
-    case = (TUTORIAL_RST.parent / cwd).resolve() / "input.yaml"
+    case = (TUTORIAL_RST.parent / cwd).resolve() / "case.yaml"
     result = subprocess.run(
         [*RUN_TURBIGEN, "design", str(case)], capture_output=True, text=True
     )

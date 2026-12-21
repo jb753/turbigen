@@ -1,0 +1,271 @@
+*** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
+Starting at 2026-12-20T16:56:04
+Output directory: compressor_cascade
+Iteration 0 in compressor_cascade/iter_0000
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.998
+To/K            300.00  300.00
+Ma               0.494   0.366
+Ma_rel           0.494   0.366
+Alpha/deg         51.6    37.9
+Alpha_rel/deg     51.6    37.9
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         5.0000  5.0000
+r_hub/m         4.9748  4.9748
+r_tip/m         5.0251  5.0251
+Am/m2           1.5786  1.5786
+htr             0.9900  0.9900
+cx/m               0.0503
+AR                 1.0000
+Blades:          Row 0
+N_blade            385
+Gap/m           0.0000
+s/cm             1.629
+Re_s/1e5         10.00
+Row 0 settled after 1100 sweeps, 16 cells across the O block, sections 48.6 deg at worst
+Row 0 worst cell corner 48.6 deg, in O at spf=0.375; by block: O 48.6, P 74.5, LE 61.3, Pin 63.3, TE 59.7, Pout 58.0, up 82.2, dn 80.0
+Mesh: n_block=8, n_cell/1e6=0.23
+Block 1 has (12, 16, 32) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.764 kPa
+  m ho s:  ε=-0.0000  ψ=0.0000  ζ=0.0024
+  Rows  :  row0 ε=-0.0000
+  Resid :  1.39e-06  4.92e-06  1.74e-07  4.69e-06  6.79e-07
+Step   50:
+  Timing:  tpnps=0.397 µs  Elapsed/Remaining=0.1/0.7 min
+  In/Out:  To=300.1/299.9 K  Po=100.115/99.623 kPa
+  m ho s:  ε=0.0005  ψ=-0.0087  ζ=0.0028
+  Rows  :  row0 ε=+0.0005
+  Resid :  1.11e-06  1.97e-06  9.32e-08  2.58e-06  2.93e-06
+Step  100:
+  Timing:  tpnps=0.387 µs  Elapsed/Remaining=0.2/0.6 min
+  In/Out:  To=300.1/300.1 K  Po=100.071/99.960 kPa
+  m ho s:  ε=0.0055  ψ=0.0018  ζ=0.0016
+  Rows  :  row0 ε=+0.0055
+  Resid :  4.30e-07  9.95e-07  6.14e-08  1.35e-06  1.36e-06
+Step  150:
+  Timing:  tpnps=0.430 µs  Elapsed/Remaining=0.2/0.6 min
+  In/Out:  To=300.0/299.9 K  Po=99.979/99.678 kPa
+  m ho s:  ε=-0.0005  ψ=-0.0047  ζ=0.0018
+  Rows  :  row0 ε=-0.0005
+  Resid :  1.82e-07  5.13e-07  3.89e-08  7.79e-07  6.88e-07
+Step  200:
+  Timing:  tpnps=0.385 µs  Elapsed/Remaining=0.3/0.4 min
+  In/Out:  To=300.0/299.9 K  Po=100.006/99.695 kPa
+  m ho s:  ε=0.0008  ψ=-0.0045  ζ=0.0020
+  Rows  :  row0 ε=+0.0008
+  Resid :  9.06e-08  2.91e-07  2.43e-08  4.60e-07  4.06e-07
+Step  250:
+  Timing:  tpnps=0.372 µs  Elapsed/Remaining=0.4/0.4 min
+  In/Out:  To=300.0/300.0 K  Po=99.980/99.737 kPa
+  m ho s:  ε=-0.0002  ψ=-0.0014  ζ=0.0021
+  Rows  :  row0 ε=-0.0002
+  Resid :  5.19e-08  1.93e-07  1.63e-08  2.81e-07  2.50e-07
+Step  300:
+  Timing:  tpnps=0.375 µs  Elapsed/Remaining=0.5/0.3 min
+  In/Out:  To=300.0/300.0 K  Po=99.997/99.753 kPa
+  m ho s:  ε=0.0002  ψ=-0.0013  ζ=0.0021
+  Rows  :  row0 ε=+0.0002
+  Resid :  3.03e-08  1.20e-07  1.07e-08  1.79e-07  1.54e-07
+Step  350:
+  Timing:  tpnps=0.379 µs  Elapsed/Remaining=0.5/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=99.994/99.775 kPa
+  m ho s:  ε=0.0001  ψ=-0.0003  ζ=0.0021
+  Rows  :  row0 ε=+0.0001
+  Resid :  1.85e-08  7.61e-08  7.39e-09  1.12e-07  9.56e-08
+Step  400:
+  Timing:  tpnps=0.392 µs  Elapsed/Remaining=0.6/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=99.997/99.772 kPa
+  m ho s:  ε=0.0001  ψ=-0.0007  ζ=0.0021
+  Rows  :  row0 ε=+0.0001
+  Resid :  1.24e-08  5.06e-08  5.04e-09  6.98e-08  5.71e-08
+Step  450:
+  Timing:  tpnps=0.421 µs  Elapsed/Remaining=0.7/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=99.997/99.776 kPa
+  m ho s:  ε=0.0000  ψ=-0.0005  ζ=0.0021
+  Rows  :  row0 ε=+0.0000
+  Resid :  9.50e-09  3.69e-08  3.68e-09  4.80e-08  3.92e-08
+Wrote the flow field to compressor_cascade/iter_0000/restart.npz
+Outlet: area-averaged Ma_m=0.2910
+Wrote the cuts to compressor_cascade/iter_0000/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.998
+To/K            299.99  299.99
+Ma               0.499   0.365
+Ma_rel           0.499   0.365
+Alpha/deg         51.5    37.2
+Alpha_rel/deg     51.5    37.2
+Design variables:
+name             nominal      actual         err     err/%
+----------------------------------------------------------
+phi                  0.5      0.5047    -0.00473     -0.95
+psi               0.2596      0.2722     -0.0126     -4.84
+Lam                  0.5      0.5005   -0.000501     -0.10
+Ma_blade             0.6         0.6           0      0.00
+htr                 0.99        0.99           0      0.00
+rotor                  0           0           0        --
+r_rms                  5           5           0      0.00
+Ys                0.0034    0.003097    0.000303      8.91
+Po1                1e+05   9.999e+04        8.23      0.01
+To1                  300         300     0.00647      0.00
+AVDR                   1           1   -5.94e-05     -0.01
+----------------------------------------------------------
+Alpha_rel[0]       51.55       51.55     0.00755      0.01
+Alpha_rel[1]       37.91       37.22       0.696      1.84
+Ma_rel[0]         0.4941      0.4989    -0.00482     -0.97
+Ma_rel[1]         0.3663      0.3653     0.00101      0.28
+DH                0.7492      0.7403     0.00889      1.19
+htr2                0.99        0.99           0      0.00
+Wrote resolved configuration to compressor_cascade/iter_0000/output.yaml
+Fewer than two iterations, so there is no history to draw.
+Wrote what the report plotted to compressor_cascade/iter_0000/post.json.gz
+Wrote report to compressor_cascade/iter_0000/post.pdf
+Iteration 0:
+name               value       error        tol  ok
+dchi_TE[0]           -13     -0.6964        0.5  n
+mean_line.Ys      0.0034   0.0003028    0.00017  n
+Iteration 1 in compressor_cascade/iter_0001
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.998
+To/K            300.00  300.00
+Ma               0.494   0.366
+Ma_rel           0.494   0.366
+Alpha/deg         51.6    37.9
+Alpha_rel/deg     51.6    37.9
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         5.0000  5.0000
+r_hub/m         4.9748  4.9748
+r_tip/m         5.0251  5.0251
+Am/m2           1.5786  1.5786
+htr             0.9900  0.9900
+cx/m               0.0503
+AR                 1.0000
+Blades:          Row 0
+N_blade            384
+Gap/m           0.0000
+s/cm             1.633
+Re_s/1e5         10.00
+Row 0 settled after 1150 sweeps, 16 cells across the O block, sections 48.8 deg at worst
+Row 0 worst cell corner 48.8 deg, in O at spf=0.000; by block: O 48.8, P 74.4, LE 61.2, Pin 63.4, TE 59.7, Pout 58.0, up 82.2, dn 80.0
+Mesh: n_block=8, n_cell/1e6=0.23
+Started from the restart field in compressor_cascade/iter_0000/restart.npz
+Block 1 has (12, 16, 32) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/300.0 K  Po=99.997/99.776 kPa
+  m ho s:  ε=0.0000  ψ=-0.0005  ζ=0.0021
+  Rows  :  row0 ε=+0.0000
+  Resid :  3.88e-08  4.10e-08  2.39e-09  3.32e-08  1.50e-08
+Step   50:
+  Timing:  tpnps=0.396 µs  Elapsed/Remaining=0.1/0.7 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.812 kPa
+  m ho s:  ε=-0.0009  ψ=0.0009  ζ=0.0021
+  Rows  :  row0 ε=-0.0009
+  Resid :  4.36e-08  7.29e-08  5.65e-09  9.25e-08  1.07e-07
+Step  100:
+  Timing:  tpnps=0.376 µs  Elapsed/Remaining=0.1/0.6 min
+  In/Out:  To=300.0/300.0 K  Po=100.004/99.847 kPa
+  m ho s:  ε=-0.0004  ψ=0.0020  ζ=0.0021
+  Rows  :  row0 ε=-0.0004
+  Resid :  1.91e-08  4.12e-08  3.84e-09  4.63e-08  4.94e-08
+Step  150:
+  Timing:  tpnps=0.381 µs  Elapsed/Remaining=0.2/0.5 min
+  In/Out:  To=300.0/300.0 K  Po=100.009/99.837 kPa
+  m ho s:  ε=-0.0002  ψ=0.0015  ζ=0.0021
+  Rows  :  row0 ε=-0.0002
+  Resid :  1.08e-08  2.87e-08  2.62e-09  3.21e-08  3.06e-08
+Step  200:
+  Timing:  tpnps=0.374 µs  Elapsed/Remaining=0.3/0.4 min
+  In/Out:  To=300.0/300.0 K  Po=100.005/99.830 kPa
+  m ho s:  ε=-0.0001  ψ=0.0013  ζ=0.0021
+  Rows  :  row0 ε=-0.0001
+  Resid :  8.52e-09  2.34e-08  1.75e-09  2.33e-08  2.11e-08
+Step  250:
+  Timing:  tpnps=0.398 µs  Elapsed/Remaining=0.4/0.4 min
+  In/Out:  To=300.0/300.0 K  Po=100.005/99.821 kPa
+  m ho s:  ε=-0.0001  ψ=0.0010  ζ=0.0021
+  Rows  :  row0 ε=-0.0001
+  Resid :  7.73e-09  2.06e-08  1.29e-09  1.94e-08  1.67e-08
+Step  300:
+  Timing:  tpnps=0.395 µs  Elapsed/Remaining=0.4/0.3 min
+  In/Out:  To=300.0/300.0 K  Po=100.004/99.813 kPa
+  m ho s:  ε=-0.0000  ψ=0.0007  ζ=0.0021
+  Rows  :  row0 ε=-0.0000
+  Resid :  7.42e-09  1.92e-08  9.76e-10  1.70e-08  1.43e-08
+Step  350:
+  Timing:  tpnps=0.388 µs  Elapsed/Remaining=0.5/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.003/99.808 kPa
+  m ho s:  ε=-0.0000  ψ=0.0006  ζ=0.0021
+  Rows  :  row0 ε=-0.0000
+  Resid :  7.31e-09  1.83e-08  8.27e-10  1.60e-08  1.28e-08
+Step  400:
+  Timing:  tpnps=0.384 µs  Elapsed/Remaining=0.6/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.002/99.804 kPa
+  m ho s:  ε=-0.0000  ψ=0.0004  ζ=0.0021
+  Rows  :  row0 ε=-0.0000
+  Resid :  7.26e-09  1.79e-08  7.49e-10  1.53e-08  1.19e-08
+Step  450:
+  Timing:  tpnps=0.379 µs  Elapsed/Remaining=0.7/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.002/99.801 kPa
+  m ho s:  ε=-0.0000  ψ=0.0003  ζ=0.0021
+  Rows  :  row0 ε=-0.0000
+  Resid :  7.24e-09  1.78e-08  7.10e-10  1.48e-08  1.14e-08
+Wrote the flow field to compressor_cascade/iter_0001/restart.npz
+Outlet: area-averaged Ma_m=0.2895
+Wrote the cuts to compressor_cascade/iter_0001/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.998
+To/K            300.01  300.01
+Ma               0.496   0.365
+Ma_rel           0.496   0.365
+Alpha/deg         51.6    37.6
+Alpha_rel/deg     51.6    37.6
+Design variables:
+name             nominal      actual         err     err/%
+----------------------------------------------------------
+phi                  0.5      0.5015    -0.00154     -0.31
+psi               0.2596      0.2654    -0.00577     -2.22
+Lam                  0.5      0.5008   -0.000775     -0.15
+Ma_blade             0.6         0.6           0      0.00
+htr                 0.99        0.99           0      0.00
+rotor                  0           0           0        --
+r_rms                  5           5           0      0.00
+Ys              0.003097    0.003098   -4.54e-07     -0.01
+Po1                1e+05       1e+05        -5.5     -0.01
+To1                  300         300    -0.00531     -0.00
+AVDR                   1           1   -3.09e-05     -0.00
+----------------------------------------------------------
+Alpha_rel[0]       51.55       51.56    -0.00782     -0.02
+Alpha_rel[1]       37.92       37.59        0.33      0.87
+Ma_rel[0]         0.4941      0.4958    -0.00168     -0.34
+Ma_rel[1]         0.3663      0.3653    0.000939      0.26
+DH                0.7491      0.7448     0.00429      0.57
+htr2                0.99        0.99           0      0.00
+Wrote resolved configuration to compressor_cascade/iter_0001/output.yaml
+Wrote what the report plotted to compressor_cascade/iter_0001/post.json.gz
+Wrote report to compressor_cascade/iter_0001/post.pdf
+Iteration 1:
+name               value       error        tol  ok
+dchi_TE[0]         -12.3     -0.3301        0.5  y
+mean_line.Ys    0.003097  -6.065e-07   0.000155  y
+Converged after 2 iteration(s).
+Wrote the settled design's config over compressor_cascade/input.yaml
+Moved the settled design's artefacts to compressor_cascade
+Removed 4 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.998
+To/K            300.01  300.01
+Ma               0.496   0.365
+Ma_rel           0.496   0.365
+Alpha/deg         51.6    37.6
+Alpha_rel/deg     51.6    37.6

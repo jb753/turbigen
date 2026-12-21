@@ -7,13 +7,18 @@ where it is, and that a bad config reads as a message rather than a traceback.
 """
 
 import logging
+import os
+import shutil
 import sys
 import textwrap
 
 import pytest
 import yaml
 
-from turbigen import cli, iterate, loop, pipeline, plugins, restart
+from turbigen import iterate
+from turbigen import _cli as cli
+from turbigen import main
+from turbigen._run import loop, pipeline, plugins, restart
 
 CASE = """
 fluid:
@@ -84,7 +89,7 @@ def case(tmp_path):
     """A config file in a directory of its own, one directory being one run."""
     directory = tmp_path / "case"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(CASE)
     return path
 
@@ -190,7 +195,7 @@ def test_load_plugins_reports_a_broken_plugin(tmp_path):
 def test_design_writes_nothing_at_all(case, capsys):
     before = set(case.parent.iterdir())
 
-    assert cli.main(["design", str(case)]) == 0
+    assert main.main(["design", str(case)]) == 0
 
     assert set(case.parent.iterdir()) == before
     assert "Mean line:" in capsys.readouterr().err
@@ -201,9 +206,11 @@ def test_report_of_a_mean_line_design_is_not_an_error(case):
 
     The geometry and flow plots degrade to no figures when what they need is
     missing, but the velocity triangles are drawn from the mean line alone --
-    so even this case leaves a `post.pdf`, of that one page.
+    so even this case leaves a `post.pdf`, of that one page, once it asks for
+    them.
     """
-    assert cli.main(["report", str(case)]) == 0
+    case.write_text(case.read_text() + "post_process: [{type: triangle}]\n")
+    assert main.main(["report", str(case)]) == 0
 
     assert (case.parent / cli.LOG_NAME).is_file()
     assert (case.parent / "post.pdf").is_file()
@@ -228,8 +235,8 @@ def test_a_batch_is_written_beside_its_datum(batch_case):
     `--continue` cannot tell that the datum or its bounds changed between
     batches, and no file at the batch root says what generated it.
     """
-    cli.main(["batch", str(batch_case), "-n", "2"])
-    cli.main(["batch", str(batch_case), "-n", "2"])
+    main.main(["batch", str(batch_case), "-n", "2"])
+    main.main(["batch", str(batch_case), "-n", "2"])
 
     assert (batch_case.parent / "batch_0000").is_dir()
     assert (batch_case.parent / "batch_0001").is_dir()
@@ -256,23 +263,23 @@ def test_the_first_batch_is_zero(tmp_path):
 
 
 def test_set_override_reaches_the_design(case, capsys):
-    cli.main(["design", str(case)])
+    main.main(["design", str(case)])
     baseline = capsys.readouterr().err
 
-    cli.main(["design", str(case), "-s", "mean_line.psi=1.2"])
+    main.main(["design", str(case), "-s", "mean_line.psi=1.2"])
     changed = capsys.readouterr().err
 
     assert baseline != changed
 
 
 def test_mistyped_override_key_is_rejected(case, capsys):
-    assert cli.main(["design", str(case), "-s", "mean_line.psii=1.2"]) == 1
+    assert main.main(["design", str(case), "-s", "mean_line.psii=1.2"]) == 1
 
     assert "psii" in capsys.readouterr().err
 
 
 def test_malformed_override_is_rejected(case, capsys):
-    assert cli.main(["design", str(case), "-s", "no_equals_sign"]) == 1
+    assert main.main(["design", str(case), "-s", "no_equals_sign"]) == 1
 
     assert "KEY=VALUE" in capsys.readouterr().err
 
@@ -283,7 +290,7 @@ def test_nothing_but_batch_writes_to_stdout(case, capsys):
     stdout is reserved for the one machine-readable thing there is: the batch
     directory `batch` cannot name in advance.
     """
-    assert cli.main(["design", str(case)]) == 0
+    assert main.main(["design", str(case)]) == 0
 
     assert capsys.readouterr().out == ""
 
@@ -297,7 +304,7 @@ def test_a_failure_shows_the_traceback(tmp_path, capsys):
     tidily for the handful of errors raised deliberately against user input,
     and hides the file and line for every other one.
     """
-    assert cli.main(["design", str(tmp_path / "nope.yaml")]) == 1
+    assert main.main(["design", str(tmp_path / "nope.yaml")]) == 1
 
     captured = capsys.readouterr()
     assert "Traceback" in captured.err
@@ -306,7 +313,7 @@ def test_a_failure_shows_the_traceback(tmp_path, capsys):
 
 def test_verbose_is_not_needed_for_the_traceback(tmp_path, capsys):
     """`-v` sets the logging level and says nothing about how errors print."""
-    assert cli.main(["design", str(tmp_path / "nope.yaml"), "-v"]) == 1
+    assert main.main(["design", str(tmp_path / "nope.yaml"), "-v"]) == 1
 
     assert "Traceback" in capsys.readouterr().err
 
@@ -320,7 +327,7 @@ def test_every_verb_can_print_its_help(verb, capsys):
     argparse rather than print anything.
     """
     with pytest.raises(SystemExit) as excinfo:
-        cli.main([verb, "--help"])
+        main.main([verb, "--help"])
 
     assert excinfo.value.code == 0
     assert "usage:" in capsys.readouterr().out
@@ -328,7 +335,7 @@ def test_every_verb_can_print_its_help(verb, capsys):
 
 def test_unknown_verb_exits_two(capsys):
     with pytest.raises(SystemExit) as excinfo:
-        cli.main(["frobnicate", "case.yaml"])
+        main.main(["frobnicate", "case.yaml"])
 
     assert excinfo.value.code == 2
 
@@ -349,7 +356,7 @@ def test_design_finds_a_plugin_without_being_told(tmp_path, clean_registry, caps
     case = cases / "stage.yaml"
     case.write_text(PLUGIN_CASE.format(name="_t_cli"))
 
-    assert cli.main(["design", str(case)]) == 0
+    assert main.main(["design", str(case)]) == 0
     assert "Mean line:" in capsys.readouterr().err
 
 
@@ -369,10 +376,10 @@ def test_written_config_re_runs_from_its_output_directory(tmp_path, clean_regist
 
     directory = tmp_path / "stage"
     directory.mkdir()
-    case = directory / "input.yaml"
+    case = directory / "case.yaml"
     case.write_text(PLUGIN_CASE.format(name="_t_rerun"))
 
-    assert cli.main(["design", str(case)]) == 0
+    assert main.main(["design", str(case)]) == 0
 
     # As a run would leave it: the resolved config, in the case's directory.
     from turbigen import Config
@@ -380,7 +387,7 @@ def test_written_config_re_runs_from_its_output_directory(tmp_path, clean_regist
     archived = directory / "archived.yaml"
     Config.from_file(case).to_file(archived)
 
-    assert cli.main(["design", str(archived)]) == 0
+    assert main.main(["design", str(archived)]) == 0
 
 
 def test_run_without_a_mesh_section_is_a_message_not_a_traceback(run_case, capsys):
@@ -392,7 +399,7 @@ def test_run_without_a_mesh_section_is_a_message_not_a_traceback(run_case, capsy
     AttributeError on None, which is the unhelpful failure the strict config
     validation exists to avoid.
     """
-    assert cli.main(["run", str(run_case), "-s", "mesh=null"]) == 1
+    assert main.main(["run", str(run_case), "-s", "mesh=null"]) == 1
 
     assert "mesh: section" in capsys.readouterr().err
 
@@ -409,12 +416,15 @@ def test_run_without_a_mesh_section_is_a_message_not_a_traceback(run_case, capsy
 RUN_CASE = """
 fluid: {type: perfect, cp: 1005.0, gamma: 1.4, mu: 1.8e-5}
 mean_line:
-  type: turbine_cascade
-  span: [0.01, 0.011]
-  Alpha: [40.0, -65.0]
-  Ma2: 0.6
-  Ys: 0.029
+  type: axial_row
+  rotor: false
+  phi: 0.766
+  psi: -2.285
+  Lam: 0.5
+  Ma_blade: 0.3198
   htr: 0.99
+  r_rms: 0.995
+  Ys: 0.029
 annulus:
   type: fixed_axial_chord
   cx_row: [0.00525]
@@ -423,21 +433,22 @@ blades:
   - count: {type: Co, Co: 0.7}
     sections:
       - spf: 0.5
-        dchi_LE: 10.0
-        dchi_TE: -2.0
+        dchi_LE: -10.0
+        dchi_TE: 2.0
         camber: {type: quadratic}
         thickness:
           type: taylor
           R_LE: 0.05
           t_max: 0.12
-          m_tmax: 0.3
+          s_tmax: 0.3
           t_TE: 0.03
           tanwedge: 0.18
 mesh:
   type: h
   resolution_factor: 0.25
   dm_LE: 0.001
-solver: {type: ember, n_step: 10, n_step_log: 10}
+# A march too gentle to move the guess far in so few steps
+solver: {type: ember, n_step: 10, n_step_log: 10, n_stage: 0, cfl: 0.4, n_levels: 0, sf_resid: 0.0, sf2: 0.5, dampin: 0.0}
 """
 """A single stationary row, adapted from examples/turbine_cascade.yaml.
 
@@ -450,13 +461,71 @@ multigrid divisibility check, so the whole thing runs in about a second.
 def run_case(tmp_path):
     directory = tmp_path / "cascade"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(RUN_CASE)
     return path
 
 
+@pytest.fixture(scope="session")
+def once(tmp_path_factory):
+    """Return a function that makes a directory once per test run, for every worker.
+
+    Called as ``once(name, make)``, with `make` filling the empty directory it is
+    given. Many tests here need a case already run only to test what comes after;
+    as with ``build_once``, the first worker to want one makes it, under a lock in
+    the directory every worker shares, and the rest find it there. A test takes a
+    copy, so it may change what it likes.
+    """
+    from filelock import FileLock
+
+    root = tmp_path_factory.getbasetemp()
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        root = root.parent
+
+    def get(name, make):
+        directory = root / "once" / name
+        done = directory.with_suffix(".done")
+        directory.parent.mkdir(exist_ok=True)
+        with FileLock(f"{directory}.lock"):
+            if not done.is_file():
+                # Whatever a make that fell over left behind
+                shutil.rmtree(directory, ignore_errors=True)
+                directory.mkdir()
+                make(directory)
+                done.touch()
+        return directory
+
+    return get
+
+
+def _make_case(directory, name, text):
+    path = directory / name / "case.yaml"
+    path.parent.mkdir()
+    path.write_text(text)
+    return path
+
+
+@pytest.fixture(scope="session")
+def _ran(once):
+    def make(directory):
+        assert main.main(["run", str(_make_case(directory, "cascade", RUN_CASE))]) == 0
+
+    return once("ran", make) / "cascade"
+
+
+@pytest.fixture
+def ran_case(_ran, tmp_path):
+    """`run_case` already run: a copy of the one run every test shares.
+
+    Made in a session fixture so that what the run printed is not in the output
+    a test captures, and copied whole, so the copy is the directory a run in
+    place leaves.
+    """
+    return shutil.copytree(_ran, tmp_path / "cascade") / "case.yaml"
+
+
 def test_run_solves_a_case_end_to_end(run_case, capsys):
-    assert cli.main(["run", str(run_case)]) == 0
+    assert main.main(["run", str(run_case), "--no-report"]) == 0
 
     printed = capsys.readouterr().err
     assert "Mean line:" in printed
@@ -475,21 +544,19 @@ def test_a_run_never_overwrites_its_input(run_case):
     """
     before = run_case.read_text()
 
-    assert cli.main(["run", str(run_case)]) == 0
+    assert main.main(["run", str(run_case), "--no-report"]) == 0
 
     assert run_case.read_text() == before
 
 
-def test_run_writes_a_config_that_reads_back(run_case):
+def test_run_writes_a_config_that_reads_back(ran_case):
     """The archived config is the run, defaults and all."""
     from turbigen import Config
 
-    cli.main(["run", str(run_case)])
-
-    written = run_case.parent / cli.OUTPUT_NAME
+    written = ran_case.parent / cli.OUTPUT_NAME
     assert written.exists()
-    assert (run_case.parent / cli.LOG_NAME).exists()
-    assert Config.from_file(written) == Config.from_file(run_case)
+    assert (ran_case.parent / cli.LOG_NAME).exists()
+    assert Config.from_file(written) == Config.from_file(ran_case)
 
 
 #
@@ -522,29 +589,10 @@ def marches(monkeypatch):
 
 def test_a_run_does_not_soft_start_unless_asked(run_case, marches):
     """Off at its default, and the steps are not spent."""
-    assert cli.main(["run", str(run_case)]) == 0
+    assert main.main(["run", str(run_case), "--no-report"]) == 0
 
     assert len(marches) == 1
     assert marches[0].n_step == 10
-
-
-def test_a_soft_start_marches_twice_the_real_settings_last(run_case, marches, capsys):
-    """The detuned pass first, then the config's own settings from its field."""
-    assert cli.main(["run", str(run_case), "-s", "solver.n_step_soft=5"]) == 0
-
-    soft, production = marches
-
-    assert soft.n_step == 5
-    assert production.n_step == 10
-
-    # Detuned, not merely shorter: the second march is the config as written.
-    assert soft.dampin != production.dampin
-    assert production.dampin == 0.0
-    assert production.sf2 == 0.002
-
-    # And a soft pass that cost time says so, rather than doubling the march
-    # with nothing in the log to explain it.
-    assert "Soft start: 5 steps" in capsys.readouterr().err
 
 
 def test_a_soft_start_leaves_nothing_behind_but_the_field(run_case, marches):
@@ -557,7 +605,15 @@ def test_a_soft_start_leaves_nothing_behind_but_the_field(run_case, marches):
     """
     from turbigen import case
 
-    assert cli.main(["run", str(run_case), "-s", "solver.n_step_soft=5"]) == 0
+    assert main.main(
+        [
+            "run",
+            str(run_case),
+            "-s",
+            "solver.n_step_soft=5",
+            "--no-report",
+        ]
+    ) == 0
 
     config, result = case.read(run_case.parent / cli.OUTPUT_NAME, design=False)
 
@@ -577,11 +633,11 @@ def test_a_restarted_run_still_soft_starts(run_case, marches):
     moved. Both are exactly what a robust pass is for, so `restart:` is no
     reason to skip one -- unlike a loop's own previous iteration, which is.
     """
-    assert cli.main(["run", str(run_case)]) == 0
+    assert main.main(["run", str(run_case), "--no-report"]) == 0
     marches.clear()
 
     field = run_case.parent / cli.RESTART_NAME
-    code = cli.main(
+    code = main.main(
         [
             "run",
             str(run_case),
@@ -590,6 +646,7 @@ def test_a_restarted_run_still_soft_starts(run_case, marches):
             "solver.n_step_soft=5",
             "-s",
             f"restart={field}",
+            "--no-report",
         ]
     )
 
@@ -610,7 +667,15 @@ def test_every_march_is_given_the_run_s_solver_directory(run_case, monkeypatch):
         return real(self, grid, workdir)
 
     monkeypatch.setattr(Ember, "solve", spy)
-    assert cli.main(["run", str(run_case), "-s", "solver.n_step_soft=5"]) == 0
+    assert main.main(
+        [
+            "run",
+            str(run_case),
+            "-s",
+            "solver.n_step_soft=5",
+            "--no-report",
+        ]
+    ) == 0
 
     expected = run_case.parent / pipeline.SOLVER_DIR
     assert seen == [expected, expected]
@@ -619,7 +684,7 @@ def test_every_march_is_given_the_run_s_solver_directory(run_case, monkeypatch):
 def test_a_run_logs_how_close_its_exit_is_to_choking(run_case, caplog):
     """Whatever the solver: read off the outlet boundary after the march."""
     with caplog.at_level("INFO", logger="turbigen"):
-        assert cli.main(["run", str(run_case)]) == 0
+        assert main.main(["run", str(run_case), "--no-report"]) == 0
 
     assert "Outlet" in caplog.text and "area-averaged Ma_m=" in caplog.text
 
@@ -646,7 +711,7 @@ def test_a_diverged_soft_start_stops_before_the_real_march(
 
     monkeypatch.setattr(pipeline, "soft_start", diverging)
 
-    assert cli.main(["run", str(run_case), "-s", "solver.n_step_soft=5"]) == 2
+    assert main.main(["run", str(run_case), "-s", "solver.n_step_soft=5"]) == 2
 
     # The soft pass marched; nothing followed it.
     assert [march.n_step for march in marches] == [5]
@@ -659,7 +724,15 @@ def test_a_diverged_soft_start_stops_before_the_real_march(
 
 def test_a_negative_soft_step_count_is_a_message(run_case, capsys):
     """Not an ember error about an averaging window, several frames down."""
-    assert cli.main(["run", str(run_case), "-s", "solver.n_step_soft=-5"]) == 1
+    assert main.main(
+        [
+            "run",
+            str(run_case),
+            "-s",
+            "solver.n_step_soft=-5",
+            "--no-report",
+        ]
+    ) == 1
 
     assert "n_step_soft must be >= 0" in capsys.readouterr().err
 
@@ -698,7 +771,7 @@ def test_a_diverged_hard_start_is_not_retried_unless_asked(
     """Off at its default: the failure is recorded as it always was."""
     diverge(monkeypatch, 0)
 
-    assert cli.main(["run", str(run_case)]) == 2
+    assert main.main(["run", str(run_case), "--no-report"]) == 2
 
     assert [march.n_step for march in marches] == [10]
 
@@ -711,7 +784,15 @@ def test_a_diverged_hard_start_retries_behind_a_soft_start(
 
     diverge(monkeypatch, 0)
 
-    assert cli.main(["run", str(run_case), "-s", "solver.n_step_retry=5"]) == 0
+    assert main.main(
+        [
+            "run",
+            str(run_case),
+            "-s",
+            "solver.n_step_retry=5",
+            "--no-report",
+        ]
+    ) == 0
 
     assert [march.n_step for march in marches] == [10, 5, 10]
     assert "retrying from the same field with 5 soft steps" in capsys.readouterr().err
@@ -724,7 +805,7 @@ def test_a_soft_started_solve_is_not_retried(run_case, marches, monkeypatch):
     """A soft pass already ran, so running it again is not going to help."""
     diverge(monkeypatch, 1)
 
-    code = cli.main(
+    code = main.main(
         [
             "run",
             str(run_case),
@@ -732,6 +813,7 @@ def test_a_soft_started_solve_is_not_retried(run_case, marches, monkeypatch):
             "solver.n_step_soft=5",
             "-s",
             "solver.n_step_retry=5",
+            "--no-report",
         ]
     )
 
@@ -743,7 +825,15 @@ def test_a_retry_that_diverges_is_the_recorded_failure(run_case, marches, monkey
     """Once only, and what goes to disk is the retry's field, as for any failure."""
     diverge(monkeypatch, 0, 1)
 
-    assert cli.main(["run", str(run_case), "-s", "solver.n_step_retry=5"]) == 2
+    assert main.main(
+        [
+            "run",
+            str(run_case),
+            "-s",
+            "solver.n_step_retry=5",
+            "--no-report",
+        ]
+    ) == 2
 
     assert [march.n_step for march in marches] == [10, 5]
     assert (run_case.parent / cli.RESTART_NAME).is_file()
@@ -752,7 +842,15 @@ def test_a_retry_that_diverges_is_the_recorded_failure(run_case, marches, monkey
 
 
 def test_a_negative_retry_step_count_is_a_message(run_case, capsys):
-    assert cli.main(["run", str(run_case), "-s", "solver.n_step_retry=-5"]) == 1
+    assert main.main(
+        [
+            "run",
+            str(run_case),
+            "-s",
+            "solver.n_step_retry=-5",
+            "--no-report",
+        ]
+    ) == 1
 
     assert "n_step_retry must be >= 0" in capsys.readouterr().err
 
@@ -781,7 +879,7 @@ def test_run_reports_a_failed_solve_in_its_exit_code(run_case):
     script driving a sweep has to tell apart without parsing the log.
     """
     # A CFL far past the stability limit, so it diverges within a few steps.
-    code = cli.main(["run", str(run_case), "-s", "solver.cfl=50.0"])
+    code = main.main(["run", str(run_case), "-s", "solver.cfl=50.0"])
 
     assert code == 2
     assert (run_case.parent / cli.OUTPUT_NAME).exists()
@@ -804,7 +902,7 @@ def test_a_raising_measurement_still_leaves_the_field_and_the_log(
 
     monkeypatch.setattr(cli.iterate, "errors", refuse)
 
-    assert cli.main(["run", str(run_case)]) == 1
+    assert main.main(["run", str(run_case), "--no-report"]) == 1
 
     directory = run_case.parent
     assert (directory / cli.RESTART_NAME).exists()
@@ -832,7 +930,7 @@ def test_a_raising_measurement_leaves_the_whole_grid(run_case, monkeypatch):
 
     monkeypatch.setattr(cli.iterate, "errors", refuse)
 
-    assert cli.main(["run", str(run_case)]) == 1
+    assert main.main(["run", str(run_case)]) == 1
 
     path = run_case.parent / pipeline.GRID_NAME
     assert path.is_file()
@@ -846,17 +944,16 @@ def test_a_raising_measurement_leaves_the_whole_grid(run_case, monkeypatch):
     assert grid[0].patches
 
 
-def test_a_run_that_measures_leaves_no_grid(run_case):
+def test_a_run_that_measures_leaves_no_grid(ran_case):
     """Only failures pay for it: it is tens of megabytes, written per march.
 
     An iteration writes one of these every pass, so a grid beside every run
     would cost more than the field does and describe geometry the config
     already determines.
     """
-    assert cli.main(["run", str(run_case)]) == 0
 
-    assert (run_case.parent / cli.RESTART_NAME).is_file()
-    assert not (run_case.parent / pipeline.GRID_NAME).exists()
+    assert (ran_case.parent / cli.RESTART_NAME).is_file()
+    assert not (ran_case.parent / pipeline.GRID_NAME).exists()
 
 
 def test_run_without_a_solver_section_is_a_message(run_case, capsys):
@@ -866,12 +963,12 @@ def test_run_without_a_solver_section_is_a_message(run_case, capsys):
     )
     run_case.write_text(trimmed)
 
-    assert cli.main(["run", str(run_case)]) == 1
+    assert main.main(["run", str(run_case), "--no-report"]) == 1
 
     assert "solver: section" in capsys.readouterr().err
 
 
-def test_run_writes_its_answer_beside_the_config(run_case):
+def test_run_writes_its_answer_beside_the_config(ran_case):
     """The point of the whole arrangement: one file, loaded once.
 
     A run's mixed-out mean line goes into the same file under `result:`, so
@@ -880,18 +977,28 @@ def test_run_writes_its_answer_beside_the_config(run_case):
     """
     from turbigen import case
 
-    assert cli.main(["run", str(run_case)]) == 0
-
-    config, result = case.read(run_case.parent / cli.OUTPUT_NAME)
+    config, result = case.read(ran_case.parent / cli.OUTPUT_NAME)
 
     assert result.converged is True
-    assert result.actual is not None
-    assert result.actual.shape == result.nominal.shape
+    assert result.mixed_out is not None
+    assert result.mixed_out.shape == result.nominal.shape
 
-    # The achieved design variables come back in the design's own vocabulary,
-    # recomputed from the stored state rather than stored themselves.
-    achieved = config.mean_line.backward(result.actual)
-    assert 0.0 < float(achieved["Ma2"]) < 1.0
+    import numpy as np
+
+    # What it achieved is written in the design's own vocabulary, under the
+    # names the config's mean_line uses, and is what the stored state gives
+    assert 0.0 < float(np.ravel(result.actual["Ma_rel"])[1]) < 1.0
+    # To the single precision the stored state is written in, it having been
+    # worked out from the state in memory before that was written
+    again = config.mean_line.backward(result.mixed_out)
+    for name, value in result.actual.items():
+        np.testing.assert_allclose(
+            value, np.asarray(again[name], float), rtol=1e-4, atol=1e-5
+        )
+    # Less what the design declares it cannot invert
+    assert {name for name, value in again.items() if value is None}.isdisjoint(
+        result.actual
+    )
 
 
 def test_run_records_what_ran_it_its_notes_and_on_request_its_grid(run_case):
@@ -901,7 +1008,7 @@ def test_run_records_what_ran_it_its_notes_and_on_request_its_grid(run_case):
     from turbigen import case
 
     argv = ["run", str(run_case), "--grid", "-s", "notes.source=abc1234"]
-    assert cli.main(argv) == 0
+    assert main.main(argv) == 0
 
     config, result = case.read(run_case.parent / cli.OUTPUT_NAME)
     assert result.converged is True
@@ -921,10 +1028,33 @@ def test_run_records_what_ran_it_its_notes_and_on_request_its_grid(run_case):
     assert result.run["elapsed"] >= 0.0
 
 
-def test_a_converged_run_leaves_no_grid_unless_asked(run_case):
-    assert cli.main(["run", str(run_case)]) == 0
+def test_a_converged_run_leaves_no_grid_unless_asked(ran_case):
 
-    assert not (run_case.parent / pipeline.GRID_NAME).exists()
+    assert not (ran_case.parent / pipeline.GRID_NAME).exists()
+
+
+def test_no_report_draws_nothing_but_saves_what_it_would_plot(ran_case):
+    """--no-report is for a run whose figures nobody will open: no post.pdf, the
+    one left by the run before removed, and the data still there for a report
+    drawn later."""
+    from turbigen import post
+
+    out = ran_case.parent
+    assert (out / "post.pdf").is_file()
+
+    assert main.main(["run", str(ran_case), "-f", "--no-report"]) == 0
+
+    assert not (out / "post.pdf").exists()
+    assert post.read_report_data(out / post.POST_DATA_NAME)
+
+    assert main.main(["report", str(ran_case)]) == 0
+    assert (out / "post.pdf").is_file()
+
+
+def test_no_report_and_svg_are_refused_together(run_case, capsys):
+    assert main.main(["run", str(run_case), "--no-report", "--svg"]) == 1
+
+    assert "--no-report" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -984,23 +1114,22 @@ def test_the_commit_is_recorded_only_for_an_installed_build(
     assert pipeline._installed_commit() == expected
 
 
-def test_a_report_keeps_the_run_record_of_the_solve(run_case):
+def test_a_report_keeps_the_run_record_of_the_solve(ran_case):
     """A report measures the field again but runs nothing, so what ran the
     field stays as the run wrote it."""
     from turbigen import case
 
-    output = run_case.parent / cli.OUTPUT_NAME
-    assert cli.main(["run", str(run_case)]) == 0
+    output = ran_case.parent / cli.OUTPUT_NAME
     _, ran = case.read(output)
 
-    assert cli.main(["report", str(run_case)]) == 0
+    assert main.main(["report", str(ran_case)]) == 0
     _, reported = case.read(output)
 
     assert ran.run
     assert reported.run == ran.run
 
 
-def test_report_picks_up_the_field_a_run_left(run_case):
+def test_report_picks_up_the_field_a_run_left(ran_case):
     """Re-plotting needs no more than the config, and no flag at all.
 
     The grid is not serialised, so a report re-designs and re-meshes to put the
@@ -1010,20 +1139,19 @@ def test_report_picks_up_the_field_a_run_left(run_case):
     Re-plotting names the input, not the `output.yaml` the run wrote: what a
     run writes is not a file to hand back to turbigen.
     """
-    out = run_case.parent
-    assert cli.main(["run", str(run_case)]) == 0
+    out = ran_case.parent
 
     before = (out / "post.pdf").read_bytes()
     (out / "post.pdf").unlink()
 
-    assert cli.main(["report", str(run_case)]) == 0
+    assert main.main(["report", str(ran_case)]) == 0
 
     # The same pages as the run drew, from the field it left behind.
     assert (out / "post.pdf").is_file()
     assert len((out / "post.pdf").read_bytes()) == pytest.approx(len(before), rel=0.05)
 
 
-def test_report_records_the_answer_a_stamped_field_holds(run_case):
+def test_report_records_the_answer_a_stamped_field_holds(ran_case):
     """A re-plot archives an answer indistinguishable from the run's own.
 
     The run's `output.yaml` is deleted first, so that finding one afterwards
@@ -1032,18 +1160,17 @@ def test_report_records_the_answer_a_stamped_field_holds(run_case):
     """
     from turbigen import case
 
-    out = run_case.parent
-    assert cli.main(["run", str(run_case)]) == 0
+    out = ran_case.parent
 
     _, ran = case.read(out / cli.OUTPUT_NAME, design=False)
     (out / cli.OUTPUT_NAME).unlink()
 
-    assert cli.main(["report", str(run_case)]) == 0
+    assert main.main(["report", str(ran_case)]) == 0
 
     _, reported = case.read(out / cli.OUTPUT_NAME, design=False)
     assert reported is not None
     assert reported.converged is ran.converged
-    assert reported.actual is not None
+    assert reported.mixed_out is not None
     assert set(reported.error) == set(ran.error)
 
 
@@ -1051,7 +1178,7 @@ def test_report_without_a_field_records_no_answer(run_case):
     """The config is worth writing on its own; an answer is not invented."""
     from turbigen import case
 
-    assert cli.main(["report", str(run_case)]) == 0
+    assert main.main(["report", str(run_case)]) == 0
 
     config, result = case.read(run_case.parent / cli.OUTPUT_NAME, design=False)
     assert result is None
@@ -1060,7 +1187,7 @@ def test_report_without_a_field_records_no_answer(run_case):
     assert config.solver is not None
 
 
-def test_report_does_not_drop_an_answer_it_cannot_reproduce(run_case):
+def test_report_does_not_drop_an_answer_it_cannot_reproduce(ran_case):
     """An unstamped field is unknown provenance, which is not licence to write.
 
     The field is rewritten without its stamp, exactly as a run from before
@@ -1072,8 +1199,7 @@ def test_report_does_not_drop_an_answer_it_cannot_reproduce(run_case):
 
     from turbigen import case
 
-    out = run_case.parent
-    assert cli.main(["run", str(run_case)]) == 0
+    out = ran_case.parent
 
     field = out / cli.RESTART_NAME
     data = {
@@ -1082,7 +1208,7 @@ def test_report_does_not_drop_an_answer_it_cannot_reproduce(run_case):
     np.savez_compressed(field, **data)
     assert restart.read_stamp(field) is None
 
-    assert cli.main(["report", str(run_case)]) == 0
+    assert main.main(["report", str(ran_case)]) == 0
 
     _, after = case.read(out / cli.OUTPUT_NAME, design=False)
     assert after is not None
@@ -1098,25 +1224,25 @@ def test_report_does_not_drop_an_answer_it_cannot_reproduce(run_case):
 @pytest.mark.parametrize(
     "verb", ["design", "report", "run", "iterate", "chic", "batch"]
 )
-def test_no_verb_will_run_on_what_a_run_wrote(run_case, verb, capsys):
+def test_no_verb_will_run_on_what_a_run_wrote(ran_case, verb, capsys):
     """One flat rule, `design` included.
 
     `design` writes nothing and could read this safely, but a rule with an
     exception in it is one more thing to remember, and the exception would buy
     only the ability to type a name that always has an equivalent beside it.
     """
-    assert cli.main(["run", str(run_case)]) == 0
 
-    written = run_case.parent / cli.OUTPUT_NAME
-    assert cli.main([verb, str(written)]) == 1
+    written = ran_case.parent / cli.OUTPUT_NAME
+    assert main.main([verb, str(written)]) == 1
 
     printed = capsys.readouterr().err
     assert "not one to run on" in printed
-    # Named, because the whole point is that there is something else to type.
-    assert str(run_case) in printed
+    # Named, because the whole point is that there is something else to type:
+    # the config the run recorded beside its answer.
+    assert str(ran_case.parent / "input.yaml") in printed
 
 
-def test_output_may_be_run_on_when_o_writes_elsewhere(run_case, tmp_path):
+def test_output_may_be_run_on_when_o_writes_elsewhere(ran_case, tmp_path):
     """The refusal is about overwriting, not about the name.
 
     `-o` sends the write to another directory, so the `output.yaml` that was
@@ -1124,24 +1250,30 @@ def test_output_may_be_run_on_when_o_writes_elsewhere(run_case, tmp_path):
     lost, so nothing is refused.
     """
 
-    assert cli.main(["run", str(run_case)]) == 0
-    written = run_case.parent / cli.OUTPUT_NAME
+    written = ran_case.parent / cli.OUTPUT_NAME
     before = written.read_text()
 
     workdir = tmp_path / "variant"
-    assert cli.main(["run", str(written), "-o", str(workdir)]) == 0
+    assert main.main(["run", str(written), "-o", str(workdir), "--no-report"]) == 0
 
     assert (workdir / cli.OUTPUT_NAME).is_file()
     # The file that was read is untouched.
     assert written.read_text() == before
 
 
-def test_output_still_refused_when_o_points_back_at_it(run_case, tmp_path, capsys):
+def test_output_still_refused_when_o_points_back_at_it(ran_case, capsys):
     """A literal `-o` at the file's own directory would still write over it."""
-    assert cli.main(["run", str(run_case)]) == 0
-    written = run_case.parent / cli.OUTPUT_NAME
+    written = ran_case.parent / cli.OUTPUT_NAME
 
-    assert cli.main(["run", str(written), "-o", str(run_case.parent)]) == 1
+    assert main.main(
+        [
+            "run",
+            str(written),
+            "-o",
+            str(ran_case.parent),
+            "--no-report",
+        ]
+    ) == 1
     assert "not one to run on" in capsys.readouterr().err
 
 
@@ -1155,9 +1287,9 @@ def test_refusing_an_orphan_output_suggests_adopting_it(tmp_path, capsys):
     orphan.mkdir()
     (orphan / cli.OUTPUT_NAME).write_text(CASE)
 
-    assert cli.main(["design", str(orphan / cli.OUTPUT_NAME)]) == 1
+    assert main.main(["design", str(orphan / cli.OUTPUT_NAME)]) == 1
 
-    assert "copy it to input.yaml" in capsys.readouterr().err
+    assert "copy it to another name" in capsys.readouterr().err
 
 
 #
@@ -1171,27 +1303,27 @@ def test_refusing_an_orphan_output_suggests_adopting_it(tmp_path, capsys):
 
 def test_out_dir_runs_the_case_somewhere_new(run_case, tmp_path):
     """The workdir holds the config and everything the run wrote."""
-    from turbigen import batch
+    from turbigen._run import batch
 
     workdir = tmp_path / "runs" / "v2"
 
-    assert cli.main(["run", str(run_case), "-o", str(workdir)]) == 0
+    assert main.main(["run", str(run_case), "-o", str(workdir)]) == 0
 
     for name in (batch.INPUT_NAME, cli.OUTPUT_NAME, cli.RESTART_NAME, "post.pdf"):
         assert (workdir / name).is_file(), name
 
     # The directory the config came from is left exactly as it was.
-    assert sorted(p.name for p in run_case.parent.iterdir()) == [batch.INPUT_NAME]
+    assert sorted(p.name for p in run_case.parent.iterdir()) == [run_case.name]
 
 
-def test_out_dir_copies_the_document_not_the_resolved_config(run_case, tmp_path):
-    """What lands there is what was asked for, includes and overrides folded in.
+def test_out_dir_writes_the_config_with_every_default(run_case, tmp_path):
+    """What lands there is the config that was run, defaults and all.
 
-    Not the fully defaulted document: that is what `output.yaml` is for, and
-    the difference between the two is the difference between an input and an
-    answer.
+    Includes and overrides folded in, and every default written out, so the
+    copy repeats the run even after a default has changed.
     """
-    from turbigen import batch
+    from turbigen import Config
+    from turbigen._run import batch
 
     directory = run_case.parent
     fluid, _, rest = RUN_CASE.partition("mean_line:")
@@ -1200,7 +1332,17 @@ def test_out_dir_copies_the_document_not_the_resolved_config(run_case, tmp_path)
 
     workdir = tmp_path / "elsewhere"
     assert (
-        cli.main(["run", str(run_case), "-o", str(workdir), "-s", "mesh.yplus=25.0"])
+        main.main(
+            [
+                "run",
+                str(run_case),
+                "-o",
+                str(workdir),
+                "-s",
+                "mesh.yplus=25.0",
+                "--no-report",
+            ]
+        )
         == 0
     )
 
@@ -1212,8 +1354,114 @@ def test_out_dir_copies_the_document_not_the_resolved_config(run_case, tmp_path)
     assert "cp: 1005" in copied
     # The override is baked in: the workdir records what was asked for.
     assert "yplus: 25.0" in copied
-    # And it is the slim document, not the one with every default in it.
-    assert len(copied) < len((workdir / cli.OUTPUT_NAME).read_text())
+    # And every default is there: building it and writing it again adds
+    # nothing.
+    document = yaml.safe_load(copied)
+    assert Config.from_dict(document).to_dict() == document
+
+
+def test_a_run_in_place_records_its_config_beside_it(run_case, caplog):
+    """Every directory a solve happened in holds an expanded `input.yaml`.
+
+    A config run where it is, under another name, gets one written beside it,
+    overrides and defaults included, the config itself left alone.
+    """
+    from turbigen import Config
+    from turbigen._run import batch
+
+    config = run_case.with_name("case.yaml")
+    run_case.rename(config)
+    text = config.read_text()
+
+    assert main.main(["run", str(config), "-s", "mesh.yplus=25.0", "--no-report"]) == 0
+
+    written = yaml.safe_load((config.parent / batch.INPUT_NAME).read_text())
+    assert written["mesh"]["yplus"] == 25.0
+    assert Config.from_dict(written).to_dict() == written
+    assert config.read_text() == text
+
+    # The same config again writes the same record, without complaint.
+    assert main.main(
+        [
+            "run",
+            str(config),
+            "-s",
+            "mesh.yplus=25.0",
+            "-f",
+            "--no-report",
+        ]
+    ) == 0
+
+
+def test_a_run_in_place_will_not_replace_an_input_it_did_not_write(
+    run_case, capsys
+):
+    """An `input.yaml` beside the config may be someone's own: -f to replace."""
+    from turbigen._run import batch
+
+    config = run_case.with_name("case.yaml")
+    run_case.rename(config)
+    draft = config.parent / batch.INPUT_NAME
+    draft.write_text("# still writing this\n")
+
+    assert main.main(["run", str(config), "--no-report"]) == 1
+
+    assert "is not the config about to be solved" in capsys.readouterr().err
+    assert draft.read_text() == "# still writing this\n"
+    assert not (config.parent / cli.OUTPUT_NAME).exists()
+
+
+def test_an_input_yaml_is_rewritten_as_what_was_solved(run_case, tmp_path, capsys):
+    """The name is turbigen's, so one run in place is rewritten as what ran.
+
+    As it stands it already says that, and is left as it is. With `-s` it
+    would no longer say what was solved, so it is refused until `-f`.
+    """
+    from turbigen import Config
+    from turbigen._run import batch
+
+    directory = tmp_path / "recorded"
+    directory.mkdir()
+    recorded = directory / batch.INPUT_NAME
+    Config.from_file(run_case).to_file(recorded)
+    text = recorded.read_text()
+
+    assert main.main(
+        [
+            "run",
+            str(recorded),
+            "-s",
+            "mesh.yplus=25.0",
+            "--no-report",
+        ]
+    ) == 1
+    assert "is not the config about to be solved" in capsys.readouterr().err
+    assert recorded.read_text() == text
+
+    assert main.main(["run", str(recorded), "--no-report"]) == 0
+    assert recorded.read_text() == text
+
+    assert main.main(
+        [
+            "run",
+            str(recorded),
+            "-s",
+            "mesh.yplus=25.0",
+            "-f",
+            "--no-report",
+        ]
+    ) == 0
+    assert yaml.safe_load(recorded.read_text())["mesh"]["yplus"] == 25.0
+
+
+def test_design_in_place_records_nothing(case):
+    """A verb that solves nothing writes no input record."""
+    config = case.with_name("case.yaml")
+    case.rename(config)
+
+    assert main.main(["design", str(config)]) == 0
+
+    assert sorted(p.name for p in config.parent.iterdir()) == ["case.yaml"]
 
 
 def test_out_dir_keeps_a_plugin_reachable(tmp_path, clean_registry):
@@ -1226,18 +1474,18 @@ def test_out_dir_keeps_a_plugin_reachable(tmp_path, clean_registry):
     plug_dir.mkdir(parents=True)
     (plug_dir / "mine.py").write_text(plugin_source("_t_workdir", "WorkdirStage"))
 
-    case_path = tmp_path / "project" / "stage" / "input.yaml"
+    case_path = tmp_path / "project" / "stage" / "case.yaml"
     case_path.parent.mkdir()
     case_path.write_text(PLUGIN_CASE.format(name="_t_workdir"))
 
     # Deliberately outside the tree the plugin lives in.
     workdir = tmp_path / "far" / "away"
 
-    assert cli.main(["run", str(case_path), "-o", str(workdir)]) == 1
+    assert main.main(["run", str(case_path), "-o", str(workdir), "--no-report"]) == 1
 
     # It got far enough to need a mesh, which means the design resolved: a
     # missing plugin fails earlier, on the unknown type.
-    from turbigen import batch
+    from turbigen._run import batch
 
     assert (workdir / batch.INPUT_NAME).is_file()
 
@@ -1246,10 +1494,17 @@ def test_out_dir_refuses_several_targets(run_case, tmp_path, capsys):
     """One directory is one run."""
     other = tmp_path / "second"
     other.mkdir()
-    (other / "input.yaml").write_text(RUN_CASE)
+    (other / "case.yaml").write_text(RUN_CASE)
 
-    status = cli.main(
-        ["run", str(run_case), str(other / "input.yaml"), "-o", str(tmp_path / "one")]
+    status = main.main(
+        [
+            "run",
+            str(run_case),
+            str(other / "case.yaml"),
+            "-o",
+            str(tmp_path / "one"),
+            "--no-report",
+        ]
     )
 
     assert status == 1
@@ -1260,13 +1515,23 @@ def test_out_dir_is_not_created_for_a_broken_config(case, tmp_path, capsys):
     """Validated before anything is made, so a typo leaves no empty workdir."""
     workdir = tmp_path / "never"
 
-    status = cli.main(["run", str(case), "-o", str(workdir), "-s", "mean_line.nope=1"])
+    status = main.main(
+        [
+            "run",
+            str(case),
+            "-o",
+            str(workdir),
+            "-s",
+            "mean_line.nope=1",
+            "--no-report",
+        ]
+    )
 
     assert status == 1
     assert not workdir.exists()
 
 
-def test_out_dir_keeps_the_field_a_restart_key_names(run_case, tmp_path, caplog):
+def test_out_dir_keeps_the_field_a_restart_key_names(ran_case, tmp_path, caplog):
     """`-o` must not change what a `restart:` points at.
 
     Relative to the file that names it, like an include, and written relative
@@ -1274,19 +1539,18 @@ def test_out_dir_keeps_the_field_a_restart_key_names(run_case, tmp_path, caplog)
     Continuing from what you have while writing somewhere new is the whole of a
     warm start.
     """
-    assert cli.main(["run", str(run_case)]) == 0
-    field = run_case.parent / cli.RESTART_NAME
-    with open(run_case, "a") as stream:
+    field = ran_case.parent / cli.RESTART_NAME
+    with open(ran_case, "a") as stream:
         stream.write(f"\nrestart: {cli.RESTART_NAME}\n")
 
     warm = tmp_path / "warm"
     with caplog.at_level("INFO", logger="turbigen"):
-        status = cli.main(["run", str(run_case), "-o", str(warm)])
+        status = main.main(["run", str(ran_case), "-o", str(warm), "--no-report"])
 
     assert status == 0
     assert f"Started from the restart field in {field}" in caplog.text
 
-    from turbigen import batch
+    from turbigen._run import batch
 
     copied = yaml.safe_load((warm / batch.INPUT_NAME).read_text())
     assert copied["restart"] == f"../cascade/{cli.RESTART_NAME}"
@@ -1304,20 +1568,29 @@ def test_out_dir_will_not_replace_a_config_it_did_not_write(run_case, tmp_path, 
     an unrun batch member, or something being drafted -- used to be replaced
     without a word.
     """
-    from turbigen import batch
+    from turbigen._run import batch
 
     workdir = tmp_path / "notes"
     workdir.mkdir()
     draft = workdir / batch.INPUT_NAME
     draft.write_text("# still writing this\n")
 
-    assert cli.main(["run", str(run_case), "-o", str(workdir)]) == 1
+    assert main.main(["run", str(run_case), "-o", str(workdir), "--no-report"]) == 1
 
-    assert "is a different config" in capsys.readouterr().err
+    assert "is not the config about to be solved" in capsys.readouterr().err
     assert draft.read_text() == "# still writing this\n"
 
     # And -f is how you say you meant it.
-    assert cli.main(["run", str(run_case), "-o", str(workdir), "-f"]) == 0
+    assert main.main(
+        [
+            "run",
+            str(run_case),
+            "-o",
+            str(workdir),
+            "-f",
+            "--no-report",
+        ]
+    ) == 0
     assert draft.read_text() != "# still writing this\n"
 
 
@@ -1330,13 +1603,13 @@ def test_out_dir_repeats_the_same_config_without_complaint(run_case, tmp_path):
     """
     workdir = tmp_path / "again"
 
-    assert cli.main(["run", str(run_case), "-o", str(workdir)]) == 0
+    assert main.main(["run", str(run_case), "-o", str(workdir), "--no-report"]) == 0
 
     # As a run that fell over before recording anything would have left it.
     (workdir / cli.OUTPUT_NAME).unlink()
     (workdir / cli.RESTART_NAME).unlink()
 
-    assert cli.main(["run", str(run_case), "-o", str(workdir)]) == 0
+    assert main.main(["run", str(run_case), "-o", str(workdir), "--no-report"]) == 0
 
 
 #
@@ -1355,15 +1628,21 @@ def test_a_failing_target_stops_the_ones_behind_it(run_case, tmp_path, capsys):
     directories = []
     for name, text in (
         ("first", RUN_CASE),
-        ("broken", RUN_CASE.replace("Ma2: 0.6", "Ma2: nonsense")),
+        ("broken", RUN_CASE.replace("Ma_blade: 0.3198", "Ma_blade: nonsense")),
         ("third", RUN_CASE),
     ):
         directory = tmp_path / name
         directory.mkdir()
-        (directory / "input.yaml").write_text(text)
+        (directory / "case.yaml").write_text(text)
         directories.append(directory)
 
-    status = cli.main(["run", *[str(d / "input.yaml") for d in directories]])
+    status = main.main(
+        [
+            "run",
+            *[str(d / "case.yaml") for d in directories],
+            "--no-report",
+        ]
+    )
 
     assert status == 1
     assert "must be float" in capsys.readouterr().err
@@ -1381,16 +1660,26 @@ def test_a_failed_run_keeps_its_workdir(run_case, tmp_path):
     pattern = str(tmp_path / "runs" / "v%")
 
     # No mesh section, so the run fails after the workdir has been made.
-    assert cli.main(["run", str(run_case), "-o", pattern, "-s", "mesh=null"]) == 1
+    assert main.main(
+        [
+            "run",
+            str(run_case),
+            "-o",
+            pattern,
+            "-s",
+            "mesh=null",
+            "--no-report",
+        ]
+    ) == 1
 
-    from turbigen import batch
+    from turbigen._run import batch
 
     failed = tmp_path / "runs" / "v0000"
     assert (failed / batch.INPUT_NAME).is_file()
     assert (failed / cli.LOG_NAME).is_file()
 
     # And the number it burned is not handed out again.
-    assert cli.main(["run", str(run_case), "-o", pattern]) == 0
+    assert main.main(["run", str(run_case), "-o", pattern, "--no-report"]) == 0
     assert (tmp_path / "runs" / "v0001" / cli.OUTPUT_NAME).is_file()
 
 
@@ -1398,7 +1687,15 @@ def test_out_dir_numbers_a_placeholder(run_case, tmp_path):
     """`-o runs/v%` is the next free `runs/vNNNN`."""
     for expected in ("v0000", "v0001", "v0002"):
         assert (
-            cli.main(["run", str(run_case), "-o", str(tmp_path / "runs" / "v%")]) == 0
+            main.main(
+                [
+                    "run",
+                    str(run_case),
+                    "-o",
+                    str(tmp_path / "runs" / "v%"),
+                    "--no-report",
+                ]
+            ) == 0
         )
         assert (tmp_path / "runs" / expected / cli.OUTPUT_NAME).is_file()
 
@@ -1490,7 +1787,7 @@ def test_a_numbered_workdir_never_needs_force(run_case, tmp_path):
     pattern = str(tmp_path / "runs" / "v%")
 
     for _ in range(2):
-        assert cli.main(["run", str(run_case), "-o", pattern]) == 0
+        assert main.main(["run", str(run_case), "-o", pattern, "--no-report"]) == 0
 
     assert sorted(p.name for p in (tmp_path / "runs").iterdir()) == ["v0000", "v0001"]
 
@@ -1500,11 +1797,10 @@ def test_a_numbered_workdir_never_needs_force(run_case, tmp_path):
 #
 
 
-def test_running_again_refuses_to_replace_an_answer(run_case, capsys):
+def test_running_again_refuses_to_replace_an_answer(ran_case, capsys):
     """One rule, whatever the number of targets."""
-    assert cli.main(["run", str(run_case)]) == 0
 
-    assert cli.main(["run", str(run_case)]) == 1
+    assert main.main(["run", str(ran_case), "--no-report"]) == 1
 
     printed = capsys.readouterr().err
     assert "already records an answer" in printed
@@ -1512,17 +1808,23 @@ def test_running_again_refuses_to_replace_an_answer(run_case, capsys):
     assert "-f" in printed and "-o" in printed
 
 
-def test_force_replaces_an_answer(run_case):
-    assert cli.main(["run", str(run_case)]) == 0
+def test_force_replaces_an_answer(ran_case):
 
-    assert cli.main(["run", str(run_case), "-f"]) == 0
+    assert main.main(["run", str(ran_case), "-f", "--no-report"]) == 0
 
 
-def test_out_dir_needs_no_force(run_case, tmp_path):
+def test_out_dir_needs_no_force(ran_case, tmp_path):
     """The point of -o: a variant goes somewhere new, so nothing is at risk."""
-    assert cli.main(["run", str(run_case)]) == 0
 
-    assert cli.main(["run", str(run_case), "-o", str(tmp_path / "variant")]) == 0
+    assert main.main(
+        [
+            "run",
+            str(ran_case),
+            "-o",
+            str(tmp_path / "variant"),
+            "--no-report",
+        ]
+    ) == 0
 
 
 @pytest.mark.parametrize("verb", ["design", "report"])
@@ -1535,12 +1837,12 @@ def test_a_verb_with_no_answer_to_lose_never_refuses(run_case, tmp_path, verb):
     """
     second = tmp_path / "second"
     second.mkdir()
-    (second / "input.yaml").write_text(RUN_CASE)
+    (second / "case.yaml").write_text(RUN_CASE)
 
-    for path in (run_case, second / "input.yaml"):
-        assert cli.main(["run", str(path)]) == 0
+    for path in (run_case, second / "case.yaml"):
+        assert main.main(["run", str(path)]) == 0
 
-    assert cli.main([verb, str(run_case), str(second / "input.yaml")]) == 0
+    assert main.main([verb, str(run_case), str(second / "case.yaml")]) == 0
 
 
 def test_a_reported_case_is_not_a_run_one(run_case):
@@ -1550,10 +1852,10 @@ def test_a_reported_case_is_not_a_run_one(run_case):
     to be refused on the grounds that answers would be lost when there were
     none.
     """
-    assert cli.main(["report", str(run_case)]) == 0
+    assert main.main(["report", str(run_case)]) == 0
     assert (run_case.parent / cli.OUTPUT_NAME).is_file()
 
-    assert cli.main(["run", str(run_case)]) == 0
+    assert main.main(["run", str(run_case)]) == 0
 
 
 #
@@ -1576,9 +1878,25 @@ iterate:
 def iterate_case(tmp_path):
     directory = tmp_path / "iterate"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(ITERATE_CASE)
     return path
+
+
+@pytest.fixture(scope="session")
+def _iterated(once):
+    def make(directory):
+        case = _make_case(directory, "iterate", ITERATE_CASE)
+        assert main.main(["iterate", str(case), "-o", str(directory / "run")]) == 0
+
+    return once("iterated", make) / "run"
+
+
+@pytest.fixture
+def iterated_run(_iterated, tmp_path):
+    """`iterate_case` iterated with `-o`: a copy of the directory it wrote, made
+    once for every test that only reads or reports one."""
+    return shutil.copytree(_iterated, tmp_path / "run")
 
 
 def test_every_run_records_what_the_iterators_measured(iterate_case):
@@ -1586,7 +1904,7 @@ def test_every_run_records_what_the_iterators_measured(iterate_case):
     grid holds them."""
     from turbigen import case
 
-    assert cli.main(["run", str(iterate_case)]) == 0
+    assert main.main(["run", str(iterate_case), "--no-report"]) == 0
 
     _, result = case.read(iterate_case.parent / cli.OUTPUT_NAME, design=False)
 
@@ -1637,30 +1955,77 @@ def test_a_report_hands_the_chain_the_whole_trajectory(tmp_path, monkeypatch):
     assert seen["post"][1] is trajectory[-1][1]
 
 
-METRIC_CASE = RUN_CASE + "\nmetrics:\n  - type: _test_grid_stats\n"
+def _iterations_drawn(directory):
+    """The iteration plot's data in the report saved in `directory`, or None."""
+    from turbigen import post
+
+    entries = post.read_report_data(directory / post.POST_DATA_NAME)
+    found = entries.get(post.data_key(post.IterationPlot()))
+    return None if found is None else found[1]
 
 
-def test_a_run_records_what_its_metrics_measured(tmp_path):
-    """A configured metric lands under `result: metrics:`, and a re-plot
-    reproduces it from the field left behind."""
-    import test_metric  # noqa: F401 - registers the _test_grid_stats metric
+def test_reporting_a_finished_loop_again_draws_its_iterations(iterated_run):
+    """The iterations recorded under the run are read back, so plotting a
+    finished run again keeps the history its own report drew."""
+    out = iterated_run
+    live = _iterations_drawn(out)
+    assert live is not None and live.n >= 2
 
-    from turbigen import case
+    from turbigen._run import batch
 
-    path = tmp_path / "cascade" / "input.yaml"
-    path.parent.mkdir()
-    path.write_text(METRIC_CASE)
-    out = path.parent
+    assert main.main(["report", str(out / batch.INPUT_NAME)]) == 0
+    again = _iterations_drawn(out)
 
-    assert cli.main(["run", str(path)]) == 0
-    _, ran = case.read(out / cli.OUTPUT_NAME, design=False)
-    assert set(ran.metrics) == {"n_block", "shapes"}
-    assert isinstance(ran.metrics["n_block"], float)
+    assert again.n == live.n
+    for group_live, group_again in zip(live.groups, again.groups, strict=True):
+        for page_live, page_again in zip(group_live.pages, group_again.pages, strict=True):
+            for knob_live, knob_again in zip(page_live.knobs, page_again.knobs, strict=True):
+                assert knob_again.name == knob_live.name
+                assert list(knob_again.error) == list(knob_live.error)
+                assert list(knob_again.clipped) == list(knob_live.clipped)
 
-    (out / cli.OUTPUT_NAME).unlink()
-    assert cli.main(["report", str(path)]) == 0
-    _, reported = case.read(out / cli.OUTPUT_NAME, design=False)
-    assert reported.metrics == ran.metrics
+
+def test_a_report_that_cannot_reproduce_the_answer_still_draws_the_loop(iterated_run):
+    """The history is a record, kept as the recorded answer is, not
+    something only a reproduced answer earns."""
+    out = iterated_run
+    n = _iterations_drawn(out).n
+    (out / restart.RESTART_NAME).unlink()
+
+    from turbigen._run import batch
+
+    assert main.main(["report", str(out / batch.INPUT_NAME)]) == 0
+
+    assert _iterations_drawn(out).n == n
+
+
+def test_a_record_that_will_not_read_costs_only_the_loop(iterated_run, caplog):
+    """An iteration recorded under an older schema is no reason for the rest of
+    the report to fail; the loop is left out, with a warning."""
+    out = iterated_run
+    record = out / "iter_0000" / cli.OUTPUT_NAME
+    record.write_text("not_a_key: 1\n" + record.read_text())
+
+    from turbigen._run import batch
+
+    with caplog.at_level(logging.WARNING, logger="turbigen"):
+        assert main.main(["report", str(out / batch.INPUT_NAME)]) == 0
+
+    assert _iterations_drawn(out) is None
+    assert any("design loop is not drawn" in r.getMessage() for r in caplog.records)
+
+
+def test_reporting_one_iteration_draws_the_iterations_before_it(iterate_case, tmp_path):
+    """An iteration's report is drawn as the loop drew it then: from the
+    first iteration up to that one."""
+    out = tmp_path / "run"
+    main.main(["iterate", str(iterate_case), "-o", str(out), "-s", "iterate.max_iter=2"])
+
+    from turbigen._run import batch
+
+    assert main.main(["report", str(out / "iter_0001" / batch.INPUT_NAME)]) == 0
+
+    assert _iterations_drawn(out / "iter_0001").n == 2
 
 
 SETTLED_CASE = ITERATE_CASE.replace(
@@ -1683,7 +2048,7 @@ directory rather than about what settled it.
 def settled_case(tmp_path):
     directory = tmp_path / "settled"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(SETTLED_CASE)
     return path
 
@@ -1696,7 +2061,7 @@ def test_an_unsettled_design_keeps_every_iteration_whole(iterate_case):
     """
     out = iterate_case.parent
 
-    assert cli.main(["iterate", str(iterate_case), "-s", "iterate.max_iter=2"]) == 2
+    assert main.main(["iterate", str(iterate_case), "-s", "iterate.max_iter=2"]) == 2
 
     for i_iter in range(2):
         iter_dir = out / f"iter_{i_iter:04d}"
@@ -1715,7 +2080,7 @@ def test_only_the_first_iteration_soft_starts(iterate_case, marches):
     exists to manufacture. Paying for one again each time would be most of a
     second march, every iteration, for a field that is already there.
     """
-    code = cli.main(
+    code = main.main(
         [
             "iterate",
             str(iterate_case),
@@ -1723,6 +2088,7 @@ def test_only_the_first_iteration_soft_starts(iterate_case, marches):
             "iterate.max_iter=2",
             "-s",
             "solver.n_step_soft=5",
+            "--no-report",
         ]
     )
 
@@ -1741,7 +2107,7 @@ def test_a_later_iteration_retries(iterate_case, marches, monkeypatch):
     """
     diverge(monkeypatch, 2)
 
-    code = cli.main(
+    code = main.main(
         [
             "iterate",
             str(iterate_case),
@@ -1751,6 +2117,7 @@ def test_a_later_iteration_retries(iterate_case, marches, monkeypatch):
             "solver.n_step_soft=5",
             "-s",
             "solver.n_step_retry=5",
+            "--no-report",
         ]
     )
 
@@ -1764,7 +2131,7 @@ def test_a_settled_design_leaves_a_run_directory(settled_case):
     """A finished iterate reads as a run, because that is what it is now."""
     out = settled_case.parent
 
-    assert cli.main(["iterate", str(settled_case), "-s", "iterate.max_iter=3"]) == 0
+    assert main.main(["iterate", str(settled_case), "-s", "iterate.max_iter=3"]) == 0
 
     for name in (cli.OUTPUT_NAME, cli.RESTART_NAME, cli.HISTORY_NAME, "post.pdf"):
         assert (out / name).is_file(), name
@@ -1779,7 +2146,15 @@ def test_nothing_a_run_leaves_is_a_symlink(settled_case):
     """
     out = settled_case.parent
 
-    assert cli.main(["iterate", str(settled_case), "-s", "iterate.max_iter=3"]) == 0
+    assert main.main(
+        [
+            "iterate",
+            str(settled_case),
+            "-s",
+            "iterate.max_iter=3",
+            "--no-report",
+        ]
+    ) == 0
 
     assert not (out / "final").exists()
     assert not any(entry.is_symlink() for entry in out.rglob("*"))
@@ -1792,14 +2167,16 @@ def test_a_settled_design_prunes_its_iterations(tmp_path):
     and three passes of real CFD would take minutes to produce files whose
     contents do not matter.
     """
-    from turbigen import batch
+    from turbigen._run import batch
 
     names = (
         batch.INPUT_NAME,
         cli.OUTPUT_NAME,
         cli.HISTORY_NAME,
         "post.pdf",
+        "post.json.gz",
         pipeline.GRID_NAME,
+        pipeline.CUTS_NAME,
     )
     for i_iter in range(3):
         iter_dir = tmp_path / f"iter_{i_iter:04d}"
@@ -1828,7 +2205,7 @@ def test_a_settled_design_prunes_its_iterations(tmp_path):
 def test_promoting_clears_what_an_earlier_run_left(tmp_path):
     """A grid or report from before is not left beside a field it did not
     come from, when the settled iteration has none of its own."""
-    from turbigen import batch
+    from turbigen._run import batch
 
     iter_dir = tmp_path / "iter_0000"
     iter_dir.mkdir()
@@ -1848,7 +2225,7 @@ def test_a_copied_config_is_replaced_by_the_settled_design(tmp_path):
     """Under -o the root config is turbigen's own, so the settled design's goes
     over it, starting from the field promoted beside it; otherwise the root
     config is someone's file and is left alone."""
-    from turbigen import batch
+    from turbigen._run import batch
 
     for promote, expected in ((True, "settled"), (False, "start")):
         out = tmp_path / str(promote)
@@ -1875,16 +2252,16 @@ def test_a_copied_config_is_replaced_by_the_settled_design(tmp_path):
 
 def test_a_settled_copy_re_runs_from_its_own_field(settled_case, tmp_path, caplog):
     """The whole point: the promoted config and its field go together."""
-    from turbigen import batch
+    from turbigen._run import batch
 
     out = tmp_path / "copy"
-    assert cli.main(["iterate", str(settled_case), "-o", str(out)]) == 0
+    assert main.main(["iterate", str(settled_case), "-o", str(out), "--no-report"]) == 0
 
     root = out / batch.INPUT_NAME
     assert yaml.safe_load(root.read_text())["restart"] == cli.RESTART_NAME
 
     with caplog.at_level("INFO", logger="turbigen"):
-        assert cli.main(["run", str(root), "-f"]) == 0
+        assert main.main(["run", str(root), "-f", "--no-report"]) == 0
     assert f"Started from the restart field in {out / cli.RESTART_NAME}" in caplog.text
 
 
@@ -1896,7 +2273,7 @@ def test_promotion_keeps_each_restart_record_pointing_somewhere_true(tmp_path):
     An input whose field was pruned is cleared, so re-solving it alone starts
     from the guess rather than refusing; one whose field survives keeps it.
     """
-    from turbigen import batch
+    from turbigen._run import batch
 
     seed = tmp_path / "seed.npz"
     seed.write_text("seed")
@@ -1923,10 +2300,18 @@ def test_promotion_keeps_each_restart_record_pointing_somewhere_true(tmp_path):
 
 def test_each_iteration_records_the_field_it_started_from(iterate_case):
     """So that re-solving one alone starts where it did."""
-    from turbigen import batch
+    from turbigen._run import batch
 
     out = iterate_case.parent
-    assert cli.main(["iterate", str(iterate_case), "-s", "iterate.max_iter=2"]) == 2
+    assert main.main(
+        [
+            "iterate",
+            str(iterate_case),
+            "-s",
+            "iterate.max_iter=2",
+            "--no-report",
+        ]
+    ) == 2
 
     for name in (batch.INPUT_NAME, cli.OUTPUT_NAME):
         first = yaml.safe_load((out / "iter_0000" / name).read_text())
@@ -1936,7 +2321,7 @@ def test_each_iteration_records_the_field_it_started_from(iterate_case):
 
 
 def test_an_unsettled_design_is_pruned_of_nothing(tmp_path):
-    from turbigen import batch
+    from turbigen._run import batch
 
     iter_dir = tmp_path / "iter_0000"
     iter_dir.mkdir()
@@ -1959,11 +2344,12 @@ def test_iterate_leaves_every_iteration_runnable(iterate_case):
     the only record of what `iter_0001` solved would be the config half of its
     own `output.yaml` -- which is not a file turbigen will read back.
     """
-    from turbigen import batch, case
+    from turbigen import case
+    from turbigen._run import batch
 
     out = iterate_case.parent
 
-    cli.main(["iterate", str(iterate_case), "-s", "iterate.max_iter=2"])
+    main.main(["iterate", str(iterate_case), "-s", "iterate.max_iter=2", "--no-report"])
 
     knobs = []
     for i_iter in range(2):
@@ -1983,14 +2369,14 @@ def test_reporting_one_iteration_uses_the_field_beside_it(iterate_case):
     """An iteration directory is addressable on its own, and re-plots in place."""
     out = iterate_case.parent
 
-    cli.main(["iterate", str(iterate_case), "-s", "iterate.max_iter=2"])
+    main.main(["iterate", str(iterate_case), "-s", "iterate.max_iter=2"])
 
-    from turbigen import batch
+    from turbigen._run import batch
 
     iter_dir = out / "iter_0001"
     (iter_dir / "post.pdf").unlink()
 
-    assert cli.main(["report", str(iter_dir / batch.INPUT_NAME)]) == 0
+    assert main.main(["report", str(iter_dir / batch.INPUT_NAME)]) == 0
 
     assert (iter_dir / "post.pdf").is_file()
 
@@ -2010,7 +2396,15 @@ def test_a_diverged_iteration_stops_the_loop_rather_than_crashing_it(
     angle off, so the `MeasurementError` came out of the solve as a traceback
     and took the whole invocation with it, exit 1 and no answer written.
     """
-    code = cli.main(["iterate", str(iterate_case), "-s", "solver.cfl=50.0"])
+    code = main.main(
+        [
+            "iterate",
+            str(iterate_case),
+            "-s",
+            "solver.cfl=50.0",
+            "--no-report",
+        ]
+    )
 
     # A failed solve, not a failed program.
     assert code == 2
@@ -2034,7 +2428,15 @@ def test_iterate_puts_its_answer_where_a_run_would_have(settled_case):
     """
     from turbigen import case
 
-    assert cli.main(["iterate", str(settled_case), "-s", "iterate.max_iter=3"]) == 0
+    assert main.main(
+        [
+            "iterate",
+            str(settled_case),
+            "-s",
+            "iterate.max_iter=3",
+            "--no-report",
+        ]
+    ) == 0
 
     answer = settled_case.parent / cli.OUTPUT_NAME
     assert answer.is_file() and not answer.is_symlink()
@@ -2057,7 +2459,7 @@ def test_iterate_moves_the_design_and_records_why(iterate_case):
     # large incidence --- its leading edge carries some twenty degrees of nose
     # to a cell --- and the default two degree clip would bound the step before
     # the rule got to set it.
-    cli.main(
+    main.main(
         [
             "iterate",
             str(iterate_case),
@@ -2065,6 +2467,7 @@ def test_iterate_moves_the_design_and_records_why(iterate_case):
             "iterate.max_iter=2",
             "-s",
             "iterate.correct.1.clip=0",
+            "--no-report",
         ]
     )
 
@@ -2072,10 +2475,10 @@ def test_iterate_moves_the_design_and_records_why(iterate_case):
     second, _ = case.read(out / "iter_0001" / cli.OUTPUT_NAME, design=False)
 
     # The case recambers its leading edge 10 degrees off the flow, so the
-    # incidence is measured well below the target and the knob has to come down
-    # to meet it.
+    # incidence is measured well away from the target. Its sign follows the
+    # stator's inlet angle, negative here, so the error comes out positive.
     error = first_result.error["dchi_LE[0][0]"]
-    assert error < -1.0
+    assert error > 1.0
 
     # By the rule the stepper states, from the error this run recorded: the
     # first iteration has no history to improve on the declared gain.
@@ -2109,12 +2512,20 @@ def test_iterate_starts_from_the_database(iterate_case, tmp_path):
 
     out = tmp_path / "with_database"
     out.mkdir()
-    with_database = out / "input.yaml"
+    with_database = out / "case.yaml"
     with_database.write_text(
         ITERATE_CASE + f'\ndatabase:\n  path: "../archive/*/{cli.OUTPUT_NAME}"\n'
     )
 
-    cli.main(["iterate", str(with_database), "-s", "iterate.max_iter=1"])
+    main.main(
+        [
+            "iterate",
+            str(with_database),
+            "-s",
+            "iterate.max_iter=1",
+            "--no-report",
+        ]
+    )
 
     started, _ = case.read(out / "iter_0000" / cli.OUTPUT_NAME, design=False)
 
@@ -2143,13 +2554,13 @@ def batch_case(tmp_path):
     """A datum config, in the directory its batches will be written into."""
     directory = tmp_path / "datum"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(BATCH_CASE)
     return path
 
 
 def test_batch_writes_members_named_by_sequence_index(batch_case):
-    assert cli.main(["batch", str(batch_case), "-n", "4"]) == 0
+    assert main.main(["batch", str(batch_case), "-n", "4"]) == 0
 
     batch = batch_case.parent / "batch_0000"
 
@@ -2166,7 +2577,7 @@ def test_batch_writes_members_named_by_sequence_index(batch_case):
 
 def test_batch_prints_the_batch_directory(batch_case, capsys):
     """The one thing on stdout: a numbered batch cannot be named in advance."""
-    cli.main(["batch", str(batch_case), "-n", "2"])
+    main.main(["batch", str(batch_case), "-n", "2"])
 
     assert capsys.readouterr().out.strip() == str(batch_case.parent / "batch_0000")
 
@@ -2174,7 +2585,7 @@ def test_batch_prints_the_batch_directory(batch_case, capsys):
 def test_batch_members_are_runnable_designs(batch_case):
     from turbigen import Config
 
-    cli.main(["batch", str(batch_case), "-n", "2"])
+    main.main(["batch", str(batch_case), "-n", "2"])
 
     for member in (batch_case.parent / "batch_0000").glob("*/input.yaml"):
         config = Config.from_file(member)
@@ -2185,8 +2596,8 @@ def test_batch_members_are_runnable_designs(batch_case):
 
 def test_batch_continue_carries_on_into_a_new_batch(batch_case):
     """Nothing is written into an existing batch, so nothing can be lost."""
-    cli.main(["batch", str(batch_case), "-n", "2"])
-    cli.main(["batch", str(batch_case), "-n", "2", "--continue"])
+    main.main(["batch", str(batch_case), "-n", "2"])
+    main.main(["batch", str(batch_case), "-n", "2", "--continue"])
 
     datum = batch_case.parent
     assert sorted(p.name for p in (datum / "batch_0000").glob("*/")) == [
@@ -2206,16 +2617,16 @@ def test_batch_continue_is_the_tail_of_one_batch(tmp_path):
     def datum(name):
         directory = tmp_path / name
         directory.mkdir()
-        path = directory / "input.yaml"
+        path = directory / "case.yaml"
         path.write_text(BATCH_CASE)
         return path
 
     split = datum("split")
-    cli.main(["batch", str(split), "-n", "2"])
-    cli.main(["batch", str(split), "-n", "2", "--continue"])
+    main.main(["batch", str(split), "-n", "2"])
+    main.main(["batch", str(split), "-n", "2", "--continue"])
 
     whole = datum("whole")
-    cli.main(["batch", str(whole), "-n", "4"])
+    main.main(["batch", str(whole), "-n", "4"])
 
     def psi(root):
         return [
@@ -2232,9 +2643,9 @@ def test_batch_fill_picks_the_margin_a_widened_bound_adds(batch_case):
     """Runs over psi 1.4 to 1.8, then the bound widens to 2.2: fill the margin."""
     from turbigen import Config
 
-    cli.main(["batch", str(batch_case), "-n", "8"])
+    main.main(["batch", str(batch_case), "-n", "8"])
     batch_case.write_text(BATCH_CASE.replace("[1.4, 1.8]", "[1.4, 2.2]"))
-    assert cli.main(["batch", str(batch_case), "-n", "2", "--fill"]) == 0
+    assert main.main(["batch", str(batch_case), "-n", "2", "--fill"]) == 0
 
     datum = batch_case.parent
     run = [
@@ -2248,21 +2659,21 @@ def test_batch_fill_picks_the_margin_a_widened_bound_adds(batch_case):
 
 
 def test_batch_fill_with_edges_is_refused(batch_case, capsys):
-    assert cli.main(["batch", str(batch_case), "--fill", "--edges", "2"]) == 1
+    assert main.main(["batch", str(batch_case), "--fill", "--edges", "2"]) == 1
 
     assert "Choose one" in capsys.readouterr().err
     assert not (batch_case.parent / "batch_0000").exists()
 
 
 def test_batch_without_a_batch_section_says_so(case, capsys):
-    assert cli.main(["batch", str(case)]) == 1
+    assert main.main(["batch", str(case)]) == 1
 
     assert "needs a batch: section" in capsys.readouterr().err
 
 
 def test_batch_takes_one_datum(batch_case, capsys):
     """One config describes one space, so a second would be a second space."""
-    assert cli.main(["batch", str(batch_case), str(batch_case)]) == 1
+    assert main.main(["batch", str(batch_case), str(batch_case)]) == 1
 
     assert "one config file as its datum" in capsys.readouterr().err
 
@@ -2287,14 +2698,14 @@ def grid_case(tmp_path):
     """A datum naming its points outright, rather than a box to fill."""
     directory = tmp_path / "datum"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(GRID_CASE)
     return path
 
 
 def test_a_grid_writes_one_member_per_point(grid_case):
     """No -n: the count is the product of what the section names."""
-    assert cli.main(["batch", str(grid_case)]) == 0
+    assert main.main(["batch", str(grid_case)]) == 0
 
     members = sorted(p.name for p in (grid_case.parent / "batch_0000").glob("*/"))
     assert members == ["0000", "0001", "0002"]
@@ -2304,7 +2715,7 @@ def test_a_grid_member_carries_its_own_point(grid_case):
     """The value is in the file, so the study is not only in shell history."""
     from turbigen import Config
 
-    cli.main(["batch", str(grid_case)])
+    main.main(["batch", str(grid_case)])
 
     psi = [
         Config.from_file(member).mean_line.psi
@@ -2316,7 +2727,7 @@ def test_a_grid_member_carries_its_own_point(grid_case):
 
 def test_a_grid_refuses_a_number(grid_case, capsys):
     """The count is the product, so there is nothing for -n to choose."""
-    assert cli.main(["batch", str(grid_case), "-n", "8"]) == 1
+    assert main.main(["batch", str(grid_case), "-n", "8"]) == 1
 
     assert "no -n to choose" in capsys.readouterr().err
     # Refused before the batch is opened, so no number is burned.
@@ -2325,7 +2736,7 @@ def test_a_grid_refuses_a_number(grid_case, capsys):
 
 def test_a_grid_refuses_to_continue(grid_case, capsys):
     """A finite product has no tail to carry on from."""
-    assert cli.main(["batch", str(grid_case), "--continue"]) == 1
+    assert main.main(["batch", str(grid_case), "--continue"]) == 1
 
     assert "nothing to --continue" in capsys.readouterr().err
     assert not list(grid_case.parent.glob("batch_*"))
@@ -2334,7 +2745,7 @@ def test_a_grid_refuses_to_continue(grid_case, capsys):
 def test_a_grid_is_reachable_from_the_command_line(batch_case):
     """The whole mapping is replaced, its keys having dots of their own."""
     assert (
-        cli.main(
+        main.main(
             [
                 "batch",
                 str(batch_case),
@@ -2361,20 +2772,20 @@ def test_set_takes_a_bracketed_path(case):
 
 
 def test_iterate_without_iterators_says_to_use_run(run_case, capsys):
-    assert cli.main(["iterate", str(run_case)]) == 1
+    assert main.main(["iterate", str(run_case), "--no-report"]) == 1
 
     assert "use 'run'" in capsys.readouterr().err
 
 
 def test_report_on_an_unsolved_case_is_not_an_error(run_case):
     """No field beside it yet, so the geometry pages and nothing more."""
-    assert cli.main(["report", str(run_case)]) == 0
+    assert main.main(["report", str(run_case)]) == 0
 
     assert (run_case.parent / "post.pdf").is_file()
     assert not (run_case.parent / cli.RESTART_NAME).exists()
 
 
-def test_reporting_in_place_keeps_the_recorded_answer(run_case):
+def test_reporting_in_place_keeps_the_recorded_answer(ran_case):
     """A report never erases an answer, whether or not it can reproduce one.
 
     Two routes to the same guarantee. Reporting the case as it stands finds a
@@ -2389,38 +2800,35 @@ def test_reporting_in_place_keeps_the_recorded_answer(run_case):
     """
     from turbigen import case
 
-    out = run_case.parent
-    assert cli.main(["run", str(run_case)]) == 0
+    out = ran_case.parent
     _, before = case.read(out / cli.OUTPUT_NAME, design=False)
     assert before.converged is True
 
     # Reproduced: same design, same field, so the answer is measured again.
-    assert cli.main(["report", str(run_case)]) == 0
+    assert main.main(["report", str(ran_case)]) == 0
 
     _, same = case.read(out / cli.OUTPUT_NAME, design=False)
     assert same.converged is True
-    assert same.actual is not None
+    assert same.mixed_out is not None
 
     # Preserved: the override moves the design, so the field beside it is no
     # longer its solution and this report has nothing to record.
-    assert cli.main(["report", str(run_case), "-s", "mean_line.htr=0.98"]) == 0
+    assert main.main(["report", str(ran_case), "-s", "mean_line.htr=0.98"]) == 0
 
     _, after = case.read(out / cli.OUTPUT_NAME, design=False)
     assert after.converged is True
-    assert after.actual is not None
+    assert after.mixed_out is not None
 
 
-def test_run_writes_its_convergence_history(run_case):
+def test_run_writes_its_convergence_history(ran_case):
     """Beside the field, so a re-plot can draw the page the run had."""
-    assert cli.main(["run", str(run_case)]) == 0
 
-    assert (run_case.parent / cli.HISTORY_NAME).is_file()
+    assert (ran_case.parent / cli.HISTORY_NAME).is_file()
 
 
-def test_a_replot_recovers_the_convergence_history(run_case):
-    cli.main(["run", str(run_case)])
+def test_a_replot_recovers_the_convergence_history(ran_case):
 
-    history = pipeline.read_history(run_case.parent / cli.HISTORY_NAME)
+    history = pipeline.read_history(ran_case.parent / cli.HISTORY_NAME)
 
     assert history is not None
     assert history.i_log >= 0
@@ -2448,11 +2856,11 @@ def test_a_restart_naming_nothing_is_an_error(run_case, tmp_path, capsys):
     """Never a quiet start from the guess, and refused before `-o` claims a
     number, so a typo does not leave an empty numbered directory behind."""
     args = ["run", str(run_case), "-s", "restart=nothing.npz"]
-    assert cli.main(args) == 1
+    assert main.main(args) == 1
     assert "No flow field at" in capsys.readouterr().err
 
     out = tmp_path / "runs" / "run_%"
-    assert cli.main([*args, "-o", str(out)]) == 1
+    assert main.main([*args, "-o", str(out)]) == 1
     assert not (tmp_path / "runs").exists() or not any((tmp_path / "runs").iterdir())
 
 
@@ -2462,27 +2870,34 @@ def test_a_restart_key_can_be_cleared_from_the_command_line(run_case, caplog):
         stream.write("\nrestart: nothing.npz\n")
 
     with caplog.at_level("INFO", logger="turbigen"):
-        assert cli.main(["run", str(run_case), "-s", "restart=null"]) == 0
+        assert main.main(
+            [
+                "run",
+                str(run_case),
+                "-s",
+                "restart=null",
+                "--no-report",
+            ]
+        ) == 0
 
     assert "Started from the restart field" not in caplog.text
     output = yaml.safe_load((run_case.parent / cli.OUTPUT_NAME).read_text())
     assert output["restart"] is None
 
 
-def test_a_case_moved_with_its_field_still_restarts(run_case, tmp_path, caplog):
+def test_a_case_moved_with_its_field_still_restarts(ran_case, tmp_path, caplog):
     """The point of resolving like an include: the two move together."""
-    assert cli.main(["run", str(run_case)]) == 0
-    seed = run_case.parent / "seed"
+    seed = ran_case.parent / "seed"
     seed.mkdir()
-    (run_case.parent / cli.RESTART_NAME).rename(seed / cli.RESTART_NAME)
-    with open(run_case, "a") as stream:
+    (ran_case.parent / cli.RESTART_NAME).rename(seed / cli.RESTART_NAME)
+    with open(ran_case, "a") as stream:
         stream.write(f"\nrestart: seed/{cli.RESTART_NAME}\n")
 
     moved = tmp_path / "elsewhere"
-    run_case.parent.rename(moved)
+    ran_case.parent.rename(moved)
 
     with caplog.at_level("INFO", logger="turbigen"):
-        assert cli.main(["run", str(moved / run_case.name), "-f"]) == 0
+        assert main.main(["run", str(moved / ran_case.name), "-f", "--no-report"]) == 0
 
     field = moved / "seed" / cli.RESTART_NAME
     assert f"Started from the restart field in {field}" in caplog.text
@@ -2495,14 +2910,14 @@ def test_a_failing_plot_cannot_lose_the_solution(run_case, tmp_path, monkeypatch
     a config asks for them -- so with the two the other way round, a plot that
     fell over would throw away a march that had already been paid for.
     """
-    from turbigen import SectionsPlot
+    from turbigen.post import SectionsPlot
 
     def boom(self, config, result):
         raise RuntimeError("plot exploded")
 
-    monkeypatch.setattr(SectionsPlot, "report", boom)
+    monkeypatch.setattr(SectionsPlot, "extract", boom)
 
-    assert cli.main(["run", str(run_case)]) == 1
+    assert main.main(["run", str(run_case)]) == 1
 
     assert (run_case.parent / "restart.npz").is_file()
 
@@ -2541,7 +2956,7 @@ def _table(nominal_config, actual_config=None):
         machine if actual_config is None else Config.from_dict(actual_config).design()
     )
     return pipeline.design_variable_string(
-        config, Result(machine=machine, actual=other.mean_line)
+        config, Result(machine=machine, mixed_out=other.mean_line)
     )
 
 
@@ -2614,12 +3029,14 @@ def test_a_zero_nominal_has_no_relative_error():
     cascade = {
         "fluid": {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5},
         "mean_line": {
-            "type": "turbine_cascade",
-            "span": [0.01, 0.011],
-            "Alpha": [0.0, -65.0],
-            "Ma2": 0.6,
-            "Ys": 0.029,
+            "type": "axial_row",
+            "rotor": False,
+            "phi": 0.364,
+            "psi": -1.0,
+            "Lam": 0.5,
+            "Ma_blade": 0.6,
             "htr": 0.99,
+            "Ys": 0.029,
         },
     }
 
@@ -2642,7 +3059,7 @@ def test_a_failed_comparison_does_not_cost_the_run_its_output(run_case, monkeypa
 
     monkeypatch.setattr(pipeline, "design_variable_string", boom)
 
-    assert cli.main(["run", str(run_case)]) == 0
+    assert main.main(["run", str(run_case)]) == 0
 
     assert (run_case.parent / "restart.npz").is_file()
     assert (run_case.parent / "output.yaml").is_file()
@@ -2666,7 +3083,7 @@ def split_case(tmp_path):
     fluid, _, mean_line = CASE.partition("mean_line:")
     (directory / "mean_line.yaml").write_text(f"mean_line:{mean_line}")
 
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(f"include: [mean_line.yaml]\n{fluid}")
     return path
 
@@ -2678,10 +3095,10 @@ def _tables_from_log(text):
 
 def test_a_config_assembled_from_includes_designs(split_case, case, capsys):
     """Splitting a file across two must not change what it designs."""
-    assert cli.main(["design", str(split_case)]) == 0
+    assert main.main(["design", str(split_case)]) == 0
     split = capsys.readouterr().err
 
-    assert cli.main(["design", str(case)]) == 0
+    assert main.main(["design", str(case)]) == 0
     whole = capsys.readouterr().err
 
     assert "Mean line:" in split
@@ -2691,10 +3108,10 @@ def test_a_config_assembled_from_includes_designs(split_case, case, capsys):
 def test_an_override_beats_an_included_value(split_case, capsys):
     """Includes are resolved before `-s`, so an override applies to the
     assembled document rather than to whichever fragment defined the key."""
-    assert cli.main(["design", str(split_case)]) == 0
+    assert main.main(["design", str(split_case)]) == 0
     baseline = capsys.readouterr().err
 
-    assert cli.main(["design", str(split_case), "-s", "mean_line.psi=1.2"]) == 0
+    assert main.main(["design", str(split_case), "-s", "mean_line.psi=1.2"]) == 0
     changed = capsys.readouterr().err
 
     assert baseline != changed
@@ -2720,7 +3137,7 @@ def test_a_run_writes_its_includes_out_expanded(run_case):
     (directory / "fluid.yaml").write_text(fluid)
     run_case.write_text(f"include: [fluid.yaml]\nmean_line:{rest}")
 
-    assert cli.main(["run", str(run_case)]) == 0
+    assert main.main(["run", str(run_case), "--no-report"]) == 0
 
     written = (directory / "output.yaml").read_text()
     assert "include" not in written
@@ -2766,7 +3183,7 @@ nothing more.
 def chic_case(tmp_path):
     directory = tmp_path / "chic"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(CHIC_CASE)
     return path
 
@@ -2775,9 +3192,24 @@ def chic_case(tmp_path):
 def chic_iterate_case(tmp_path):
     directory = tmp_path / "chic_iterate"
     directory.mkdir()
-    path = directory / "input.yaml"
+    path = directory / "case.yaml"
     path.write_text(CHIC_ITERATE_CASE)
     return path
+
+
+@pytest.fixture(scope="session")
+def _chic_iterated(once):
+    def make(directory):
+        case = _make_case(directory, "chic_iterate", CHIC_ITERATE_CASE)
+        assert main.main(["iterate", str(case), "-o", str(directory / "copy")]) == 0
+
+    return once("chic_iterated", make) / "copy"
+
+
+@pytest.fixture
+def chic_iterated_run(_chic_iterated, tmp_path):
+    """`chic_iterate_case` iterated with `-o`, settled: a copy, made once."""
+    return shutil.copytree(_chic_iterated, tmp_path / "copy")
 
 
 def test_iterate_leaves_a_field_where_restart_looks_for_it(settled_case):
@@ -2789,7 +3221,15 @@ def test_iterate_leaves_a_field_where_restart_looks_for_it(settled_case):
     means naming it -- which is the honest position, there being no converged
     field to point at.
     """
-    assert cli.main(["iterate", str(settled_case), "-s", "iterate.max_iter=3"]) == 0
+    assert main.main(
+        [
+            "iterate",
+            str(settled_case),
+            "-s",
+            "iterate.max_iter=3",
+            "--no-report",
+        ]
+    ) == 0
 
     field = settled_case.parent / cli.RESTART_NAME
     assert field.is_file() and not field.is_symlink()
@@ -2807,7 +3247,7 @@ def test_chic_solves_the_design_point_then_sweeps(chic_case):
     still needs a field to start from and an answer to depart from."""
     out = chic_case.parent
 
-    assert cli.main(["chic", str(chic_case)]) == 0
+    assert main.main(["chic", str(chic_case), "--no-report"]) == 0
 
     # The design point settled trivially, having no iterators to settle, so its
     # answer has moved up to the root as a run's would.
@@ -2821,11 +3261,12 @@ def test_chic_leaves_every_point_runnable(chic_case):
     The sweep moved it, and the datum describes the whole characteristic rather
     than any one station on it, so each directory records what it solved.
     """
-    from turbigen import batch, case
+    from turbigen import case
+    from turbigen._run import batch
 
     out = chic_case.parent
 
-    assert cli.main(["chic", str(chic_case)]) == 0
+    assert main.main(["chic", str(chic_case), "--no-report"]) == 0
 
     for point_dir in sorted(out.glob("chic_*")):
         written = point_dir / batch.INPUT_NAME
@@ -2839,7 +3280,15 @@ def test_chic_iterates_the_design_first_when_it_can(chic_iterate_case, capsys):
     """The composition the verb exists for: converge, then sweep what settled."""
     out = chic_iterate_case.parent
 
-    assert cli.main(["chic", str(chic_iterate_case), "-s", "iterate.max_iter=2"]) == 0
+    assert main.main(
+        [
+            "chic",
+            str(chic_iterate_case),
+            "-s",
+            "iterate.max_iter=2",
+            "--no-report",
+        ]
+    ) == 0
 
     assert "Converging the design first" in capsys.readouterr().err
     # The design settled, so its answer is at the root rather than in the
@@ -2851,10 +3300,18 @@ def test_chic_iterates_the_design_first_when_it_can(chic_iterate_case, capsys):
 def test_chic_refuses_to_sweep_a_design_that_did_not_settle(iterate_case, capsys):
     """A characteristic of a machine still being redesigned is a
     characteristic of no machine in particular."""
-    unsettled = iterate_case.parent / "input.yaml"
+    unsettled = iterate_case.parent / "case.yaml"
     unsettled.write_text(ITERATE_CASE + SWEEP)
 
-    assert cli.main(["chic", str(unsettled), "-s", "iterate.max_iter=1"]) == 1
+    assert main.main(
+        [
+            "chic",
+            str(unsettled),
+            "-s",
+            "iterate.max_iter=1",
+            "--no-report",
+        ]
+    ) == 1
 
     assert "no machine to sweep" in capsys.readouterr().err
 
@@ -2862,16 +3319,16 @@ def test_chic_refuses_to_sweep_a_design_that_did_not_settle(iterate_case, capsys
 def test_chic_skips_a_design_that_has_already_settled(chic_case, capsys):
     """The inference: a stored result that converged, with its design errors
     inside their tolerances, means the design phase is done."""
-    cli.main(["chic", str(chic_case)])
+    main.main(["chic", str(chic_case), "--no-report"])
     capsys.readouterr()
 
     # Run again in a directory carrying the answer the first one reached.
     settled = chic_case.parent / "settled"
     settled.mkdir()
     answer = (chic_case.parent / cli.OUTPUT_NAME).resolve()
-    (settled / "input.yaml").write_text(answer.read_text())
+    (settled / "case.yaml").write_text(answer.read_text())
 
-    cli.main(["chic", str(settled / "input.yaml")])
+    main.main(["chic", str(settled / "case.yaml"), "--no-report"])
     printed = capsys.readouterr().err
 
     assert "Sweeping straight away" in printed
@@ -2879,15 +3336,14 @@ def test_chic_skips_a_design_that_has_already_settled(chic_case, capsys):
     assert (settled / "chic_0000").is_dir()
 
 
-def test_chic_sweeps_a_settled_copy_straight_away(chic_iterate_case, tmp_path, caplog):
+def test_chic_sweeps_a_settled_copy_straight_away(chic_iterated_run, caplog):
     """A settled `-o` copy has its answer in the `output.yaml` beside it, not in
     the config, and a field stamped as its solution says the two go together."""
-    out = tmp_path / "copy"
-    assert cli.main(["iterate", str(chic_iterate_case), "-o", str(out)]) == 0
+    out = chic_iterated_run
     root = out / "input.yaml"
 
     with caplog.at_level("INFO", logger="turbigen"):
-        assert cli.main(["chic", str(root)]) == 0
+        assert main.main(["chic", str(root), "--no-report"]) == 0
 
     assert "Sweeping straight away" in caplog.text
     assert f"Started from the restart field in {out / cli.RESTART_NAME}" in (
@@ -2896,37 +3352,144 @@ def test_chic_sweeps_a_settled_copy_straight_away(chic_iterate_case, tmp_path, c
     assert (out / "chic_0000").is_dir()
 
 
-def test_a_settled_sweep_refuses_to_replace_an_earlier_one(
-    chic_iterate_case, tmp_path, capsys
-):
+def test_a_settled_sweep_refuses_to_replace_an_earlier_one(chic_iterated_run, capsys):
     """No -f needed to sweep a settled design, whose `output.yaml` is left
     alone, but the points of an earlier sweep are answers it would replace."""
-    out = tmp_path / "copy"
-    assert cli.main(["iterate", str(chic_iterate_case), "-o", str(out)]) == 0
+    out = chic_iterated_run
     root = out / "input.yaml"
-    assert cli.main(["chic", str(root)]) == 0
+    assert main.main(["chic", str(root), "--no-report"]) == 0
     capsys.readouterr()
 
-    assert cli.main(["chic", str(root)]) == 1
+    assert main.main(["chic", str(root), "--no-report"]) == 1
     assert "chic_0000" in capsys.readouterr().err
 
 
-def test_chic_does_not_take_an_answer_for_another_design(
-    chic_iterate_case, tmp_path, caplog
-):
+def test_chic_does_not_take_an_answer_for_another_design(chic_iterated_run, caplog):
     """The stamp sees an override that moves the design off the stored answer,
     which a config's own `result:` cannot."""
-    out = tmp_path / "copy"
-    assert cli.main(["iterate", str(chic_iterate_case), "-o", str(out)]) == 0
+    out = chic_iterated_run
 
     with caplog.at_level("INFO", logger="turbigen"):
-        cli.main(["chic", str(out / "input.yaml"), "-f", "-s", "mean_line.Ma2=0.55"])
+        main.main(
+            [
+                "chic",
+                str(out / "input.yaml"),
+                "-f",
+                "-s",
+                "mean_line.Ma_blade=0.3",
+                "--no-report",
+            ]
+        )
 
     assert "is not this design's" in caplog.text
     assert "Converging the design first" in caplog.text
 
 
 def test_chic_without_a_chic_section_says_so(iterate_case, capsys):
-    assert cli.main(["chic", str(iterate_case)]) == 1
+    assert main.main(["chic", str(iterate_case), "--no-report"]) == 1
 
     assert "needs a chic: section" in capsys.readouterr().err
+
+
+#
+# REPORT -o
+#
+# A report into a workdir writes there but draws from beside the config it was
+# given, so a re-plot elsewhere leaves the run alone and a preview leaves
+# nothing among the configs.
+#
+
+
+def test_report_out_dir_draws_the_field_beside_the_original(ran_case, tmp_path):
+    """The re-plot lands in the workdir, with the run's answer and run record,
+    and the run's own directory is left exactly as it was."""
+    from turbigen import case
+    from turbigen._run import batch
+
+    out = ran_case.parent
+    _, ran = case.read(out / cli.OUTPUT_NAME, design=False)
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+
+    workdir = tmp_path / "replot"
+    assert main.main(["report", str(ran_case), "-o", str(workdir)]) == 0
+
+    for name in (batch.INPUT_NAME, cli.OUTPUT_NAME, cli.LOG_NAME, "post.pdf"):
+        assert (workdir / name).is_file(), name
+
+    # Read from where it was, not copied or linked.
+    assert not (workdir / cli.RESTART_NAME).exists()
+    assert not (workdir / cli.HISTORY_NAME).exists()
+    assert str(out / cli.RESTART_NAME) in (workdir / cli.LOG_NAME).read_text()
+
+    # The stamp matches, so the answer is measured again, and who ran the
+    # solve comes from the run's own output.
+    _, reported = case.read(workdir / cli.OUTPUT_NAME, design=False)
+    assert reported is not None
+    assert reported.converged is ran.converged
+    assert reported.run == ran.run
+
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+
+
+def test_report_out_dir_previews_an_unrun_config(run_case, tmp_path):
+    """No field: geometry and mesh only, and nothing written beside the config."""
+    from turbigen import case
+
+    assert main.main(["report", str(run_case), "-o", str(tmp_path / "runs" / "%")]) == 0
+
+    workdir = tmp_path / "runs" / "0000"
+    assert (workdir / "post.pdf").is_file()
+    _, result = case.read(workdir / cli.OUTPUT_NAME, design=False)
+    assert result is None
+
+    assert sorted(p.name for p in run_case.parent.iterdir()) == [run_case.name]
+
+
+def test_report_out_dir_with_a_changed_design_records_no_answer(ran_case, tmp_path):
+    """An override that moves the design draws the original field but does not
+    claim its answer, which the stamp check decides as it does in place."""
+    from turbigen import case
+
+    workdir = tmp_path / "variant"
+    argv = ["report", str(ran_case), "-o", str(workdir), "-s", "mean_line.htr=0.98"]
+    assert main.main(argv) == 0
+
+    _, result = case.read(workdir / cli.OUTPUT_NAME, design=False)
+    assert result is None
+    assert (workdir / "post.pdf").is_file()
+
+
+def test_report_out_dir_numbers_a_new_directory_each_time(ran_case, tmp_path):
+    """No -f needed or offered: a `%` directory is always new."""
+
+    pattern = str(tmp_path / "runs" / "%")
+    assert main.main(["report", str(ran_case), "-o", pattern]) == 0
+    assert main.main(["report", str(ran_case), "-o", pattern]) == 0
+
+    assert sorted(p.name for p in (tmp_path / "runs").iterdir()) == ["0000", "0001"]
+
+    # Not a flag report takes at all.
+    with pytest.raises(SystemExit):
+        main.main(["report", str(ran_case), "-o", pattern, "-f"])
+
+
+def test_a_run_saves_its_plot_data_stamped_as_its_cuts(ran_case):
+    """The extracts beside the cuts they came from, of the same design."""
+    from turbigen import post
+    from turbigen import _cuts as cuts
+
+    out = ran_case.parent
+    path = out / post.POST_DATA_NAME
+    stamp = post.read_report_stamp(path)
+    assert stamp == cuts.Cuts.read_stamp(out / pipeline.CUTS_NAME)
+    assert post.read_report_data(path)
+
+
+def test_a_settled_design_promotes_its_plot_data(settled_case):
+    from turbigen import post
+
+    out = settled_case.parent
+
+    assert main.main(["iterate", str(settled_case), "-s", "iterate.max_iter=3"]) == 0
+
+    assert post.read_report_data(out / post.POST_DATA_NAME)

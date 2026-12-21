@@ -107,7 +107,7 @@ jobs:
           # failure instead of saying plainly there is no wheel.
           uv venv --python 3.13
           uv pip install --only-binary ember-cfd . \
-            sphinx sphinx-argparse sphinxcontrib-programoutput \
+            sphinx pydata-sphinx-theme sphinx-argparse sphinxcontrib-programoutput \
             sphinxcontrib-bibtex 'setuptools<81' snowballstemmer==2.2.0 \
             packaging
 
@@ -126,9 +126,9 @@ jobs:
             # A backfill publishes a tag as it shipped. -W gates new work
             # against today's Sphinx; applied to an old tag it refuses to
             # publish over references that resolved when the tag was cut.
-            uv run --no-project sphinx-build -b html doc doc/_build/html
+            uv run --no-project sphinx-build -b html -d doc/_doctrees doc doc/_build/html
           else
-            uv run --no-project sphinx-build -W -b html doc doc/_build/html
+            uv run --no-project sphinx-build -W -b html -d doc/_doctrees doc doc/_build/html
           fi
 
       - name: Publish to gh-pages
@@ -148,8 +148,7 @@ jobs:
 
           # --delete scopes to this one version directory, so a rebuilt slug
           # never keeps stale files while its siblings stay untouched.
-          # sphinx-build writes its doctree cache into the output directory.
-          rsync -a --delete --exclude=.doctrees doc/_build/html/ "site/$SLUG/"
+          rsync -a --delete doc/_build/html/ "site/$SLUG/"
 
           # The generator describes the site rather than any one version, so
           # always run the current one: a backfilled tag predates the script

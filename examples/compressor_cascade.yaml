@@ -1,0 +1,93 @@
+# Compressor cascade
+#
+# One stator of a repeating axial compressor stage, on an annulus thin enough
+# to stand in for a linear cascade. At 50% reaction the rotor and stator have
+# the same velocity triangles mirrored, so this stationary row also stands for
+# the rotor without the rotating frame.
+
+fluid:
+  type: perfect
+  cp: 1005.0
+  gamma: 1.4
+  mu: 1.8e-5
+
+mean_line:
+  type: axial_row
+  rotor: false
+  phi: 0.5
+  # Loading set to give a de Haller number V2/V1 of 0.75
+  psi: 0.2596
+  Lam: 0.5
+  Ma_blade: 0.6
+  # Hub-to-tip ratio near one, so radius barely varies over the span; the
+  # mean radius makes the span about 5 cm
+  htr: 0.99
+  r_rms: 5.0
+  # About 10% above the loss the design settles to, 0.0030, so the iterators
+  # below have something to correct
+  Ys: 0.0034
+  # Parallel endwalls, as in a linear cascade
+  AVDR: 1.0
+
+annulus:
+  type: aspect_ratio
+  AR_row: [1.0]
+  AR_gap: [1.0, 1.0]
+
+blades:
+  - count:
+      # Pitch to chord from the Lieblein diffusion factor
+      type: DFL
+      DFL: 0.45
+    sections:
+      - spf: 0.5
+        dchi_LE: 0.0
+        # Overturned against the deviation, a little beyond the -11.6 the
+        # deviation iterator settles to; each degree of recamber recovers
+        # about half of one at the exit
+        dchi_TE: -13.0
+        camber:
+          type: quadratic
+        thickness:
+          # Close to a NACA 65 of 10% thickness, t_max being half of that, with
+          # its trailing edge thickened to 1%
+          type: taylor
+          R_LE: 0.0055
+          t_max: 0.05
+          s_tmax: 0.4
+          kappa_max: -0.4
+          t_TE: 0.01
+          # The OH passage mesher wraps an O block round the trailing edge
+          round_TE: true
+
+mesh:
+  type: ohp
+  # Quasi-2D: the hub and casing only bound a slab of span, so they are slip
+  # walls with no boundary layer, and the spanwise grid is uniform and coarse
+  inviscid_endwalls: true
+  dspf_mid: 0.1
+
+# Mach number between the blades and the mesh, as well as the standard plots
+post_process:
+  - type: span_contour
+  - type: mesh
+
+iterate:
+  correct:
+    # Viscosity set to hold the surface Reynolds number
+    - type: Re_surf
+      target: 1.0e6
+    - type: deviation
+      gain: 1.0
+      clip: 2.0
+    - type: mean_line
+      variables: [Ys]
+      gain: 1.0
+      clip: 0.1
+      tolerance: 0.05
+
+solver:
+  type: ember
+  n_step: 500
+  n_step_avg: 100
+  n_step_log: 50

@@ -1,0 +1,57 @@
+# A turbine rotor with a passage only 8 cells across beyond its O blocks, too narrow for
+# its tip gap to match all round.
+# From bench/ohp_sweep.py.
+
+annulus:
+  AR_gap:
+  - 1.0
+  - 1.0
+  AR_row:
+  - 1.442013083025813
+  type: aspect_ratio
+blades:
+- count:
+    Co: 0.5562205726280809
+    type: Co
+  sections:
+  - camber: &id001
+      aft_loading: 0.0
+      type: quadratic
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.1
+    thickness: &id002
+      R_LE: 0.04
+      round_TE: true
+      s_tmax: 0.35
+      t_TE: 0.02
+      t_max: 0.15
+      tanwedge: 0.18
+      type: taylor
+  - camber: *id001
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.5
+    thickness: *id002
+  - camber: *id001
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.9
+    thickness: *id002
+  tip: 0.01
+fluid:
+  cp: 1005.0
+  gamma: 1.4
+  mu: 9.569514424103398e-06
+  type: perfect
+mean_line:
+  Lam: 0.036680722050368784
+  Ma_blade: 0.3
+  htr: 0.9268585904501379
+  phi: 0.580772677809
+  psi: -1.8578705326654017
+  rotor: true
+  type: axial_row
+mesh:
+  type: ohp
+  yplus: 30.0

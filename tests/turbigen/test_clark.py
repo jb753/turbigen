@@ -11,7 +11,7 @@ Test cases:
 import numpy as np
 import pytest
 
-from turbigen import clark
+from turbigen import _clark as clark
 
 STYLE = {"Ma_peak": 1.3, "z_peak": 0.55, "Ma_LE": 0.62, "Ma_PS": 0.2}
 

@@ -67,7 +67,8 @@ import numpy as np
 import pytest
 from test_blade import build
 
-from turbigen import Config, batch
+from turbigen import Config
+from turbigen._run import batch
 
 BOX = {"mean_line.psi": [1.4, 1.8], "mean_line.phi2": [0.6, 0.9]}
 """Comfortable: every point in here designs."""
@@ -520,7 +521,7 @@ def test_an_integer_bound_is_refused():
     They then sit on top of each other in `database._predict` and are averaged
     as though they were repeat runs of one design, which they are.
     """
-    from turbigen import Ember
+    from turbigen.solver import Ember
 
     config = make({"solver.n_step": [10, 100]}, solver=Ember(n_step=10))
 
@@ -530,7 +531,8 @@ def test_an_integer_bound_is_refused():
 
 def test_an_integer_value_is_allowed():
     """Named values cannot collide, so the reason for the ban does not apply."""
-    from turbigen import Ember, node
+    from turbigen import node
+    from turbigen.solver import Ember
 
     config = make(values={"solver.n_step": [10, 100]}, solver=Ember(n_step=10))
     pairs = batch.generate(config)

@@ -82,9 +82,8 @@ HOME = "turbigen"
 A field can be documented in another package --- every setting under `solver:`
 is ember's --- and such a description is quoted rather than owned. Only its
 first paragraph is taken, for two reasons. It is the part that says what the
-key does, where the rest is rationale that belongs beside the code it explains:
-ember's `mix_reflective` runs to forty lines on what a reflective plane gives
-up, which is worth reading and is not a table cell. And it is the part least
+key does, where the rest is rationale that belongs beside the code it explains,
+worth reading there but too long for a table cell. And it is the part least
 likely to reach for a cross-reference this project cannot resolve --- a
 citation into a bibliography that is not ours, say.
 """

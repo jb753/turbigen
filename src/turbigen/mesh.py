@@ -25,11 +25,14 @@ from typing import ClassVar
 
 import ember.patch
 import numpy as np
-from scipy.spatial import cKDTree
+from pykdtree.kdtree import KDTree
 
 from turbigen.node import Node
 
 logger = logging.getLogger("turbigen")
+
+N_TIP_ITER = 8
+"""Fixed-point steps :meth:`Mesher._warp_tip` takes on each line's stretch."""
 
 WDIST_LIMIT_PITCH = 0.03
 """Pitchwise fraction beyond which wall distance is not searched."""
@@ -59,7 +62,8 @@ class EndwallStretch(Node):
     The member names what it is treated as; :attr:`m` where it ends, in the
     annulus's normalised meridional coordinate: from the inlet to `m` in the
     inlet duct, from `m` to the outlet in the outlet duct. Each mesher puts it
-    at the grid line nearest `m`, which must lie in the duct.
+    at the grid line nearest `m`, which must lie in the duct or at the edge of
+    the row it meets, which means the duct's grid line nearest the row.
     """
 
     m: float
@@ -85,7 +89,8 @@ class InviscidStretch(EndwallStretch):
 
 class StationaryStretch(EndwallStretch):
     """A wall standing still in the absolute frame, as a vaneless diffuser's
-    walls do behind an impeller whose hub turns."""
+    hub does behind an impeller whose hub turns, or the hub of the vaneless
+    space ahead of a radial turbine's rotor."""
 
     type: ClassVar[str] = "stationary"
 
@@ -235,6 +240,14 @@ class Mesher(Node):
         # rounding -- a difference too small to matter physically and quite
         # large enough for something downstream to compare and disbelieve.
         grid.set_fluid(machine.mean_line.fluid)
+
+        # Periodic pairs match within a tolerance, but a structured traverse
+        # cut matches nodes by position and wants them to coincide. Snapped
+        # before the volume check and wall distance, which then see the
+        # coordinates the solver will.
+        moved = grid.snap_periodic()
+        logger.debug(f"Snapped periodic nodes, moving them by at most {moved:.3g} m.")
+
         self.check_volumes(grid)
         grid.calculate_wdist(limit_pitch=WDIST_LIMIT_PITCH)
 
@@ -293,13 +306,12 @@ class Mesher(Node):
         of block `up`, ahead of the first row, and `dn`, behind the last: from
         the inlet to the grid line nearest each inlet stretch's `m`, and from
         that nearest each outlet stretch's to the outlet. The lines must lie
-        inside the blocks, and no further in than `i_le` and `i_te`.
-
-        An annulus whose outlet hub stands still by default
-        (:attr:`~turbigen.annulus.Annulus.stationary_hub_out`) gets a
-        stationary stretch there, from the grid line nearest the row that the
-        block allows, unless :attr:`endwalls` sets that wall itself or
-        :attr:`inviscid_endwalls` makes it a slip wall.
+        inside the blocks, and no further in than `i_le` and `i_te`. A
+        stretch whose `m` is at the row's edge, or between it and the
+        nearest line the block allows, goes to that line: an inlet stretch to
+        the leading edge, or an outlet stretch from the trailing edge, covers
+        all of its duct the block allows. One whose `m` is inside the row is
+        refused.
 
         Returns the range of `i` the casing of each block, by `id`, has no
         stretch over, for the patch a tip gap's casing takes.
@@ -307,22 +319,24 @@ class Mesher(Node):
         annulus = machine.annulus
         last = len(machine.rows) - 1
         rest = {}
-        stretches = [(*st, False) for st in self.endwalls.stretches()]
-        if (
-            getattr(annulus, "stationary_hub_out", False)
-            and not self.inviscid_endwalls
-            and not any(not inlet and j == 0 for inlet, j, *_ in stretches)
-        ):
-            stretches.append((False, 0, "hub", StationaryStretch(m=1.0), True))
-        for inlet, j, wall, stretch, nearest in stretches:
+        for inlet, j, wall, stretch in self.endwalls.stretches():
             if not (i_row == 0 if inlet else i_row == last):
                 continue
             blk = up if inlet else dn
             ni = blk.shape[0]
             lo = 1 if inlet or i_te is None else i_te
             hi = ni - 2 if not inlet or i_le is None else i_le
-            i = lo if nearest else _i_at_m(blk, annulus, j, stretch.m)
             duct = "inlet" if inlet else "outlet"
+            # The row's edge the duct meets, in normalised `m`
+            m_edge = 2.0 * i_row + (1.0 if inlet else 2.0)
+            if (stretch.m > m_edge) if inlet else (stretch.m < m_edge):
+                raise ValueError(
+                    f"mesh.endwalls.{duct}.{wall}.m={stretch.m:g} is inside "
+                    f"the row, whose {'leading' if inlet else 'trailing'} "
+                    f"edge is at m={m_edge:g}."
+                )
+            i = _i_at_m(blk, annulus, j, stretch.m)
+            i = min(i, hi) if inlet else max(i, lo)
             if not lo <= i <= hi:
                 raise ValueError(
                     f"mesh.endwalls.{duct}.{wall}.m={stretch.m:g} is not inside "
@@ -347,6 +361,145 @@ class Mesher(Node):
     #
     # OUTLET
     #
+
+    @staticmethod
+    def _blade_m(machine, i_row):
+        """Return the least and greatest annulus `m` the blade of row `i_row`
+        reaches, its edges at the hub, mid-span and casing."""
+        blade = machine.rows[i_row].blade
+        m = np.array([blade.evaluate_swept_m([0.0, 1.0], s) for s in (0.0, 0.5, 1.0)])
+        m_row = 2.0 * i_row + 1.0
+        return m_row + float(m[:, 0].min()), m_row + float(m[:, 1].max())
+
+    def _uniform_tip_fraction(self, machine):
+        """Return the span fraction a spanwise grid puts the top of the blade
+        at, for :meth:`_warp_tip` to move to every row's own gap.
+
+        A mesher's spanwise grid is one vector of span fractions, so its node
+        at the top of the blade is one fraction of the local span everywhere;
+        on an annulus whose span changes along the row, a gap left there would
+        change with it, more than twofold over a radial impeller. Every mesher
+        instead warps each row to its own gap in metres.
+
+        The largest fraction any row's gap is of the least span over its
+        blade, so the warp only ever moves the top of a blade towards the
+        casing: the blocks of a gridded clearance have grid lines only above
+        the top of the blade, and are never asked for a position below it.
+        Zero without a gap.
+        """
+        frac = [0.0]
+        for i_row, row in enumerate(machine.rows):
+            if row.tip_gap > 0.0:
+                m_LE, m_TE = self._blade_m(machine, i_row)
+                span = machine.annulus.evaluate_span(np.linspace(m_LE, m_TE, 101))
+                frac.append(row.tip_gap / float(np.min(span)))
+        return max(frac)
+
+    @staticmethod
+    def _warp_tip(lines, spf, tip, gap, m, m_blade, m_ends, band):
+        """Return grid lines from hub to casing moved along themselves so the
+        top of the blade is `gap` from the casing, and each line's stretch.
+
+        The spanwise grid puts the top of the blade at ``1 - tip`` of the
+        span. Each line has its distances from the casing, as fractions of
+        span, multiplied by ``r = gap / l`` within `band` of it, `l` the line's
+        own meridional length from ``1 - tip`` to the casing, so its node at
+        the top of the blade lands `gap` from the casing; below, the factor
+        eases off to the constant that holds the hub (:func:`_casing_warp`).
+        ``r`` is held at one or less, which :meth:`_uniform_tip_fraction`
+        makes the line's own over the blade.
+
+        The nodes move along their own lines, every coordinate interpolated
+        linearly in span fraction between the nodes they fall between, so a
+        node on a blade surface stays on it. Two lines through the same nodes
+        move alike, so blocks that share them still match. Over the blade, from
+        `m_blade[0]` to `m_blade[1]`, ``r`` is the line's own; ahead of and
+        behind it, it eases on a smoothstep back to one at `m_ends`, so a
+        mixing plane, the inlet and the outlet keep the grid's own span
+        fractions.
+
+        Parameters
+        ----------
+        lines : array, shape (..., nj, C)
+            Nodes along each line, from its lowest to the casing; the first two
+            of the `C` coordinates axial and radial, the rest moved alike.
+        spf : array, shape (nj,)
+            Span fraction of each node along the lines, increasing to one;
+            starting at zero for lines from the hub, or at ``1 - tip`` for
+            lines over a gridded clearance.
+        tip : float
+            The grid's top of the blade, as a fraction of span.
+        gap : float
+            The gap to move it to [m].
+        m : array, shape (...)
+            Each line's position along the row, in the units of `m_blade` and
+            `m_ends`.
+        m_blade, m_ends : tuple of float
+            The ends of the blade, and of the row.
+        band : float
+            Fraction of span next to the casing in which distances are scaled
+            by ``r`` alone.
+
+        Returns
+        -------
+        lines : array, shape (..., nj, C)
+        r : array, shape (...)
+
+        """
+        lines = np.asarray(lines, dtype=float)
+        spf = np.asarray(spf, dtype=float)
+        nj = len(spf)
+
+        def at(s):
+            """Interpolate each line's nodes at span fractions `s` (..., n)."""
+            j1 = np.clip(np.searchsorted(spf, s), 1, nj - 1)
+            j0 = j1 - 1
+            f = ((s - spf[j0]) / (spf[j1] - spf[j0]))[..., None]
+            x0 = np.take_along_axis(lines, j0[..., None], axis=-2)
+            x1 = np.take_along_axis(lines, j1[..., None], axis=-2)
+            return x0 + f * (x1 - x0)
+
+        # Meridional length of each line above span fractions `s` (...)
+        seg = np.hypot(*np.moveaxis(np.diff(lines[..., :2], axis=-2), -1, 0))
+        cum = np.concatenate([np.zeros(seg.shape[:-1] + (1,)), np.cumsum(seg, -1)], -1)
+
+        def above(s):
+            j1 = np.clip(np.searchsorted(spf, s), 1, nj - 1)
+            f = (s - spf[j1 - 1]) / (spf[j1] - spf[j1 - 1])
+            c0 = np.take_along_axis(cum, (j1 - 1)[..., None], -1)[..., 0]
+            c1 = np.take_along_axis(cum, j1[..., None], -1)[..., 0]
+            return cum[..., -1] - (c0 + f * (c1 - c0))
+
+        m = np.asarray(m, dtype=float)
+        (m_LE, m_TE), (m_in, m_out) = m_blade, m_ends
+        with np.errstate(invalid="ignore", divide="ignore"):
+            u = np.where(
+                m < m_LE,
+                (m - m_in) / (m_LE - m_in),
+                np.where(m > m_TE, (m_out - m) / (m_out - m_TE), 1.0),
+            )
+        # NaN for a line a rounding error beyond the inlet or outlet, which
+        # is at the end of the row, so unwarped
+        u = np.where(np.isnan(m), 0.0, np.clip(u, 0.0, 1.0))
+        w = u * u * (3.0 - 2.0 * u)
+        # The stretch that puts each line's top of the blade the gap below
+        # the casing along it. Within `band` the warp only scales distances
+        # from the casing in span fraction, but the length along a line need
+        # not be proportional to them, so the stretch is found by a few
+        # fixed-point steps on that length rather than read off it once
+        r_line = np.ones(m.shape)
+        for _ in range(N_TIP_ITER):
+            s_tip = np.clip(1.0 - r_line * tip, spf[0], 1.0)
+            r_line = np.minimum(r_line * gap / above(s_tip), 1.0)
+        r = np.minimum(1.0 + w * (r_line - 1.0), 1.0)
+
+        s_new = 1.0 - _casing_warp(1.0 - spf, r[..., None], band)
+        moved = at(s_new)
+        # The casing, and the hub of a line that reaches it, stay put
+        moved[..., -1, :] = lines[..., -1, :]
+        if spf[0] == 0.0:
+            moved[..., 0, :] = lines[..., 0, :]
+        return moved, r
 
     def _relax_outlet(self, blocks, annulus, spf):
         """Relax, in place, the span fractions of the nodes of `blocks`
@@ -378,7 +531,7 @@ class Mesher(Node):
         spf = np.asarray(spf, dtype=float)
         even = np.linspace(spf[0], spf[-1], len(spf))
         for block in blocks:
-            m, s = annulus.evaluate_mspf(block.x, block.r)
+            m, s = annulus.evaluate_mspf(block.xrt[..., :2])
             u = (m - self.m_relax_out) / (annulus.m_max - self.m_relax_out)
             # NaN only beyond the ends, which no node is; left alone if so
             move = u > 0.0
@@ -388,7 +541,8 @@ class Mesher(Node):
             w = self.frac_relax_out * u * u * (3.0 - 2.0 * u)
             s_new = s[move] + w * (np.interp(s[move], spf, even) - s[move])
             x, r = np.array(block.x), np.array(block.r)
-            x[move], r[move] = annulus.evaluate_xr(m[move], s_new)
+            xr_new = annulus.evaluate_xr(m[move], s_new)
+            x[move], r[move] = xr_new[..., 0], xr_new[..., 1]
             block.set_x(x)
             block.set_r(r)
 
@@ -415,21 +569,15 @@ class Mesher(Node):
         Re_surf = machine.Re_surf()
         logger.debug(f"Surface Reynolds numbers: {Re_surf}")
 
-        stations = [
-            machine.mean_line.get_characteristic_station(i)
-            for i in range(len(machine.rows))
-        ]
-        rho = np.array([st.rho for st in stations])
-        mu = np.array([st.mu for st in stations])
-        V_rel = np.array([st.V_rel for st in stations])
-
         # Flat plate skin friction correlation
         Cf = (2.0 * np.log10(Re_surf) - 0.65) ** -2.3
         logger.debug(f"Skin friction coefficients: {Cf}")
 
-        tau_wall = Cf * 0.5 * rho * V_rel**2.0
-        V_tau = np.sqrt(tau_wall / rho)
-        L_visc = mu / rho / V_tau * NOT_FLAT_PLATE
+        # The viscous length mu / (rho V_tau), where V_tau = V sqrt(Cf / 2)
+        unit_Re = np.array(
+            [machine.mean_line.get_unit_Reynolds(i) for i in range(len(machine.rows))]
+        )
+        L_visc = NOT_FLAT_PLATE / (unit_Re * np.sqrt(0.5 * Cf))
         logger.debug(f"Viscous length scales: {L_visc}")
 
         d_surf = self.yplus * L_visc
@@ -448,9 +596,44 @@ def _i_at_m(block, annulus, j, m):
     nodes' `m` averaged across the pitch."""
     spf = 0.0 if j == 0 else 1.0
     m_wall = np.linspace(0.0, annulus.m_max, 20001)
-    xr_wall = np.asarray(annulus.evaluate_xr(m_wall, spf)).reshape(2, -1)
+    xr_wall = annulus.evaluate_xr(m_wall, spf)
     x = np.asarray(block.x[:, j, :], dtype=float)
     r = np.asarray(block.r[:, j, :], dtype=float)
-    _, idx = cKDTree(xr_wall.T).query(np.stack((x.ravel(), r.ravel()), axis=1))
+    tree = KDTree(np.asarray(xr_wall, dtype=np.float32))
+    _, idx = tree.query(np.stack((x.ravel(), r.ravel()), axis=1).astype(np.float32))
     m_line = m_wall[idx].reshape(x.shape).mean(axis=1)
     return int(np.argmin(np.abs(m_line - m)))
+
+
+def _casing_warp(d, r, band):
+    """Return distances from the casing `d`, as fractions of span, stretched.
+
+    Within `band` of the casing every distance is multiplied by `r`. Over the
+    next four `band` of span the factor eases, on a smoothstep, to a constant
+    `c` that carries on to the hub and is chosen so that the hub stays at one.
+    The mapping is the integral of that factor, so its slope -- the ratio of
+    new to old spanwise spacing -- is continuous, and it is monotonic for
+    any positive `c`. Easing over a single `band` raised the worst spanwise
+    expansion ratio of a radial impeller from 1.19 to 1.35, the gap there
+    being stretched threefold at the trailing edge; over four it stays at
+    1.19.
+
+    `r` may be an array broadcasting against `d`, one factor per grid line.
+    """
+    D1, D2 = band, 5.0 * band
+    W = D2 - D1
+    r = np.asarray(r, dtype=float)
+    c = (1.0 - r * D1 - 0.5 * r * W) / (0.5 * W + 1.0 - D2)
+    if np.any(c <= 0.0):
+        raise ValueError(
+            f"A tip gap stretched by {np.max(r):.3g} near the casing leaves no "
+            f"span for the rest of the blade; the gap is too large for its "
+            f"annulus."
+        )
+    d = np.asarray(d, dtype=float)
+    x = np.clip((d - D1) / W, 0.0, 1.0)
+    S_int = W * (x**3 - 0.5 * x**4)  # Integral of the smoothstep from D1
+    inner = r * np.minimum(d, D1)
+    blend = r * (np.minimum(d, D2) - D1).clip(0.0) + (c - r) * S_int
+    outer = c * (d - D2).clip(0.0)
+    return inner + blend + outer

@@ -4,7 +4,7 @@ Draws stage designs from a scrambled Sobol' sequence over flow coefficient,
 loading, reaction, hub-to-tip ratio, aspect ratio and a loading coefficient
 that sets the pitch-to-chord ratio, separately for compressors and turbines.
 Each design gives two cases, its rotor and its stator, as single rows of the
-`stage_row` mean line under a free vortex. Rotors have a clearance of one
+`axial_row` mean line under a free vortex. Rotors have a clearance of one
 per cent of span; stators none. Every row is held at the same surface
 Reynolds number, :data:`RE_SURF`, by its viscosity, so the wall spacing for
 the y+ asked is the same fraction of the blade throughout.
@@ -16,9 +16,10 @@ and the run ends with a table of all of them. A case passes if no cell is
 folded and the worst cell corner of every block is above :data:`MIN_ANGLE`.
 
 The sequence is fixed by its seed, and draws are skipped where either row
-turns the flow past :data:`ANGLE_MAX` at any span under the free vortex, or a
-compressor row fails the de Haller limit, so asking for more points per machine extends the
-same set of cases rather than replacing it.
+turns the flow past :data:`ANGLE_MAX` at any span under the free vortex, its
+blades are spaced outside :data:`PITCH_CHORD`, or a compressor row fails the
+de Haller limit, so asking for more points per machine extends the same set
+of cases rather than replacing it.
 
 Usage::
 
@@ -56,6 +57,13 @@ DH_MIN = 0.65
 ANGLE_MAX = 75.0
 """Largest flow angle, either row, either edge, any span [deg]."""
 
+PITCH_CHORD = (0.25, 2.5)
+"""Smallest and largest pitch over true chord, either row, at hub, mid-span and
+tip [--]. Drawn apart from the rest, a low diffusion factor can be nearly all
+spent on slowing the flow, and a low hub brings the blades together there,
+with too little room between them for the O blocks; a high one with little
+turning leaves them several chords apart. No one would build either."""
+
 N_DRAW = 1024
 """Sobol' points drawn per machine, before filtering, to take cases from."""
 
@@ -71,12 +79,12 @@ MACHINES = {
             "AR": (1.0, 3.0),
             "DFL": (0.35, 0.55),
         },
-        "Mb": 0.5,
+        "Ma_blade": 0.5,
         "thickness": {
             "type": "taylor",
             "R_LE": 0.01,
             "t_max": 0.08,
-            "m_tmax": 0.4,
+            "s_tmax": 0.4,
             "t_TE": 0.01,
             "tanwedge": 0.05,
             "round_TE": True,
@@ -91,18 +99,37 @@ MACHINES = {
             "AR": (1.0, 3.0),
             "Co": (0.55, 0.8),
         },
-        "Mb": 0.3,
+        "Ma_blade": 0.3,
         "thickness": {
             "type": "taylor",
             "R_LE": 0.04,
             "t_max": 0.15,
-            "m_tmax": 0.35,
+            "s_tmax": 0.35,
             "t_TE": 0.02,
             "tanwedge": 0.18,
             "round_TE": True,
         },
     },
 }
+
+EDGES = {
+    "comp": {
+        "R_LE": (0.005, 0.02),
+        "t_TE": (0.004, 0.02),
+        "t_max": (0.05, 0.1),
+        "tanwedge": (0.015, 0.1),
+    },
+    "turb": {
+        "R_LE": (0.03, 0.13),
+        "t_TE": (0.006, 0.04),
+        "t_max": (0.15, 0.28),
+        "tanwedge": (0.04, 0.25),
+    },
+}
+"""Least and greatest of the blade thicknesses :func:`edges` draws, as fractions of the
+camber line's length, and of the tangent of the wedge angle. The rest of the sweep has one
+shape of each machine, so misses what comes of a thick nose and a slender tail: the H block
+of a tip gap has as many cells across one as the other."""
 
 SPF_SECTIONS = (0.1, 0.5, 0.9)
 """Span fractions of the blade sections."""
@@ -118,11 +145,13 @@ def acceptable(machine, p):
     """Whether both rows of design `p` design, and within the limits.
 
     Checked on the rows themselves, designed as the mesher will get them: the
-    de Haller number of a compressor row from its mean line, and the metal
-    angles of either row at hub, mid-span and tip against :data:`ANGLE_MAX`.
+    de Haller number of a compressor row from its mean line, and of either
+    row at hub, mid-span and tip, the metal angles against :data:`ANGLE_MAX`
+    and the pitch over chord against :data:`PITCH_CHORD`.
     """
     from turbigen.config import Config
 
+    machines = []
     for rotor in (True, False):
         cfg = Config.from_dict(config(machine, p, rotor))
         try:
@@ -136,7 +165,26 @@ def acceptable(machine, p):
         chi = np.array(geometry(machine_row)["chi"])
         if np.abs(chi).max() > ANGLE_MAX:
             return False
+        machines.append(machine_row)
+    # Only once both rows are within the angles, as this lays the blades out: a
+    # section that folds in a design within the limits is a failure to be seen
+    for machine_row in machines:
+        s_c = pitch_chord(machine_row)
+        if min(s_c) < PITCH_CHORD[0] or max(s_c) > PITCH_CHORD[1]:
+            return False
     return True
+
+
+def pitch_chord(machine):
+    """Pitch over true chord of the row at hub, mid-span and tip."""
+    row = machine.rows[0]
+    out = []
+    for spf in (0.0, 0.5, 1.0):
+        camber = 0.5 * sum(row.blade.evaluate_section(spf))
+        r = float(camber[:, 1].mean())
+        chord = np.hypot(np.ptp(camber[:, 0]), r * np.ptp(camber[:, 2]))
+        out.append(float(row.pitch * r / chord))
+    return out
 
 
 def designs(machine, n, seed):
@@ -180,11 +228,11 @@ def config(machine, p, rotor):
     return {
         "fluid": FLUID,
         "mean_line": {
-            "type": "stage_row",
+            "type": "axial_row",
             "phi": p["phi"],
             "psi": p["psi"],
             "Lam": p["Lam"],
-            "Mb": spec["Mb"],
+            "Ma_blade": spec["Ma_blade"],
             "htr": p["htr"],
             "rotor": rotor,
         },
@@ -203,7 +251,7 @@ def hold_Re(doc):
     from turbigen.config import Config
 
     machine = Config.from_dict(doc).design()
-    Re = float(machine.Re_surf()[0])
+    Re = float(np.mean(machine.Re_surf()))
     doc["fluid"] = dict(doc["fluid"], mu=doc["fluid"]["mu"] * Re / RE_SURF)
     return doc
 
@@ -223,6 +271,101 @@ def cases(n, seed):
 #
 # One case, in its own process
 #
+
+
+GAPS = (0.4, 1.6)
+"""Least and greatest length of the inlet and outlet ducts and of the gap between
+the rows of a stage, in meridional chords, for :func:`mixed`."""
+
+
+CLEAR = 0.05
+"""Least way between neighbouring blades, over the pitch, for :func:`mixed`."""
+
+
+def clear_way(machine):
+    """The narrowest way between neighbouring blades of any row at the hub, mid-span
+    and casing, over the pitch; none if they touch."""
+    from scipy.spatial import KDTree
+
+    from turbigen._mesh.ohpplane import ConformalMap, _closed_wall
+
+    least = np.inf
+    for i, row in enumerate(machine.rows):
+        for spf in (0.0, 0.5, 1.0):
+            cmap = ConformalMap(machine.annulus, spf, 2.0 * i + 0.5, 2.0 * i + 2.5)
+            wall = np.asarray(_closed_wall(row.blade, cmap)[0], dtype=float)
+            near = KDTree(wall).query(wall + [0.0, row.pitch])[0].min()
+            least = min(least, float(near / row.pitch))
+    return least
+
+
+def mixed(n, seed):
+    """As :func:`cases`, but each design at random a stage or one of its rows, half
+    of them stages, with every duct and gap a random length within :data:`GAPS`.
+    Those whose blades come within :data:`CLEAR` of each other are left out."""
+    import ohp_stage  # noqa: F401, PLC0415
+
+    from turbigen.config import Config
+
+    out = {}
+    for i_machine, machine in enumerate(MACHINES):
+        for i, p in enumerate(designs(machine, n, seed)):
+            # Of its own, so that more designs do not change those before
+            rng = np.random.default_rng([seed, i_machine, i])
+            stage, rotor = (bool(x) for x in rng.random(2) < 0.5)
+            kind = "stage" if stage else "rotor" if rotor else "stator"
+            gaps = [float(x) for x in rng.uniform(*GAPS, 3 if stage else 2)]
+            doc = config(machine, p, rotor)
+            if stage:
+                doc["mean_line"].update(type="axial_stage", rotor=True)
+                doc["blades"] = [
+                    config(machine, p, turns)["blades"][0]
+                    for turns in ((True, False) if machine == "comp" else (False, True))
+                ]
+            doc["annulus"] = {
+                "type": "aspect_ratio",
+                "AR_row": [p["AR"]] * len(doc["blades"]),
+                "AR_gap": [p["AR"] / g for g in gaps],
+            }
+            if clear_way(Config.from_dict(doc).design()) < CLEAR:
+                continue
+            out[f"{machine}_{i:03d}_{kind}"] = {
+                "doc": hold_Re(doc),
+                "design": dict(p, gaps=gaps),
+            }
+    return out
+
+
+def edges(n, seed):
+    """The rotors of the first `n` designs of :func:`designs` for each machine, all with
+    tip gaps, their thicknesses spread evenly in logarithm over :data:`EDGES`. Those
+    too blunt for their thickness to be a blade are left out."""
+    from turbigen.config import Config
+
+    out = {}
+    for i_machine, (machine, bounds) in enumerate(EDGES.items()):
+        lo, hi = np.log(np.array(list(bounds.values())).T)
+        sobol = qmc.Sobol(len(bounds), scramble=True, seed=seed + i_machine)
+        x = np.exp(qmc.scale(sobol.random_base2(int(np.ceil(np.log2(n)))), lo, hi))
+        for i, (p, drawn) in enumerate(zip(designs(machine, n, seed), x)):
+            shape = dict(zip(bounds, (float(v) for v in drawn)))
+            # A nose no thicker than the blade
+            shape["t_max"] = max(shape["t_max"], 2.1 * shape["R_LE"])
+            doc = config(machine, p, True)
+            for section in doc["blades"][0]["sections"]:
+                section["thickness"] = dict(section["thickness"], **shape)
+            try:
+                clear = clear_way(Config.from_dict(doc).design())
+            except ValueError as exc:
+                logger.info(f"{machine} {i} {shape}: no such blade, {exc}")
+                continue
+            if clear < CLEAR:
+                continue
+            out[f"{machine}_{i:03d}_edges"] = {
+                "doc": hold_Re(doc),
+                "design": dict(p, **shape, gaps=[1.0, 1.0]),
+            }
+    return out
 
 
 def geometry(machine):
@@ -256,7 +399,7 @@ def run_one(folder, plot_all=False):
     sys.path.insert(0, str(HERE))
     from ohp_mesh import measure_grid
 
-    from turbigen.clusterfunc.exceptions import ClusteringException
+    from turbigen._mesh.clusterfunc.exceptions import ClusteringException
     from turbigen.config import Config
 
     warnings.simplefilter("ignore", RuntimeWarning)

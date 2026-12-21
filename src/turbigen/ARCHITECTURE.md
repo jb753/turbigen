@@ -108,7 +108,7 @@ unique to `Smooth` — `rcout_offset` and the boolean `smooth` — are used zero
 times.
 
 Merging is not a type: `merge_weight` is a continuous blend in `[0, 1]` that
-defaults to `0.0`, and at zero the result is identical to the unmerged fit. So
+defaults to `1.0`, and at zero the result is identical to the unmerged fit. So
 `fixed_axial_chord` is `merged_fixed_axial_chord` with `merge_weight=0`, and
 the distinction costs an entire duplicated class — the old code says as much,
 noting that the fitting and blending in `MergedFixedAxialChord` are "identical"
@@ -121,8 +121,8 @@ has two values. `Merged` and `MergedFixedAxialChord` in the old package are the
 one number per segment is arrived at, either
 
 ```python
-Ds = span_avg / AR          # aspect ratio
-Ds = cx / cos_Beta_avg      # axial chord
+Ds = span_avg / AR  # aspect ratio
+Ds = cx / cos_Beta_avg  # axial chord
 ```
 
 after which the control points, the arc-length iteration, the duct extensions,
@@ -132,7 +132,7 @@ a body and differ by a method returning that one array:
 ```python
 class PchipAnnulus(AnnulusDesign):        # no type: not selectable
     nozzle_ratio: float = 1.0
-    merge_weight: float = 0.0
+    merge_weight: float = 1.0
 
     def segment_lengths(self, span_avg, cos_Beta_avg)   # the author writes this
     def forward(self, mean_line) -> Annulus             # shared, ~50 lines
@@ -335,9 +335,9 @@ So designing a row gives a `Row` holding a `Blade`:
 
 ```python
 class Row:
-    blade: Blade      # the shape of one blade
+    blade: Blade  # the shape of one blade
     n_blade: int
-    tip_gap: float    # how it sits in the annulus, not what it looks like
+    tip_gap: float  # how it sits in the annulus, not what it looks like
 ```
 
 Paired rather than parallel is what keeps the old package's insight without its
@@ -463,7 +463,7 @@ config --- but four things are dropped:
   statements commented out --- so it went too, and with it the `row_meta` that
   existed to feed it.
 
-### OHP: an O block and a passage block, swept coarse then refined
+### OHP: an O block and a passage block, smoothed coarse then refined
 
 `type: ohp` replaces the old route of writing a geomTurbo file and running
 AutoGrid over ssh. It reads the same three things `h` does --- `evaluate_xr`,
@@ -488,35 +488,36 @@ variation of the stream tube reaches the smoother. Nodes go back through the
 annulus itself, not an interpolant, so they lie exactly on it.
 
 **The plane topology is its own module and knows nothing about blades.**
-`turbigen.elliptic` takes blocks, merges coincident and pitch-shifted nodes,
+`turbigen._mesh.elliptic` takes blocks, merges coincident and pitch-shifted nodes,
 and assembles each node's stencil from the four cells round it in whatever
 blocks they are. So block interfaces and periodic lines float with no special
-treatment. The compiled Winslow sweeps in `ember.elliptic` run on those
+treatment. The compiled Winslow sweeps in ember's private `_ohmesh` run on those
 stencils, and `elliptic.polish` squares up the poor cells round the singular
 points by local target-matrix optimisation.
 
-**Smoothed coarse, refined after.** Each plane is built and swept at the cell
-size the free stream needs, and refined only where the flow needs it: along
-the blade to its edges, across the passage towards the O blocks, and in the O
-block to the wall spacing. Only `n_span_smooth` planes are swept. The rest take
-the correction interpolated in span, which is zero on the blade and has no
-streamwise part on the inlet and outlet, so it keeps both.
+**Smoothed coarse and together, refined after** (`ohpsmooth`). Only `n_span_smooth`
+sections up the span are smoothed, with half as many cells each way as the mesh. All
+start from scratch. Over and over, each is swept, which also spaces the nodes on the
+blade and evens the corners of the O block, and then drawn part of the way to the mean
+of its neighbours, with one Anderson mixing for all of them, until none moves. Swept
+apart they come to rest a little differently, and the lines up the span kink. Every
+plane then has its nodes on splines through the sections, each cell is split in two
+each way, and the lines across the O block are spaced to the wall. So counts are
+multiples of four, not eight.
 
-**A tip gap is two more blocks, inside the blade.** Above a spanwise node put
-at the top of the blade, an O block whose outer face is the O block round the
-blade's inner one, node for node, and an H block filling it. Node for node is
-the constraint that shapes it: ember's solver exchanges only across
-point-matched seams, so the gap has to take the blade's own nodes, and those
-do not line up chordwise from one side to the other. The passage block meets
-the O block further back along one side than the other, and joins the two with
-equal counts, so the sides differ in where their nodes lie and often in how
-many there are. The H block's ends take up the difference in count, running
-some way along the side with more, and its lines across the blade lean to take
-up the rest. Built algebraically, the plane at the tip is squared up by
-target-matrix optimisation over all of its nodes, and the correction carried to
-the planes above, whose outline barely changes. The O block round the blade
-carries a periodic patch over the gap instead of a wall, so the blade surface
-cut off it stops at the tip, as an H passage's does.
+**The ducts are extruded** (`ohpends`), to an inlet, an outlet or a mixing plane
+alike, each plane slid round so that the lines up the span come radial by the end.
+
+**A tip gap is two more blocks, inside the blade** (`ohpgap`). Above a spanwise node
+put at the top of the blade, an O block whose outer face is the O block round the
+blade's inner one, node for node, and an H block filling it. Eight numbers and the
+four nodes its corners are at describe both, and are searched for on the plane at the
+top of the blade. The blade's nodes do not line up from one side to the other, so to
+match all round, nodes that face each other are drawn level as the sections are
+smoothed. Where that leaves a section too skewed the row is smoothed again without,
+and the upper side of the H block meets the O block by a non-matching interface. The O
+block round the blade carries a periodic patch over the gap instead of a wall, so the
+blade surface cut off it stops at the tip, as an H passage's does.
 
 ## Rotation: placed by the mesher, valued by the boundary conditions
 
@@ -731,7 +732,7 @@ blade and divided by zero at its edges.
   the camber line, and between rows angular momentum is carried across at each
   span fraction.
 * Near a blade surface the relative flow angle is blended to the surface's,
-  keeping the speed. Read off the blade geometry (`Row.evaluate_pitch_fraction`
+  keeping the speed. Read off the blade geometry (`Row.pitch_fraction_between`
   and the surface table behind it) rather than off the wall distance search:
   the vector to the nearest wall node is a poor normal next to a wall that the
   grid lines meet at an angle, 20 to 50 degrees out on an H mesh.
@@ -757,6 +758,10 @@ solver: {...}
 result:
   converged: true
   actual:
+    psi: 1.62
+    eta_tt: 0.914
+    ...
+  mixed_out:
     P: [95185., 76842.]
     T: [295.6, 287.4]
     ...
@@ -771,11 +776,17 @@ This does not put results back on the config. `Config` stays frozen and unaware
 of them; it is `case.read` that returns two objects from one file. A file is not
 an object, and that distinction is what the old config lost.
 
-**State is stored, never derived quantities.** `eta_tt`, `PR_tt` and the whole
-`backward()` dict are recomputed from the reconstructed mean line, so an
-archived file cannot hold a number that no longer matches the definition that
-produced it. The package this replaces stored the derived `design_vars_actual`
-dict instead.
+**State is the record; one extract of it is kept beside.** `mixed_out` is the
+mixed-out mean line's state, from which anything about the answer can be
+worked out again. `actual` is the design's `backward()` of it --- its design
+variables and diagnostics, under the names `mean_line:` uses --- written once,
+when the run writes its answer, and read back as plain numbers. The split is
+the one `cuts.npz` and `post.json.gz` make: the state is complete and the extract is
+convenient, so a reader of an archive of runs needs neither the design's code,
+which may be someone's plugin, nor a designed machine to know how each did,
+and anything the extract lacks is still in the state. An extract written under
+an older definition keeps that definition's numbers, which is what a record of
+a run should do; `backward(mixed_out)` gives today's.
 
 **And dimensionally.** `MeanLine.STATE` is eight quantities --- `P`, `T`, the
 three velocity components, `r`, `Am` and `Omega`. Not the conserved variables,
@@ -796,7 +807,7 @@ an entropy flux dominated by the near-wall profile. It is also not free ---
 re-deriving means re-meshing, interpolating, cutting and mixing, every time
 someone wants to plot. The stored state is about 2 KB against the restart's
 1.9 MB, and it is exact. They are complements: a restart is an *input* to the
-next run, `actual` is *this* run's answer.
+next run, `mixed_out` is *this* run's answer.
 
 ## Restart guesses
 
@@ -889,7 +900,7 @@ a real config before the switch.
 The difference is that ember's is backed by libyaml's
 `CSafeLoader`/`CSafeDumper` where the turbigen one still uses the pure-Python
 loaders, and that using it drops a dependency on the old package rather than
-adding one. Nothing of it remains: `turbigen.util` now carries the dozen numeric
+adding one. Nothing of it remains: `turbigen._util` now carries the dozen numeric
 helpers, the table formatter and the blade-surface cuts that `annulus`,
 `blade`, `machine`, `meanline`, `hmesh` and `post` used to reach across for,
 and `clusterfunc` is copied in beside them. **`turbigen` imports nothing from
@@ -907,8 +918,9 @@ Running a machine produces a `Result`:
 ```python
 @dataclass(frozen=True)
 class Result:
-    machine: Machine                 # geometry, and the flow it was designed for
-    actual: MeanLine | None = None   # mixed out from the CFD solution
+    machine: Machine  # geometry, and the flow it was designed for
+    mixed_out: MeanLine | None = None  # mixed out from the CFD solution
+    actual: dict = {}  # mean_line.backward(mixed_out), as written
     grid: Grid | None = None
     converged: bool = False
 
@@ -937,7 +949,9 @@ Note that this is also the naming trap the old config fell into. There,
 `config.mean_line_actual` (a dict) sat alongside `config.mean_line.actual` (a
 MeanLine), because "actual" was attached to a config object rather than kept
 beside the design it is compared with. Here `result.nominal` and
-`result.actual` sit at the same level, one step away from the `Machine`.
+`result.mixed_out` sit at the same level, one step away from the `Machine`,
+and `result.actual` is the second's `backward`, as `mean_line:` is the
+first's inputs.
 
 ### What a run says at the end
 
@@ -945,8 +959,9 @@ beside the design it is compared with. Here `result.nominal` and
 config stated against what the CFD achieved, in the same units --- and it is
 the last thing a run logs, being the answer to the question the config asked.
 
-**Both columns come from one `backward()`,** applied to `result.nominal` and to
-`result.actual`, rather than reading the nominal off the config's own fields.
+**Both columns come from one `backward()`,** applied to `result.nominal` and,
+as `result.actual` records it, to `result.mixed_out`, rather than reading the
+nominal off the config's own fields.
 So whatever definition of loss or loading a design uses, both sides are
 measured through it, and a difference is always the flow differing rather than
 the two sides being computed differently.
@@ -1087,7 +1102,7 @@ cannot quietly do half of something.
 
 ### Measuring the exit profile
 
-Cut the last station, interpolate to a structured cut, mass-average over the
+Cut the last station as a structured traverse, mass-average over the
 pitch, subtract the mixed-out mean, normalise by that station's *own* dynamic
 head — normalising each end by its own is what makes "repeating" mean the shape
 repeats rather than the dimensional deviation.
@@ -1095,9 +1110,9 @@ repeats rather than the dimensional deviation.
 Two things there are easy to get wrong and were:
 
 * **Span fractions come from arc length, not from index.**
-  `interpolate_to_structured` clusters its nodes cosine-wise, which on a
-  seventeen-point cut differs from uniform by a tenth of the span — and differs
-  most at the endwalls, exactly where the profile is doing something.
+  The cut's spanwise nodes are the mesh's, clustered towards the endwalls, so
+  an index fraction differs from the span fraction most at the walls, exactly
+  where the profile is doing something.
 * **`mass_average` reduces over faces**, so it returns one fewer value than
   there are nodes, and the span fractions must be face centres to match.
 

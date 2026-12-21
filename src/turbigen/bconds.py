@@ -1,7 +1,7 @@
 """Boundary conditions for a meshed grid.
 
 The mesher creates the patches; this puts the design's flow onto them. Like
-:mod:`turbigen.guess` it is a free function of a grid and the machine it was
+:mod:`turbigen._run.guess` it is a free function of a grid and the machine it was
 meshed from, so it can be run and inspected without solving anything.
 
 Kept out of the mesher deliberately. Reference scales belong there because they
@@ -25,7 +25,7 @@ from typing import ClassVar
 import numpy as np
 from numpy.polynomial import legendre
 
-from turbigen import nozzle
+from turbigen._mesh import nozzle
 from turbigen.node import Node
 
 logger = logging.getLogger("turbigen")
@@ -351,7 +351,7 @@ def _read_basis(path, sha256):
 
 
 class PodModes(Modes):
-    """Modes tabulated in an npz, as :func:`turbigen.pod.build_basis` writes.
+    """Modes tabulated in an npz, as :func:`turbigen._pod.build_basis` writes.
 
     The file holds ``spf``, running from exactly 0 to exactly 1, and an
     ``(n_mode, n_spf)`` array for each column it has modes for, ordered most
@@ -490,7 +490,7 @@ class Pod(Modal):
     """A profile given as coefficients of modes tabulated in a basis file.
 
     The modes are whatever shapes a set of runs actually produced --- see
-    :func:`turbigen.pod.build_basis` --- so a few of them follow endwall and
+    :func:`turbigen._pod.build_basis` --- so a few of them follow endwall and
     tip features that a low-order polynomial can only ring around.
 
     **The coefficients mean nothing without the file**, so the file is named
@@ -529,7 +529,7 @@ class OperatingPoint(Node):
     A design states one condition; a machine has a whole characteristic. This
     is how to reach the rest of it without redesigning anything, which is why
     it is read here and not by any design stage --- and why it sits outside
-    :data:`turbigen.database.SUBTREE`, so that two runs of one machine at
+    :data:`turbigen._run.database.SUBTREE`, so that two runs of one machine at
     different back pressures are not read as two different designs.
     """
 
@@ -548,7 +548,7 @@ class OperatingPoint(Node):
     # mdot = mdot_design * (1 + mdot_adjust), and let a controller on the
     # outlet patch move the exit pressure until it is reached. It starts from
     # DP_adjust, or in `iterate` from where the last pass or the run beside
-    # restart: settled, and achieved() records where it settled. None (not
+    # restart: got to, and achieved() records where it got to. None (not
     # 0.0) means no throttle: asking for a mass flow and accepting one are
     # different requests. Use it when the design's variables include mdot;
     # ember allows one throttled outlet patch, and the target must be positive.
@@ -564,13 +564,17 @@ class OperatingPoint(Node):
     """Integral gain of the throttle [--]."""
 
     throttle_tol: float = 1.0e-2
-    """Mass-flow error the throttle must finish inside, as a fraction of its
-    target, for the pressure it reached to be recorded as the operating point
-    [--]. ember's controller reaches parts in ten thousand on a converged
-    march; a solver whose throttle closes more slowly may want it looser."""
+    """Mass-flow error a throttled run must finish inside, as a fraction of its
+    target, for its design to count as settled [--]: the tolerance of the
+    :class:`~turbigen.iterate.Throttle` iterator. Measured on the mixed-out
+    mean line, :func:`mdot_error`, so that it can be judged again from a
+    stored result. The pressure the throttle reached is recorded either way,
+    being nearer the answer than the guess it started from. ember's controller
+    reaches parts in ten thousand on a converged march; a solver whose throttle
+    closes more slowly may want it looser."""
 
     # A third way: squeeze the exit duct into a choked nozzle, morphing the
-    # mesh (see turbigen.nozzle), so the throat fixes mdot sqrt(To)/Po and the
+    # mesh (see turbigen._mesh.nozzle), so the throat fixes mdot sqrt(To)/Po and the
     # exit pressure is set low enough not to matter. None for no nozzle.
     nozzle_area: float | None = None
     """Throat area of a choked exit nozzle, as a fraction of the outlet area
@@ -672,6 +676,9 @@ def apply(grid, machine, operating_point=None, inlet_profile=None):
     """
     inlet = machine.mean_line.inlet
     outlet = design_exit(machine)
+    # The stagnation state is the same all along the inlet duct, but the swirl
+    # angle is not
+    Alpha_in = float(design_inlet(machine).Alpha)
 
     patches_in = grid.patches.inlet
     patches_out = grid.patches.outlet
@@ -684,7 +691,7 @@ def apply(grid, machine, operating_point=None, inlet_profile=None):
     for patch in patches_in:
         if inlet_profile is None:
             patch.set_Po_To(float(inlet.Po), float(inlet.To))
-            patch.set_Alpha(float(inlet.Alpha))
+            patch.set_Alpha(Alpha_in)
             patch.set_Beta(float(inlet.Beta))
         else:
             # Evaluated per patch, on its own span fractions, so a profile is a
@@ -693,7 +700,8 @@ def apply(grid, machine, operating_point=None, inlet_profile=None):
             patch.set_Po_To(
                 _spanwise(patch, state["Po"]), _spanwise(patch, state["To"])
             )
-            patch.set_Alpha(_spanwise(patch, state["Alpha"]))
+            DAlpha = Alpha_in - float(inlet.Alpha)
+            patch.set_Alpha(_spanwise(patch, state["Alpha"] + DAlpha))
             patch.set_Beta(_spanwise(patch, state["Beta"]))
 
     P_out = exit_pressure(machine, operating_point)
@@ -718,8 +726,27 @@ def apply(grid, machine, operating_point=None, inlet_profile=None):
 
     logger.debug(
         f"Inlet Po={float(inlet.Po):.4g} Pa, To={float(inlet.To):.4g} K, "
-        f"Alpha={float(inlet.Alpha):.4g} deg; outlet P={P_out:.4g} Pa"
+        f"Alpha={Alpha_in:.4g} deg; outlet P={P_out:.4g} Pa"
     )
+
+
+def design_inlet(machine):
+    """Return the design's flow at the domain inlet, a scalar mean line.
+
+    Not the first station of the mean line, which is the first row's leading
+    edge: the annulus starts ahead of it, through a duct whose area and radius
+    can both change. Holding the leading edge's flow angle at the inlet would
+    then deliver another swirl. Ahead of a radial turbine's rotor the flow
+    speeds up and thins as it runs inwards, so its meridional velocity rises
+    faster than its swirl does and the angle falls: the inlet's has to be the
+    steeper, by a degree in seventy-seven for a swirl that would otherwise be
+    a tenth short. So the flow is carried back along the duct as
+    :func:`design_exit` carries it on to the outlet. A constant-area,
+    constant-radius duct gives back the leading edge's state, as does a
+    machine with no annulus. Computed once per machine and kept,
+    :attr:`Machine.design_inlet`.
+    """
+    return machine.design_inlet
 
 
 def design_exit(machine):
@@ -734,8 +761,11 @@ def design_exit(machine):
     enthalpy, angular momentum and entropy, by
     :meth:`~turbigen.meanline.MeanLine.interpolate_to`. A constant-area,
     constant-radius duct gives back the trailing edge's state.
+
+    Computed once per machine and kept, :attr:`Machine.design_exit`, since
+    :func:`design_DP`, :func:`exit_pressure` and :func:`apply` each ask.
     """
-    return exit_flow(machine.mean_line, machine.annulus)
+    return machine.design_exit
 
 
 def exit_flow(mean_line, annulus):
@@ -915,13 +945,18 @@ def apply_throttle(patches_out, machine, operating_point=None):
 
 
 def achieved(grid, machine, operating_point=None):
-    """Return `operating_point` with the pressure a throttle settled at, or None.
+    """Return `operating_point` with the pressure a throttle reached, or None.
 
     The inverse of :func:`exit_pressure` composed with :func:`apply_throttle`:
     the throttle moved the exit pressure, and this says where to, in the units
     the config states a pressure in. ``None`` whenever there is nothing to say
-    --- no throttle, or one that has not arrived --- which leaves the caller's
-    operating point as the caller wrote it.
+    --- no throttle --- which leaves the caller's operating point as the caller
+    wrote it.
+
+    Recorded whether or not the throttle arrived: where it got to is nearer the
+    pressure that passes the target than the guess it started from, which is
+    the only other value there is to record. Whether it arrived is judged
+    apart, by :func:`mdot_error` against :attr:`OperatingPoint.throttle_tol`.
 
     **The boundary level, not the mixed-out mean line.** They are different
     numbers: the mean line is cut at the design stations, 2% of a chord behind
@@ -959,32 +994,56 @@ def achieved(grid, machine, operating_point=None):
 
     (patch,) = patches_out
 
-    # A controller still moving has not chosen a pressure yet, and recording
-    # where it happened to be would archive an operating point the run was
-    # never at. Said out loud, because the alternative is a config that
-    # silently keeps the guess it started from.
     stats = patch.get_throttle_stats()
     if not stats["mdot_target"]:
-        return None
-
-    error = stats["mdot_throttle"] / stats["mdot_target"] - 1.0
-    tol = operating_point.throttle_tol
-    if abs(error) > tol:
-        logger.warning(
-            f"The throttle finished {error:+.2%} from its target, outside "
-            f"{tol:.2%}, so the exit pressure it reached is not "
-            f"recorded as an operating point."
-        )
         return None
 
     DP_adjust = DP_adjust_at(machine, float(patch.P_throttle))
 
     logger.info(
-        f"Throttle settled at exit P={float(patch.P_throttle):.5g} Pa, which "
+        f"Throttle finished at exit P={float(patch.P_throttle):.5g} Pa, which "
         f"is DP_adjust={DP_adjust:.5g}."
     )
 
     return dataclasses.replace(operating_point, DP_adjust=DP_adjust)
+
+
+def mdot_error(config, result):
+    """Return how far a throttled run's mass flow finished from its target, or
+    None.
+
+    A fraction of the target [--], positive for too much flow. ``None`` with
+    no throttle, or without a mixed-out mean line.
+
+    **Rebuilt from the result, not read off the controller.** The mixed-out
+    flow at the machine outlet against :func:`exit_mdot`'s target, so that a
+    stored result is judged the same way as the run that wrote it, and with
+    nothing recorded beside it. The controller's own measure, at the exit
+    patch a duct further on, agrees once the march has converged; before then
+    the two differ, and this one is the flow the design is judged on.
+
+    Parameters
+    ----------
+    config : Config
+        What was run.
+    result : Result
+        What it achieved. A result read back without its machine has the
+        machine designed again from `config`.
+
+    Returns
+    -------
+    float or None
+
+    """
+    point = config.operating_point
+    if point is None or point.mdot_adjust is None:
+        return None
+    if result is None or result.mixed_out is None:
+        return None
+
+    machine = result.machine if result.machine is not None else config.design()
+    target = float(machine.mean_line.outlet.mdot) * (1.0 + point.mdot_adjust)
+    return float(result.mixed_out.outlet.mdot) / target - 1.0
 
 
 def apply_rotation(grid, Omega):

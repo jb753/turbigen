@@ -39,8 +39,10 @@ repos:
         entry: ./bin/check_no_claude_commit_msg.sh
         language: script
         stages: [commit-msg]
+# The only ruff: not a dev dependency, and CI lints through this hook too.
+# The rev pins ruff, which gains rules between releases. Bump deliberately.
 -   repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.12.8
+    rev: v0.15.20
     hooks:
     # Lint and format the whole tree on every commit, as CI does, not only the
     # staged files; the exclude below does not apply without file names.

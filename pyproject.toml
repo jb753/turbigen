@@ -27,13 +27,13 @@ dependencies = [
     'pykdtree~=1.4.3',
     'PyYAML~=6.0.0',
     'scipy~=1.18.0',
-    # Exact pin, not a compatible-release floor: ember follows semver from
+    # Compatible-release pin on the minor version: ember follows semver from
     # 0.1.0, and until 1.0.0 a minor release may break the public API without
-    # deprecating first, so every release -- patch included -- is adopted
-    # deliberately. 0.4.0 made the flow-field base class public as
-    # `ember.fluid.Fluid` (it was `_Fluid` through 0.3.x) and carries the
+    # deprecating first, so each minor release is adopted deliberately, while
+    # patch releases are taken as they come. 0.4.0 made the flow-field base
+    # class public as `ember.fluid.Fluid` (it was `_Fluid` through 0.3.x) and carries the
     # real-gas equation of state the RealFluid node needs; 0.4.1 promotes
-    # `ember.cut.signed_distance` to public, which `metric` and `util` had
+    # `ember.cut.signed_distance` to public, which `util` had
     # been reaching for as `_signed_distance`, and the private name is gone;
     # 0.4.5 adds `ember.elliptic`, the grid smoothing kernels the passage
     # mesher calls; 0.4.6 adds `BaseSolver.restart`, the solver without its
@@ -43,15 +43,23 @@ dependencies = [
     # the Cartesian unstructured setters and `Block.Omega_wall`; 0.4.9 adds
     # `relax=` to `ember.elliptic.winslow_sweeps`, which the passage mesher
     # under-relaxes its sweeps with; 0.4.10 adds `floors=` to it, the least
-    # spacing the passage mesher holds the lines out from a wall to.
+    # spacing the passage mesher holds the lines out from a wall to; 0.5.0
+    # moves `calc_radial_equilibrium` onto `OutletPatch` and returns
+    # unstructured cuts as `ember.unstructured.UnstructuredBlock`; 0.6.0
+    # removes `elliptic.ttm_stencil`, `util.resample`, `cut.signed_distance`
+    # and `cut.structured_meridional`, none of which turbigen still calls;
+    # 0.8.0 removes `ember.elliptic`, keeping in the private `ember._ohmesh`
+    # the settling sweeps and cost the passage mesher calls, and changes the
+    # solver's defaults; 0.8.1 fixes the structured cut of a hole whose sides
+    # lean, which the comp_022_stage inlet plane of the mesher's hard cases is.
     # It ships wheels for every platform CI runs on -- which is what lets CI
     # install with --only-binary ember-cfd on runners that have no Fortran
     # toolchain. ember requires numpy 2.5, which is why the numpy and scipy
     # pins above are what they are.
     #
     # Keep in sync with the "ember" intersphinx URL in doc/conf.py, which must
-    # point at the docs for the release pinned here.
-    'ember-cfd==0.4.10',
+    # point at the docs for the minor release pinned here.
+    'ember-cfd~=0.8.1',
 ]
 description = "Framework for turbomachinery design and computational fluid dynamics simulation"
 readme = "README.md"
@@ -63,11 +71,12 @@ Documentation = "https://turbigen.org"
 Source = "https://github.com/jb753/turbigen"
 
 [project.scripts]
-turbigen = "turbigen.cli:main"
+turbigen = "turbigen.main:main"
 
 [tool.setuptools.package-data]
-# The plotting style turbigen.post.styled applies to its figures.
-turbigen = ["*.mplstyle"]
+# The plotting style turbigen.post.styled applies to its figures, and the run
+# browser's page, which turbigen.serve serves and exports.
+turbigen = ["*.mplstyle", "serve/static/*"]
 
 [tool.ruff.lint]
 # E741/E743: allow ambiguous variable and function names (e.g. I, l, O).
@@ -91,16 +100,18 @@ dev = [
     'sphinx-argparse',
     'sphinxcontrib-programoutput',
     'sphinxcontrib-bibtex',
+    'pydata-sphinx-theme',
     'setuptools<81',  # sphinxcontrib-bibtex needs pkg_resources, removed in setuptools 81+
     'snowballstemmer==2.2.0',
     'autodocsumm',
     'pytest',
     'pytest-xdist',
+    'filelock',  # a mesh several tests share is built once per run, see tests/turbigen/conftest.py
     'pre-commit',
     # No ruff here. It is pinned in .pre-commit-config.yaml, and that pin is
     # what CI enforces -- so a second, unpinned copy in this group is a second
     # formatter with no version agreement and no authority. It resolved to
-    # 0.16.5 against the hook's 0.12.8, which format `X + """..."""` two
+    # 0.16.5 against the hook's then 0.12.8, which format `X + """..."""` two
     # different ways and disagree about which lint rules are on by default:
     # running it reformatted files the hooks would then leave alone, since
     # `exclude:` keeps them off tests/ entirely. Lint and format through

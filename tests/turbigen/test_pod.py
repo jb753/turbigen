@@ -16,7 +16,8 @@ Test cases:
 import numpy as np
 import pytest
 
-from turbigen import bconds, pod
+from turbigen import bconds
+from turbigen import _pod as pod
 
 N_SPAN = 60
 N_RUN = 12
@@ -30,7 +31,9 @@ def stations():
 
 def shapes(spf):
     """Three spanwise shapes: a bow, a hub layer and a casing layer."""
-    return np.array([np.cos(np.pi * spf), np.exp(-spf / 0.05), np.exp(-(1 - spf) / 0.05)])
+    return np.array(
+        [np.cos(np.pi * spf), np.exp(-spf / 0.05), np.exp(-(1 - spf) / 0.05)]
+    )
 
 
 def profiles(seed=0):

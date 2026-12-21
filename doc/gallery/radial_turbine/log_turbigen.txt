@@ -1,0 +1,261 @@
+*** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
+Starting at 2026-12-20T18:09:05
+Output directory: radial_turbine
+Iteration 0 in radial_turbine/iter_0000
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           2.000   1.111
+To/K            400.00  342.11
+Ma               0.611   0.206
+Ma_rel           0.212   0.400
+Alpha/deg         71.7     0.0
+Alpha_rel/deg    -25.0   -59.0
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         0.1046  0.0511
+r_hub/m         0.1046  0.0268
+r_tip/m         0.1046  0.0671
+Am/m2           0.0092  0.0119
+htr             1.0000  0.4000
+cx/m               0.0853
+AR                 0.3187
+Blades:          Row 0
+N_blade             11
+Gap/m           0.0003
+s/cm             0.522
+Re_s/1e5         10.00
+Row 0 stalled after 1900 sweeps, 12 cells across the O block, sections 39.4 deg at worst, tip gap to match all round
+Row 0 worst cell corner 38.6 deg, in O at spf=0.980; by block: O 38.6, P 47.4, LE 57.0, Pin 44.5, TE 43.3, Pout 44.6, up 70.9, dn 69.0
+Row 0 tip gap 0.281 mm: the span within it of the casing scaled by 0.333 to 1
+Mesh: n_block=10, n_cell/1e6=0.77
+Soft start: 500 steps
+Block 0 has (312, 56, 12) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 1 has (68, 56, 16) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 2 has (8, 56, 84) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 4 has (24, 56, 92) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 6 has (8, 56, 100) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 7 has (24, 56, 108) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 9 has (132, 8, 24) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=400.0/342.1 K  Po=200.000/111.111 kPa
+  m ho s:  ε=-0.0000  ψ=-2.3833  ζ=0.0406
+  Rows  :  row0 ε=-0.0000
+  Resid :  5.53e-08  1.42e-07  2.31e-07  3.41e-07  4.33e-07
+Step  100:
+  Timing:  tpnps=0.240 µs  Elapsed/Remaining=0.3/1.2 min
+  In/Out:  To=399.7/342.1 K  Po=199.559/111.109 kPa
+  m ho s:  ε=-0.0210  ψ=-2.3729  ζ=0.0406
+  Rows  :  row0 ε=-0.0210
+  Resid :  1.61e-07  2.30e-07  2.52e-07  3.26e-07  3.03e-07
+Step  200:
+  Timing:  tpnps=0.234 µs  Elapsed/Remaining=0.6/0.9 min
+  In/Out:  To=400.2/342.1 K  Po=200.365/111.079 kPa
+  m ho s:  ε=-0.0336  ψ=-2.3927  ζ=0.0407
+  Rows  :  row0 ε=-0.0336
+  Resid :  1.65e-07  2.03e-07  1.72e-07  2.99e-07  2.54e-07
+Step  300:
+  Timing:  tpnps=0.238 µs  Elapsed/Remaining=0.9/0.6 min
+  In/Out:  To=400.1/342.4 K  Po=200.234/111.378 kPa
+  m ho s:  ε=0.0289  ψ=-2.3785  ζ=0.0407
+  Rows  :  row0 ε=+0.0289
+  Resid :  1.46e-07  2.09e-07  1.65e-07  2.91e-07  2.41e-07
+Step  400:
+  Timing:  tpnps=0.241 µs  Elapsed/Remaining=1.2/0.3 min
+  In/Out:  To=400.0/342.4 K  Po=200.004/111.449 kPa
+  m ho s:  ε=0.0798  ψ=-2.3703  ζ=0.0408
+  Rows  :  row0 ε=+0.0798
+  Resid :  1.30e-07  1.49e-07  1.71e-07  2.49e-07  2.12e-07
+Solver: converged
+Block 0 has (312, 56, 12) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 1 has (68, 56, 16) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 2 has (8, 56, 84) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 4 has (24, 56, 92) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 6 has (8, 56, 100) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 7 has (24, 56, 108) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 9 has (132, 8, 24) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=399.7/342.2 K  Po=199.450/111.217 kPa
+  m ho s:  ε=-0.0141  ψ=-2.3653  ζ=0.0409
+  Rows  :  row0 ε=-0.0141
+  Resid :  1.15e-07  1.78e-07  1.26e-07  2.43e-07  2.23e-07
+Step  100:
+  Timing:  tpnps=0.273 µs  Elapsed/Remaining=0.4/6.7 min
+  In/Out:  To=399.9/342.0 K  Po=199.862/111.037 kPa
+  m ho s:  ε=0.0080  ψ=-2.3834  ζ=0.0404
+  Rows  :  row0 ε=+0.0080
+  Resid :  5.31e-08  8.84e-08  8.41e-08  1.26e-07  1.19e-07
+Step  200:
+  Timing:  tpnps=0.273 µs  Elapsed/Remaining=0.7/6.3 min
+  In/Out:  To=400.0/341.5 K  Po=200.002/111.324 kPa
+  m ho s:  ε=0.0035  ψ=-2.4079  ζ=0.0326
+  Rows  :  row0 ε=+0.0035
+  Resid :  2.77e-08  5.63e-08  5.42e-08  7.22e-08  6.85e-08
+Step  300:
+  Timing:  tpnps=0.272 µs  Elapsed/Remaining=1.1/5.9 min
+  In/Out:  To=400.0/340.9 K  Po=200.000/111.618 kPa
+  m ho s:  ε=-0.0094  ψ=-2.4319  ζ=0.0240
+  Rows  :  row0 ε=-0.0094
+  Resid :  1.34e-08  3.57e-08  3.46e-08  3.79e-08  4.03e-08
+Step  400:
+  Timing:  tpnps=0.273 µs  Elapsed/Remaining=1.4/5.6 min
+  In/Out:  To=400.0/341.4 K  Po=200.032/111.897 kPa
+  m ho s:  ε=-0.0067  ψ=-2.4125  ζ=0.0265
+  Rows  :  row0 ε=-0.0067
+  Resid :  8.24e-09  2.36e-08  2.52e-08  2.70e-08  2.97e-08
+Step  500:
+  Timing:  tpnps=0.272 µs  Elapsed/Remaining=1.8/5.2 min
+  In/Out:  To=400.0/341.6 K  Po=200.010/111.817 kPa
+  m ho s:  ε=0.0053  ψ=-2.4052  ζ=0.0289
+  Rows  :  row0 ε=+0.0053
+  Resid :  6.43e-09  1.78e-08  1.90e-08  2.22e-08  2.46e-08
+Step  600:
+  Timing:  tpnps=0.273 µs  Elapsed/Remaining=2.1/4.9 min
+  In/Out:  To=400.0/342.2 K  Po=199.958/111.767 kPa
+  m ho s:  ε=0.0011  ψ=-2.3768  ζ=0.0361
+  Rows  :  row0 ε=+0.0011
+  Resid :  5.72e-09  1.56e-08  1.67e-08  2.03e-08  2.17e-08
+Step  700:
+  Timing:  tpnps=0.272 µs  Elapsed/Remaining=2.5/4.5 min
+  In/Out:  To=400.0/342.5 K  Po=199.996/111.869 kPa
+  m ho s:  ε=-0.0055  ψ=-2.3688  ζ=0.0374
+  Rows  :  row0 ε=-0.0055
+  Resid :  5.38e-09  1.48e-08  1.54e-08  1.81e-08  1.95e-08
+Step  800:
+  Timing:  tpnps=0.272 µs  Elapsed/Remaining=2.8/4.2 min
+  In/Out:  To=400.0/342.5 K  Po=200.031/111.888 kPa
+  m ho s:  ε=-0.0058  ψ=-2.3666  ζ=0.0380
+  Rows  :  row0 ε=-0.0058
+  Resid :  5.27e-09  1.35e-08  1.41e-08  1.67e-08  1.89e-08
+Step  900:
+  Timing:  tpnps=0.272 µs  Elapsed/Remaining=3.1/3.8 min
+  In/Out:  To=400.0/342.6 K  Po=200.015/111.787 kPa
+  m ho s:  ε=-0.0021  ψ=-2.3642  ζ=0.0394
+  Rows  :  row0 ε=-0.0021
+  Resid :  5.27e-09  1.29e-08  1.36e-08  1.62e-08  1.86e-08
+Step 1000:
+  Timing:  tpnps=0.270 µs  Elapsed/Remaining=3.5/3.5 min
+  In/Out:  To=400.0/342.6 K  Po=199.997/111.792 kPa
+  m ho s:  ε=-0.0037  ψ=-2.3609  ζ=0.0400
+  Rows  :  row0 ε=-0.0037
+  Resid :  5.23e-09  1.28e-08  1.30e-08  1.57e-08  1.83e-08
+Step 1100:
+  Timing:  tpnps=0.271 µs  Elapsed/Remaining=3.8/3.1 min
+  In/Out:  To=400.0/342.8 K  Po=200.009/111.779 kPa
+  m ho s:  ε=-0.0024  ψ=-2.3545  ζ=0.0418
+  Rows  :  row0 ε=-0.0024
+  Resid :  5.21e-09  1.24e-08  1.27e-08  1.55e-08  1.81e-08
+Step 1200:
+  Timing:  tpnps=0.269 µs  Elapsed/Remaining=4.2/2.8 min
+  In/Out:  To=400.0/342.9 K  Po=199.995/111.796 kPa
+  m ho s:  ε=-0.0048  ψ=-2.3507  ζ=0.0425
+  Rows  :  row0 ε=-0.0048
+  Resid :  5.16e-09  1.18e-08  1.21e-08  1.53e-08  1.75e-08
+Step 1300:
+  Timing:  tpnps=0.460 µs  Elapsed/Remaining=4.8/4.1 min
+  In/Out:  To=400.0/342.9 K  Po=200.011/111.836 kPa
+  m ho s:  ε=-0.0045  ψ=-2.3495  ζ=0.0425
+  Rows  :  row0 ε=-0.0045
+  Resid :  5.11e-09  1.14e-08  1.18e-08  1.48e-08  1.68e-08
+Step 1400:
+  Timing:  tpnps=1.039 µs  Elapsed/Remaining=6.1/8.0 min
+  In/Out:  To=400.0/343.0 K  Po=200.004/111.859 kPa
+  m ho s:  ε=-0.0046  ψ=-2.3449  ζ=0.0435
+  Rows  :  row0 ε=-0.0046
+  Resid :  5.09e-09  1.11e-08  1.16e-08  1.42e-08  1.61e-08
+Step 1500:
+  Timing:  tpnps=0.271 µs  Elapsed/Remaining=6.5/1.7 min
+  In/Out:  To=400.0/343.0 K  Po=200.001/111.845 kPa
+  m ho s:  ε=-0.0031  ψ=-2.3455  ζ=0.0434
+  Rows  :  row0 ε=-0.0031
+  Resid :  5.06e-09  1.09e-08  1.14e-08  1.40e-08  1.57e-08
+Step 1600:
+  Timing:  tpnps=0.279 µs  Elapsed/Remaining=6.8/1.4 min
+  In/Out:  To=400.0/343.0 K  Po=199.993/111.843 kPa
+  m ho s:  ε=-0.0037  ψ=-2.3467  ζ=0.0431
+  Rows  :  row0 ε=-0.0037
+  Resid :  5.03e-09  1.07e-08  1.11e-08  1.37e-08  1.53e-08
+Step 1700:
+  Timing:  tpnps=0.288 µs  Elapsed/Remaining=7.2/1.1 min
+  In/Out:  To=400.0/343.0 K  Po=200.001/111.853 kPa
+  m ho s:  ε=-0.0038  ψ=-2.3482  ζ=0.0427
+  Rows  :  row0 ε=-0.0038
+  Resid :  5.00e-09  1.04e-08  1.09e-08  1.33e-08  1.48e-08
+Step 1800:
+  Timing:  tpnps=0.283 µs  Elapsed/Remaining=7.6/0.7 min
+  In/Out:  To=400.0/342.9 K  Po=200.001/111.863 kPa
+  m ho s:  ε=-0.0038  ψ=-2.3488  ζ=0.0424
+  Rows  :  row0 ε=-0.0038
+  Resid :  4.99e-09  1.02e-08  1.06e-08  1.31e-08  1.44e-08
+Step 1900:
+  Timing:  tpnps=0.276 µs  Elapsed/Remaining=7.9/0.4 min
+  In/Out:  To=400.0/342.9 K  Po=200.001/111.864 kPa
+  m ho s:  ε=-0.0035  ψ=-2.3491  ζ=0.0423
+  Rows  :  row0 ε=-0.0035
+  Resid :  4.97e-09  1.01e-08  1.05e-08  1.28e-08  1.42e-08
+Wrote the flow field to radial_turbine/iter_0000/restart.npz
+Outlet: area-averaged Ma_m=0.2073
+Wrote the cuts to radial_turbine/iter_0000/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.998   1.116
+To/K            400.01  342.83
+Ma               0.615   0.206
+Ma_rel           0.213   0.399
+Alpha/deg         71.6     0.1
+Alpha_rel/deg    -24.0   -59.0
+Design variables:
+name           nominal      actual         err     err/%
+--------------------------------------------------------
+PR_tt              1.8       1.789      0.0107      0.59
+phi2               0.6      0.6007   -0.000745     -0.12
+Ma2_rel            0.4      0.3995    0.000541      0.14
+htr2               0.4         0.4           0      0.00
+DH                 1.8       1.796     0.00448      0.25
+Alpha1_rel         -25         -24      -0.996      3.99
+mdot                 1       1.007    -0.00667     -0.67
+Ys               0.058      0.0599     -0.0019     -3.28
+Alpha2               0     0.08146     -0.0815        --
+Po1              2e+05   1.998e+05         245      0.12
+To1                400         400     -0.0121     -0.00
+--------------------------------------------------------
+psi             0.8662      0.8555      0.0106      1.23
+Alpha1           71.67       71.59      0.0802      0.11
+Ma1             0.6114      0.6153    -0.00389     -0.64
+Ma1_rel         0.2122      0.2127   -0.000557     -0.26
+Ma2             0.2058      0.2058   -3.84e-05     -0.02
+Omega             2479        2479           0      0.00
+RR               2.046       2.046           0      0.00
+r1              0.1046      0.1046           0      0.00
+b1             0.01407     0.01407           0      0.00
+r2              0.0511      0.0511           0      0.00
+r2h            0.02684     0.02684           0      0.00
+r2s             0.0671      0.0671           0      0.00
+r2s_r1          0.6417      0.6417           0      0.00
+span2          0.04026     0.04026           0      0.00
+PR_ts            1.854       1.843       0.011      0.59
+U1_C0           0.7188       0.722    -0.00318     -0.44
+Ma_U1           0.6463      0.6463    9.83e-06      0.00
+eta_tt          0.9362      0.9334     0.00284      0.30
+eta_ts          0.8951      0.8919     0.00316      0.35
+Wrote resolved configuration to radial_turbine/iter_0000/output.yaml
+Fewer than two iterations, so there is no history to draw.
+Wrote what the report plotted to radial_turbine/iter_0000/post.json.gz
+Wrote report to radial_turbine/iter_0000/post.pdf
+Iteration 0:
+name               value       error        tol  ok
+dchi_TE[0]          -2.1     0.05299        0.5  y
+mean_line.Ys       0.058     -0.0019     0.0029  y
+Converged after 1 iteration(s).
+Wrote the settled design's config over radial_turbine/input.yaml
+Moved the settled design's artefacts to radial_turbine
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.998   1.116
+To/K            400.01  342.83
+Ma               0.615   0.206
+Ma_rel           0.213   0.399
+Alpha/deg         71.6     0.1
+Alpha_rel/deg    -24.0   -59.0

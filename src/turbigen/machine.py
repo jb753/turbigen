@@ -14,7 +14,7 @@ import functools
 
 import numpy as np
 
-import turbigen.util
+import turbigen._util
 from turbigen.annulus import Annulus
 from turbigen.blade import Row
 from turbigen.meanline import MeanLine
@@ -74,6 +74,27 @@ class Machine:
             limits.append((float(edges[:, 0].min()), float(edges[:, 1].max())))
         return tuple(limits)
 
+    @functools.cached_property
+    def design_inlet(self):
+        """The design's flow at the domain inlet, a scalar mean line: the first
+        station carried back along the inlet duct, conserving mass, stagnation
+        enthalpy, angular momentum and entropy. See
+        :func:`turbigen.bconds.design_inlet`. Cached, because the boundary
+        conditions ask for it more than once and each answer is a solve."""
+        if self.annulus is None:
+            return self.mean_line.inlet
+        return self.mean_line.interpolate_to(self.annulus, [0.0])[0]
+
+    @functools.cached_property
+    def design_exit(self):
+        """The design's flow at the domain exit, a scalar mean line: the last
+        station carried on along the exit duct. See
+        :func:`turbigen.bconds.design_exit`. Cached for the same reason as
+        :attr:`design_inlet`."""
+        if self.annulus is None:
+            return self.mean_line.outlet
+        return self.mean_line.interpolate_to(self.annulus, [self.annulus.m_max])[0]
+
     def cut_planes(self, offset=None):
         """Return the meridional cut curve at each design station.
 
@@ -95,11 +116,11 @@ class Machine:
         list of ndarray
             One ``(2, 2)`` array per station, in streamwise order, each holding
             two ``(x, r)`` points, hub then casing. This is the shape
-            :func:`ember.cut.unstructured` takes.
+            :func:`ember.cut.structured_traverse` takes.
 
         """
         annulus = self.annulus
-        return [annulus.evaluate_xr(m, [0.0, 1.0]).T for m in self._m_cut(offset)]
+        return [annulus.evaluate_xr(m, [0.0, 1.0]) for m in self._m_cut(offset)]
 
     def _m_cut(self, offset=None):
         """Annulus meridional coordinate of each cut plane; see
@@ -124,19 +145,19 @@ class Machine:
 
         return m_cut
 
-    def check_cuts(self):
-        """Raise unless the default cut planes fit, inside the annulus and in
-        streamwise order, clear of every row's furthest-reaching edges.
+    def check_cuts(self, offset=CUT_OFFSET):
+        """Raise unless the cut planes `offset` chords clear of the rows fit,
+        inside the annulus and in streamwise order, clear of every row's
+        furthest-reaching edges.
 
-        A cut further out, as an exit profile is read at, may cross the next
-        row's; that is the caller's to want. These are the cuts the mean line
-        is reduced on, and swept edges can leave no room for them.
+        These are the cuts the mean line is reduced on and every consumer
+        reads, and swept edges can leave no room for them.
         """
-        m_cut = self._m_cut()
+        m_cut = self._m_cut(offset)
         m_max = self.annulus.m_max
         if m_cut[0] <= 0.0 or m_cut[-1] >= m_max:
             raise ValueError(
-                f"The cut planes {CUT_OFFSET} chords clear of the rows leave the "
+                f"The cut planes {offset} chords clear of the rows leave the "
                 f"annulus, at m={m_cut[0]:.4g} and {m_cut[-1]:.4g} of 0 to "
                 f"{m_max:.4g}."
             )
@@ -144,7 +165,7 @@ class Machine:
             if m_cut[2 * i_row + 1] >= m_cut[2 * i_row + 2]:
                 raise ValueError(
                     f"Rows {i_row} and {i_row + 1} leave no room for cut planes "
-                    f"{CUT_OFFSET} chords clear of both: their edges reach too "
+                    f"{offset} chords clear of both: their edges reach too "
                     "far into the gap between them."
                 )
 
@@ -152,17 +173,16 @@ class Machine:
         """Return the surface Reynolds number of each blade row [--].
 
         A property of the design and nothing else: a surface length off the
-        blade, a characteristic state off the mean line, no grid and no
-        solution. It sat on the mesher until an iterator wanted it too, which
-        is the usual sign that a quantity belongs to the thing it is measured
-        from rather than to its first consumer.
+        blade, the higher of the unit Reynolds numbers at the row's two ends
+        off the mean line, no grid and no solution. It sat on the mesher until
+        an iterator wanted it too, which is the usual sign that a quantity
+        belongs to the thing it is measured from rather than to its first
+        consumer.
         """
         ell = np.array([row.blade.evaluate_surface_length(0.5)[0] for row in self.rows])
-        stations = [
-            self.mean_line.get_characteristic_station(i) for i in range(len(self.rows))
+        return ell * [
+            self.mean_line.get_unit_Reynolds(i) for i in range(len(self.rows))
         ]
-        L_visc = np.array([st.mu / st.rho / st.V_rel for st in stations])
-        return ell / L_visc
 
     def blade_string(self):
         """Tabular string representation of the blade rows."""
@@ -175,7 +195,7 @@ class Machine:
             ("s/cm", 2.0 * np.pi * r_ref / n_blade / chord, ".3f"),
             ("Re_s/1e5", self.Re_surf() / 1e5, ".2f"),
         ]
-        return turbigen.util.format_table(
+        return turbigen._util.format_table(
             "Blades:", len(self.rows), properties, paired=False
         )
 

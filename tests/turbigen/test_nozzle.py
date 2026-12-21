@@ -44,7 +44,10 @@ import pytest
 from test_bconds import meshed
 from test_blade import build
 
-from turbigen import Chic, bconds, chic, loop, nozzle
+from turbigen import bconds
+from turbigen._run.chic import Chic
+from turbigen._mesh import nozzle
+from turbigen._run import chic, loop
 from turbigen.bconds import OperatingPoint
 from turbigen.solver import Ember
 
@@ -205,7 +208,7 @@ def chic_config(**kwargs):
 def design_result(config):
     """A design point at the machine's own outlet state."""
     outlet = config.design().mean_line.outlet
-    return SimpleNamespace(actual=SimpleNamespace(outlet=outlet))
+    return SimpleNamespace(mixed_out=SimpleNamespace(outlet=outlet))
 
 
 def choking_runner(config, log=None, limit=0.0, cap=np.inf):
@@ -236,7 +239,7 @@ def choking_runner(config, log=None, limit=0.0, cap=np.inf):
         actual = SimpleNamespace(
             outlet=state, PR_ts=1.0, interpolate_to=lambda annulus, m: [state]
         )
-        return SimpleNamespace(converged=area > limit, actual=actual)
+        return SimpleNamespace(converged=area > limit, mixed_out=actual)
 
     return run
 
@@ -247,7 +250,7 @@ def test_the_throat_is_sized_one_dimensionally():
 
     area = loop.sized_throat(config, design)
 
-    one_d = nozzle.throat_fraction(design.actual.outlet, config.design().annulus)
+    one_d = nozzle.throat_fraction(design.mixed_out.outlet, config.design().annulus)
     assert area == pytest.approx(one_d)
 
 
@@ -488,13 +491,13 @@ def test_the_choke_leg_departs_on_the_scale_of_every_other_DP_adjust():
     config = build()
     machine = config.design()
 
-    design = SimpleNamespace(actual=machine.mean_line)
+    design = SimpleNamespace(mixed_out=machine.mean_line)
     assert loop._outlet_DP_adjust(config, design) == pytest.approx(0.0, abs=1e-9)
 
     held = bconds.exit_pressure(machine, OperatingPoint(DP_adjust=-0.2))
     at_exit = SimpleNamespace(P=held)
     result = SimpleNamespace(
-        actual=SimpleNamespace(
+        mixed_out=SimpleNamespace(
             outlet=SimpleNamespace(P=0.5 * held),
             interpolate_to=lambda annulus, m: [at_exit],
         )
@@ -520,7 +523,8 @@ def beside(monkeypatch):
     """Stand in for the output.yaml and stamp beside a restart field: a
     converged design point at DP_adjust=0.1, stamped as `config`'s, unless
     told otherwise."""
-    from turbigen import Result, restart
+    from turbigen import Result
+    from turbigen._run import restart
 
     config = chic_config(solve_datum=False)
     stored = dataclasses.replace(config, operating_point=OperatingPoint(DP_adjust=0.1))

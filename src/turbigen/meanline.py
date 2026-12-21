@@ -186,9 +186,23 @@ import logging
 import ember.block
 import numpy as np
 
-import turbigen.util
+import turbigen._util
 
 logger = logging.getLogger("turbigen")
+
+GOLDEN = (np.sqrt(5.0) - 1.0) / 2.0
+"""Fraction of a golden-section bracket to its far interior point."""
+
+N_PEAK = 40
+"""Golden-section steps to the choking peak of the mass flux curve, each one
+shrinking the bracket by :data:`GOLDEN`: to a ten-millionth of it."""
+
+N_ROOT = 40
+"""Most regula falsi steps to the subsonic root; it stops when within
+:data:`TOL_FLUX`, typically after a dozen."""
+
+TOL_FLUX = 1e-12
+"""Mass flux error, relative to that asked for, at which the root is taken."""
 
 
 class MeanLine(ember.block.Block):
@@ -304,16 +318,22 @@ class MeanLine(ember.block.Block):
 
         return float(eta)
 
-    def _solve_continuity(self, H, c, s, mass_flux, n_sample=400, n_bisect=60):
+    def _solve_continuity(self, H, c, s, mass_flux):
         """Return the subsonic meridional velocity carrying `mass_flux`.
 
         Mass flux ``rho(h, s) Vm`` with ``h = H - c Vm^2 / 2`` rises from
         zero, peaks where the flow chokes, and falls again; the root wanted is
-        on the rising side. Sampled to bracket the peak, then bisected, every
-        point at once. Where the flux asked for is beyond the peak the point
-        is choked, and is put at the peak with a warning rather than failing,
-        since what is asked of a mean line along a duct is a sane state, not
-        a proof the duct passes the flow.
+        on the rising side. The peak is found by a golden-section search, and
+        the root between zero and it by regula falsi with the Illinois
+        modification, every point at once. Each step is a state evaluation on
+        the whole array, so the count of them is what this costs: about
+        :data:`N_PEAK` plus a dozen, where sampling the curve to bracket the
+        peak and bisecting took hundreds.
+
+        Where the flux asked for is beyond the peak the point is choked, and
+        is put at the peak with a warning rather than failing, since what is
+        asked of a mean line along a duct is a sane state, not a proof the
+        duct passes the flow.
         """
         probe = type(self)(shape=H.shape)
         probe.set_fluid(self.fluid)
@@ -330,10 +350,26 @@ class MeanLine(ember.block.Block):
             np.maximum(2.0 * (H - np.asarray(probe.h, dtype=float)) / c, 0.0)
         )
 
-        f = np.linspace(0.0, 1.0, n_sample)[:, None]
-        samples = np.stack([flux(Vm_top * fi) for fi in f[:, 0]])
-        i_peak = np.argmax(samples, axis=0)
-        peak = samples[i_peak, np.arange(H.size)]
+        # Golden-section search for the choking peak on [0, Vm_top], where the
+        # flux has one maximum. Each step keeps one interior point and its
+        # flux, so costs one evaluation.
+        a, b = np.zeros_like(Vm_top), Vm_top.copy()
+        x1, x2 = b - GOLDEN * (b - a), a + GOLDEN * (b - a)
+        f1, f2 = flux(x1), flux(x2)
+        for _ in range(N_PEAK):
+            left = f1 > f2
+            a, b = np.where(left, a, x1), np.where(left, x2, b)
+            new = np.where(left, b - GOLDEN * (b - a), a + GOLDEN * (b - a))
+            f_new = flux(new)
+            x1, x2, f1, f2 = (
+                np.where(left, new, x2),
+                np.where(left, x1, new),
+                np.where(left, f_new, f2),
+                np.where(left, f1, f_new),
+            )
+        Vm_peak = np.where(f1 > f2, x1, x2)
+        peak = np.maximum(f1, f2)
+
         choked = mass_flux > peak
         if choked.any():
             logger.warning(
@@ -341,14 +377,29 @@ class MeanLine(ember.block.Block):
                 f"the mass flow subsonically, and are put at the choking point."
             )
 
-        lo = np.zeros_like(H)
-        hi = Vm_top * f[i_peak, 0]
-        for _ in range(n_bisect):
-            mid = 0.5 * (lo + hi)
-            below = flux(mid) < mass_flux
-            lo = np.where(below, mid, lo)
-            hi = np.where(below, hi, mid)
-        return np.where(choked, Vm_top * f[i_peak, 0], 0.5 * (lo + hi))
+        # Regula falsi between zero, where the flux is zero, and the peak,
+        # halving the weight of an end that has stayed put (Illinois), so that
+        # it closes from both sides rather than creeping in from one.
+        target = np.minimum(mass_flux, peak)
+        lo, g_lo = np.zeros_like(H), -target
+        hi, g_hi = Vm_peak, peak - target
+        tol = TOL_FLUX * np.maximum(np.abs(target), np.finfo(float).tiny)
+        for _ in range(N_ROOT):
+            # The ends swap sides as the bracket closes, so the difference can
+            # take either sign; it is zero only once both are at the root.
+            span = g_hi - g_lo
+            moving = span != 0.0
+            x = np.where(
+                moving, hi - g_hi * (hi - lo) / np.where(moving, span, 1.0), hi
+            )
+            g = flux(x) - target
+            cross = g * g_hi < 0.0
+            lo, g_lo = np.where(cross, hi, lo), np.where(cross, g_hi, 0.5 * g_lo)
+            hi, g_hi = x, g
+            if np.all(np.abs(g) <= tol):
+                break
+
+        return np.where(choked, Vm_peak, hi)
 
     #
     # CLASSMETHODS
@@ -531,10 +582,11 @@ class MeanLine(ember.block.Block):
 
         The end with the higher relative velocity --- the inlet of a
         compressor row, which decelerates the relative flow, or the outlet
-        of a turbine row, which accelerates it. Used to scale quantities
-        derived from the mean flow, such as the wall spacing target and the
-        surface Reynolds number, that need one representative station per
-        row rather than a spatially varying one.
+        of a turbine row, which accelerates it. Used for the velocity and
+        dynamic head a row's plots and losses are scaled by, which pass
+        smoothly from one end to the other where the two velocities are equal.
+        Density does not, so a Reynolds number is not to be taken at this
+        station: see :meth:`get_unit_Reynolds`.
 
         Parameters
         ----------
@@ -580,6 +632,25 @@ class MeanLine(ember.block.Block):
             P_dtm=self.P.mean(),
             T_dtm=(self.T + (self.P / self.rho + self.halfVsq) / self.cv).mean(),
         )
+
+    def get_unit_Reynolds(self, i_row):
+        """Return the Reynolds number per unit length of blade row `i_row` [1/m].
+
+        Of the relative flow, at whichever end of the row it is higher. That is
+        the larger of two smooth functions of the design, so it has no jump.
+        Taken at the end with the higher velocity it has one, by the ratio of
+        densities, at a row whose relative velocity is the same at both ends: a
+        radial compressor with a de Haller number of one changed viscosity by
+        44 per cent on the last digit of a velocity.
+
+        Parameters
+        ----------
+        i_row : int
+            Row index.
+
+        """
+        row = self[:, i_row]
+        return float(np.max(row.rho * row.V_rel / row.mu))
 
     #
     # OTHER PUBLIC METHODS
@@ -670,12 +741,14 @@ class MeanLine(ember.block.Block):
         # Geometry from the annulus
         xr_hub = annulus.evaluate_xr(m, 0.0)
         xr_cas = annulus.evaluate_xr(m, 1.0)
-        r = np.sqrt(0.5 * (xr_hub[1] ** 2 + xr_cas[1] ** 2))
+        r = np.sqrt(0.5 * (xr_hub[..., 1] ** 2 + xr_cas[..., 1] ** 2))
         Am = annulus.evaluate_Am(m)
         dm = 1e-4
         xr_lo = annulus.evaluate_xr(np.clip(m - dm, 0.0, annulus.m_max), 0.5)
         xr_hi = annulus.evaluate_xr(np.clip(m + dm, 0.0, annulus.m_max), 0.5)
-        dx, dr = (xr_hi - xr_lo) / np.hypot(*(xr_hi - xr_lo))
+        dxr = xr_hi - xr_lo
+        dxr /= np.hypot(dxr[..., 0], dxr[..., 1])[..., None]
+        dx, dr = dxr[..., 0], dxr[..., 1]
 
         # Static enthalpy as a function of meridional velocity, h = H - c Vm^2/2
         Omega_now = np.where(in_row, Omega[lo], 0.0)
@@ -724,7 +797,7 @@ class MeanLine(ember.block.Block):
         -------
         str
             Stagnation pressure and temperature, Mach number, and flow angle
-            in both frames, formatted via ``turbigen.util.format_table``.
+            in both frames, formatted via ``turbigen._util.format_table``.
 
         """
         ml = self.flat
@@ -736,7 +809,7 @@ class MeanLine(ember.block.Block):
             ("Alpha/deg", ml.Alpha, ".1f"),
             ("Alpha_rel/deg", ml.Alpha_rel, ".1f"),
         ]
-        return turbigen.util.format_table("Mean line:", self.n_row, properties)
+        return turbigen._util.format_table("Mean line:", self.n_row, properties)
 
     #
     # PROPERTIES

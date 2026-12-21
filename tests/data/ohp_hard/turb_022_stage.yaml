@@ -1,0 +1,81 @@
+# A turbine stage whose rotor has the sharpest kinks in its spanwise lines and some of
+# the worst corners of the bench's random cases, and its stator the largest step at a cut.
+# From bench/ohp_sweep.py.
+
+annulus:
+  merge_weight: 0.0
+  AR_gap:
+  - 2.75407182694256
+  - 0.8610668453961555
+  - 2.7289623804695813
+  AR_row:
+  - 1.245664793998003
+  - 1.245664793998003
+  type: aspect_ratio
+blades:
+- count:
+    Co: 0.6792323537636549
+    type: Co
+  sections:
+  - camber: &id001
+      aft_loading: 0.0
+      type: quadratic
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.1
+    thickness: &id002
+      R_LE: 0.04
+      round_TE: true
+      s_tmax: 0.35
+      t_TE: 0.02
+      t_max: 0.15
+      tanwedge: 0.18
+      type: taylor
+  - camber: *id001
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.5
+    thickness: *id002
+  - camber: *id001
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.9
+    thickness: *id002
+- count:
+    Co: 0.6792323537636549
+    type: Co
+  sections:
+  - camber: &id003
+      aft_loading: 0.0
+      type: quadratic
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.1
+    thickness: *id002
+  - camber: *id003
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.5
+    thickness: *id002
+  - camber: *id003
+    dchi_LE: 0.0
+    dchi_TE: 0.0
+    spf: 0.9
+    thickness: *id002
+  tip: 0.01
+fluid:
+  cp: 1005.0
+  gamma: 1.4
+  mu: 5.3535529088704626e-05
+  type: perfect
+mean_line:
+  Lam: 0.31013387739658355
+  Ma_blade: 0.3
+  htr: 0.8090745800174772
+  phi: 0.5289315644651651
+  psi: -1.7586874905973673
+  rotor: true
+  type: axial_stage
+mesh:
+  type: ohp
+  yplus: 30.0

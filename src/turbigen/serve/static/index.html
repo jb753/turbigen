@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>turbigen runs</title>
+<link rel="icon" href="turbigen-logo.svg" type="image/svg+xml">
+<!-- Plain Bootstrap, as pydata-sphinx-theme under the docs is, with the
+     colours and fonts the docs use too -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="turbigen-brand.css">
+<link rel="stylesheet" href="plots.css">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  /* One size for every piece of text but the headings, the plots' included.
+     In rem, so it follows the text size set in the browser: 14px at the
+     default 16px. app.js reads the size the body text comes out at for the
+     plots, which need pixels. Colours and fonts from turbigen-brand.css, as
+     the docs take them: links in the blue that reads, slate when pointed at */
+  :root {
+    --text-size: 0.875rem;
+    --bs-body-font-family: var(--turbigen-font-text);
+    --bs-body-font-size: var(--text-size);
+    --bs-link-color: var(--turbigen-blue-text);
+    --bs-link-color-rgb: 29, 122, 176;
+    --bs-link-hover-color: var(--turbigen-slate);
+    --bs-link-hover-color-rgb: 34, 49, 58;
+    --bs-primary: var(--turbigen-blue-text);
+    --bs-primary-rgb: 29, 122, 176;
+  }
+  .btn-outline-primary { --bs-btn-color: var(--turbigen-blue-text);
+    --bs-btn-border-color: var(--turbigen-blue-text);
+    --bs-btn-hover-bg: var(--turbigen-blue-text);
+    --bs-btn-hover-border-color: var(--turbigen-blue-text);
+    --bs-btn-active-bg: var(--turbigen-slate);
+    --bs-btn-active-border-color: var(--turbigen-slate); }
+  body { font-size: var(--text-size); }
+  /* Headings bold, as the docs set every level */
+  h2, h3 { font-weight: 600; }
+  h2 { font-size: 1.6rem; }
+  h3 { font-size: 1.25rem; margin-top: 1.5rem; }
+  main { padding: 1rem 2rem 3rem; }
+  .btn, .form-control, .form-select, pre, code, table { font-size: var(--text-size); }
+
+  /* As the docs' top bar: white, as the logo is drawn to sit on white, the
+     same height and shadow, and the logo's blue as the rule under it */
+  .navbar { background: #fff; min-height: 3.75rem; padding: 0.25rem 0;
+            box-shadow: 0 0.125rem 0.25rem 0 rgba(0, 0, 0, 0.15);
+            border-bottom: 3px solid var(--turbigen-blue); }
+  .navbar img { height: 2.75rem; }
+  .navbar .navbar-brand { font-size: 1.25rem; color: var(--turbigen-slate); }
+  .navbar #summary { color: var(--bs-secondary-color); }
+
+  table.runs { border-collapse: collapse; table-layout: fixed; margin-bottom: 0; }
+  table.runs th, table.runs td { padding: 0.25em 0.6em;
+           text-align: right; white-space: nowrap;
+           overflow: hidden; text-overflow: ellipsis;
+           font-variant-numeric: tabular-nums; }
+  table.runs th { cursor: pointer; position: sticky; top: 0; background: #fff; }
+  table.runs thead th { vertical-align: bottom; }
+  td.id, th.id { text-align: left !important; }
+  td.child { padding-left: 2em !important; color: var(--bs-secondary-color); }
+  th.group { text-align: center !important; border-left: 1px solid var(--bs-border-color); font-weight: 600; }
+  th.owned { color: var(--bs-secondary-color); font-weight: normal; }
+  th.strip { text-align: left !important; }
+  td.strip { text-align: left !important; line-height: 0; }
+  td.strip .bar { display: inline-block; height: 14px; vertical-align: middle; }
+  th .label { display: inline-block; text-align: left; vertical-align: bottom; }
+  th .label .cont { display: block; padding-left: 1em; }
+  th .fold { display: inline-block; width: 1em; height: 1em; line-height: 1em;
+             margin-right: 0.4em; border: 1px solid var(--bs-secondary-color); border-radius: 2px;
+             text-align: center; font-weight: normal; vertical-align: bottom; }
+  .status-SETTLED { color: var(--bs-success) !important; }
+  .status-UNSETTLED { color: #b86e00 !important; }
+  .status-DIVERGED { color: var(--bs-danger) !important; }
+  .status-NONE { color: var(--bs-secondary-color) !important; }
+
+  .pinned { position: sticky; top: 0; z-index: 11; background: #fff;
+            overflow-x: auto; padding-bottom: 0.2em; }
+  details.log summary { cursor: pointer; font-weight: 600; margin: 1em 0 0.5em; }
+  details.log pre { max-height: 40em; overflow: auto; background: var(--bs-light);
+                    padding: 0.75em; border-radius: var(--bs-border-radius); }
+  .swatch { display: inline-block; width: 2em; border-top: 3px solid; vertical-align: middle; }
+</style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="container-fluid justify-content-start gap-3 px-4">
+    <a class="navbar-brand d-flex align-items-center gap-2 m-0" href="#">
+      <img src="turbigen-logo.svg" alt="turbigen">runs</a>
+    <span id="summary"></span>
+    <button id="rescan" class="btn btn-sm btn-outline-primary ms-auto" hidden>Rescan</button>
+  </div>
+</nav>
+<main id="main">Loading...</main>
+<script src="plots.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

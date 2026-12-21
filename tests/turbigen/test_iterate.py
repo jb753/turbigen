@@ -36,14 +36,21 @@ Test cases:
 """
 
 import dataclasses
+import types
 
 import numpy as np
 import pytest
 from test_blade import FLUID, MEAN_LINE, blade, build
 
-import turbigen.loading
-import turbigen.util
-from turbigen import Config, DesignError, Result, iterate, node, shapespace
+import turbigen._loading
+import turbigen._util
+from turbigen import Config, DesignError, Result, bconds, iterate, node
+from turbigen import _shapespace as shapespace
+from turbigen._cuts import CutSpec
+
+NO_BLADES = types.SimpleNamespace(blade=[None, None])
+"""Cuts of a two-row grid on which neither blade was found, for iterators
+whose own measurement is patched out."""
 
 
 @pytest.fixture
@@ -237,8 +244,10 @@ def test_paths_match_what_is_moved(config):
                 # The hardest case for this: its knob is log(mu) while its leaf
                 # is mu, so the two namings are not even in the same units.
                 iterate.SurfaceReynolds(target=4e5),
+                iterate.Throttle(),
             ),
         ),
+        operating_point=bconds.OperatingPoint(mdot_adjust=0.0),
     )
 
     for iterator in config.iterate.correct:
@@ -298,6 +307,83 @@ def test_unmeasured_knobs_are_not_converged(config):
     # The tolerant reading still describes the run rather than raising, which
     # is what a report of a diverged march needs.
     assert iterate.errors(config, Result(), strict=False) == {}
+
+
+#
+# THE THROTTLE
+#
+# Implicit whenever the exit is throttled: the controller moves the exit
+# pressure inside each run, and the iterator only measures and judges.
+#
+
+
+@pytest.fixture(scope="module")
+def designed():
+    """A config, and a result that achieved exactly its design."""
+    config = build()
+    machine = config.design()
+    return config, Result(machine=machine, mixed_out=machine.mean_line)
+
+
+def throttled(config, mdot_adjust=0.0, DP_adjust=0.0, **kwargs):
+    """`config` with its exit throttled to `mdot_adjust`."""
+    point = bconds.OperatingPoint(
+        mdot_adjust=mdot_adjust, DP_adjust=DP_adjust, **kwargs
+    )
+    return dataclasses.replace(config, operating_point=point)
+
+
+def test_a_throttled_exit_brings_its_own_iterator(designed):
+    """Only to the iteration: `iterate.correct` is as written, so a throttled
+    config with nothing else to correct is still a single run."""
+    config, _ = designed
+
+    assert iterate.iterators(config) == ()
+    assert iterate.iterators(throttled(config)) == (iterate.Throttle(),)
+    assert throttled(config).iterate.correct == ()
+
+    # Named, it is not added twice
+    named = dataclasses.replace(
+        throttled(config), iterate=iterate.Iteration(correct=(iterate.Throttle(),))
+    )
+    assert iterate.iterators(named) == (iterate.Throttle(),)
+    assert set(iterate.unknowns(named)) == {"operating_point.DP_adjust"}
+
+
+def test_a_throttle_short_of_its_mass_flow_is_not_converged(designed):
+    """A design is settled at an operating point, and a throttled run whose
+    mass flow is still off is at none in particular, design errors or not."""
+    config, result = designed
+
+    assert iterate.converged(throttled(config, 0.0), result)
+    assert not iterate.converged(throttled(config, 0.05), result)
+    assert iterate.converged(throttled(config, 0.05, throttle_tol=0.1), result)
+
+
+def test_the_stepper_leaves_the_exit_pressure_to_the_throttle(designed):
+    """The controller moved it inside the run; the carry, not the stepper, says
+    where the next pass starts."""
+    config, result = designed
+    config = throttled(config, 0.05, DP_adjust=0.1)
+
+    assert iterate.step(config, result).operating_point.DP_adjust == 0.1
+
+
+def test_the_table_shows_the_pressure_the_throttle_reached(designed):
+    """Beside an error measured there, not the one the pass started from."""
+    config, result = designed
+    config = throttled(config, 0.05)
+    result = dataclasses.replace(
+        result, operating_point=dataclasses.replace(config.operating_point, DP_adjust=0.148)
+    )
+
+    (line,) = iterate.format_table(config, result).splitlines()[1:]
+    name, value, error, tol, ok = line.split()
+    assert name == "operating_point.DP_adjust"
+    assert float(value) == pytest.approx(0.148)
+    assert float(error) == pytest.approx(1.0 / 1.05 - 1.0, rel=1e-3)
+    assert float(tol) == pytest.approx(0.01)
+    assert ok == "n"
 
 
 class Blows(Fixed):
@@ -386,7 +472,7 @@ def test_converge_gives_up():
 def test_the_step_is_the_declared_gain(config):
     """`u -= gain * e`, sign and size, on every iteration."""
     machine = config.design()
-    result = Result(machine=machine, actual=machine.mean_line, error={})
+    result = Result(machine=machine, mixed_out=machine.mean_line, error={})
 
     for gain in (1.0, -1.0, 0.5):
         one = dataclasses.replace(
@@ -432,10 +518,9 @@ def test_an_unmeasurable_section_says_where_it_is(config, monkeypatch):
     A section sitting above a clearance gap has no blade surface to stagnate
     on, and that is a config to fix rather than a knob to hold.
     """
-    monkeypatch.setattr(turbigen.util, "cut_blade_surfs", lambda grid: [None, None])
     monkeypatch.setattr(iterate, "_incidence", lambda *a, **k: np.nan)
 
-    result = Result(machine=config.design(), grid=object())
+    result = Result(machine=config.design(), cuts=NO_BLADES)
     with pytest.raises(iterate.MeasurementError, match=r"row 0 section 0") as raised:
         iterate.Incidence().error(config, result)
     assert "clearance gap" in str(raised.value)
@@ -458,14 +543,13 @@ def test_an_incidence_target_is_onto_the_pressure_surface_on_every_row(
 
     target = 5.0
     onto_pressure = {0: -target, 1: target}
-    monkeypatch.setattr(turbigen.util, "cut_blade_surfs", lambda grid: [None, None])
     monkeypatch.setattr(
         iterate,
         "_incidence",
         lambda result, surface, i_row, *a, **k: onto_pressure[i_row],
     )
 
-    result = Result(machine=machine, grid=object())
+    result = Result(machine=machine, cuts=NO_BLADES)
     errors = iterate.Incidence(target=target).error(config, result)
     assert errors
     assert all(e == pytest.approx(0.0) for e in errors.values())
@@ -492,7 +576,7 @@ def test_the_loop_holds_no_grids():
     def run(config_now, i_iter):
         field = Field()
         fields.append(weakref.ref(field))
-        return Result(grid=field)
+        return Result(cuts=field)
 
     _, result, _ = iterate.converge(config, run, max_iter=4)
 
@@ -510,7 +594,7 @@ def test_the_loop_holds_no_grids():
 def test_deviation_error_is_zero_for_a_machine_that_matches(config):
     """The datum of the whole scheme: no mismatch, no correction."""
     machine = config.design()
-    result = Result(machine=machine, actual=machine.mean_line)
+    result = Result(machine=machine, mixed_out=machine.mean_line)
 
     error = config.iterate.correct[0].error(config, result)
 
@@ -524,7 +608,7 @@ def test_mean_line_error_is_zero_for_its_own_design():
         iterate=iterate.Iteration(correct=(iterate.MeanLine(variables=("psi", "Ys")),)),
     )
     machine = config.design()
-    result = Result(machine=machine, actual=machine.mean_line)
+    result = Result(machine=machine, mixed_out=machine.mean_line)
 
     error = config.iterate.correct[0].error(config, result)
 
@@ -685,6 +769,18 @@ def test_resolve_keeps_the_whole_iterate_section():
 
     assert len(resolved.iterate.correct) == 2
     assert Config.from_dict(resolved.to_dict()) == resolved
+
+
+def test_resolve_leaves_a_throttle_to_the_solution():
+    """A throttled exit brings an iterator of its own, which measures a
+    solution; resolving the design-only knobs neither needs it nor drops the
+    operating point."""
+    config = throttled(with_Re(target=4e5), DP_adjust=0.1)
+
+    resolved = iterate.resolve(config)
+
+    assert resolved.design().Re_surf()[0] == pytest.approx(4e5, rel=1e-6)
+    assert resolved.operating_point == config.operating_point
 
 
 def test_resolve_reports_a_target_it_cannot_reach():
@@ -949,7 +1045,7 @@ def test_a_damped_temperature_moves_the_fixed_point_not_the_path(monkeypatch):
     smaller steps towards carrying all of it, which is what a gain would do."""
     exit_profile = {"DPo": (0.4, 0.0), "DTo": (0.6, 0.0), "DAlpha": (2.0, 0.0)}
     monkeypatch.setattr(
-        iterate, "exit_profile", lambda result, modes, order, offset: exit_profile
+        iterate, "exit_profile", lambda result, modes, order: exit_profile
     )
 
     config = repeating(order=2, transfer_To=0.5)
@@ -964,7 +1060,7 @@ def test_a_damped_temperature_moves_the_fixed_point_not_the_path(monkeypatch):
             "inlet_profile.DAlpha[0]": 2.0,
         },
     )
-    result = Result(machine=settled.design(), grid=object())
+    result = Result(machine=settled.design(), cuts=object())
 
     errors = settled.iterate.correct[0].error(settled, result)
 
@@ -975,9 +1071,7 @@ def test_a_damped_temperature_moves_the_fixed_point_not_the_path(monkeypatch):
     # And the undamped loop is not settled there: it wants the whole profile.
     undamped = dataclasses.replace(
         settled,
-        iterate=iterate.Iteration(
-            correct=(iterate.Repeat(order=2, transfer_To=1.0),)
-        ),
+        iterate=iterate.Iteration(correct=(iterate.Repeat(order=2, transfer_To=1.0),)),
     )
     assert undamped.iterate.correct[0].error(undamped, result)[
         "inlet_profile.DTo[0]"
@@ -1039,7 +1133,7 @@ def test_the_fit_recovers_blockage_but_not_the_wall():
 # THE CLARK PROFILE
 #
 # Both surfaces at once, driven by thickness rather than camber, against the
-# distribution `turbigen.clark` draws. `measure_clark_profile` stands in for
+# distribution `turbigen._clark` draws. `measure_clark_profile` stands in for
 # the CFD, as `measure` does above.
 #
 
@@ -1087,7 +1181,7 @@ def measured_as(z, fac, ratio=1.0, Co=None):
     z, fac = np.asarray(z, dtype=float), np.asarray(fac, dtype=float)
     if Co is None:
         Co = float(np.trapezoid(fac[0], z[0]) - ratio * np.trapezoid(fac[1], z[1]))
-    return turbigen.loading.ClarkMeasurement(z=z, fac=fac, Co=Co, length_ratio=ratio)
+    return turbigen._loading.ClarkMeasurement(z=z, fac=fac, Co=Co, length_ratio=ratio)
 
 
 def target_loop(iterator, machine, ratio):
@@ -1281,11 +1375,48 @@ def test_clark_lone_one_still_owns_the_whole_row(clark):
 
 def test_clark_measures_only_at_a_section(clark):
     """A span between sections is refused, not interpolated."""
+    # Cut there, so that the config reaches the iterator's own check
     config = dataclasses.replace(
-        clark, iterate=iterate.Iteration(correct=(iterate.ClarkProfile(spf=0.4),))
+        clark,
+        cuts=CutSpec(spf=(0.2, 0.4, 0.5, 0.8)),
+        iterate=iterate.Iteration(correct=(iterate.ClarkProfile(spf=0.4),)),
     )
     with pytest.raises(ValueError, match="no section's"):
         config.iterate.correct[0].unknowns(config)
+
+
+def test_an_iterator_at_a_span_the_run_does_not_cut_is_refused(clark):
+    """Its target would be missing from every plot: the cuts set the spans."""
+    with pytest.raises(ValueError, match=r"add 0\.3 to cuts\.spf"):
+        dataclasses.replace(
+            clark,
+            cuts=CutSpec(spf=(0.2, 0.5)),
+            iterate=iterate.Iteration(correct=(iterate.ClarkProfile(spf=0.3),)),
+        )
+
+
+def test_an_iterator_off_the_span_is_refused(clark):
+    for spf in (-0.1, 1.1):
+        with pytest.raises(ValueError, match="0 <= spf <= 1"):
+            dataclasses.replace(
+                clark,
+                iterate=iterate.Iteration(correct=(iterate.ClarkProfile(spf=spf),)),
+            )
+
+
+def test_an_iterator_on_an_endwall_matches_the_section_held_off_it(clark):
+    """0 and 1 are cut just off the wall, and an iterator there reads that."""
+    config = dataclasses.replace(
+        clark,
+        cuts=CutSpec(spf=(0.0, 0.5, 1.0)),
+        iterate=iterate.Iteration(
+            correct=(
+                iterate.ClarkProfile(spf=0.0),
+                iterate.ClarkProfile(i_row=1, spf=1.0),
+            )
+        ),
+    )
+    assert [it.spf for it in config.iterate.correct] == [0.0, 1.0]
 
 
 def test_clark_refuses_two_at_one_span(clark):
@@ -1320,7 +1451,7 @@ def test_clark_off_the_level_still_takes_it_off_the_shape(spans, monkeypatch):
     reads as converged in every knob it has, the level being another's.
     """
     ratio = 0.6
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
     hub = spans.iterate.correct[0]
     machine = spans.design()
 
@@ -1328,10 +1459,8 @@ def test_clark_off_the_level_still_takes_it_off_the_shape(spans, monkeypatch):
     d = 0.1
     fac = hub._target(z, machine, d)
     measured = measured_as(z, fac, ratio, hub._loop(machine, ratio, d))
-    monkeypatch.setattr(
-        turbigen.loading, "measure_clark_profile", lambda *a: measured
-    )
-    errors = hub.error(spans, Result(machine=machine, grid=object()))
+    monkeypatch.setattr(turbigen._loading, "measure_clark_profile", lambda *a: measured)
+    errors = hub.error(spans, Result(machine=machine, cuts=object()))
 
     assert "Co[0]" not in errors
     assert set(errors) == set(hub.unknowns(spans))
@@ -1356,16 +1485,14 @@ def test_clark_splits_the_level_from_the_shape(clark, monkeypatch):
     two surfaces in the loop is pinned rather than cancelling.
     """
     ratio = 0.8
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
     z = np.array([[0.2, 0.5, 0.7, 0.9], [0.2, 0.5, 0.7, 0.9]])
     measured = measured_as(z, np.zeros((2, 4)), ratio, Co=0.5)
-    monkeypatch.setattr(
-        turbigen.loading, "measure_clark_profile", lambda *a: measured
-    )
+    monkeypatch.setattr(turbigen._loading, "measure_clark_profile", lambda *a: measured)
 
     iterator = clark.iterate.correct[0]
     machine = clark.design()
-    error = iterator.error(clark, Result(machine=machine, grid=object()))
+    error = iterator.error(clark, Result(machine=machine, cuts=object()))
 
     # Everything measured zero, so each residual is minus the morphed target.
     level = measured.Co - target_loop(iterator, machine, ratio)
@@ -1392,8 +1519,8 @@ def test_clark_morph_meets_the_circulation_asked(clark, monkeypatch):
     moved by `d` times the Mach ratio each carries draws the same curve.
     """
     ratio = 0.8
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.5)
-    monkeypatch.setattr(turbigen.loading, "mach_ratio_axial", lambda *a: 2.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.5)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio_axial", lambda *a: 2.0)
     iterator = clark.iterate.correct[0]
     machine = clark.design()
 
@@ -1421,7 +1548,7 @@ def test_clark_morph_leaves_the_peak_and_trailing_edge_alone(clark, monkeypatch)
     the plateau, which is where a change of blade count moves a Clark curve,
     and not at a trailing edge every target pins to one.
     """
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
     iterator = clark.iterate.correct[0]
     machine = clark.design()
 
@@ -1438,7 +1565,7 @@ def test_clark_morph_leaves_the_peak_and_trailing_edge_alone(clark, monkeypatch)
 
 def test_clark_clamps_a_morph_the_curve_cannot_take(clark, monkeypatch):
     """A level too large to morph is held at a valid curve, not refused."""
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
     iterator = clark.iterate.correct[0]
     machine = clark.design()
 
@@ -1465,7 +1592,7 @@ def test_clark_cannot_see_an_antisymmetric_trailing_edge_error(clark, monkeypatc
     the exit angle --- see `ClarkThickness.tanwedge`. Kept as a test because
     the blind spot is a cost that should be visible, not a detail.
     """
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
 
     z = np.array([[0.2, 0.5, 0.7, 0.9], [0.2, 0.5, 0.7, 0.9]])
     iterator = clark.iterate.correct[0]
@@ -1478,11 +1605,11 @@ def test_clark_cannot_see_an_antisymmetric_trailing_edge_error(clark, monkeypatc
     fac = iterator.target(z, machine) + skew
     loop = target_loop(iterator, machine, 1.0)
     monkeypatch.setattr(
-        turbigen.loading,
+        turbigen._loading,
         "measure_clark_profile",
         lambda *a: measured_as(z, fac, Co=loop),
     )
-    errors = iterator.error(clark, Result(machine=machine, grid=object()))
+    errors = iterator.error(clark, Result(machine=machine, cuts=object()))
 
     # The one knob at the trailing edge reports the mean, which is zero.
     assert errors["tau_TE[0]"] == pytest.approx(0.0, abs=1e-12)
@@ -1502,7 +1629,7 @@ def test_clark_takes_the_whole_level_off_the_shape(clark, monkeypatch):
     its error lands on the count and every shape knob reads zero.
     """
     ratio = 0.6
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
 
     z = np.array([[0.2, 0.5, 0.7, 0.9], [0.2, 0.5, 0.7, 0.9]])
     iterator = clark.iterate.correct[0]
@@ -1512,13 +1639,15 @@ def test_clark_takes_the_whole_level_off_the_shape(clark, monkeypatch):
     fac = iterator._target(z, machine, d)
     loop = iterator._loop(machine, ratio, d)
     monkeypatch.setattr(
-        turbigen.loading,
+        turbigen._loading,
         "measure_clark_profile",
         lambda *a: measured_as(z, fac, ratio, Co=loop),
     )
-    errors = iterator.error(clark, Result(machine=machine, grid=object()))
+    errors = iterator.error(clark, Result(machine=machine, cuts=object()))
 
-    assert errors["Co[0]"] == pytest.approx(loop - target_loop(iterator, machine, ratio))
+    assert errors["Co[0]"] == pytest.approx(
+        loop - target_loop(iterator, machine, ratio)
+    )
     assert errors["Co[0]"] != pytest.approx(0.0)
     for name, value in errors.items():
         if name != "Co[0]":
@@ -1533,7 +1662,7 @@ def test_clark_measures_a_level_the_curve_order_cannot_move(monkeypatch):
     design variable reading differently because of how the thickness happened
     to be written down. Measured over the cut, the order cannot reach it.
     """
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
 
     levels, orders = [], []
     for coeff in ([[0.0, 0.0], [0.0, 0.0]], [[0.0] * 4, [0.0] * 4]):
@@ -1551,17 +1680,17 @@ def test_clark_measures_a_level_the_curve_order_cannot_move(monkeypatch):
 
         # The same flow either way, stated as one circulation and a
         # distribution sitting exactly on target wherever it is sampled.
-        m_ctl = config.blades[0].sections[0].thickness.m_ctl
-        z = np.stack((m_ctl, m_ctl))
+        s_ctl = config.blades[0].sections[0].thickness.s_ctl
+        z = np.stack((s_ctl, s_ctl))
         monkeypatch.setattr(
-            turbigen.loading,
+            turbigen._loading,
             "measure_clark_profile",
             lambda *a, zz=z, it=iterator, mc=machine: measured_as(
                 zz, it.target(zz, mc), 1.0, Co=0.7
             ),
         )
         levels.append(
-            iterator.error(config, Result(machine=machine, grid=object()))["Co[0]"]
+            iterator.error(config, Result(machine=machine, cuts=object()))["Co[0]"]
         )
 
     assert orders[0] != orders[1]
@@ -1619,7 +1748,7 @@ def test_clark_leaves_a_nose_inside_its_bounds_alone(clark):
 def _nose_error_at(clark, R_LE, offset, monkeypatch):
     """Return row 0's `tau_LE` error with its nose at `R_LE`, both surfaces
     running `offset` fast at the first station and on target elsewhere."""
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
     iterator = clark.iterate.correct[0]
 
     def at(section):
@@ -1645,13 +1774,11 @@ def _nose_error_at(clark, R_LE, offset, monkeypatch):
     )
     loop = target_loop(iterator, machine, 1.0)
     monkeypatch.setattr(
-        turbigen.loading,
+        turbigen._loading,
         "measure_clark_profile",
         lambda *a: measured_as(z, fac, Co=loop),
     )
-    return iterator.error(config, Result(machine=machine, grid=object()))[
-        "tau_LE[0]"
-    ]
+    return iterator.error(config, Result(machine=machine, cuts=object()))["tau_LE[0]"]
 
 
 @pytest.mark.parametrize(
@@ -1755,7 +1882,7 @@ def test_clark_recambers_every_section_together(clark):
 
 def _nose_loading_error(clark, i_row, skew, monkeypatch):
     """Return the `dchi_LE` error of row `i_row` for a nose skewed by `skew`."""
-    monkeypatch.setattr(turbigen.loading, "mach_ratio", lambda *a: 1.0)
+    monkeypatch.setattr(turbigen._loading, "mach_ratio", lambda *a: 1.0)
     config = dataclasses.replace(
         clark,
         iterate=iterate.Iteration(correct=(iterate.ClarkProfile(i_row=i_row),)),
@@ -1771,11 +1898,11 @@ def _nose_loading_error(clark, i_row, skew, monkeypatch):
     # whole.
     loop = target_loop(iterator, machine, 1.0)
     monkeypatch.setattr(
-        turbigen.loading,
+        turbigen._loading,
         "measure_clark_profile",
         lambda *a: measured_as(z, fac, Co=loop),
     )
-    return iterator.error(config, Result(machine=machine, grid=object()))[
+    return iterator.error(config, Result(machine=machine, cuts=object()))[
         f"dchi_LE[{i_row}]"
     ]
 
@@ -1814,13 +1941,12 @@ def test_clark_recambers_the_way_incidence_would(clark, monkeypatch, i_row):
     # in: positive where the suction surface is the upper one.
     machine = clark.design()
     onto_pressure = 5.0 if machine.rows[i_row].blade.suction_is_upper else -5.0
-    monkeypatch.setattr(turbigen.util, "cut_blade_surfs", lambda grid: [None, None])
     monkeypatch.setattr(iterate, "_incidence", lambda *a, **k: onto_pressure)
     config = dataclasses.replace(
         clark, iterate=iterate.Iteration(correct=(iterate.Incidence(),))
     )
     incidence = iterate.Incidence()
-    errors = incidence.error(config, Result(machine=machine, grid=object()))
+    errors = incidence.error(config, Result(machine=machine, cuts=NO_BLADES))
     incidence_step = -incidence.gain * errors[f"dchi_LE[{i_row}][0]"]
 
     assert np.sign(clark_step) == np.sign(incidence_step) != 0.0
@@ -2013,7 +2139,7 @@ def test_the_outermost_stations_do_not_move_the_fit(monkeypatch):
 
     def measured(deficit):
         monkeypatch.setattr(
-            iterate, "exit_deficit", lambda result, offset: (spf, deficit, {})
+            iterate, "exit_deficit", lambda result: (spf, deficit, {})
         )
         return iterate.exit_profile(None, bconds.LegendreModes(), 3)
 

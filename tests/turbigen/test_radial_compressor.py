@@ -1,10 +1,12 @@
 """The radial compressor mean-line design."""
 
 import dataclasses
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+from turbigen import iterate
 from turbigen.config import Config
 from turbigen.design import DesignError, _check_round_trip
 
@@ -109,3 +111,38 @@ def test_refuses_an_exit_inside_the_inducer():
         build(
             PR_tt=1.5, Ma1_rel=0.9, htr1=0.2, phi1=1.0, DH=1.4, Alpha2_rel=-20.0
         ).design()
+
+
+def test_reynolds_number_is_smooth_through_a_de_haller_number_of_one():
+    """Relative velocity is then the same at both ends and density is not.
+
+    Taken at the end with the higher velocity the Reynolds number jumps there, so
+    the last digit of one chose between two viscosities for the same target.
+    """
+
+    def unit_Re(DH):
+        ml = build(DH=DH).design().mean_line
+        ends = np.ravel(ml.rho * ml.V_rel / ml.mu)
+        assert ml.get_unit_Reynolds(0) == pytest.approx(ends.max())
+        # The case is one the old choice jumps on
+        assert ends[1] / ends[0] > 1.3
+        return ml.get_unit_Reynolds(0)
+
+    at, below, above = (unit_Re(DH) for DH in (1.0, 1.0 - 1e-3, 1.0 + 1e-3))
+    assert below == pytest.approx(at, rel=5e-3)
+    assert above == pytest.approx(at, rel=5e-3)
+
+
+def test_viscosity_for_a_reynolds_number_is_smooth_through_one():
+    """The same of what an iterator sets and the mesher reads, on the example."""
+    path = Path(__file__).resolve().parents[2] / "examples" / "radial_compressor.yaml"
+
+    def at(DH):
+        config = Config.from_file(path)
+        mean_line = dataclasses.replace(config.mean_line, DH=DH)
+        config = iterate.resolve(dataclasses.replace(config, mean_line=mean_line))
+        machine = config.design()
+        assert machine.Re_surf()[0] == pytest.approx(1e6, rel=1e-3)
+        return config.fluid.mu, config.mesh.wall_spacing(machine).surface[0]
+
+    np.testing.assert_allclose(at(1.0 - 1e-3), at(1.0 + 1e-3), rtol=2e-2)

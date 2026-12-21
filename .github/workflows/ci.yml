@@ -56,11 +56,13 @@ jobs:
         # out of the source with its ModuleAnalyzer, and a module that cannot
         # be imported is a collection error, not a skip -- the check that every
         # config key is documented runs nowhere else, the docs job building the
-        # page rather than testing it. Both named rather than pulled in with
-        # the whole dev group, which also carries pyqt6 and needs system Qt.
+        # page rather than testing it. filelock because the fixtures that make
+        # a shared case once per run, for every worker, make it under a lock.
+        # All named rather than pulled in with the whole dev group, which also
+        # carries pyqt6 and needs system Qt.
         run: |
           uv venv --python ${{ matrix.python }}
-          uv pip install --only-binary ember-cfd . pytest pytest-xdist sphinx
+          uv pip install --only-binary ember-cfd . pytest pytest-xdist sphinx filelock
 
       - name: Test
         # Not --no-sync, which is for a uv-managed project: this one sets
@@ -93,11 +95,11 @@ jobs:
         run: |
           uv venv --python 3.13
           uv pip install --only-binary ember-cfd . \
-            sphinx sphinx-argparse sphinxcontrib-programoutput \
+            sphinx pydata-sphinx-theme sphinx-argparse sphinxcontrib-programoutput \
             sphinxcontrib-bibtex 'setuptools<81' snowballstemmer==2.2.0
 
       - name: Build
-        run: uv run --no-project sphinx-build -W doc doc/_build
+        run: uv run --no-project sphinx-build -W -d doc/_doctrees doc doc/_build
 
       - name: Keep the built site
         uses: actions/upload-artifact@v4
@@ -106,8 +108,8 @@ jobs:
           path: doc/_build/
 
   lint:
-    # Once, not once per matrix leg: what black and flake8 make of the source
-    # does not depend on the platform reading it.
+    # Once, not once per matrix leg: what the hooks make of the source does
+    # not depend on the platform reading it.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -127,7 +129,7 @@ jobs:
           uv pip install vulture
 
       - name: Lint
-        # black and flake8 at the versions the repo pins, rather than either
+        # Every hook, ruff at the version its rev pins, rather than anything
         # invoked loose: pre-commit is where this repo states what lint means,
         # including the exclude that keeps it off tests/ and scripts/.
         run: uvx pre-commit run --all-files --show-diff-on-failure

@@ -1,5 +1,5 @@
 {#
-  Version picker sidebar block.
+  Version picker, in the top bar.
 
   The list is fetched at page load from versions.json at the site root rather
   than baked in at build time. Each version's docs are built once, when its tag
@@ -7,22 +7,25 @@
   forever omit every version released after it. Fetching at runtime keeps every
   published version's picker current without a rebuild.
 
-  Renders nothing when versions.json is unreachable, which is the case for a
-  plain local `make doc` build.
+  Shows the version as plain text when versions.json is unreachable, which is
+  the case for a plain local `make doc` build, without the commit it was made at.
 #}
-<div id="turbigen-versions" hidden>
-    <h3>Versions</h3>
-    <select id="turbigen-version-select" aria-label="Documentation version"></select>
+<div class="turbigen-versions navbar-item">
+    <span class="turbigen-version" title="{{ turbigen_version_slug }}">{{ turbigen_version_slug.split("+")[0] }}</span>
+    <select class="form-select form-select-sm" aria-label="Documentation version" hidden></select>
 </div>
 <script>
 (function () {
+    // The theme draws a top-bar item twice, in the bar and in the sidebar of a
+    // narrow window, so each copy finds its own elements rather than by id.
+    var box = document.currentScript.previousElementSibling;
+    var label = box.querySelector(".turbigen-version");
+    var select = box.querySelector("select");
     // pathto('', 1) is the relative path to this version's root, so one more
     // level up is the site root holding versions.json and the version dirs.
     var root = "{{ pathto('', 1) }}" + "../";
     var current = "{{ turbigen_version_slug }}";
     var page = "{{ pagename }}.html";
-    var box = document.getElementById("turbigen-versions");
-    var select = document.getElementById("turbigen-version-select");
 
     function go() {
         var base = root + select.value;
@@ -49,9 +52,10 @@
             select.appendChild(option);
         });
         select.addEventListener("change", go);
-        box.hidden = false;
+        select.hidden = false;
+        label.hidden = true;
     }).catch(function () {
-        // Single-version or local build; leave the picker hidden.
+        // Single-version or local build: the version stays as plain text.
     });
 })();
 </script>

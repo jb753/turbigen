@@ -19,8 +19,10 @@ import turbigen_ref.geometry
 import turbigen_ref.hmesh
 from test_blade import ANNULUS, blade, build
 
-import turbigen.clusterfunc
-from turbigen import H, Mesher, WallSpacing
+import turbigen._mesh.clusterfunc
+from turbigen import Mesher
+from turbigen._mesh.hmesh import H
+from turbigen.mesh import WallSpacing
 from turbigen.config import Config
 from turbigen.mesh import InviscidStretch, StationaryStretch
 
@@ -43,9 +45,12 @@ MESH = {
 }
 """A deliberately coarse mesh, so that the tests run in about a second each."""
 
-ATOL_REF = 1e-6
+ATOL_REF = 2e-5
 """Agreement with the old package's mesh [m, rad]. The annulus differs from
-the old one by its outlet duct's own fit, see test_annulus.ATOL_REF."""
+the old one by its outlet duct's own fit, see test_annulus.ATOL_REF; and the
+upstream grid holds the pitchwise angle of the geometric leading edge, which
+the old package took at the nearest section point and this one finds between
+them, so the two differ by as much as the angle changes over a point there."""
 CUSP = {**MESH, "cusp": True}
 TIP = [blade(), blade(dchi_LE=2.0, tip=0.02)]
 
@@ -78,7 +83,10 @@ class AsOldBlade:
         # is given the blade's own instead, which are what `hmesh` meshes, so
         # the two mesh the same curves.
         del sampling
-        upper, lower = (surf[:3] for surf in self.blade.evaluate_section(spf))
+        # LAYOUT-REF: the old mesher takes coordinates first
+        upper, lower = (
+            np.moveaxis(surf[:, :3], -1, 0) for surf in self.blade.evaluate_section(spf)
+        )
         if upper[2].mean() < lower[2].mean():
             upper, lower = lower, upper
         return upper, lower
@@ -367,7 +375,7 @@ def vinokur(monkeypatch):
     patches --- compared exactly, which is what these tests are for. The
     clustering itself is pinned in `test_clusterfunc_plateau.py`.
     """
-    cf = turbigen.clusterfunc
+    cf = turbigen._mesh.clusterfunc
 
     def single_free(dmin, dmax, ERmax, x0=0.0, x1=1.0, mult=8, width=None):
         return cf.single.free(dmin, dmax, ERmax, x0, x1, mult)
@@ -614,7 +622,7 @@ def test_the_tip_gap_is_the_same_in_metres_along_the_chord(nk_tip):
 
 
 def test_the_casing_warp_stretches_the_gap_and_keeps_the_hub():
-    from turbigen.hmesh import _casing_warp
+    from turbigen.mesh import _casing_warp
 
     d = np.linspace(0.0, 1.0, 2001)
     band = 0.02
@@ -626,6 +634,33 @@ def test_the_casing_warp_stretches_the_gap_and_keeps_the_hub():
         near = d <= band
         np.testing.assert_allclose(dw[near], r * d[near])
     np.testing.assert_allclose(_casing_warp(d, 1.0, band), d, atol=1e-15)
+
+
+def test_the_tip_warp_lands_the_gap_and_keeps_the_endwalls_and_row_ends():
+    from turbigen.mesh import Mesher
+
+    # Radial lines from r = 0.1 to 0.2 at x = 0, a third coordinate linear in
+    # span carried along, the grid's top of the blade at 5% of span
+    tip, gap = 0.05, 0.002
+    spf = np.concatenate((np.linspace(0.0, 1.0 - tip, 21), np.linspace(1.0 - tip, 1.0, 9)[1:]))
+    m = np.array([0.0, 0.5, 1.0, 1.5, 2.0, np.nan])
+    lines = np.zeros((len(m), len(spf), 3))
+    lines[..., 1] = 0.1 + 0.1 * spf
+    lines[..., 2] = 0.3 * spf
+    moved, r = Mesher._warp_tip(lines, spf, tip, gap, m, (0.5, 1.5), (0.0, 2.0), tip)
+
+    jtip = len(spf) - 9
+    # Over the blade, the top of the blade the gap from the casing
+    for i in (1, 2, 3):
+        assert np.isclose(0.2 - moved[i, jtip, 1], gap, rtol=1e-9)
+        np.testing.assert_allclose(moved[i, :, 2], 3.0 * (moved[i, :, 1] - 0.1))
+    np.testing.assert_allclose(r[1:4], gap / (0.1 * tip))
+    # The row's ends, and a line beyond them, unmoved
+    for i in (0, 4, 5):
+        np.testing.assert_allclose(moved[i], lines[i], atol=1e-15)
+    # Hub and casing put, and the nodes still in order along every line
+    np.testing.assert_array_equal(moved[:, (0, -1)], lines[:, (0, -1)])
+    assert (np.diff(moved[..., 1], axis=1) > 0.0).all()
 
 
 #
@@ -779,6 +814,133 @@ def test_a_narrow_trailing_edge_wedge_cusps_without_crossing():
         assert 1.0 / ER <= step <= ER
 
 
+RADIAL_OUTLET = Path(__file__).parents[1] / "data" / "cusp_radial_outlet.yaml"
+
+
+def _cusp_aspect_ratios(block, config, machine):
+    """Return the length of the cusp over the width of the trailing edge at
+    each span of `block` where the blade has its full thickness.
+
+    Worked in the conformal plane, `m'` against theta, where the cusp's
+    shape is what it is on the blade-to-blade surface. The length is the chord
+    from the middle of the trailing edge to the tip, and the width is the
+    trailing edge's pitchwise width there, turned normal to that chord.
+
+    Spans the tip gap's pinch reaches are left out: the blade thins to nothing
+    over the top `pinch_ramp` gap-heights, narrowing the trailing edge under a
+    cusp sized for the full section, so the ratio there grows without bound.
+    Span fraction is arc length at the trailing edge, which is where the
+    mesher's own spanwise grid puts it.
+    """
+    cusp = next(p for p in block.patches if isinstance(p, ember.patch.CuspPatch))
+    ite, itip = cusp.ist, cusp.ien
+    pitch = 2.0 * np.pi / block.Nb
+    x, r, t = block.x[..., 0], block.r[..., 0], block.t
+    dmp = np.hypot(np.diff(x, axis=0), np.diff(r, axis=0)) / (0.5 * (r[1:] + r[:-1]))
+    dm_cusp = dmp[ite:itip].sum(axis=0)
+
+    def centre(i):
+        return 0.5 * (t[i, :, 0] + t[i, :, -1] - pitch)
+
+    width = np.abs(pitch - (t[ite, :, -1] - t[ite, :, 0]))
+    length = np.hypot(dm_cusp, centre(itip) - centre(ite))
+
+    ds = np.hypot(np.diff(x[ite]), np.diff(r[ite]))
+    spf = np.concatenate(((0.0,), np.cumsum(ds))) / ds.sum()
+    tip = config.mesh._uniform_tip_fraction(machine)
+    solid = spf <= 1.0 - tip * config.mesh.pinch_ramp
+
+    with np.errstate(divide="ignore"):
+        return (length**2 / (width * dm_cusp))[solid]
+
+
+def test_ar_cusp_max_defaults_to_three():
+    assert H().AR_cusp_max == 3.0
+
+
+@pytest.mark.parametrize("AR_cusp_max", [0.0, -1.0])
+def test_ar_cusp_max_must_be_positive(AR_cusp_max):
+    with pytest.raises(ValueError, match=r"AR_cusp_max=\S+ must be positive"):
+        H.from_dict({"type": "h", "AR_cusp_max": AR_cusp_max})
+
+
+def test_the_cusp_is_at_most_ar_cusp_max_trailing_edges_long():
+    """Where the tangents of the two surfaces meet further away than that,
+    the cusp is closed short of it.
+
+    Run on to where the tangents meet, these blades' cusps are 2.5 to 2.8
+    trailing edges long on the first row and 2.2 to 2.3 on the second.
+    Brought in, a cusp shortens only so far, and the first row's hub section
+    no shorter than 2.2: the mesher refuses a cap below that. So the cap sits
+    between the two, acting on every span of the first row, whose uncapped
+    cusps would fail the check, and on none of the second.
+    """
+    AR_cusp_max = 2.4
+    config = build(mesh={**CUSP, "AR_cusp_max": AR_cusp_max})
+    machine = config.design()
+    grid = config.mesh.mesh(machine)
+
+    for block in grid:
+        assert _cusp_aspect_ratios(block, config, machine).max() <= 1.1 * AR_cusp_max
+
+
+def test_a_cusp_short_of_the_cap_is_left_where_the_tangents_meet():
+    """The cap does nothing to a cusp that already fits under it."""
+    machine = build(mesh=CUSP).design()
+    capped = build(mesh={**CUSP, "AR_cusp_max": 10.0}).mesh.mesh(machine)
+    default = build(mesh=CUSP).mesh.mesh(machine)
+
+    for a, b in zip(capped, default):
+        np.testing.assert_array_equal(a.xrt, b.xrt)
+
+
+def test_a_narrow_radial_trailing_edge_wedge_is_capped_by_default():
+    """Towards the casing of this impeller the trailing-edge wedge closes up,
+    and a cusp run on to where the tangents meet is up to 49 trailing edges
+    long at mid-span."""
+    config = Config.from_file(RADIAL_OUTLET)
+    machine = config.design()
+    grid = config.mesh.mesh(machine)
+
+    for block in grid:
+        AR = _cusp_aspect_ratios(block, config, machine)
+        assert AR.max() <= 1.1 * config.mesh.AR_cusp_max
+
+
+def test_a_radial_outlet_behind_a_cusp_is_not_sheared():
+    """The grid lines from the trailing edge to the outlet stay square to the
+    endwalls, and evenly spaced along them.
+
+    The cusp takes the same streamwise nodes at every span, so one that is
+    much longer at the casing than at the hub shears every line behind it.
+    On this impeller's vaneless diffuser that left corner angles under a
+    degree, and the twenty-odd cells behind the casing's cusp squeezed into
+    the last 9% of the duct, the march diverging there at step 12.
+    """
+    config = Config.from_file(RADIAL_OUTLET)
+    grid = config.mesh.mesh(config.design())
+
+    for block in grid:
+        ite = next(
+            p.ist for p in block.patches if isinstance(p, ember.patch.CuspPatch)
+        )
+        xr = np.stack((block.x[ite:, :, 0], block.r[ite:, :, 0]), axis=-1)
+
+        # Corner angles of the meridional cells
+        di = np.diff(xr, axis=0)
+        dj = np.diff(xr, axis=1)
+        a, b = di[:, :-1], dj[:-1]
+        cos = np.abs((a * b).sum(-1)) / (
+            np.linalg.norm(a, axis=-1) * np.linalg.norm(b, axis=-1)
+        )
+        assert np.degrees(np.arccos(cos)).min() >= 30.0
+
+        # Step from one streamwise cell to the next along every span
+        ds = np.linalg.norm(di, axis=-1)
+        ratio = ds[1:] / ds[:-1]
+        assert np.all(ratio <= 2.0) and np.all(1.0 / ratio <= 2.0)
+
+
 def test_a_round_trailing_edge_is_refused():
     from test_blade import ROUND
 
@@ -802,13 +964,13 @@ def test_outlet_relaxation_evens_the_span_at_the_outlet_only(machine, grid, dm):
     relaxed = H.from_dict(mesh).mesh(machine)
 
     for before, after in zip(grid, relaxed):
-        m, _ = annulus.evaluate_mspf(before.x, before.r)
+        m, _ = annulus.evaluate_mspf(before.xrt[..., :2])
         up = m < m_relax
         np.testing.assert_array_equal(after.x[up], before.x[up])
         np.testing.assert_array_equal(after.r[up], before.r[up])
 
     last = relaxed[f"row{len(machine.rows) - 1}"]
-    _, spf = annulus.evaluate_mspf(last.x[-1], last.r[-1])
+    _, spf = annulus.evaluate_mspf(last.xrt[-1, ..., :2])
     np.testing.assert_allclose(
         np.diff(spf, axis=0), 1.0 / (last.shape[1] - 1), atol=1e-5
     )
@@ -842,8 +1004,8 @@ def _at_m(machine, block, patch, j, m):
     """Whether the end of `patch` away from the inlet or outlet lies at the
     grid line along endwall `j` nearest `m`."""
     i = patch.ien if patch.ist == 0 else patch.ist
-    m_line, _ = machine.annulus.evaluate_mspf(block.x[i, j], block.r[i, j])
-    m_all, _ = machine.annulus.evaluate_mspf(block.x[:, j], block.r[:, j])
+    m_line, _ = machine.annulus.evaluate_mspf(block.xrt[i, j, :, :2])
+    m_all, _ = machine.annulus.evaluate_mspf(block.xrt[:, j, :, :2])
     return abs(np.median(m_line) - m) < np.ptp(m_all) / (block.shape[0] - 1)
 
 
@@ -905,6 +1067,24 @@ def test_a_stationary_stretch_stands_still_where_its_row_turns():
     bconds.apply_rotation(grid, [1000.0, 1000.0])
     assert dn.Omega == 1000.0
     assert hub.Omega == 0.0
+
+
+def test_stretches_at_the_row_edges_cover_their_whole_ducts():
+    """A stationary stretch to the first row's leading edge, and one from the
+    last row's trailing edge, run as far as their ducts go."""
+    machine = build(blades=TIP, mesh=MESH).design()
+    endwalls = {
+        "inlet": {"hub": {"type": "stationary", "m": 1.0}},
+        "outlet": {"hub": {"type": "stationary", "m": 4.0}},
+    }
+    grid = H.from_dict({**MESH, "endwalls": endwalls}).mesh(machine)
+    up, dn = grid["row0"], grid["row1"]
+    inlet = _patches(up, "RotatingPatch")["stationary_hub_in"]
+    outlet = _patches(dn, "RotatingPatch")["stationary_hub_out"]
+    assert inlet.ist == 0
+    assert _at_m(machine, up, inlet, 0, 1.0)
+    assert outlet.ien in (-1, dn.shape[0] - 1)
+    assert _at_m(machine, dn, outlet, 0, 4.0)
 
 
 @pytest.mark.parametrize(

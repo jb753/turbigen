@@ -1,0 +1,231 @@
+*** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
+Starting at 2026-12-20T16:49:49
+Output directory: axial_compressor
+Iteration 0 in axial_compressor/iter_0000
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar           1.000   1.334   1.334   1.321
+To/K            300.00  326.95  326.95  326.95
+Ma               0.504   0.684   0.684   0.482
+Ma_rel           0.700   0.493   0.684   0.482
+Alpha/deg         26.0    49.7    49.7    26.0
+Alpha_rel/deg    -49.7   -26.0    49.7    26.0
+Annulus:            Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+r_rms/m         0.3036  0.3036  0.3036  0.3036
+r_hub/m         0.2682  0.2718  0.2718  0.2750
+r_tip/m         0.3352  0.3323  0.3323  0.3296
+Am/m2           0.1271  0.1147  0.1147  0.1037
+htr             0.8000  0.8181  0.8181  0.8343
+cx/m               0.0425          0.0383
+AR                 1.4999          1.5000
+Blades:          Row 0   Row 1
+N_blade             50      55
+Gap/m           0.0006  0.0000
+s/cm             0.901   0.910
+Re_s/1e5         10.00   10.05
+Row 0 settled after 1200 sweeps, 12 cells across the O block, sections 43.7 deg at worst, tip gap to match all round
+Row 0 worst cell corner 43.7 deg, in O at spf=1.000; by block: O 43.7, P 51.4, LE 49.8, Pin 48.5, TE 65.0, Pout 46.7, up 77.0, dn 64.4
+Row 0 tip gap 0.637 mm: the span within it of the casing scaled by 0.901 to 1
+Row 1 settled after 2000 sweeps, 12 cells across the O block, sections 49.2 deg at worst
+Row 1 worst cell corner 49.2 deg, in Pout at spf=1.000; by block: O 52.1, P 76.3, LE 62.1, Pin 56.0, TE 58.7, Pout 49.2, up 66.8, dn 76.8
+Mesh: n_block=18, n_cell/1e6=1.93
+Operating point: DP=-11078 Pa against a design -12734 Pa, so exit P=1.1108e+05 Pa against a design 1.1273e+05 Pa.
+Operating point: throttling to mdot=20 kg/s against a design 20 kg/s.
+Soft start: 500 steps
+Block 0 has (208, 96, 12) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 1 has (36, 96, 24) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 2 has (16, 96, 68) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 4 has (8, 96, 68) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 6 has (32, 96, 92) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 7 has (8, 96, 92) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 9 has (92, 8, 12) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 10 has (176, 96, 12) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 11 has (36, 96, 24) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/327.0 K  Po=100.051/132.152 kPa
+  Throt :  mdot=0.3636/0.3636 kg/s  err=-0.000  dP=-0.0/-0.0/+0.0
+  m ho s:  ε=0.0004  ψ=0.6503  ζ=0.0224
+  Rows  :  row0 ε=-0.0000  row1 ε=+0.0004  mix ε=-0.0000
+  Resid :  3.05e-07  6.85e-07  2.68e-07  7.33e-07  4.87e-07
+Step  100:
+  Timing:  tpnps=0.274 µs  Elapsed/Remaining=0.9/3.5 min
+  In/Out:  To=300.0/326.7 K  Po=100.006/131.722 kPa
+  Throt :  mdot=0.3658/0.3636 kg/s  err=+0.006  dP=+143.3/+76.7/+0.0
+  m ho s:  ε=0.0066  ψ=0.6443  ζ=0.0226
+  Rows  :  row0 ε=-0.1209  row1 ε=+0.1613  mix ε=-0.0340
+  Resid :  8.81e-07  1.06e-06  6.65e-07  1.10e-06  1.13e-06
+Step  200:
+  Timing:  tpnps=0.280 µs  Elapsed/Remaining=1.8/2.7 min
+  In/Out:  To=300.0/325.1 K  Po=100.006/129.513 kPa
+  Throt :  mdot=0.3522/0.3636 kg/s  err=-0.031  dP=-745.1/-65.4/+0.0
+  m ho s:  ε=-0.0306  ψ=0.6067  ζ=0.0228
+  Rows  :  row0 ε=+0.0318  row1 ε=-0.0474  mix ε=-0.0150
+  Resid :  6.00e-07  7.16e-07  5.34e-07  8.12e-07  8.60e-07
+Step  300:
+  Timing:  tpnps=0.283 µs  Elapsed/Remaining=2.7/1.8 min
+  In/Out:  To=300.1/325.7 K  Po=100.129/130.286 kPa
+  Throt :  mdot=0.3590/0.3636 kg/s  err=-0.013  dP=-300.9/-329.3/+0.0
+  m ho s:  ε=-0.0030  ψ=0.6180  ζ=0.0230
+  Rows  :  row0 ε=+0.0137  row1 ε=-0.0256  mix ε=+0.0088
+  Resid :  4.89e-07  4.62e-07  4.48e-07  6.01e-07  5.35e-07
+Step  400:
+  Timing:  tpnps=0.277 µs  Elapsed/Remaining=3.6/0.9 min
+  In/Out:  To=300.4/328.4 K  Po=100.480/134.099 kPa
+  Throt :  mdot=0.3821/0.3636 kg/s  err=+0.051  dP=+1200.0/-352.3/+0.0
+  m ho s:  ε=0.1186  ψ=0.6765  ζ=0.0233
+  Rows  :  row0 ε=+0.0472  row1 ε=+0.0322  mix ε=+0.0393
+  Resid :  3.70e-07  3.55e-07  3.76e-07  4.63e-07  4.27e-07
+Solver: converged
+Block 0 has (208, 96, 12) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 1 has (36, 96, 24) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 2 has (16, 96, 68) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 4 has (8, 96, 68) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 6 has (32, 96, 92) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 7 has (8, 96, 92) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 9 has (92, 8, 12) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 10 has (176, 96, 12) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Block 11 has (36, 96, 24) cells, which divide into 2 multigrid levels, not the 3 asked for; it runs with 2.
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=299.7/326.9 K  Po=99.699/132.052 kPa
+  Throt :  mdot=0.3693/0.3636 kg/s  err=+0.016  dP=+372.0/+216.1/+0.0
+  m ho s:  ε=0.0970  ψ=0.6556  ζ=0.0222
+  Rows  :  row0 ε=+0.0918  row1 ε=+0.0183  mix ε=-0.0131
+  Resid :  2.96e-07  2.95e-07  3.16e-07  3.58e-07  3.91e-07
+Step  100:
+  Timing:  tpnps=0.305 µs  Elapsed/Remaining=1.0/8.8 min
+  In/Out:  To=299.1/326.4 K  Po=98.983/131.686 kPa
+  Throt :  mdot=0.3578/0.3636 kg/s  err=-0.016  dP=-377.8/+166.3/+0.0
+  m ho s:  ε=-0.0234  ψ=0.6588  ζ=0.0199
+  Rows  :  row0 ε=-0.0106  row1 ε=-0.0073  mix ε=-0.0056
+  Resid :  1.15e-07  1.24e-07  1.05e-07  1.63e-07  1.55e-07
+Step  200:
+  Timing:  tpnps=0.307 µs  Elapsed/Remaining=2.0/7.9 min
+  In/Out:  To=299.8/326.0 K  Po=99.810/131.152 kPa
+  Throt :  mdot=0.3601/0.3636 kg/s  err=-0.010  dP=-232.1/-304.1/+0.0
+  m ho s:  ε=-0.0202  ψ=0.6327  ζ=0.0200
+  Rows  :  row0 ε=-0.0066  row1 ε=-0.0010  mix ε=-0.0126
+  Resid :  5.42e-08  6.52e-08  5.26e-08  8.25e-08  7.82e-08
+Step  300:
+  Timing:  tpnps=0.293 µs  Elapsed/Remaining=2.9/6.6 min
+  In/Out:  To=300.2/326.3 K  Po=100.205/131.503 kPa
+  Throt :  mdot=0.3640/0.3636 kg/s  err=+0.001  dP=+22.2/-453.7/+0.0
+  m ho s:  ε=-0.0013  ψ=0.6316  ζ=0.0204
+  Rows  :  row0 ε=-0.0003  row1 ε=+0.0013  mix ε=-0.0023
+  Resid :  2.75e-08  3.47e-08  2.93e-08  4.48e-08  4.36e-08
+Step  400:
+  Timing:  tpnps=0.274 µs  Elapsed/Remaining=3.8/5.3 min
+  In/Out:  To=300.0/326.8 K  Po=100.004/132.032 kPa
+  Throt :  mdot=0.3659/0.3636 kg/s  err=+0.006  dP=+145.9/-276.0/+0.0
+  m ho s:  ε=0.0098  ψ=0.6465  ζ=0.0212
+  Rows  :  row0 ε=+0.0018  row1 ε=+0.0006  mix ε=+0.0074
+  Resid :  1.73e-08  2.16e-08  1.82e-08  2.87e-08  2.78e-08
+Step  500:
+  Timing:  tpnps=0.269 µs  Elapsed/Remaining=4.7/4.3 min
+  In/Out:  To=300.0/326.9 K  Po=99.987/132.107 kPa
+  Throt :  mdot=0.3650/0.3636 kg/s  err=+0.004  dP=+86.4/-84.0/+0.0
+  m ho s:  ε=0.0056  ψ=0.6500  ζ=0.0220
+  Rows  :  row0 ε=+0.0025  row1 ε=-0.0003  mix ε=+0.0034
+  Resid :  1.17e-08  1.56e-08  1.24e-08  1.82e-08  1.95e-08
+Step  600:
+  Timing:  tpnps=0.275 µs  Elapsed/Remaining=5.5/3.5 min
+  In/Out:  To=300.0/326.9 K  Po=99.998/131.966 kPa
+  Throt :  mdot=0.3637/0.3636 kg/s  err=+0.000  dP=+7.0/-12.0/+0.0
+  m ho s:  ε=-0.0019  ψ=0.6490  ζ=0.0227
+  Rows  :  row0 ε=+0.0001  row1 ε=-0.0002  mix ε=-0.0018
+  Resid :  8.64e-09  1.21e-08  8.60e-09  1.35e-08  1.42e-08
+Step  700:
+  Timing:  tpnps=0.276 µs  Elapsed/Remaining=6.4/2.7 min
+  In/Out:  To=300.0/326.9 K  Po=99.997/131.887 kPa
+  Throt :  mdot=0.3634/0.3636 kg/s  err=-0.001  dP=-16.7/-29.3/+0.0
+  m ho s:  ε=-0.0048  ψ=0.6489  ζ=0.0233
+  Rows  :  row0 ε=-0.0019  row1 ε=-0.0001  mix ε=-0.0028
+  Resid :  6.69e-09  9.84e-09  6.53e-09  1.06e-08  1.09e-08
+Step  800:
+  Timing:  tpnps=0.277 µs  Elapsed/Remaining=7.3/1.8 min
+  In/Out:  To=300.0/326.9 K  Po=100.005/131.930 kPa
+  Throt :  mdot=0.3637/0.3636 kg/s  err=+0.000  dP=+4.8/-40.8/+0.0
+  m ho s:  ε=-0.0019  ψ=0.6501  ζ=0.0236
+  Rows  :  row0 ε=-0.0010  row1 ε=+0.0001  mix ε=-0.0010
+  Resid :  5.74e-09  8.54e-09  5.19e-09  9.05e-09  8.98e-09
+Step  900:
+  Timing:  tpnps=0.281 µs  Elapsed/Remaining=8.2/0.9 min
+  In/Out:  To=300.0/327.0 K  Po=100.009/131.994 kPa
+  Throt :  mdot=0.3639/0.3636 kg/s  err=+0.001  dP=+19.6/-18.7/+0.0
+  m ho s:  ε=0.0002  ψ=0.6517  ζ=0.0238
+  Rows  :  row0 ε=-0.0003  row1 ε=-0.0001  mix ε=+0.0006
+  Resid :  5.00e-09  7.57e-09  4.38e-09  7.80e-09  7.29e-09
+Wrote the flow field to axial_compressor/iter_0000/restart.npz
+Outlet: area-averaged Ma_m=0.4366
+Wrote the cuts to axial_compressor/iter_0000/cuts.npz
+Throttle finished at exit P=1.1111e+05 Pa, which is DP_adjust=-0.12767.
+Solver: converged
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar           0.999   1.331   1.330   1.319
+To/K            300.13  327.02  327.00  326.98
+Ma               0.506   0.684   0.683   0.484
+Ma_rel           0.701   0.494   0.683   0.484
+Alpha/deg         26.0    49.5    49.5    26.1
+Alpha_rel/deg    -49.6   -26.0    49.5    26.1
+Design variables:
+name           nominal      actual         err     err/%
+--------------------------------------------------------
+phi1               0.6      0.6021    -0.00212     -0.35
+DH                0.72      0.7219    -0.00193     -0.27
+Lam                0.5      0.5027     -0.0027     -0.54
+Ma1_rel            0.7      0.7007   -0.000678     -0.10
+htr1               0.8         0.8           0      0.00
+mdot                20       20.02     -0.0197     -0.10
+Ys[0]            0.018     0.01864   -0.000642     -3.57
+Ys[1]            0.032     0.03098     0.00102      3.18
+dzeta                0  -0.0001414    0.000141        --
+Po1              1e+05   9.987e+04         134      0.13
+To1                300       300.1      -0.131     -0.04
+--------------------------------------------------------
+psi             0.4142      0.4127     0.00147      0.35
+DH_stator         0.72      0.7233    -0.00325     -0.45
+Alpha1           26.02       25.98      0.0378      0.15
+Alpha1_rel      -49.68      -49.56      -0.121      0.24
+Alpha2_rel      -26.02      -26.05      0.0256     -0.10
+Alpha2           49.68       49.46       0.224      0.45
+Alpha3           26.02       26.08     -0.0552     -0.21
+Ma1              0.504      0.5056    -0.00158     -0.31
+Ma2              0.684      0.6834    0.000656      0.10
+PR_tt            1.321       1.321    0.000576      0.04
+PR_ts            1.127       1.126     0.00184      0.16
+eta_tt          0.9226      0.9248    -0.00218     -0.24
+eta_ts          0.3878       0.384     0.00383      0.99
+r_rms           0.3036      0.3036           0      0.00
+htr3            0.8343      0.8343           0      0.00
+Omega            842.4       842.4           0      0.00
+Wrote resolved configuration to axial_compressor/iter_0000/output.yaml
+Fewer than two iterations, so there is no history to draw.
+Wrote what the report plotted to axial_compressor/iter_0000/post.json.gz
+Wrote report to axial_compressor/iter_0000/post.pdf
+Iteration 0:
+name                            value       error        tol  ok
+dchi_LE[0][0]                      -1      -4.506          8  y
+dchi_LE[0][1]                     0.3      0.6318          8  y
+dchi_LE[0][2]                     0.2      0.3912          8  y
+dchi_LE[1][0]                    -1.7      -5.972          8  y
+dchi_LE[1][1]                    -1.2       -3.14          8  y
+dchi_LE[1][2]                     0.7       5.603          8  y
+dchi_TE[0]                      9.033    -0.02561        0.5  y
+dchi_TE[1]                       -9.7     0.05518        0.5  y
+mean_line.Ys[0]                 0.018  -0.0006423     0.0009  y
+mean_line.Ys[1]                 0.032    0.001018     0.0016  y
+operating_point.DP_adjust     -0.1277   0.0005034       0.01  y
+Converged after 1 iteration(s).
+Wrote the settled design's config over axial_compressor/input.yaml
+Moved the settled design's artefacts to axial_compressor
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar           0.999   1.331   1.330   1.319
+To/K            300.13  327.02  327.00  326.98
+Ma               0.506   0.684   0.683   0.484
+Ma_rel           0.701   0.494   0.683   0.484
+Alpha/deg         26.0    49.5    49.5    26.1
+Alpha_rel/deg    -49.6   -26.0    49.5    26.1

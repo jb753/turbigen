@@ -6,18 +6,21 @@ blade surface apart from the k faces above it, and what the endwalls have to
 be indifferent to.
 """
 
+import types
+
 import ember.block
-import ember.cut
 import ember.fluid
 import ember.patch
 import ember.util
 import numpy as np
-import scipy.interpolate
 import pytest
 from test_blade import build
-from test_mesh import MESH, TIP
+from test_mesh import CUSP, MESH, TIP
 
-from turbigen import H, bconds, guess, util
+from turbigen import bconds
+from turbigen._mesh.hmesh import H
+from turbigen import _util as util
+from turbigen._run import guess
 
 
 @pytest.fixture(scope="module")
@@ -41,117 +44,83 @@ def grid(machine):
     return grid
 
 
-def test_a_spanwise_cut_is_the_one_ember_would_have_made(grid, machine):
-    """Cropping to the band is exact, not an approximation.
-
-    The cut surface lies inside the band by construction, so the nodes left
-    out could only ever have been one sign of distance from it --- which is
-    what the uncropped call is asked to confirm, node for node, rather than to
-    within a tolerance.
-    """
-    import ember.cut
-
-    annulus = machine.annulus
-    m = np.linspace(0.0, annulus.m_max, annulus.n_segment * 25 + 1)
-
-    for spf in (0.1, 0.5, 0.9):
-        xr_cut = annulus.evaluate_xr(m, spf).T
-
-        cropped = util.cut_spanwise(grid, xr_cut)
-        whole = ember.cut.structured_meridional(grid, xr_cut)
-
-        assert len(cropped) == len(whole) > 0
-        for a, b in zip(cropped, whole):
-            assert np.array_equal(np.asarray(a.x), np.asarray(b.x))
-            assert np.array_equal(np.asarray(a.r), np.asarray(b.r))
-            np.testing.assert_allclose(np.asarray(a.P), np.asarray(b.P))
-
-
-def test_a_spanwise_cut_that_misses_everything_is_empty(grid):
-    """A curve nowhere near the machine cuts nothing, rather than raising.
-
-    The scan finds nothing to bracket and hands the block on whole, which is
-    what leaves the decision about what intersects where it always was.
-    """
-    far = np.stack((np.linspace(0.0, 1.0, 51), np.full(51, 99.0)), axis=1)
-
-    assert len(util.cut_spanwise(grid, far)) == 0
-
-
-def test_a_cut_landing_on_a_gridline_is_still_bracketed(grid, machine):
+def test_a_cut_landing_on_a_gridline_is_found_on_every_line(grid):
     """The case a strict sign change misses, and it is the common one.
 
-    A cut that passes exactly through a node leaves a distance of exactly
-    zero there, whose sign multiplies to zero against either neighbour and
-    never to less than it. A mesh with an odd number of spanwise nodes puts a
-    gridline on mid-span, so this is what asking for `spf=0.5` usually does.
+    A mesh with an odd number of spanwise nodes puts a gridline on mid-span,
+    so a curve through nodes is what asking for `spf=0.5` usually does. Each
+    crossing then lies on a node shared by two segments of the line, and must
+    be found once, at that node, rather than on neither segment or on both.
     """
-    block = grid[0]
-    nj = block.shape[1]
+    face = grid[0][:, :, 0]
+    nj = face.shape[1]
+    j_node = nj // 2
 
-    # The span curve through a node of this block, rather than a span
+    # The curve through a row of nodes of the face, rather than a span
     # fraction that might happen to fall between two.
-    xr_node = np.asarray(block.xrt[:, nj // 2, 0, :2])
+    xr_node = np.asarray(face.xrt[:, j_node, :2])
+    j_field = np.broadcast_to(np.arange(nj, dtype=float), face.shape)
 
-    band = util.cut_band(block, xr_node)
+    (j_cut,) = util._span_cut(face, xr_node, j_field)
 
-    assert band.start < nj // 2 < band.stop
-    assert band.stop - band.start < nj
-
-
-def test_a_cut_band_is_padded_around_what_the_scan_found(grid, machine):
-    """A coarse scan can only miss by the gridlines it stepped over.
-
-    So the band is widened, and the test that it was is that the cut still
-    lands strictly inside it --- with room to spare at both ends rather than
-    on the boundary, where a stride that missed the crossing would put it.
-    """
-    annulus = machine.annulus
-    xr_cut = annulus.evaluate_xr(
-        np.linspace(0.0, annulus.m_max, annulus.n_segment * 25 + 1), 0.5
-    ).T
-
-    band = util.cut_band(grid[0], xr_cut)
-
-    assert band.stop - band.start > 2 * util.BAND_PAD
-    assert band.start >= 0 and band.stop <= grid[0].shape[1]
-    assert band.stop - band.start < grid[0].shape[1]
+    np.testing.assert_allclose(j_cut, j_node, atol=1e-9)
 
 
-def test_endwalls_are_two_per_block(grid):
-    """One list per row, hub and casing for each block in it."""
-    walls = util.cut_endwalls(grid)
-    assert len(walls) == grid.n_row
-    for row_block, row_walls in zip(grid.rows, walls):
-        assert len(row_walls) == 2 * len(row_block)
+@pytest.mark.parametrize("nudge", [-1e-16, -1e-18, 1e-18, 1e-16])
+def test_a_cut_on_a_gridline_is_found_however_it_is_rounded(nudge):
+    """A crossing a rounding error off a node is off the end of both segments
+    that meet there, or was: whole sections went missing by it."""
+    rng = np.random.default_rng(0)
+    ni, nj = 400, 9
+    r = np.sort(rng.uniform(0.9, 1.0, (ni, nj)), axis=1)
+    x = np.linspace(0.0, 0.1, ni)[:, None] + rng.uniform(-1e-3, 1e-3, (ni, nj))
+    face = ember.block.Block(shape=(ni, nj))
+    face.set_xrt(np.stack([x, r, np.zeros_like(x)], axis=-1))
+
+    # Through a node of every line, as near as it can be written
+    xr = np.asarray(face.xrt[:, nj // 2, :2], dtype=float) + nudge
+    xr = xr[np.argsort(xr[:, 0])]
+    (r_cut,) = util._span_cut(face, xr, face.r)
+
+    assert np.isfinite(r_cut).all()
 
 
-def test_endwalls_span_the_passage(grid):
+def test_hub_and_casing_are_one_per_block(grid):
+    """One list per row of each, a piece of hub and of casing per block."""
+    hub, casing = util.cut_hub_casing(grid)
+    assert len(hub) == len(casing) == grid.n_row
+    for row_block, row_hub, row_casing in zip(grid.rows, hub, casing):
+        assert len(row_hub) == len(row_casing) == len(row_block)
+
+
+def test_hub_and_casing_span_the_passage(grid):
     """Hub below casing, and both at the extremes of the block's radii."""
-    for row_block, row_walls in zip(grid.rows, util.cut_endwalls(grid)):
-        for block, hub, casing in zip(row_block, row_walls[::2], row_walls[1::2]):
-            np.testing.assert_allclose(hub.r, block.r[:, 0, :])
-            np.testing.assert_allclose(casing.r, block.r[:, -1, :])
-            assert hub.r.max() < casing.r.min()
+    hub, casing = util.cut_hub_casing(grid)
+    for row_block, row_hub, row_casing in zip(grid.rows, hub, casing):
+        for block, h, c in zip(row_block, row_hub, row_casing):
+            np.testing.assert_allclose(h.r, block.r[:, 0, :])
+            np.testing.assert_allclose(c.r, block.r[:, -1, :])
+            assert h.r.max() < c.r.min()
 
 
 def test_an_endwall_cut_has_an_area(grid):
     """Returned 2D, which is what `dA_quad` wants, with no squeeze in the way."""
-    for cut in util.cut_endwalls(grid)[0]:
+    hub, casing = util.cut_hub_casing(grid)
+    for cut in hub[0] + casing[0]:
         assert cut.ndim == 2
         assert cut.dA_quad.shape == (cut.shape[0] - 1, cut.shape[1] - 1, 3)
 
 
 def test_an_offset_reads_off_the_wall(grid):
     """One cell in from each surface, on the side the surface is on."""
-    walls = util.cut_endwalls(grid)
-    off = util.cut_endwalls(grid, offset=1)
-    for row_walls, row_off in zip(walls, off):
-        for i, (wall, inner) in enumerate(zip(row_walls, row_off)):
-            if i % 2:
-                assert (inner.r < wall.r).all()
-            else:
-                assert (inner.r > wall.r).all()
+    hub, casing = util.cut_hub_casing(grid)
+    hub_off, casing_off = util.cut_hub_casing(grid, offset=1)
+    for row_wall, row_inner in zip(hub, hub_off):
+        for wall, inner in zip(row_wall, row_inner):
+            assert (inner.r > wall.r).all()
+    for row_wall, row_inner in zip(casing, casing_off):
+        for wall, inner in zip(row_wall, row_inner):
+            assert (inner.r < wall.r).all()
 
 
 def _wall_cells(block):
@@ -194,15 +163,13 @@ def test_the_trim_keeps_exactly_the_wall(grid):
 
 def test_no_blade_surface_above_a_clearance_gap(grid, machine):
     """A section over the tip finds nothing, rather than the flow passing over."""
-    surface = util.cut_blade_surfs(grid)[1][0][:, :, None]
-    m = np.linspace(3.0, 4.0, 41)
+    surface = util.cut_blade_surfs(grid)[1][0]
 
-    def n_cut(spf):
-        xr = machine.annulus.evaluate_xr(m, spf)
-        return len(ember.cut.structured_meridional(surface, xr.T))
+    def cut(spf):
+        return util.cut_section(surface, machine.annulus, 1, spf)[0]
 
-    assert n_cut(0.5) == 1
-    assert n_cut(1.0) == 0
+    assert cut(0.5) is not None
+    assert cut(1.0) is None
 
 
 #
@@ -271,10 +238,77 @@ def test_a_fully_covered_face_takes_the_patch_speed(grid):
     assert util._wall_Omega(block, 1, True) == 100.0
 
 
+def _cells(index):
+    """Return how many cells a piece's node slices bound."""
+    return (index[0].stop - index[0].start - 1) * (index[1].stop - index[1].start - 1)
+
+
+def test_a_face_of_one_speed_is_one_piece(grid):
+    """No patch, or one spanning the face, leaves nothing to split."""
+    block = grid[0]
+    ni, _, nk = block.shape
+    assert util._wall_pieces(block, 1, False) == [
+        ((slice(0, ni), slice(0, nk)), float(block.Omega))
+    ]
+
+    block = _with_rotating(grid, (100.0, {"j": -1}))
+    assert util._wall_pieces(block, 1, True) == [
+        ((slice(0, ni), slice(0, nk)), 100.0)
+    ]
+
+
+def test_a_face_splits_where_its_speed_changes(grid):
+    """A patch over the first stretch of a face, as a stationary duct hub has
+    behind a rotor: two pieces meeting on the line of nodes at its edge."""
+    block = _with_rotating(grid, (100.0, {"i": (0, 20), "j": -1}))
+    ni, _, nk = block.shape
+
+    pieces = util._wall_pieces(block, 1, True)
+
+    assert pieces == [
+        ((slice(0, 21), slice(0, nk)), 100.0),
+        ((slice(20, ni), slice(0, nk)), float(block.Omega)),
+    ]
+
+
+def test_a_face_splits_both_ways(grid):
+    """A patch over a corner of a face leaves rectangles of one speed each,
+    together covering every cell exactly once."""
+    block = _with_rotating(grid, (100.0, {"i": (0, 20), "j": -1, "k": (0, 5)}))
+    ni, _, nk = block.shape
+
+    pieces = util._wall_pieces(block, 1, True)
+
+    assert len(pieces) == 4
+    assert sum(_cells(index) for index, _ in pieces) == (ni - 1) * (nk - 1)
+    speeds = {(index[0].start, index[1].start): Omega for index, Omega in pieces}
+    assert speeds[(0, 0)] == 100.0
+    assert [speeds[k] for k in ((0, 5), (20, 0), (20, 5))] == [float(block.Omega)] * 3
+
+
+def test_an_endwall_of_two_speeds_is_two_cuts(grid):
+    """Each piece is its own cut in its own frame, and the pieces tile the
+    face: their areas add up to the whole casing's."""
+    grid = grid.copy()
+    block = grid[0]
+    patch = ember.patch.RotatingPatch(i=(0, 20), j=-1)
+    block.patches.append(patch)
+    patch.set_Omega(100.0)
+
+    _, casing = util.cut_hub_casing(grid)
+    casing = casing[0]
+
+    assert [float(cut.Omega) for cut in casing] == [100.0, float(block.Omega)]
+    whole = block[:, -1, :].dA_quad
+    area = sum(np.linalg.norm(cut.dA_quad, axis=-1).sum() for cut in casing)
+    np.testing.assert_allclose(area, np.linalg.norm(whole, axis=-1).sum(), rtol=1e-6)
+
+
 def test_cuts_carry_the_speed_of_their_own_wall(grid):
     """Hub and blade turn with the block; the casing over a gap does not."""
+    hubs, casings = util.cut_hub_casing(grid)
     for i_row, block in enumerate(grid):
-        hub, casing = util.cut_endwalls(grid)[i_row]
+        (hub,), (casing,) = hubs[i_row], casings[i_row]
         assert float(hub.Omega) == float(block.Omega)
         assert float(util.cut_blade_surfs(grid)[i_row][0].Omega) == float(block.Omega)
 
@@ -286,10 +320,11 @@ def test_a_stationary_casing_is_measured_in_the_absolute_frame(grid):
     """`ho_rel` on a cut is the stagnation enthalpy its own boundary layer sees.
 
     The mechanism rather than the label: a cut carrying zero angular velocity
-    must report the absolute stagnation enthalpy, which is what lets a metric
+    must report the absolute stagnation enthalpy, which is what lets a caller
     read `ho_rel` without asking which wall it has.
     """
-    _, casing = util.cut_endwalls(grid)[1]
+    _, casings = util.cut_hub_casing(grid)
+    (casing,) = casings[1]
 
     assert float(casing.Omega) == 0.0
     # ho_rel and ho are separate float32 sums of h and a half velocity squared,
@@ -308,7 +343,8 @@ def test_setting_a_cut_speed_does_not_re_time_the_grid(grid):
     """
     before = [float(block.Omega) for block in grid]
 
-    for cuts in util.cut_endwalls(grid) + util.cut_blade_surfs(grid):
+    hub, casing = util.cut_hub_casing(grid)
+    for cuts in hub + casing + util.cut_blade_surfs(grid):
         for cut in cuts:
             cut.set_Omega(-999.0)
 
@@ -605,47 +641,6 @@ def test_the_normal_yaw_moves_smoothly_between_nodes():
     np.testing.assert_allclose(yaw, yaw[0] + fractions * step, atol=1e-3)
 
 
-def test_interp1d_hold_holds_the_end_values_beyond_the_data():
-    """Inside, the same curve as the linear-extrapolating one; outside, flat."""
-    x = np.array([0.2, 0.5, 0.8])
-    y = np.array([[1.0, 0.0], [3.0, 1.0], [2.0, 4.0]])
-
-    held = util.interp1d_hold(x, y)
-    free = util.interp1d_linear_extrap(x, y)
-
-    inside = np.linspace(0.2, 0.8, 7)
-    np.testing.assert_allclose(held(inside), free(inside))
-    np.testing.assert_allclose(held(np.array([0.0, -1.0])), [y[0], y[0]])
-    np.testing.assert_allclose(held(np.array([1.0, 2.0])), [y[-1], y[-1]])
-
-
-def test_interp1d_extrap_differs_only_beyond_the_data():
-    """One natural cubic inside; held, sloped or cubic outside."""
-    x = np.array([0.2, 0.5, 0.8])
-    y = np.array([[1.0, 0.0], [3.0, 1.0], [2.0, 4.0]])
-    inside = np.linspace(0.2, 0.8, 7)
-    outside = np.array([0.0, 1.0])
-
-    curves = {mode: util.interp1d_extrap(x, y, mode) for mode in util.EXTRAPOLATE}
-    for curve in curves.values():
-        np.testing.assert_allclose(curve(inside), curves["const"](inside))
-
-    np.testing.assert_allclose(
-        curves["const"](outside), util.interp1d_hold(x, y)(outside)
-    )
-    np.testing.assert_allclose(
-        curves["linear"](outside), util.interp1d_linear_extrap(x, y)(outside)
-    )
-    cubic = scipy.interpolate.CubicSpline(x, y, bc_type="natural")
-    np.testing.assert_allclose(curves["cubic"](outside), cubic(outside))
-    assert not np.allclose(curves["linear"](outside), curves["cubic"](outside))
-
-    # Refused however few points, not quietly read as a line through two
-    for n in (1, 2, 3):
-        with pytest.raises(ValueError, match="one of"):
-            util.interp1d_extrap(x[:n], y[:n], "quadratic")
-
-
 def test_shape_factor_line_starts_where_the_flow_falls_subsonic():
     """Behind the peak, at the first point back below one, to zeta_TE."""
     zeta = np.linspace(0.0, 1.0, 1001)
@@ -696,6 +691,31 @@ def test_mach_smoothness_is_zero_for_a_cubic_and_sees_a_bump():
     assert bumpy > 1e-4
 
 
+def test_isentropic_mach_holds_rothalpy_where_the_radius_changes():
+    """Without loss, a rotor's isentropic Mach number is its relative one, at
+    every radius and not only where the blade speed is the inlet's."""
+    shape = (41, 5, 1)
+    block = ember.block.Block(shape=shape)
+    block.set_xrt(ember.util.linmesh3([0.0, 1.0], [0.1, 0.3], [0.0, 0.0], shape))
+    block.set_fluid(ember.fluid.PerfectFluid(cp=1005.0, gamma=1.4, mu=1e-5, Pr=0.72))
+    Omega = 1000.0
+    block.set_Omega(Omega)
+
+    # Fluid of one rothalpy and entropy, at speeds that stop nowhere
+    inlet = block[0, 0, 0].copy()
+    inlet.set_P_T(1e5, 300.0)
+    s = float(inlet.s)
+    ho, r, Vt = float(inlet.h) + 0.5 * 100.0**2, 0.15, 40.0
+    I = ho - Omega * r * Vt
+    W = np.broadcast_to(np.linspace(80.0, 250.0, 41)[:, None, None], shape)
+    block.set_h_s(I + 0.5 * (Omega * block.r) ** 2 - 0.5 * W**2, np.full(shape, s))
+    row = types.SimpleNamespace(ho=[ho], Omega=[Omega], r=[r], Vt=[Vt], s=[s])
+
+    mas = util.isentropic_mach(block, row)
+
+    np.testing.assert_allclose(mas, W / block.a, rtol=2e-3)
+
+
 def test_an_h_periodic_surface_stops_at_the_blade(grid):
     """The blade takes over the same k face between its edges, so the surface
     comes back either side of it, and over a clearance as a strip of its own."""
@@ -712,3 +732,16 @@ def test_an_h_periodic_surface_stops_at_the_blade(grid):
     # Over the gap the k faces are periodic too, from the tip to the casing
     over_tip = [surface for surface in gapped if surface.shape[1] < block.shape[1]]
     assert len(gapped) == 3 and len(over_tip) == 1
+
+
+def test_an_h_periodic_surface_takes_in_the_cusp():
+    """The cusp behind a square trailing edge is no blade, so the surface
+    behind it starts at the trailing edge and not where the cusp closes."""
+    grid = build(mesh=CUSP).mesh.mesh(build(mesh=CUSP).design())
+
+    for row, surfaces in zip(grid.rows, util.cut_periodic(grid)):
+        (block,) = row
+        cusp = next(p for p in block.patches if isinstance(p, ember.patch.CuspPatch))
+        _, downstream = surfaces
+        np.testing.assert_allclose(downstream.xrt[0], block[cusp.ist, :, 0].xrt)
+        np.testing.assert_allclose(downstream.xrt[-1], block[-1, :, 0].xrt)

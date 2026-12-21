@@ -1,0 +1,518 @@
+*** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
+Starting at 2026-12-20T16:49:49
+Output directory: radial_compressor
+Iteration 0 in radial_compressor/iter_0000
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   2.000
+To/K            300.00  371.01
+Ma               0.309   0.584
+Ma_rel           0.600   0.552
+Alpha/deg          0.0    61.8
+Alpha_rel/deg    -59.0   -60.0
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         0.1062  0.2227
+r_hub/m         0.0672  0.2227
+r_tip/m         0.1343  0.2227
+Am/m2           0.0425  0.0304
+htr             0.5000  1.0000
+cx/m               0.1865
+AR                 0.2384
+Blades:          Row 0
+N_blade              9
+Gap/m           0.0002
+s/cm             0.617
+Re_s/1e5         10.00
+Mesh: n_block=1, n_cell/1e6=1.27
+Operating point: DP=-75748 Pa against a design -70793 Pa, so exit P=1.7575e+05 Pa against a design 1.7079e+05 Pa.
+Operating point: throttling to mdot=5 kg/s against a design 5 kg/s.
+Soft start: 500 steps
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/371.1 K  Po=100.000/200.197 kPa
+  Throt :  mdot=0.5553/0.5556 kg/s  err=-0.000  dP=-7.7/-0.0/+0.0
+  m ho s:  ε=-0.0030  ψ=2.7156  ζ=0.0504
+  Rows  :  row0 ε=-0.0030
+  Resid :  9.11e-08  9.34e-08  1.64e-07  1.25e-07  2.07e-07
+Step  100:
+  Timing:  tpnps=0.166 µs  Elapsed/Remaining=0.4/1.4 min
+  In/Out:  To=300.0/372.4 K  Po=100.006/202.346 kPa
+  Throt :  mdot=0.5245/0.5556 kg/s  err=-0.056  dP=-991.9/-463.8/+0.0
+  m ho s:  ε=-0.0559  ψ=2.7630  ζ=0.0515
+  Rows  :  row0 ε=-0.0559
+  Resid :  9.40e-08  1.65e-07  1.82e-07  1.60e-07  2.22e-07
+Step  200:
+  Timing:  tpnps=0.161 µs  Elapsed/Remaining=0.7/1.0 min
+  In/Out:  To=300.0/370.8 K  Po=100.011/199.134 kPa
+  Throt :  mdot=0.4856/0.5556 kg/s  err=-0.126  dP=-2236.8/-1352.4/+0.0
+  m ho s:  ε=-0.1311  ψ=2.7029  ζ=0.0527
+  Rows  :  row0 ε=-0.1311
+  Resid :  1.01e-07  1.25e-07  1.56e-07  1.66e-07  2.23e-07
+Step  300:
+  Timing:  tpnps=0.160 µs  Elapsed/Remaining=1.0/0.7 min
+  In/Out:  To=300.1/373.1 K  Po=100.081/203.251 kPa
+  Throt :  mdot=0.5165/0.5556 kg/s  err=-0.070  dP=-1249.3/-2672.2/+0.0
+  m ho s:  ε=-0.0567  ψ=2.7900  ζ=0.0542
+  Rows  :  row0 ε=-0.0567
+  Resid :  8.42e-08  1.08e-07  1.45e-07  1.36e-07  1.93e-07
+Step  400:
+  Timing:  tpnps=0.161 µs  Elapsed/Remaining=1.4/0.3 min
+  In/Out:  To=299.9/376.4 K  Po=99.829/209.170 kPa
+  Throt :  mdot=0.6352/0.5556 kg/s  err=+0.143  dP=+2544.3/-2164.1/+0.0
+  m ho s:  ε=0.1432  ψ=2.9222  ζ=0.0559
+  Rows  :  row0 ε=+0.1432
+  Resid :  6.42e-08  1.02e-07  1.09e-07  1.33e-07  1.60e-07
+Solver: converged
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=299.8/372.8 K  Po=99.767/201.634 kPa
+  Throt :  mdot=0.5536/0.5556 kg/s  err=-0.003  dP=-61.8/-1099.2/+0.0
+  m ho s:  ε=-0.0626  ψ=2.7864  ζ=0.0588
+  Rows  :  row0 ε=-0.0626
+  Resid :  4.81e-08  9.74e-08  8.97e-08  9.04e-08  1.13e-07
+Step  100:
+  Timing:  tpnps=0.173 µs  Elapsed/Remaining=0.4/3.3 min
+  In/Out:  To=300.0/374.5 K  Po=99.953/207.180 kPa
+  Throt :  mdot=0.5729/0.5556 kg/s  err=+0.031  dP=+554.1/-236.7/+0.0
+  m ho s:  ε=-0.1129  ψ=2.8476  ζ=0.0482
+  Rows  :  row0 ε=-0.1129
+  Resid :  2.22e-08  2.95e-08  3.10e-08  4.31e-08  5.29e-08
+Step  200:
+  Timing:  tpnps=0.176 µs  Elapsed/Remaining=0.7/3.0 min
+  In/Out:  To=300.7/375.2 K  Po=100.830/207.697 kPa
+  Throt :  mdot=0.5924/0.5556 kg/s  err=+0.066  dP=+1179.0/+1437.8/+0.0
+  m ho s:  ε=0.0378  ψ=2.8443  ζ=0.0519
+  Rows  :  row0 ε=+0.0378
+  Resid :  1.30e-08  1.95e-08  1.69e-08  2.21e-08  3.24e-08
+Step  300:
+  Timing:  tpnps=0.174 µs  Elapsed/Remaining=1.1/2.6 min
+  In/Out:  To=299.7/375.3 K  Po=99.641/206.653 kPa
+  Throt :  mdot=0.5582/0.5556 kg/s  err=+0.005  dP=+85.4/+2530.1/+0.0
+  m ho s:  ε=-0.0306  ψ=2.8856  ζ=0.0575
+  Rows  :  row0 ε=-0.0306
+  Resid :  8.27e-09  1.16e-08  1.22e-08  1.56e-08  2.22e-08
+Step  400:
+  Timing:  tpnps=0.172 µs  Elapsed/Remaining=1.5/2.2 min
+  In/Out:  To=300.2/376.2 K  Po=100.220/207.942 kPa
+  Throt :  mdot=0.5579/0.5556 kg/s  err=+0.004  dP=+74.2/+2347.9/+0.0
+  m ho s:  ε=-0.0019  ψ=2.9015  ζ=0.0598
+  Rows  :  row0 ε=-0.0019
+  Resid :  5.93e-09  9.03e-09  8.47e-09  1.07e-08  1.72e-08
+Step  500:
+  Timing:  tpnps=0.165 µs  Elapsed/Remaining=1.8/1.7 min
+  In/Out:  To=300.0/376.2 K  Po=100.004/207.329 kPa
+  Throt :  mdot=0.5513/0.5556 kg/s  err=-0.008  dP=-137.0/+2394.7/+0.0
+  m ho s:  ε=0.0011  ψ=2.9083  ζ=0.0627
+  Rows  :  row0 ε=+0.0011
+  Resid :  4.75e-09  6.39e-09  6.69e-09  7.77e-09  1.36e-08
+Step  600:
+  Timing:  tpnps=0.167 µs  Elapsed/Remaining=2.2/1.4 min
+  In/Out:  To=300.0/376.3 K  Po=100.031/207.035 kPa
+  Throt :  mdot=0.5463/0.5556 kg/s  err=-0.017  dP=-296.2/+1965.8/+0.0
+  m ho s:  ε=0.0033  ψ=2.9130  ζ=0.0655
+  Rows  :  row0 ε=+0.0033
+  Resid :  3.65e-09  5.00e-09  5.15e-09  5.77e-09  1.08e-08
+Step  700:
+  Timing:  tpnps=0.165 µs  Elapsed/Remaining=2.5/1.0 min
+  In/Out:  To=300.0/376.3 K  Po=100.016/206.537 kPa
+  Throt :  mdot=0.5452/0.5556 kg/s  err=-0.019  dP=-331.9/+1483.5/+0.0
+  m ho s:  ε=0.0004  ψ=2.9122  ζ=0.0676
+  Rows  :  row0 ε=+0.0004
+  Resid :  2.91e-09  3.84e-09  4.00e-09  4.32e-09  8.23e-09
+Step  800:
+  Timing:  tpnps=0.169 µs  Elapsed/Remaining=2.9/0.7 min
+  In/Out:  To=300.0/376.2 K  Po=100.000/206.099 kPa
+  Throt :  mdot=0.5460/0.5556 kg/s  err=-0.017  dP=-304.4/+971.4/+0.0
+  m ho s:  ε=0.0044  ψ=2.9080  ζ=0.0685
+  Rows  :  row0 ε=+0.0044
+  Resid :  2.41e-09  3.18e-09  3.16e-09  3.43e-09  6.44e-09
+Step  900:
+  Timing:  tpnps=0.178 µs  Elapsed/Remaining=3.3/0.4 min
+  In/Out:  To=300.0/376.0 K  Po=99.986/205.613 kPa
+  Throt :  mdot=0.5464/0.5556 kg/s  err=-0.017  dP=-293.2/+488.4/+0.0
+  m ho s:  ε=0.0005  ψ=2.9015  ζ=0.0692
+  Rows  :  row0 ε=+0.0005
+  Resid :  2.06e-09  2.89e-09  2.73e-09  3.01e-09  5.38e-09
+Wrote the flow field to radial_compressor/iter_0000/restart.npz
+Outlet: area-averaged Ma_m=0.2771
+Wrote the cuts to radial_compressor/iter_0000/cuts.npz
+The leading edge of row 0 at spf=0.10 turns 57.7 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
+The leading edge of row 0 at spf=0.50 turns 58.3 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
+The leading edge of row 0 at spf=0.90 turns 38.3 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
+Throttle finished at exit P=1.7558e+05 Pa, which is DP_adjust=0.067598.
+The mass flow finished -1.83% from the throttle's target, outside 1.00%: the exit pressure it reached is recorded, but the run is not at its operating point.
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           0.997   2.091
+To/K            300.02  376.23
+Ma               0.303   0.590
+Ma_rel           0.596   0.528
+Alpha/deg          0.2    63.6
+Alpha_rel/deg    -59.4   -60.2
+Design variables:
+name           nominal      actual         err     err/%
+--------------------------------------------------------
+PR_tt                2       2.096     -0.0961     -4.81
+phi1               0.6        0.59     0.00996      1.66
+Ma1_rel            0.6      0.5965     0.00354      0.59
+htr1               0.5         0.5           0      0.00
+DH                   1      0.9668      0.0332      3.32
+Alpha2_rel         -60      -60.21       0.206     -0.34
+mdot                 5       4.912      0.0879      1.76
+Ys               0.072     0.07452    -0.00252     -3.50
+Po1              1e+05   9.975e+04         252      0.25
+To1                300         300     -0.0159     -0.01
+--------------------------------------------------------
+Alpha1               0      0.1566      -0.157        --
+Ma1             0.3087      0.3035     0.00523      1.69
+Ma2             0.5841      0.5903    -0.00616     -1.06
+Ma2_rel         0.5524      0.5278      0.0246      4.46
+Alpha2           61.78       63.62       -1.84     -2.98
+Omega             1667        1667           0      0.00
+RR               2.097       2.097           0      0.00
+r1              0.1062      0.1062           0      0.00
+rh1            0.06717     0.06717           0      0.00
+rc1             0.1343      0.1343           0      0.00
+r2              0.2227      0.2227           0      0.00
+span2          0.02176     0.02176           0      0.00
+rc1_r2          0.6033      0.6033           0      0.00
+psi             0.5183      0.5563      -0.038     -7.33
+Ma_U2            1.069       1.068    2.84e-05      0.00
+eta_tt          0.9253       0.927    -0.00167     -0.18
+eta_ts          0.5963      0.6101     -0.0138     -2.32
+Wrote resolved configuration to radial_compressor/iter_0000/output.yaml
+Fewer than two iterations, so there is no history to draw.
+Wrote what the report plotted to radial_compressor/iter_0000/post.json.gz
+Wrote report to radial_compressor/iter_0000/post.pdf
+Iteration 0:
+name                            value       error        tol  ok
+dchi_LE[0][0]                    -4.1      -2.513          8  y
+dchi_LE[0][1]                     2.5       -4.67          8  y
+dchi_LE[0][2]                     6.5       -36.7          8  n
+dchi_TE[0]                       11.2     -0.2061        0.5  y
+mean_line.Ys                    0.072   -0.002521     0.0036  y
+operating_point.DP_adjust      0.0676    -0.01833       0.01  n
+Iteration 1 in radial_compressor/iter_0001
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   2.000
+To/K            300.00  371.10
+Ma               0.309   0.584
+Ma_rel           0.600   0.552
+Alpha/deg          0.0    61.8
+Alpha_rel/deg    -59.0   -60.0
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         0.1062  0.2228
+r_hub/m         0.0672  0.2228
+r_tip/m         0.1343  0.2228
+Am/m2           0.0425  0.0305
+htr             0.5000  1.0000
+cx/m               0.1865
+AR                 0.2383
+Blades:          Row 0
+N_blade              9
+Gap/m           0.0002
+s/cm             0.617
+Re_s/1e5         10.00
+Mesh: n_block=1, n_cell/1e6=1.27
+Operating point: DP=-75550 Pa against a design -70767 Pa, so exit P=1.7555e+05 Pa against a design 1.7077e+05 Pa.
+Operating point: throttling to mdot=5 kg/s against a design 5 kg/s.
+Started from the restart field in radial_compressor/iter_0000/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/376.0 K  Po=99.990/205.719 kPa
+  Throt :  mdot=0.5467/0.5556 kg/s  err=-0.016  dP=-282.9/-4.5/+0.0
+  m ho s:  ε=0.0027  ψ=2.9001  ζ=0.0690
+  Rows  :  row0 ε=+0.0027
+  Resid :  7.08e-09  5.90e-09  6.42e-09  6.22e-09  9.46e-09
+Step  100:
+  Timing:  tpnps=0.169 µs  Elapsed/Remaining=0.4/3.2 min
+  In/Out:  To=300.0/375.8 K  Po=99.961/205.263 kPa
+  Throt :  mdot=0.5529/0.5556 kg/s  err=-0.005  dP=-86.4/-166.1/+0.0
+  m ho s:  ε=0.0121  ψ=2.8944  ζ=0.0696
+  Rows  :  row0 ε=+0.0121
+  Resid :  2.93e-09  4.37e-09  3.99e-09  4.66e-09  7.19e-09
+Step  200:
+  Timing:  tpnps=0.162 µs  Elapsed/Remaining=0.7/2.7 min
+  In/Out:  To=300.0/375.7 K  Po=99.986/204.825 kPa
+  Throt :  mdot=0.5515/0.5556 kg/s  err=-0.007  dP=-129.3/-384.1/+0.0
+  m ho s:  ε=-0.0059  ψ=2.8868  ζ=0.0701
+  Rows  :  row0 ε=-0.0059
+  Resid :  2.14e-09  3.52e-09  3.05e-09  3.36e-09  5.77e-09
+Step  300:
+  Timing:  tpnps=0.172 µs  Elapsed/Remaining=1.1/2.5 min
+  In/Out:  To=300.0/375.7 K  Po=99.960/204.941 kPa
+  Throt :  mdot=0.5557/0.5556 kg/s  err=+0.000  dP=+3.8/-472.1/+0.0
+  m ho s:  ε=-0.0042  ψ=2.8907  ζ=0.0703
+  Rows  :  row0 ε=-0.0042
+  Resid :  1.87e-09  3.00e-09  2.61e-09  2.83e-09  4.82e-09
+Step  400:
+  Timing:  tpnps=0.177 µs  Elapsed/Remaining=1.4/2.2 min
+  In/Out:  To=300.0/375.8 K  Po=99.999/204.910 kPa
+  Throt :  mdot=0.5564/0.5556 kg/s  err=+0.002  dP=+28.1/-463.0/+0.0
+  m ho s:  ε=-0.0023  ψ=2.8902  ζ=0.0706
+  Rows  :  row0 ε=-0.0023
+  Resid :  1.74e-09  2.68e-09  2.43e-09  2.55e-09  4.29e-09
+Step  500:
+  Timing:  tpnps=0.170 µs  Elapsed/Remaining=1.8/1.8 min
+  In/Out:  To=300.0/375.8 K  Po=99.989/204.877 kPa
+  Throt :  mdot=0.5562/0.5556 kg/s  err=+0.001  dP=+21.2/-418.0/+0.0
+  m ho s:  ε=-0.0050  ψ=2.8912  ζ=0.0709
+  Rows  :  row0 ε=-0.0050
+  Resid :  1.69e-09  2.64e-09  2.36e-09  2.42e-09  3.90e-09
+Step  600:
+  Timing:  tpnps=0.168 µs  Elapsed/Remaining=2.2/1.4 min
+  In/Out:  To=300.0/375.8 K  Po=100.003/204.942 kPa
+  Throt :  mdot=0.5566/0.5556 kg/s  err=+0.002  dP=+32.2/-376.4/+0.0
+  m ho s:  ε=-0.0043  ψ=2.8932  ζ=0.0712
+  Rows  :  row0 ε=-0.0043
+  Resid :  1.67e-09  2.57e-09  2.31e-09  2.35e-09  3.68e-09
+Step  700:
+  Timing:  tpnps=0.165 µs  Elapsed/Remaining=2.5/1.0 min
+  In/Out:  To=300.0/375.9 K  Po=100.000/204.971 kPa
+  Throt :  mdot=0.5564/0.5556 kg/s  err=+0.001  dP=+26.0/-327.4/+0.0
+  m ho s:  ε=-0.0045  ψ=2.8951  ζ=0.0715
+  Rows  :  row0 ε=-0.0045
+  Resid :  1.65e-09  2.55e-09  2.30e-09  2.31e-09  3.52e-09
+Step  800:
+  Timing:  tpnps=0.169 µs  Elapsed/Remaining=2.9/0.7 min
+  In/Out:  To=300.0/375.9 K  Po=100.001/205.011 kPa
+  Throt :  mdot=0.5562/0.5556 kg/s  err=+0.001  dP=+21.5/-290.7/+0.0
+  m ho s:  ε=-0.0044  ψ=2.8969  ζ=0.0718
+  Rows  :  row0 ε=-0.0044
+  Resid :  1.65e-09  2.55e-09  2.28e-09  2.29e-09  3.44e-09
+Step  900:
+  Timing:  tpnps=0.174 µs  Elapsed/Remaining=3.2/0.4 min
+  In/Out:  To=300.0/376.0 K  Po=100.002/205.038 kPa
+  Throt :  mdot=0.5561/0.5556 kg/s  err=+0.001  dP=+15.9/-260.8/+0.0
+  m ho s:  ε=-0.0044  ψ=2.8984  ζ=0.0720
+  Rows  :  row0 ε=-0.0044
+  Resid :  1.64e-09  2.54e-09  2.28e-09  2.29e-09  3.36e-09
+Wrote the flow field to radial_compressor/iter_0001/restart.npz
+Outlet: area-averaged Ma_m=0.2831
+Wrote the cuts to radial_compressor/iter_0001/cuts.npz
+The leading edge of row 0 at spf=0.10 turns 57.7 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
+The leading edge of row 0 at spf=0.50 turns 58.3 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
+The leading edge of row 0 at spf=0.90 turns 59.7 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
+Throttle finished at exit P=1.7532e+05 Pa, which is DP_adjust=0.064381.
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           0.998   2.083
+To/K            300.05  376.04
+Ma               0.311   0.590
+Ma_rel           0.601   0.534
+Alpha/deg          0.1    63.0
+Alpha_rel/deg    -58.8   -59.9
+Design variables:
+name           nominal      actual         err     err/%
+--------------------------------------------------------
+PR_tt                2       2.087     -0.0871     -4.35
+phi1               0.6      0.6051     -0.0051     -0.85
+Ma1_rel            0.6      0.6007     -0.0007     -0.12
+htr1               0.5         0.5           0      0.00
+DH                   1       0.972       0.028      2.80
+Alpha2_rel         -60      -59.87      -0.125      0.21
+mdot                 5       5.027     -0.0272     -0.54
+Ys             0.07326     0.07754    -0.00428     -5.85
+Po1              1e+05   9.979e+04         206      0.21
+To1                300       300.1     -0.0546     -0.02
+--------------------------------------------------------
+Alpha1               0        0.15       -0.15        --
+Ma1             0.3087      0.3113    -0.00265     -0.86
+Ma2             0.5845      0.5899     -0.0054     -0.92
+Ma2_rel         0.5524      0.5343      0.0181      3.28
+Alpha2            61.8       62.96       -1.16     -1.88
+Omega             1667        1667           0      0.00
+RR               2.097       2.097           0      0.00
+r1              0.1062      0.1062           0      0.00
+rh1            0.06717     0.06717           0      0.00
+rc1             0.1343      0.1343           0      0.00
+r2              0.2228      0.2228           0      0.00
+span2          0.02176     0.02176           0      0.00
+rc1_r2          0.6031      0.6031           0      0.00
+psi             0.5185      0.5541     -0.0356     -6.87
+Ma_U2            1.069       1.069    9.74e-05      0.01
+eta_tt          0.9241      0.9238    0.000243      0.03
+eta_ts          0.5952      0.6068     -0.0116     -1.96
+Wrote resolved configuration to radial_compressor/iter_0001/output.yaml
+Wrote what the report plotted to radial_compressor/iter_0001/post.json.gz
+Wrote report to radial_compressor/iter_0001/post.pdf
+Iteration 1:
+name                            value       error        tol  ok
+dchi_LE[0][0]                   -4.15       1.018          8  y
+dchi_LE[0][1]                   2.407       4.326          8  y
+dchi_LE[0][2]                   5.766       18.32          8  n
+dchi_TE[0]                      11.72      0.1252        0.5  y
+mean_line.Ys                  0.07326   -0.004284    0.00366  n
+operating_point.DP_adjust     0.06438   0.0008362       0.01  y
+Iteration 2 in radial_compressor/iter_0002
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   2.000
+To/K            300.00  371.26
+Ma               0.309   0.585
+Ma_rel           0.600   0.552
+Alpha/deg          0.0    61.8
+Alpha_rel/deg    -59.0   -60.0
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         0.1062  0.2229
+r_hub/m         0.0672  0.2229
+r_tip/m         0.1343  0.2229
+Am/m2           0.0425  0.0305
+htr             0.5000  1.0000
+cx/m               0.1867
+AR                 0.2382
+Blades:          Row 0
+N_blade              9
+Gap/m           0.0002
+s/cm             0.617
+Re_s/1e5         10.00
+Mesh: n_block=1, n_cell/1e6=1.27
+Operating point: DP=-75275 Pa against a design -70722 Pa, so exit P=1.7528e+05 Pa against a design 1.7072e+05 Pa.
+Operating point: throttling to mdot=5 kg/s against a design 5 kg/s.
+Started from the restart field in radial_compressor/iter_0001/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/376.0 K  Po=100.001/205.032 kPa
+  Throt :  mdot=0.5566/0.5556 kg/s  err=+0.002  dP=+32.1/+0.5/+0.0
+  m ho s:  ε=-0.0036  ψ=2.8935  ζ=0.0719
+  Rows  :  row0 ε=-0.0036
+  Resid :  3.80e-09  3.80e-09  4.02e-09  3.53e-09  5.36e-09
+Step  100:
+  Timing:  tpnps=0.165 µs  Elapsed/Remaining=0.3/3.1 min
+  In/Out:  To=300.0/375.9 K  Po=100.005/204.945 kPa
+  Throt :  mdot=0.5559/0.5556 kg/s  err=+0.001  dP=+9.7/+11.8/+0.0
+  m ho s:  ε=-0.0044  ψ=2.8925  ζ=0.0721
+  Rows  :  row0 ε=-0.0044
+  Resid :  2.05e-09  3.13e-09  2.93e-09  3.12e-09  4.42e-09
+Step  200:
+  Timing:  tpnps=0.166 µs  Elapsed/Remaining=0.7/2.8 min
+  In/Out:  To=300.0/375.9 K  Po=99.985/204.935 kPa
+  Throt :  mdot=0.5555/0.5556 kg/s  err=-0.000  dP=-1.0/+16.7/+0.0
+  m ho s:  ε=-0.0032  ψ=2.8935  ζ=0.0723
+  Rows  :  row0 ε=-0.0032
+  Resid :  1.75e-09  2.77e-09  2.49e-09  2.53e-09  3.79e-09
+Step  300:
+  Timing:  tpnps=0.167 µs  Elapsed/Remaining=1.1/2.5 min
+  In/Out:  To=300.0/375.9 K  Po=100.008/204.912 kPa
+  Throt :  mdot=0.5552/0.5556 kg/s  err=-0.001  dP=-11.8/+1.8/+0.0
+  m ho s:  ε=-0.0047  ψ=2.8928  ζ=0.0724
+  Rows  :  row0 ε=-0.0047
+  Resid :  1.67e-09  2.62e-09  2.36e-09  2.35e-09  3.47e-09
+Step  400:
+  Timing:  tpnps=0.166 µs  Elapsed/Remaining=1.4/2.1 min
+  In/Out:  To=300.0/376.0 K  Po=100.000/204.903 kPa
+  Throt :  mdot=0.5553/0.5556 kg/s  err=-0.000  dP=-6.6/-4.0/+0.0
+  m ho s:  ε=-0.0039  ψ=2.8937  ζ=0.0726
+  Rows  :  row0 ε=-0.0039
+  Resid :  1.65e-09  2.55e-09  2.30e-09  2.30e-09  3.33e-09
+Step  500:
+  Timing:  tpnps=0.167 µs  Elapsed/Remaining=1.8/1.8 min
+  In/Out:  To=300.0/376.0 K  Po=100.000/204.890 kPa
+  Throt :  mdot=0.5553/0.5556 kg/s  err=-0.001  dP=-9.6/-19.2/+0.0
+  m ho s:  ε=-0.0042  ψ=2.8938  ζ=0.0727
+  Rows  :  row0 ε=-0.0042
+  Resid :  1.64e-09  2.54e-09  2.28e-09  2.28e-09  3.24e-09
+Step  600:
+  Timing:  tpnps=0.167 µs  Elapsed/Remaining=2.1/1.4 min
+  In/Out:  To=300.0/376.0 K  Po=99.999/204.878 kPa
+  Throt :  mdot=0.5553/0.5556 kg/s  err=-0.000  dP=-7.5/-32.2/+0.0
+  m ho s:  ε=-0.0042  ψ=2.8938  ζ=0.0727
+  Rows  :  row0 ε=-0.0042
+  Resid :  1.64e-09  2.52e-09  2.27e-09  2.26e-09  3.20e-09
+Step  700:
+  Timing:  tpnps=0.164 µs  Elapsed/Remaining=2.5/1.0 min
+  In/Out:  To=300.0/376.0 K  Po=100.000/204.865 kPa
+  Throt :  mdot=0.5553/0.5556 kg/s  err=-0.000  dP=-6.7/-44.0/+0.0
+  m ho s:  ε=-0.0042  ψ=2.8936  ζ=0.0728
+  Rows  :  row0 ε=-0.0042
+  Resid :  1.63e-09  2.53e-09  2.27e-09  2.26e-09  3.16e-09
+Step  800:
+  Timing:  tpnps=0.168 µs  Elapsed/Remaining=2.8/0.7 min
+  In/Out:  To=300.0/376.0 K  Po=100.000/204.854 kPa
+  Throt :  mdot=0.5554/0.5556 kg/s  err=-0.000  dP=-5.8/-53.8/+0.0
+  m ho s:  ε=-0.0042  ψ=2.8934  ζ=0.0728
+  Rows  :  row0 ε=-0.0042
+  Resid :  1.63e-09  2.51e-09  2.26e-09  2.26e-09  3.15e-09
+Step  900:
+  Timing:  tpnps=0.174 µs  Elapsed/Remaining=3.2/0.4 min
+  In/Out:  To=300.0/375.9 K  Po=100.000/204.846 kPa
+  Throt :  mdot=0.5554/0.5556 kg/s  err=-0.000  dP=-4.4/-62.0/+0.0
+  m ho s:  ε=-0.0042  ψ=2.8933  ζ=0.0728
+  Rows  :  row0 ε=-0.0042
+  Resid :  1.63e-09  2.52e-09  2.27e-09  2.26e-09  3.13e-09
+Wrote the flow field to radial_compressor/iter_0002/restart.npz
+Outlet: area-averaged Ma_m=0.2827
+Wrote the cuts to radial_compressor/iter_0002/cuts.npz
+The leading edge of row 0 at spf=0.10 turns 57.7 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
+The leading edge of row 0 at spf=0.50 turns 58.3 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
+The leading edge of row 0 at spf=0.90 turns 59.6 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
+Throttle finished at exit P=1.752e+05 Pa, which is DP_adjust=0.063368.
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           0.998   2.081
+To/K            300.05  375.95
+Ma               0.311   0.589
+Ma_rel           0.600   0.536
+Alpha/deg          0.2    63.0
+Alpha_rel/deg    -58.8   -60.0
+Design variables:
+name           nominal      actual         err     err/%
+--------------------------------------------------------
+PR_tt                2       2.085     -0.0852     -4.26
+phi1               0.6      0.6042    -0.00419     -0.70
+Ma1_rel            0.6      0.6004   -0.000444     -0.07
+htr1               0.5         0.5           0      0.00
+DH                   1      0.9747      0.0253      2.53
+Alpha2_rel         -60      -60.01      0.0107     -0.02
+mdot                 5        5.02     -0.0201     -0.40
+Ys              0.0754      0.0777     -0.0023     -3.05
+Po1              1e+05   9.979e+04         212      0.21
+To1                300         300     -0.0496     -0.02
+--------------------------------------------------------
+Alpha1               0      0.1504       -0.15        --
+Ma1             0.3087      0.3109    -0.00217     -0.70
+Ma2              0.585      0.5888    -0.00375     -0.64
+Ma2_rel         0.5523      0.5355      0.0168      3.04
+Alpha2           61.84       62.96       -1.12     -1.82
+Omega             1667        1667           0      0.00
+RR               2.099       2.099           0      0.00
+r1              0.1062      0.1062           0      0.00
+rh1            0.06717     0.06717           0      0.00
+rc1             0.1343      0.1343           0      0.00
+r2              0.2229      0.2229           0      0.00
+span2          0.02176     0.02176           0      0.00
+rc1_r2          0.6026      0.6026           0      0.00
+psi             0.5189      0.5526     -0.0338     -6.51
+Ma_U2             1.07        1.07    8.86e-05      0.01
+eta_tt           0.922      0.9236     -0.0016     -0.17
+eta_ts          0.5932      0.6074     -0.0142     -2.39
+Wrote resolved configuration to radial_compressor/iter_0002/output.yaml
+Wrote what the report plotted to radial_compressor/iter_0002/post.json.gz
+Wrote report to radial_compressor/iter_0002/post.pdf
+Iteration 2:
+name                            value       error        tol  ok
+dchi_LE[0][0]                   -4.13      0.1635          8  y
+dchi_LE[0][1]                   2.493       2.043          8  y
+dchi_LE[0][2]                   6.132       5.919          8  y
+dchi_TE[0]                       11.4    -0.01067        0.5  y
+mean_line.Ys                   0.0754   -0.002299    0.00377  y
+operating_point.DP_adjust     0.06337  -0.0002898       0.01  y
+Converged after 3 iteration(s).
+Wrote the settled design's config over radial_compressor/input.yaml
+Moved the settled design's artefacts to radial_compressor
+Removed 8 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           0.998   2.081
+To/K            300.05  375.95
+Ma               0.311   0.589
+Ma_rel           0.600   0.536
+Alpha/deg          0.2    63.0
+Alpha_rel/deg    -58.8   -60.0

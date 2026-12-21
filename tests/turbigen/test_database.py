@@ -33,6 +33,7 @@ Test cases:
 - test_an_unreadable_file_is_skipped: one bad file does not stop a run
 - test_declared_variables_override_the_deduction: the escape hatch
 - test_a_warm_start_is_a_new_config: frozen, and the original is untouched
+- test_a_throttle_starts_from_the_pressures_the_samples_reached: a knob too
 - test_nearest_field_returns_the_closest_runs_restart: one field, not a blend
 - test_nearest_field_needs_a_restart_beside_the_sample: skips to the next
 - test_nearest_field_takes_a_run_with_no_mixed_out_mean_line: not needed
@@ -52,7 +53,9 @@ import dataclasses
 import pytest
 from test_blade import build
 
-from turbigen import Config, Database, Result, case, database, iterate
+from turbigen import Config, Result, bconds, case, iterate
+from turbigen._run.database import Database
+from turbigen._run import database
 
 ITERATORS = (iterate.Deviation(), iterate.Incidence())
 """What every config here iterates, query and sample alike."""
@@ -154,7 +157,7 @@ def test_an_iterated_knob_is_not_a_variable(runs):
 
 def test_solver_settings_are_not_variables(tmp_path):
     """A machine run for longer is the same machine."""
-    from turbigen import Ember
+    from turbigen.solver import Ember
 
     for i_run, (psi, dchi_TE) in enumerate(SPREAD):
         config = make(psi, dchi_TE, solver=Ember(n_step=100 * (i_run + 1)))
@@ -296,6 +299,35 @@ def test_a_warm_start_is_a_new_config(runs):
     assert recamber(config) == pytest.approx(0.0)
 
 
+def throttled_at(DP_adjust):
+    """An operating point throttled to the design mass flow, which settled at
+    `DP_adjust`."""
+    return bconds.OperatingPoint(mdot_adjust=0.0, DP_adjust=DP_adjust)
+
+
+def test_a_throttle_starts_from_the_pressures_the_samples_reached(tmp_path):
+    """The exit pressure of a throttled design is a knob like any other, so a
+    new design starts its throttle where its neighbours' settled, on the same
+    trend as its recambers.
+
+    The samples settled at 0.10, 0.15 and 0.20 along the spread, a line of
+    slope 0.25 in `psi`, so 0.1125 at 1.45 as the recamber is 5.25 there.
+    """
+    for i_run, ((psi, dchi_TE), DP_adjust) in enumerate(
+        zip(SPREAD, (0.10, 0.15, 0.20))
+    ):
+        sample = make(psi, dchi_TE, operating_point=throttled_at(DP_adjust))
+        write(tmp_path / "runs" / f"{i_run:03d}", sample)
+
+    def DP_adjust(psi):
+        config = query(psi, operating_point=throttled_at(0.0))
+        started = database.warm_start(config, tmp_path)
+        return started.operating_point.DP_adjust, recamber(started)
+
+    assert DP_adjust(1.6) == pytest.approx((0.15, 6.0))
+    assert DP_adjust(1.45) == pytest.approx((0.1125, 5.25))
+
+
 #
 # WHAT COUNTS AS A SAMPLE
 #
@@ -392,7 +424,7 @@ def solved(directory, config, actual=True, field=True):
     result = Result(
         converged=True,
         error={name: 0.0 for name in iterate.unknowns(config)},
-        actual=machine.mean_line if actual else None,
+        mixed_out=machine.mean_line if actual else None,
     )
     case.write(directory / "config.yaml", config, result)
     if field:
@@ -552,7 +584,9 @@ def test_a_sample_in_other_modes_is_skipped(tmp_path, caplog):
 
     path, _ = basis_file(tmp_path / "basis")
     in_legendre = iterate.Iteration(correct=(*ITERATORS, iterate.Repeat(order=1)))
-    in_pod = iterate.Iteration(correct=(*ITERATORS, iterate.Repeat(order=1, basis=path)))
+    in_pod = iterate.Iteration(
+        correct=(*ITERATORS, iterate.Repeat(order=1, basis=path))
+    )
     columns = {"DPo": (0.1,), "DTo": (0.0,), "DAlpha": (0.0,)}
 
     legendre_run = dataclasses.replace(

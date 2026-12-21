@@ -4,34 +4,32 @@ Cuts the flow at each design station, mixes each cut out to a uniform state,
 and assembles them into a :class:`~turbigen.meanline.MeanLine` --- the *actual*
 mean line, against which the nominal one can be compared.
 
-A free function of a grid and the machine it was meshed from, like
-:mod:`turbigen.guess` and :mod:`turbigen.bconds`, so it can be run on a
-solution without re-running anything.
+A free function of the traverse planes, :attr:`turbigen._cuts.Cuts.plane`,
+and the machine they were cut from, so it can be run on a solution without
+re-running anything, and on saved cuts without the grid.
 """
 
 import logging
 
 import ember.average
-import ember.cut
 import numpy as np
-
-import turbigen.util
+from ember import set_iterative
 
 logger = logging.getLogger("turbigen")
 
 
-def mean_line(grid, machine, offset=None):
-    """Return the mean line `grid` actually achieved, and its mixing loss.
+def mean_line(planes, Omega, machine):
+    """Return the mean line a solution actually achieved, and its mixing loss.
 
     Parameters
     ----------
-    grid : ember.grid.Grid
-        A solved grid. Not modified.
+    planes : list of ember.block.Block
+        The traverse cut at each design station, in streamwise order, as
+        :attr:`turbigen._cuts.Cuts.plane` holds them.
+    Omega : array_like
+        Angular velocity each row was solved at [rad/s].
     machine : Machine
         The design it was meshed from.
-    offset : float, optional
-        Cut plane offset, as a fraction of blade chord;
-        :data:`~turbigen.machine.CUT_OFFSET` if not given.
 
     Returns
     -------
@@ -53,25 +51,17 @@ def mean_line(grid, machine, offset=None):
     flat = actual.flat
     nominal = machine.mean_line.flat
 
-    # Shaft speed comes from the grid, which is what the solver actually ran,
-    # not from the design. Every `_rel` quantity depends on it, so an
-    # off-design speed copied from the design would give plausible but wrong
-    # relative Mach numbers.
-    actual.set_Omega([float(blocks[0].Omega) for blocks in grid.rows])
+    # Shaft speed is what the solver actually ran, not the design's. Every
+    # `_rel` quantity depends on it, so an off-design speed copied from the
+    # design would give plausible but wrong relative Mach numbers.
+    actual.set_Omega([float(w) for w in Omega])
 
     # One mixing loss per cut, filled in streamwise order and reshaped to the
     # mean line's (2, n_row) layout at the end -- `flat` runs inlet-to-outlet,
     # so station i is row i // 2, end i % 2.
     Ds_mix_flat = np.empty(2 * machine.annulus.n_row)
 
-    for i_station, xr in enumerate(machine.cut_planes(offset)):
-        cut = ember.cut.unstructured(grid, xr)
-        if cut is None:
-            raise ValueError(
-                f"The cut plane for station {i_station} at {xr.tolist()} does "
-                f"not intersect the grid."
-            )
-
+    for i_station, cut in enumerate(planes):
         # Contract the mixed-out state from the area the cut actually spans to
         # the design annulus area, so every station is reported at the area the
         # mean line was designed for. The cut covers one blade passage, hence
@@ -92,11 +82,9 @@ def mean_line(grid, machine, offset=None):
             raise ValueError(f"Could not mix out station {i_station}: {err}") from err
 
         # Mixing loss: entropy of the uniform state less the mass-averaged
-        # entropy of the cut (the AR contraction is isentropic). `mass_average`
-        # needs a structured block, so regrid the cut as the metrics do, for a
-        # band of this plane to average the same as the whole of it.
-        structured = turbigen.util.regrid_cut(cut)
-        s_cut = float(ember.average.mass_average(structured.s, structured))
+        # entropy of the cut (the AR contraction is isentropic), both on the
+        # same cut.
+        s_cut = float(ember.average.mass_average(cut.s, cut))
         Ds_mix_flat[i_station] = float(mixed.s) - s_cut
 
         # Dimensional state, not `mixed.conserved`. The cut carries the grid's
@@ -109,6 +97,33 @@ def mean_line(grid, machine, offset=None):
         station.set_Vx(float(mixed.Vx))
         station.set_Vr(float(mixed.Vr))
         station.set_Vt(float(mixed.Vt))
+
+        # The mean line's continuity is rho Vm Am, with Vm normal to the
+        # station, and the mixed-out flow keeps its own pitch and the cut's
+        # radius, off the blade. So it is carried to the station at the cut's
+        # mass flow, holding stagnation enthalpy, entropy and angular momentum:
+        # the losses are unchanged, but where the radius changes the swirl and
+        # the blade speed do too, and with them the relative angle.
+        mdot_cut = float(ember.average.flow_mass(cut)) * cut.Nb
+        ho, s = float(station.ho), float(station.s)
+        r_nominal = float(nominal[i_station].r)
+        Vt = float(mixed.r) * float(mixed.Vt) / r_nominal
+        station.set_r(r_nominal)
+        try:
+            set_iterative.set_ho_s_rhoVm_Vt_Beta(
+                station,
+                ho,
+                s,
+                mdot_cut / Am_nominal,
+                Vt,
+                Beta=float(nominal[i_station].Beta),
+                supersonic=bool(mixed.Vm > mixed.a),
+            )
+        except RuntimeError as err:
+            raise ValueError(
+                f"Could not pass the mass flow of station {i_station} through "
+                f"its design area: {err}"
+            ) from err
 
     Ds_mix = Ds_mix_flat.reshape((machine.annulus.n_row, 2)).T
 

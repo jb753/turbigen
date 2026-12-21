@@ -12,20 +12,20 @@ from pathlib import Path
 
 import ember.yaml_util
 
-from turbigen import include, plugins
+from turbigen._run import include, plugins
 from turbigen.annulus import AnnulusDesign
-from turbigen.batch import Batch
+from turbigen._run.batch import Batch
 from turbigen.bconds import InletProfile, OperatingPoint
 from turbigen.blade import BladeDesign
-from turbigen.chic import Chic
-from turbigen.database import Database
+from turbigen._run.chic import Chic
+from turbigen._cuts import CutSpec
+from turbigen._run.database import Database
 from turbigen.design import MeanLineDesign
 from turbigen.fluid import Fluid
 from turbigen.iterate import Iteration
 from turbigen.job import Job
 from turbigen.machine import Machine
 from turbigen.mesh import Mesher
-from turbigen.metric import Metric
 from turbigen.node import FrozenDict, Node
 from turbigen.post import Post
 from turbigen.solver import Solver
@@ -152,13 +152,13 @@ class Config(Node):
     the command that writes a batch, and stripped from the configs it emits: a
     member is one design, not a design of experiments."""
 
+    cuts: CutSpec = CutSpec()
+    """Where the solved grid is cut, once, for the mix-out, the iterators and
+    the report to read."""
+
     post_process: tuple[Post, ...] = ()
     """Post-processors to run. Nothing is added implicitly: what the config
     asks for is what runs."""
-
-    metrics: tuple[Metric, ...] = ()
-    """Quantities to measure from the solved field and record under
-    ``result: metrics:``. Nothing is measured unless the config asks for it."""
 
     job: Job | None = None
     """Where to execute, when ``--queue`` asks for it. Read by no design stage:
@@ -244,6 +244,6 @@ class Config(Node):
         # Rows swept so far into a gap that no cut fits between them fail here,
         # not when the solution is first reduced
         if rows:
-            machine.check_cuts()
+            machine.check_cuts(self.cuts.offset)
         self.iterate.check(machine)
         return machine

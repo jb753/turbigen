@@ -1,0 +1,390 @@
+*** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
+Starting at 2026-12-20T16:56:41
+Output directory: turbine_cascade
+Iteration 0 in turbine_cascade/iter_0000
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.991
+To/K            300.00  300.00
+Ma               0.278   0.599
+Ma_rel           0.278   0.599
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         5.0000  5.0000
+r_hub/m         4.9748  4.9748
+r_tip/m         5.0251  5.0251
+Am/m2           1.5786  1.5786
+htr             0.9900  0.9900
+cx/m               0.0503
+AR                 1.0000
+Blades:          Row 0
+N_blade            659
+Gap/m           0.0000
+s/cm             0.982
+Re_s/1e5         10.00
+Mesh: n_block=1, n_cell/1e6=0.13
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.130 kPa
+  m ho s:  ε=-0.0002  ψ=0.0003  ζ=0.0088
+  Rows  :  row0 ε=-0.0002
+  Resid :  3.68e-06  6.31e-06  1.52e-07  7.29e-06  2.04e-06
+Step   50:
+  Timing:  tpnps=0.241 µs  Elapsed/Remaining=0.0/0.2 min
+  In/Out:  To=299.2/301.0 K  Po=99.066/99.957 kPa
+  m ho s:  ε=0.0755  ψ=0.0844  ζ=0.0126
+  Rows  :  row0 ε=+0.0755
+  Resid :  2.56e-06  5.08e-06  1.45e-07  5.24e-06  6.32e-06
+Step  100:
+  Timing:  tpnps=0.230 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=299.9/299.7 K  Po=99.923/98.727 kPa
+  m ho s:  ε=-0.0095  ψ=-0.0121  ζ=0.0090
+  Rows  :  row0 ε=-0.0095
+  Resid :  1.18e-06  2.83e-06  1.56e-07  3.53e-06  4.37e-06
+Step  150:
+  Timing:  tpnps=0.240 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=299.9/298.5 K  Po=99.928/97.499 kPa
+  m ho s:  ε=0.0077  ψ=-0.0655  ζ=0.0078
+  Rows  :  row0 ε=+0.0077
+  Resid :  5.91e-07  1.80e-06  1.52e-07  2.28e-06  2.93e-06
+Step  200:
+  Timing:  tpnps=0.233 µs  Elapsed/Remaining=0.1/0.1 min
+  In/Out:  To=300.0/299.4 K  Po=99.990/98.409 kPa
+  m ho s:  ε=-0.0016  ψ=-0.0288  ζ=0.0086
+  Rows  :  row0 ε=-0.0016
+  Resid :  3.09e-07  1.18e-06  1.27e-07  1.33e-06  1.90e-06
+Step  250:
+  Timing:  tpnps=0.236 µs  Elapsed/Remaining=0.1/0.1 min
+  In/Out:  To=300.0/299.2 K  Po=100.033/98.277 kPa
+  m ho s:  ε=0.0049  ψ=-0.0379  ζ=0.0080
+  Rows  :  row0 ε=+0.0049
+  Resid :  1.88e-07  7.39e-07  9.06e-08  8.73e-07  1.22e-06
+Step  300:
+  Timing:  tpnps=0.237 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/299.8 K  Po=100.016/98.929 kPa
+  m ho s:  ε=-0.0027  ψ=-0.0098  ζ=0.0084
+  Rows  :  row0 ε=-0.0027
+  Resid :  1.30e-07  5.36e-07  6.55e-08  6.05e-07  8.63e-07
+Step  350:
+  Timing:  tpnps=0.239 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/299.9 K  Po=100.016/99.039 kPa
+  m ho s:  ε=-0.0011  ψ=-0.0062  ζ=0.0082
+  Rows  :  row0 ε=-0.0011
+  Resid :  9.33e-08  3.85e-07  5.18e-08  4.56e-07  6.15e-07
+Step  400:
+  Timing:  tpnps=0.228 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.009/99.165 kPa
+  m ho s:  ε=-0.0016  ψ=-0.0025  ζ=0.0078
+  Rows  :  row0 ε=-0.0016
+  Resid :  7.85e-08  2.87e-07  3.78e-08  3.40e-07  4.64e-07
+Step  450:
+  Timing:  tpnps=0.240 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.001/99.226 kPa
+  m ho s:  ε=-0.0012  ψ=0.0003  ζ=0.0079
+  Rows  :  row0 ε=-0.0012
+  Resid :  6.57e-08  2.19e-07  2.68e-08  2.44e-07  3.13e-07
+Wrote the flow field to turbine_cascade/iter_0000/restart.npz
+Outlet: area-averaged Ma_m=0.2503
+Wrote the cuts to turbine_cascade/iter_0000/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.01  300.02
+Ma               0.276   0.598
+Ma_rel           0.276   0.598
+Alpha/deg        -40.0    65.3
+Alpha_rel/deg    -40.0    65.3
+Design variables:
+name             nominal      actual         err     err/%
+----------------------------------------------------------
+phi               0.6062      0.6025     0.00371      0.61
+psi               -2.017      -2.014    -0.00351      0.17
+Lam                  0.5      0.4989     0.00105      0.21
+Ma_blade          0.3481      0.3481           0      0.00
+htr                 0.99        0.99           0      0.00
+rotor                  0           0           0        --
+r_rms                  5           5           0      0.00
+Ys                0.0126     0.01128     0.00132     10.48
+Po1                1e+05       1e+05       -17.1     -0.02
+To1                  300         300     -0.0128     -0.00
+AVDR                   1      0.9992    0.000752      0.08
+----------------------------------------------------------
+Alpha_rel[0]         -40      -40.02      0.0171     -0.04
+Alpha_rel[1]        65.1       65.27      -0.166     -0.25
+Ma_rel[0]         0.2776      0.2759     0.00165      0.60
+Ma_rel[1]         0.5994      0.5982     0.00116      0.19
+DH                 2.102        2.11     -0.0086     -0.41
+htr2                0.99        0.99           0      0.00
+Wrote resolved configuration to turbine_cascade/iter_0000/output.yaml
+Fewer than two iterations, so there is no history to draw.
+Wrote what the report plotted to turbine_cascade/iter_0000/post.json.gz
+Wrote report to turbine_cascade/iter_0000/post.pdf
+Iteration 0:
+name               value       error        tol  ok
+dchi_TE[0]           0.5      0.1658        0.5  y
+mean_line.Ys      0.0126    0.001321    0.00063  n
+Iteration 1 in turbine_cascade/iter_0001
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.00  300.00
+Ma               0.278   0.599
+Ma_rel           0.278   0.599
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         5.0000  5.0000
+r_hub/m         4.9748  4.9748
+r_tip/m         5.0251  5.0251
+Am/m2           1.5786  1.5786
+htr             0.9900  0.9900
+cx/m               0.0503
+AR                 1.0000
+Blades:          Row 0
+N_blade            660
+Gap/m           0.0000
+s/cm             0.980
+Re_s/1e5         10.00
+Mesh: n_block=1, n_cell/1e6=0.13
+Started from the restart field in turbine_cascade/iter_0000/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/300.0 K  Po=100.004/99.212 kPa
+  m ho s:  ε=-0.0006  ψ=0.0002  ζ=0.0080
+  Rows  :  row0 ε=-0.0006
+  Resid :  1.08e-07  1.55e-07  5.40e-09  1.19e-07  8.49e-08
+Step   50:
+  Timing:  tpnps=0.238 µs  Elapsed/Remaining=0.0/0.2 min
+  In/Out:  To=300.0/300.1 K  Po=99.990/99.283 kPa
+  m ho s:  ε=-0.0015  ψ=0.0032  ζ=0.0079
+  Rows  :  row0 ε=-0.0015
+  Resid :  6.02e-08  1.30e-07  5.31e-09  9.82e-08  1.02e-07
+Step  100:
+  Timing:  tpnps=0.230 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.002/99.170 kPa
+  m ho s:  ε=0.0000  ψ=-0.0018  ζ=0.0079
+  Rows  :  row0 ε=+0.0000
+  Resid :  5.01e-08  1.17e-07  4.15e-09  7.82e-08  8.27e-08
+Step  150:
+  Timing:  tpnps=0.258 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.205 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0003  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.86e-08  1.12e-07  3.31e-09  7.17e-08  7.29e-08
+Step  200:
+  Timing:  tpnps=0.239 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.203 kPa
+  m ho s:  ε=-0.0003  ψ=-0.0005  ζ=0.0079
+  Rows  :  row0 ε=-0.0003
+  Resid :  4.81e-08  1.10e-07  2.87e-09  6.76e-08  6.63e-08
+Step  250:
+  Timing:  tpnps=0.230 µs  Elapsed/Remaining=0.1/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.201 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.79e-08  1.08e-07  2.50e-09  6.57e-08  6.29e-08
+Step  300:
+  Timing:  tpnps=0.231 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.201 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.78e-08  1.07e-07  2.33e-09  6.45e-08  5.98e-08
+Step  350:
+  Timing:  tpnps=0.246 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.200 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.78e-08  1.07e-07  2.24e-09  6.40e-08  5.84e-08
+Step  400:
+  Timing:  tpnps=0.230 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.200 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.78e-08  1.07e-07  2.14e-09  6.36e-08  5.75e-08
+Step  450:
+  Timing:  tpnps=0.234 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.200 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.78e-08  1.07e-07  2.08e-09  6.33e-08  5.73e-08
+Wrote the flow field to turbine_cascade/iter_0001/restart.npz
+Outlet: area-averaged Ma_m=0.2506
+Wrote the cuts to turbine_cascade/iter_0001/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.00  299.99
+Ma               0.276   0.597
+Ma_rel           0.276   0.597
+Alpha/deg        -40.0    65.2
+Alpha_rel/deg    -40.0    65.2
+Design variables:
+name             nominal      actual         err     err/%
+----------------------------------------------------------
+phi               0.6062      0.6036     0.00264      0.44
+psi               -2.017      -2.011    -0.00659      0.33
+Lam                  0.5      0.5009   -0.000941     -0.19
+Ma_blade          0.3481      0.3481           0      0.00
+htr                 0.99        0.99           0      0.00
+rotor                  0           0           0        --
+r_rms                  5           5           0      0.00
+Ys               0.01194     0.01126    0.000683      5.72
+Po1                1e+05       1e+05       -6.95     -0.01
+To1                  300         300    -0.00449     -0.00
+AVDR                   1      0.9994    0.000635      0.06
+----------------------------------------------------------
+Alpha_rel[0]         -40      -39.99    -0.00747      0.02
+Alpha_rel[1]       65.12       65.19     -0.0757     -0.12
+Ma_rel[0]         0.2776      0.2763     0.00126      0.45
+Ma_rel[1]         0.5993      0.5972     0.00218      0.36
+DH                 2.102       2.104    -0.00222     -0.11
+htr2                0.99        0.99           0      0.00
+Wrote resolved configuration to turbine_cascade/iter_0001/output.yaml
+Wrote what the report plotted to turbine_cascade/iter_0001/post.json.gz
+Wrote report to turbine_cascade/iter_0001/post.pdf
+Iteration 1:
+name               value       error        tol  ok
+dchi_TE[0]        0.4171     0.07572        0.5  y
+mean_line.Ys     0.01194   0.0006835   0.000597  n
+Iteration 2 in turbine_cascade/iter_0002
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.00  300.00
+Ma               0.278   0.599
+Ma_rel           0.278   0.599
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+Annulus:            Row 0
+                 Inlet  Outlet
+r_rms/m         5.0000  5.0000
+r_hub/m         4.9748  4.9748
+r_tip/m         5.0251  5.0251
+Am/m2           1.5786  1.5786
+htr             0.9900  0.9900
+cx/m               0.0503
+AR                 1.0000
+Blades:          Row 0
+N_blade            660
+Gap/m           0.0000
+s/cm             0.980
+Re_s/1e5         10.00
+Mesh: n_block=1, n_cell/1e6=0.13
+Started from the restart field in turbine_cascade/iter_0001/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.201 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0006  ζ=0.0079
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.02e-07  2.95e-07  2.36e-09  3.00e-07  5.73e-08
+Step   50:
+  Timing:  tpnps=0.248 µs  Elapsed/Remaining=0.0/0.2 min
+  In/Out:  To=299.9/300.0 K  Po=99.895/99.226 kPa
+  m ho s:  ε=-0.0053  ψ=0.0045  ζ=0.0079
+  Rows  :  row0 ε=-0.0053
+  Resid :  2.31e-07  4.58e-07  2.04e-08  4.34e-07  3.95e-07
+Step  100:
+  Timing:  tpnps=0.243 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/299.9 K  Po=99.989/99.158 kPa
+  m ho s:  ε=-0.0010  ψ=-0.0019  ζ=0.0078
+  Rows  :  row0 ε=-0.0010
+  Resid :  1.18e-07  3.06e-07  1.79e-08  2.81e-07  3.39e-07
+Step  150:
+  Timing:  tpnps=0.240 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.003/99.202 kPa
+  m ho s:  ε=0.0002  ψ=-0.0017  ζ=0.0076
+  Rows  :  row0 ε=+0.0002
+  Resid :  7.95e-08  2.49e-07  1.63e-08  2.58e-07  2.87e-07
+Step  200:
+  Timing:  tpnps=0.255 µs  Elapsed/Remaining=0.1/0.2 min
+  In/Out:  To=300.0/300.0 K  Po=100.000/99.206 kPa
+  m ho s:  ε=-0.0001  ψ=-0.0007  ζ=0.0078
+  Rows  :  row0 ε=-0.0001
+  Resid :  6.13e-08  1.99e-07  1.48e-08  2.11e-07  2.48e-07
+Step  250:
+  Timing:  tpnps=0.246 µs  Elapsed/Remaining=0.1/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=99.999/99.203 kPa
+  m ho s:  ε=-0.0000  ψ=-0.0010  ζ=0.0077
+  Rows  :  row0 ε=-0.0000
+  Resid :  5.42e-08  1.57e-07  1.43e-08  1.54e-07  1.89e-07
+Step  300:
+  Timing:  tpnps=0.245 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.003/99.199 kPa
+  m ho s:  ε=-0.0003  ψ=-0.0009  ζ=0.0078
+  Rows  :  row0 ε=-0.0003
+  Resid :  5.17e-08  1.35e-07  1.25e-08  1.19e-07  1.36e-07
+Step  350:
+  Timing:  tpnps=0.241 µs  Elapsed/Remaining=0.2/0.1 min
+  In/Out:  To=300.0/300.0 K  Po=100.003/99.198 kPa
+  m ho s:  ε=-0.0006  ψ=-0.0009  ζ=0.0079
+  Rows  :  row0 ε=-0.0006
+  Resid :  5.08e-08  1.25e-07  1.11e-08  9.98e-08  1.08e-07
+Step  400:
+  Timing:  tpnps=0.235 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.001/99.201 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0008  ζ=0.0078
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.95e-08  1.18e-07  9.76e-09  8.83e-08  8.44e-08
+Step  450:
+  Timing:  tpnps=0.239 µs  Elapsed/Remaining=0.2/0.0 min
+  In/Out:  To=300.0/300.0 K  Po=100.001/99.202 kPa
+  m ho s:  ε=-0.0004  ψ=-0.0007  ζ=0.0078
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.89e-08  1.13e-07  8.37e-09  8.03e-08  7.40e-08
+Wrote the flow field to turbine_cascade/iter_0002/restart.npz
+Outlet: area-averaged Ma_m=0.2509
+Wrote the cuts to turbine_cascade/iter_0002/cuts.npz
+Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.00  300.00
+Ma               0.277   0.597
+Ma_rel           0.277   0.597
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1
+Design variables:
+name             nominal      actual         err     err/%
+----------------------------------------------------------
+phi               0.6062      0.6044     0.00179      0.29
+psi               -2.017       -2.01    -0.00682      0.34
+Lam                  0.5      0.5021    -0.00206     -0.41
+Ma_blade          0.3481      0.3481           0      0.00
+htr                 0.99        0.99           0      0.00
+rotor                  0           0           0        --
+r_rms                  5           5           0      0.00
+Ys                0.0116     0.01116    0.000436      3.76
+Po1                1e+05       1e+05        2.07      0.00
+To1                  300         300   -0.000549     -0.00
+AVDR                   1      0.9998    0.000236      0.02
+----------------------------------------------------------
+Alpha_rel[0]         -40      -40.01     0.00805     -0.02
+Alpha_rel[1]       65.12       65.14      -0.021     -0.03
+Ma_rel[0]         0.2776      0.2768    0.000797      0.29
+Ma_rel[1]         0.5993      0.5969     0.00243      0.41
+DH                 2.101       2.099     0.00204      0.10
+htr2                0.99        0.99           0      0.00
+Wrote resolved configuration to turbine_cascade/iter_0002/output.yaml
+Wrote what the report plotted to turbine_cascade/iter_0002/post.json.gz
+Wrote report to turbine_cascade/iter_0002/post.pdf
+Iteration 2:
+name               value       error        tol  ok
+dchi_TE[0]        0.3792     0.02101        0.5  y
+mean_line.Ys      0.0116   0.0004363    0.00058  y
+Converged after 3 iteration(s).
+Wrote the settled design's config over turbine_cascade/input.yaml
+Moved the settled design's artefacts to turbine_cascade
+Removed 8 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   0.992
+To/K            300.00  300.00
+Ma               0.277   0.597
+Ma_rel           0.277   0.597
+Alpha/deg        -40.0    65.1
+Alpha_rel/deg    -40.0    65.1

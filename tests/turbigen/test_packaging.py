@@ -39,6 +39,7 @@ ALLOWED_DIRS = {
 # Files allowed to sit directly at the repo root.
 ALLOWED_ROOT_FILES = {
     "COPYING",
+    "conftest.py",
     "README.md",
     "pyproject.toml",
     "pytest.ini",
@@ -47,7 +48,9 @@ ALLOWED_ROOT_FILES = {
     ".pre-commit-config.yaml",
 }
 
-_HINT = "move scratch files under backup/ (gitignored) or add them to an allowed location"
+_HINT = (
+    "move scratch files under backup/ (gitignored) or add them to an allowed location"
+)
 
 
 def _tracked_files():

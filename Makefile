@@ -17,10 +17,10 @@ make reinstall ::
 	source setup.sh
 
 doc-dev ::
-	sphinx-autobuild doc doc/_build --watch=src --watch=doc
+	sphinx-autobuild -d doc/_doctrees doc doc/_build --watch=src --watch=doc
 
 doc ::
-	uv run sphinx-build -W doc doc/_build
+	uv run sphinx-build -W -d doc/_doctrees doc doc/_build
 
 sdist ::
 	python -m build --sdist .

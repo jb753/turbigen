@@ -1,0 +1,169 @@
+# Radial compressor, OH mesh
+#
+# The design of examples/radial_compressor.yaml with a round trailing edge, on
+# the OH passage mesher.
+#
+# A radial compressor rotor with axial inflow and a radial exit, at the datum
+# design of Brind (2024), J. Turbomach. 147(2): its mean-line variables, nine
+# blades, stacked on the trailing edge. The mean line covers the rotor alone,
+# so the pressure ratio is taken to the rotor exit rather than the diffuser's;
+# the annulus outlet duct is a vaneless diffuser with a nozzle.
+#
+# Meshed with the OH passage mesher, with a tip gap, a thin blade with a round
+# trailing edge, and the solver settings that run it through from the guess.
+
+fluid:
+  type: perfect
+  cp: 1005.0
+  gamma: 1.4
+  mu: 1.8e-5
+
+mean_line:
+  type: radial_compressor
+  # Duty
+  mdot: 5.0
+  Po1: 1.0e5
+  To1: 300.0
+  PR_tt: 2.0
+  # Aerodynamics
+  phi1: 0.6
+  Ma1_rel: 0.6
+  htr1: 0.5
+  DH: 1.0
+  Alpha2_rel: -60.0
+  # A first guess; the mean_line iterator below keeps it in step with the
+  # solution
+  Ys: 0.05
+
+annulus:
+  # Area through the impeller linear in mid-line radius, rather than held
+  # through the inducer and taken all at once round the bend; a straight,
+  # stationary diffuser hub, and the casing making the nozzle from the
+  # trailing edge
+  type: impeller
+  # Least squared curvature over hub and casing; above about 0.3 the
+  # casing dips inward behind the leading edge, and folds back by 0.4
+  AR_row: [0.25]
+  # Ducts two thirds of the datum's length
+  AR_gap: [0.71565, 0.3]
+  nozzle_ratio: 0.9
+
+blades:
+  - count:
+      type: Nb
+      Nb: 9
+    # Stacked on the trailing edge
+    m_stack: 1.0
+    # Tip clearance 1% of exit span, uniform in metres along the chord
+    tip: 0.01
+    reference_length:
+      thickness: span_in
+      tip: span_out
+    sections:
+      - spf: 0.1
+        # Leading edge on the mean line's angle, trailing edge 15 degrees less
+        # backswept against the slip of nine blades, which solved with
+        # multigrid off leaves the exit about 2 degrees too far back. The
+        # incidence and deviation iterators below take both on from here
+        dchi_LE: 0.0
+        dchi_TE: 15.0
+        # Turning brought forward a little, to unload the blade towards the
+        # trailing edge at high radius
+        camber: &camber
+          type: quadratic
+          aft_loading: -0.5
+        # Brind (2024): a 4:1 elliptic nose, constant thickness, then a
+        # parabolic taper from 60% chord to 35% of the maximum at a round
+        # trailing edge; maximum thickness 4% of inlet span
+        thickness: &thickness
+          type: impeller
+          t_max: 0.04
+          ellipse_ratio: 4.0
+          s_taper: 0.6
+          TE_ratio: 0.35
+          round_TE: true
+      - spf: 0.5
+        dchi_LE: 0.0
+        dchi_TE: 15.0
+        camber: *camber
+        thickness: *thickness
+      - spf: 0.9
+        dchi_LE: 0.0
+        dchi_TE: 15.0
+        camber: *camber
+        thickness: *thickness
+
+# Loss over the cut at the rotor exit, the station the deviation iterator
+# measures, as well as the standard plots
+post_process:
+  - type: traverse_contour
+
+# Throttle the outlet to the design mass flow. A small integral gain: the
+# flow answers a change in exit pressure slowly, so a larger one overshoots
+# and leaves the exit pressure swinging for thousands of steps
+operating_point:
+  mdot_adjust: 0.0
+  throttle_Kp: 0.5
+  throttle_Ki: 0.001
+
+iterate:
+  correct:
+    # Leading-edge recamber onto the stagnation point
+    - type: incidence
+    # Up to 5 degrees of recamber per iteration, since each recovers only a
+    # quarter of a degree of exit angle
+    - type: deviation
+      tolerance: 0.5
+      clip: 5.0
+    # Up to 20% of Ys per iteration
+    - type: mean_line
+      variables: [Ys]
+      clip: 0.2
+      tolerance: 0.02
+
+solver:
+  type: ember
+  n_step: 2000
+  n_step_avg: 500
+  n_step_log: 100
+  cfl: 4
+  n_stage: 4
+  sf_resid: 1
+  fac_mgrid: 0.2
+  # Two levels settle the loss in about 25% fewer steps than none, and a
+  # third buys nothing here
+  n_levels: 2
+  # The change limiter clips all five conserved variables of a cell by one
+  # factor, so it cannot keep a node's momentum change and cut its energy's
+  dampin: 25.0
+  adaptive_smoothing: true
+  # More smoothing where the pressure sensor is high, but each cell's
+  # sf2 * cfl * sensor capped at 0.3, under the 0.5 at which the smoother's
+  # block-face rows amplify
+  sf2: 0.5
+  sf4: 0.005
+  rf_inlet: 0.1
+  rf_outlet: 0.1
+  # A detuned march first, and once more for any later iteration that
+  # diverges, to carry the start through
+  n_step_soft: 500
+  n_step_retry: 500
+
+batch:
+  bounds:
+    mean_line.PR_tt: [1.5, 3.5]
+    mean_line.phi1: [0.35, 1.0]
+    mean_line.Ma1_rel: [0.3, 0.9]
+    mean_line.htr1: [0.2, 0.8]
+    mean_line.DH: [0.6, 1.4]
+    mean_line.Alpha2_rel: [-80.0, -20.0]
+    blades[0].count.Co: [0.4, 1.0]
+mesh:
+  type: ohp
+  yplus: 22.5
+  # The vaneless diffuser's hub stands still from the trailing edge
+  endwalls:
+    outlet:
+      hub: {type: stationary, m: 2.0}
+  # Half the default cell size along the blade at the leading edge
+  ds_LE: 0.005
