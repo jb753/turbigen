@@ -39,6 +39,7 @@ import turbigen._run.bconds
 import turbigen.iterate._clark
 import turbigen._solution.cuts
 import turbigen._solution.loading
+import turbigen._solution.profiles
 import turbigen._curves.shapespace
 import turbigen._curves.spancurve
 import turbigen.spanwise
@@ -381,6 +382,13 @@ def _require_cuts(result, what):
         raise MeasurementError(
             f"there is no solved grid, cut or saved, so {what} is unmeasured."
         )
+
+
+def _station_profile(result, k):
+    """Return :func:`turbigen._solution.profiles.station_profile` at station `k`,
+    raising :class:`MeasurementError` if `result` has no cuts to read."""
+    _require_cuts(result, f"the spanwise profile at station {k}")
+    return turbigen._solution.profiles.station_profile(result, k)
 
 
 def _merged(current, values):
@@ -2069,157 +2077,6 @@ class SurfaceReynolds(Iterator):
 #
 
 
-def span_fractions(cut):
-    """Return the span fraction of each *face* of a structured span cut.
-
-    By arc length along the cut, not by index: the cut's spanwise nodes are
-    the mesh's, clustered towards the endwalls, so an index fraction differs
-    from the span fraction most at the walls, which is exactly where a profile
-    is doing something.
-
-    Faces rather than nodes because :func:`ember.average.mass_average` reduces
-    over faces, so a nodal span fraction would be one longer than what it
-    returns.
-    """
-    x = np.asarray(cut.x)[:, 0]
-    r = np.asarray(cut.r)[:, 0]
-    arc = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(x), np.diff(r)))])
-    spf = arc / arc[-1]
-    return 0.5 * (spf[:-1] + spf[1:])
-
-
-WALL_TRIM = 1
-"""Stations dropped at each endwall before an exit profile is fitted.
-
-The outermost face of the cut sits a fraction of a per cent of span from the
-wall, where the pitch average reads the wall value itself. One face is enough
-to keep that out of the fit; dropping half a per cent of span instead was
-measured to change the fit error of the sweep10 profiles by nothing worth
-having.
-"""
-
-
-def exit_profile(result, modes, order):
-    """Return the modal coefficients of the profile leaving `result`.
-
-    Cut the last station, mass-average each quantity over the pitch, subtract
-    the mixed-out mean, normalise by that station's own dynamic head and
-    dynamic temperature, drop the outermost station at each wall, and fit.
-
-    Normalising by the *exit* station's own scales rather than the inlet's is
-    what makes "repeating" mean the shape repeats: a stage raises or drops the
-    level, and it is the redistribution about that level which comes round
-    again.
-
-    Parameters
-    ----------
-    result : Result
-        A solved run.
-    modes : turbigen.bconds.Modes
-        The shapes to fit, whose :meth:`~turbigen.bconds.Modes.fit` is weighted
-        by span rather than by how the cut clusters its stations.
-    order : int
-        Number of modes to fit. The constant is fitted and dropped, a profile
-        being a redistribution rather than a level.
-
-    Returns
-    -------
-    dict
-        One tuple of `order` coefficients per column of :attr:`Repeat.COLUMNS`.
-
-    """
-    spf, deficit, _ = exit_deficit(result)
-
-    inner = slice(WALL_TRIM, spf.size - WALL_TRIM)
-    return {
-        name: modes.fit(name, spf[inner], deficit[name][inner], order)
-        for name in Repeat.COLUMNS
-    }
-
-
-def _station_cut(result, k):
-    """Return the structured traverse cut at station `k` of `result`.
-
-    Parameters
-    ----------
-    result : Result
-        A solved run.
-    k : int
-        Index into :attr:`turbigen._solution.cuts.Cuts.plane`: twice the row index for
-        its inlet, one more for its outlet, -1 for the exit.
-
-    Returns
-    -------
-    cut : ember.block.Block
-        The cut, with span along axis 0 and pitch along axis 1, so that the
-        pitch is an axis to average over.
-    spf : (nspan,) array
-        Span fraction of each spanwise face of `cut`.
-
-    """
-    cut = result.cuts.plane[k]
-    return cut, span_fractions(cut)
-
-
-def exit_deficit(result):
-    """Return the pitch-averaged spanwise profile leaving `result`, unfitted.
-
-    The measurement :func:`exit_profile` fits, kept apart so that the sampled
-    profile itself can be studied: what order it needs, and where a fit to it
-    goes wrong.
-
-    Parameters
-    ----------
-    result : Result
-        A solved run.
-
-    Returns
-    -------
-    spf : (nspan,) array
-        Span fraction of each face.
-    deficit : dict
-        ``DPo``, ``DTo``, ``DAlpha`` and ``DBeta`` at each `spf`, about the
-        mixed-out mean, the first two in fractions of the scales below.
-    scales : dict
-        The mixed-out ``Po``, ``To``, ``Alpha``, ``Beta``, and the dynamic head
-        ``q`` and dynamic temperature ``dT`` the deficits are normalised by.
-
-    """
-    cut = result.cuts.plane[-1]
-    mean = ember.average.mix_out(cut)
-    spf = span_fractions(cut)
-
-    def pitchwise(name):
-        """Mass-average one quantity over the pitch, leaving the span.
-
-        Mass-weighted rather than area-weighted, so a low-momentum wake cannot
-        pull the profile around --- the same choice `_incidence` makes.
-        """
-        return ember.average.mass_average(getattr(cut, name), cut, axes=(1,))
-
-    # The scales are the exit station's own, and both vanish with the flow.
-    q = float(mean.Po) - float(mean.P)
-    dT = float(mean.To) - float(mean.T)
-
-    deficit = {
-        "DPo": (pitchwise("Po") - float(mean.Po)) / q,
-        "DTo": (pitchwise("To") - float(mean.To)) / dT,
-        "DAlpha": pitchwise("Alpha") - float(mean.Alpha),
-        "DBeta": pitchwise("Beta") - float(mean.Beta),
-    }
-
-    scales = {
-        "Po": float(mean.Po),
-        "To": float(mean.To),
-        "Alpha": float(mean.Alpha),
-        "Beta": float(mean.Beta),
-        "q": q,
-        "dT": dT,
-    }
-
-    return spf, deficit, scales
-
-
 class Repeat(Iterator):
     """Pass the exit profile back to the inlet, until the stage feeds itself.
 
@@ -2244,7 +2101,7 @@ class Repeat(Iterator):
 
     type: ClassVar[str] = "repeat"
 
-    COLUMNS: ClassVar[tuple[str, ...]] = ("DPo", "DTo", "DAlpha")
+    COLUMNS: ClassVar[tuple[str, ...]] = turbigen._solution.profiles.EXIT_COLUMNS
     """The profile columns this iterator owns."""
 
     ANGLES: ClassVar[tuple[str, ...]] = ("DAlpha", "DBeta")
@@ -2387,7 +2244,9 @@ class Repeat(Iterator):
     def error(self, config, result):
         _require_cuts(result, "the exit profile that feeds the inlet")
 
-        measured = exit_profile(result, self.modes(), self.order)
+        measured = turbigen._solution.profiles.exit_profile(
+            result, self.modes(), self.order
+        )
         current = self.unknowns(config)
 
         # Inlet minus the exit profile this stage is fed by, so that
@@ -2445,64 +2304,21 @@ class Repeat(Iterator):
 #
 
 
-def station_profile(result, k):
-    """Return the pitch-averaged spanwise profile at station `k` of `result`.
-
-    Every face of the cut, endwalls included; :func:`_fit` chooses which of
-    them a fit uses.
-
-    Parameters
-    ----------
-    result : Result
-        A solved run.
-    k : int
-        Twice the row index for its inlet, one more for its outlet.
-
-    Returns
-    -------
-    dict
-        Each a ``(nspan,)`` array over the spanwise faces: span fraction
-        ``spf``; mass flow ``mdot`` and annulus area ``area`` through each
-        face's strip, as relative weights; cumulative mass fraction ``F`` at
-        each face centre, hub to casing; and the mass-averaged meridional
-        velocity ``Vm``, angular momentum ``rVt`` and stagnation enthalpy
-        ``ho``.
-
-    """
-    _require_cuts(result, f"the spanwise profile at station {k}")
-    structured, spf = _station_cut(result, k)
-
-    def pitchwise(values):
-        return ember.average.mass_average(values, structured, axes=(1,))
-
-    mdot = np.abs(ember.average.flow_mass(structured, axes=(1,)))
-    x = np.asarray(structured.x)[:, 0]
-    r = np.asarray(structured.r)[:, 0]
-    area = 0.5 * (r[1:] + r[:-1]) * np.hypot(np.diff(x), np.diff(r))
-
-    return {
-        "spf": spf,
-        "mdot": mdot,
-        "area": area,
-        "F": (np.cumsum(mdot) - 0.5 * mdot) / np.sum(mdot),
-        "Vm": pitchwise(np.asarray(structured.Vm)),
-        "rVt": pitchwise(np.asarray(structured.r) * np.asarray(structured.Vt)),
-        "ho": pitchwise(np.asarray(structured.ho)),
-    }
-
-
 def _fitted_faces(knots, spf):
     """Return which faces at span fractions `spf` a fit on `knots` uses.
 
     Those between the outermost knots: beyond them the curve is only carried
     on straight, and fitted there, the endwall boundary layers would pull the
     knots. A single knot is a constant over the span, fitted to every face but
-    the :data:`WALL_TRIM` ones, where the pitch average reads the wall.
+    the :data:`~turbigen._solution.profiles.WALL_TRIM` ones, where the pitch average reads the wall.
     """
     spf = np.asarray(spf)
     if len(knots) == 1:
         keep = np.zeros(spf.size, dtype=bool)
-        keep[WALL_TRIM : spf.size - WALL_TRIM] = True
+        keep[
+            turbigen._solution.profiles.WALL_TRIM : spf.size
+            - turbigen._solution.profiles.WALL_TRIM
+        ] = True
         return keep
     return (spf >= knots[0]) & (spf <= knots[-1])
 
@@ -2643,7 +2459,7 @@ class SpanwiseInflow(_SpanwiseIterator):
         by the same amount, which no step can remove, because raising the knots
         raises their level with them.
         """
-        profile = station_profile(result, k)
+        profile = _station_profile(result, k)
         mean_line = result.machine.mean_line
         if field == "rVt":
             return profile, _swirl_offset(mean_line, k, profile["rVt"])
@@ -2719,7 +2535,7 @@ class _OutletIterator(_SpanwiseIterator):
         and turn the flow as well. Matched on the fit alone, a row can meet its
         target at every knot while doing several percent more work than the
         mean line asks. So the mean of the knots is held to the mean measured
-        over every face but the :data:`WALL_TRIM` ones: the knots converge on
+        over every face but the :data:`~turbigen._solution.profiles.WALL_TRIM` ones: the knots converge on
         the target moved by the difference between the two, and the row as a
         whole meets the mean line.
         """
@@ -2740,7 +2556,10 @@ class _OutletIterator(_SpanwiseIterator):
         target = np.asarray(getattr(self, self.targets[0]), dtype=float)
         target = target - mean(target)
 
-        inner = slice(WALL_TRIM, len(values) - WALL_TRIM)
+        inner = slice(
+            turbigen._solution.profiles.WALL_TRIM,
+            len(values) - turbigen._solution.profiles.WALL_TRIM,
+        )
         w = np.asarray(outlet["mdot"])[inner]
         whole = float(np.sum(w * np.asarray(values)[inner]) / np.sum(w))
 
@@ -2817,8 +2636,8 @@ class SpanwiseWork(_OutletIterator):
     def profile(self, result):
         mean_line = result.machine.mean_line
         k = 2 * self.i_row + 1
-        inlet = station_profile(result, k - 1)
-        outlet = station_profile(result, k)
+        inlet = _station_profile(result, k - 1)
+        outlet = _station_profile(result, k)
 
         ml_in = _station(mean_line, k - 1)
         ml_out = _station(mean_line, k)
@@ -2856,5 +2675,5 @@ class SpanwiseSwirl(_OutletIterator):
 
     def profile(self, result):
         k = 2 * self.i_row + 1
-        outlet = station_profile(result, k)
+        outlet = _station_profile(result, k)
         return outlet, _swirl_offset(result.machine.mean_line, k, outlet["rVt"])

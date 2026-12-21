@@ -44,6 +44,7 @@ from test_blade import FLUID, MEAN_LINE, blade, build
 
 import turbigen._solution.loading
 from turbigen import Config, DesignError, Result, bconds, iterate, node
+from turbigen._solution import profiles as solution_profiles
 from turbigen.iterate import _loop
 from turbigen._curves import shapespace
 from turbigen._solution.cuts import CutSpec
@@ -1044,8 +1045,7 @@ def test_a_damped_temperature_moves_the_fixed_point_not_the_path(monkeypatch):
     null error at an inlet carrying half the exit profile -- not merely take
     smaller steps towards carrying all of it, which is what a gain would do."""
     exit_profile = {"DPo": (0.4, 0.0), "DTo": (0.6, 0.0), "DAlpha": (2.0, 0.0)}
-    monkeypatch.setattr(
-        iterate, "exit_profile", lambda result, modes, order: exit_profile
+    monkeypatch.setattr(solution_profiles, "exit_profile", lambda result, modes, order: exit_profile
     )
 
     config = repeating(order=2, transfer_To=0.5)
@@ -2138,9 +2138,8 @@ def test_the_outermost_stations_do_not_move_the_fit(monkeypatch):
         values[[0, -1]] = -50.0
 
     def measured(deficit):
-        monkeypatch.setattr(
-            iterate, "exit_deficit", lambda result: (spf, deficit, {})
+        monkeypatch.setattr(solution_profiles, "exit_deficit", lambda result: (spf, deficit, {})
         )
-        return iterate.exit_profile(None, bconds.LegendreModes(), 3)
+        return solution_profiles.exit_profile(None, bconds.LegendreModes(), 3)
 
     assert measured(spiked)["DPo"] == pytest.approx(measured(clean)["DPo"])

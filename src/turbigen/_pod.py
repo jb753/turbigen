@@ -3,7 +3,7 @@
 A :class:`turbigen.bconds.Pod` profile is coefficients of modes tabulated in a
 file. This makes that file, from the exit profiles of runs already solved ---
 typically every converged run of a sweep, cut with
-:func:`turbigen.iterate.exit_deficit` --- so that the next sweep's repeating
+:func:`turbigen._solution.profiles.exit_deficit` --- so that the next sweep's repeating
 stages are fitted in the shapes the last one actually produced.
 
 A basis is built once and then fixed: the coefficients written against it mean
@@ -40,7 +40,7 @@ def build_basis(spf, profiles, n_mode, trim=1):
         Modes to keep per column, most energetic first.
     trim : int
         Stations dropped at each wall before decomposing, matching
-        :data:`turbigen.iterate.WALL_TRIM`.
+        :data:`turbigen._solution.profiles.WALL_TRIM`.
 
     Returns
     -------

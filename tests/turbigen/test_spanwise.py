@@ -48,6 +48,7 @@ import pytest
 from test_blade import SPF, blade, build
 
 from turbigen import DesignError, Result, iterate, node, post, spanwise
+from turbigen._solution import profiles as solution_profiles
 from turbigen._curves import spancurve
 from turbigen.iterate import _loop
 from turbigen._run import guess, restart
@@ -101,7 +102,7 @@ def station_flow(config, k, spf):
 
 
 def fake_profiles(config, ho_tilt=0.0):
-    """Return what :func:`iterate.station_profile` would measure, per station.
+    """Return what :func:`turbigen._solution.profiles.station_profile` would measure, per station.
 
     The design's own spanwise flow on a fine grid of faces, at uniform density.
     Stagnation enthalpy is the mean line's at each row inlet, tilted from hub
@@ -148,7 +149,7 @@ def measure(monkeypatch):
 
     def result_for(config, **kwargs):
         profiles = fake_profiles(config, **kwargs)
-        monkeypatch.setattr(iterate, "station_profile", lambda result, k: profiles[k])
+        monkeypatch.setattr(solution_profiles, "station_profile", lambda result, k: profiles[k])
         return Result(machine=config.design(), cuts=object())
 
     return result_for
@@ -528,13 +529,13 @@ def test_the_whole_span_mean_moves_the_target(measure, monkeypatch):
     outlet["rVt"] = outlet["rVt"] + band * 0.2 * float(station.r * station.Vm)
     profiles[1] = outlet
 
-    monkeypatch.setattr(iterate, "station_profile", lambda result, k: profiles[k])
+    monkeypatch.setattr(solution_profiles, "station_profile", lambda result, k: profiles[k])
 
     swirl = iterate.SpanwiseSwirl(i_row=0, rVt=(0.0,) * 3)
     m = swirl.measure(config, result)
     error = np.array(list(swirl.error(config, result).values()))
 
-    inner = slice(iterate.WALL_TRIM, band.size - iterate.WALL_TRIM)
+    inner = slice(solution_profiles.WALL_TRIM, band.size - solution_profiles.WALL_TRIM)
     w = outlet["mdot"][inner]
     whole = np.sum(w * 0.2 * band[inner]) / np.sum(w)
     np.testing.assert_allclose(m["measured"], 0.0, atol=1e-6)
