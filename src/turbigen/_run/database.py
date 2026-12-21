@@ -375,7 +375,8 @@ def _compatible(path, config, wanted, identity=None):
         return False
 
     if identity is not None:
-        theirs = getattr(config.inlet_profile, "identity", None)
+        profile = config.inlet_profile
+        theirs = None if profile is None else profile.identity
         if theirs != identity:
             logger.warning(
                 f"Skipping {path}, whose inlet profile is written in different "

@@ -46,9 +46,7 @@ def plot_type(processor):
     A post-processor's own `type`; a chain plot has none, so its class name
     without "Plot", as `iteration` for :class:`~turbigen.post.IterationPlot`.
     """
-    return getattr(processor, "type", None) or type(
-        processor
-    ).__name__.lower().removesuffix("plot")
+    return processor.type or type(processor).__name__.lower().removesuffix("plot")
 
 
 def data_key(processor):
@@ -257,7 +255,7 @@ def write_report(trajectory, out_dir, svg=False, history=None, draw=True):
 
     def figures(processor, *args):
         """Draw `processor` on `args`, keeping what it extracted."""
-        if getattr(processor, "data_class", None) is None:
+        if processor.data_class is None:
             return processor.report(*args)
         data = processor.extract(*args)
         if data is None:
@@ -310,7 +308,7 @@ def write_report(trajectory, out_dir, svg=False, history=None, draw=True):
 def _extract_into(entries, processor, *args):
     """Keep in `entries` what `processor` extracts from `args`, if it extracts
     anything: what :func:`write_report` saves when it draws nothing."""
-    if getattr(processor, "data_class", None) is None:
+    if processor.data_class is None:
         return
     data = processor.extract(*args)
     if data is not None:

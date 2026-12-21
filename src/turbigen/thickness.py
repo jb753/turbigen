@@ -53,6 +53,17 @@ class ThicknessDesign(Node):
     The :doc:`/blade` page covers how a distribution is placed on a blade.
     """
 
+    @classmethod
+    def bounded_fields(cls, fields):
+        """Return constructor `fields`, blended between sections, pulled back
+        inside whatever bounds this design keeps; unchanged by default.
+
+        For :func:`turbigen.blade._interpolate`, which hands every section it
+        builds through this first: a spline between valid sections can
+        overshoot to one that is not.
+        """
+        return fields
+
     round_TE: bool = False
     """Close the trailing edge with a circular arc rather than leave it blunt.
 

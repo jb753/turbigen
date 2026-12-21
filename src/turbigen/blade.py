@@ -738,7 +738,7 @@ def _interpolator(nodes, spf_sections, extrapolate):
     design are interpolated between the sections, and carried beyond them as
     `extrapolate` says (:func:`ember.util.interp1d`).
 
-    A design with a ``bounded_fields`` classmethod is handed the interpolated
+    The design's ``bounded_fields`` classmethod is handed the interpolated
     fields before it is built, to pull back inside its bounds whatever the
     spline between valid sections overshot to. A cubic through three noses can
     dip below the smallest of them.
@@ -803,7 +803,6 @@ def _interpolator(nodes, spf_sections, extrapolate):
         )
         for name in names
     ]
-    bounded_fields = getattr(cls, "bounded_fields", None)
 
     def at(spf):
         interpolated = np.asarray(spline(spf)).reshape(-1)
@@ -821,8 +820,7 @@ def _interpolator(nodes, spf_sections, extrapolate):
             else:
                 moved[name] = chunk[0]
 
-        if bounded_fields is not None:
-            moved = bounded_fields(moved)
+        moved = cls.bounded_fields(moved)
 
         try:
             return cls(**moved)

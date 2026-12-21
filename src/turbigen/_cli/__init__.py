@@ -401,7 +401,7 @@ def _would_overwrite_input(args, path):
     only resolved once, later. With a literal `-o dir` the run writes
     `dir/output.yaml`, which is `path` only if `path` already lives in `dir`.
     """
-    workdir = getattr(args, "workdir", None)
+    workdir = args.workdir
 
     if workdir is None:
         return True
@@ -464,7 +464,7 @@ def out_dirs(args, paths):
     Computed before anything is created, so that a refusal happens before a
     directory is made rather than after.
     """
-    if workdir := getattr(args, "workdir", None):
+    if workdir := args.workdir:
         return [Path(workdir)]
 
     return [path.resolve().parent for path in paths]
@@ -480,7 +480,7 @@ def clobbered_dirs(args, paths):
     their own or under a speedline's `speed_*`.
     """
     directories = out_dirs(args, paths)
-    if getattr(args, "command", None) != "chic" or getattr(args, "workdir", None):
+    if args.command != "chic" or args.workdir:
         return directories
 
     replaced = []
@@ -508,16 +508,14 @@ def check_clobber(args, directories):
     replacing one.
 
     Two things keep this from firing where it has no business. It is **scoped
-    by capability**: a verb that offers no `--force` cannot be destroying
-    anything, which excludes `design` (writes nothing) and `report` (never
+    by capability**: a verb that offers no `--force`, and so is not marked as
+    one that `solves`, cannot be destroying anything, which excludes `design` (writes nothing) and `report` (never
     removes an answer it did not reach) without naming either. And it keys on a
     recorded `result:` rather than on the file existing, because `output.yaml`
     stopped meaning "a run finished here" once `report` began writing one --- so
     plotting a batch does not then block running it.
     """
-    # Not `getattr(..., False)`: the absence of the attribute is the signal, and
-    # is different from the flag being present and unset.
-    if not hasattr(args, "force") or args.force:
+    if not args.solves or args.force:
         return
 
     answered = [
@@ -552,7 +550,7 @@ def redirect(args, paths):
     walks up from it, and `iterate` and `chic` write an `input.yaml` into every
     directory they invent. A flag that split the two would break all three.
     """
-    workdir = getattr(args, "workdir", None)
+    workdir = args.workdir
     if workdir is None:
         return paths
 
@@ -597,7 +595,7 @@ def record_input(args, config_path):
     by offering `--force`: `design` writes nothing, and `report` writes no
     answer.
     """
-    if not hasattr(args, "force"):
+    if not args.solves:
         return
     _write_input(args, config_path, Path(config_path).parent)
 
@@ -655,7 +653,7 @@ def _check_not_someone_elses(args, copied, data):
     that will not parse counts as different: unreadable is not the same as
     absent, and the file is somebody's either way.
     """
-    if getattr(args, "force", False) or not copied.is_file():
+    if args.force or not copied.is_file():
         return
 
     try:
@@ -706,7 +704,7 @@ def each(args, one):
     # answers. Written back onto the arguments so that everything downstream
     # sees the directory that was chosen, the same way `logging_into` records
     # where a verb wrote.
-    if getattr(args, "workdir", None) is not None:
+    if args.workdir is not None:
         # Before the workdir is resolved, because resolving a `%` now *makes*
         # the directory in order to claim its number -- so a config with a typo
         # in it has to fail here, or it would leave an empty numbered directory
@@ -730,7 +728,7 @@ def each(args, one):
 
     paths = redirect(args, paths)
 
-    if getattr(args, "queue", False):
+    if args.queue:
         return submit_targets(args, paths)
 
     status = 0
@@ -740,7 +738,7 @@ def each(args, one):
         # As each target starts rather than all of them first, so that one
         # that will not build stops the ones behind it, not the ones before.
         # A queued target records its own when the job runs it.
-        if getattr(args, "workdir", None) is None:
+        if args.workdir is None:
             record_input(args, path)
         status = max(status, one(args, path))
 
@@ -755,22 +753,22 @@ def each(args, one):
 def _after(args):
     """Return the job ids --after names, however many times and however
     comma-separated it was given."""
-    given = getattr(args, "after", None) or ()
+    given = args.after or ()
     return tuple(job_id for value in given for job_id in value.split(",") if job_id)
 
 
 def _waits(args):
     """Return whether this invocation is being queued to start after another
     job."""
-    return bool(getattr(args, "queue", False) and _after(args))
+    return bool(args.queue and _after(args))
 
 
 def _check_queue_options(args):
     """Refuse --parsable and --after without --queue, there being no job to
     report or to hold back."""
-    if getattr(args, "queue", False):
+    if args.queue:
         return
-    if getattr(args, "parsable", False):
+    if args.parsable:
         raise ValueError("--parsable reports what --queue submitted, so it needs -Q.")
     if _after(args):
         raise ValueError("--after holds back what --queue submits, so it needs -Q.")
@@ -816,7 +814,7 @@ def submit_targets(args, paths):
         paths,
         args.command,
         task_options(args),
-        getattr(args, "parsable", False),
+        args.parsable,
         _after(args),
     )
 
@@ -864,7 +862,7 @@ def task_options(args):
     """
     options = []
 
-    if getattr(args, "force", False):
+    if args.force:
         options.append("--force")
 
     for override in args.overrides:
@@ -873,13 +871,13 @@ def task_options(args):
     if args.verbose:
         options.append("-v")
 
-    if getattr(args, "svg", False):
+    if args.svg:
         options.append("--svg")
 
-    if getattr(args, "grid", False):
+    if args.grid:
         options.append("--grid")
 
-    if getattr(args, "no_report", False):
+    if args.no_report:
         options.append("--no-report")
 
     # In place of `-o`, so a queued iterate or chic still promotes its settled
@@ -911,7 +909,7 @@ def is_copy(args):
     Directly, with `-o` on this command line, or on the one that submitted
     this job and made the copy before it was queued.
     """
-    return getattr(args, "workdir", None) is not None or getattr(args, "copied", False)
+    return args.workdir is not None or args.copied
 
 
 #
@@ -1058,7 +1056,7 @@ def _report_one(args, config_path):
     made self-contained, so a later report of the copy draws geometry and mesh
     only, which is the same rule applied again.
     """
-    source = Path(getattr(args, "copied_from", None) or config_path)
+    source = Path(args.copied_from or config_path)
 
     with logging_into(args, config_path) as out_dir:
         config = load_config(config_path, args)
@@ -1499,9 +1497,10 @@ def cmd_serve(parser, args):
     """Browse, or export, the runs under ``args.directory``."""
     from turbigen._cli import serve
 
-    for flag in ("embed", "rst"):
-        if getattr(args, flag) and not args.export:
-            parser.error(f"--{flag} says how to --export, so it needs that too")
+    if args.embed and not args.export:
+        parser.error("--embed says how to --export, so it needs that too")
+    if args.rst and not args.export:
+        parser.error("--rst says how to --export, so it needs that too")
     if args.embed and args.rst:
         parser.error("--rst always puts a run in its page, so --embed adds nothing")
 
@@ -1551,6 +1550,25 @@ def _make_parser():
             "system. Each command carries the design one stage further through "
             "the pipeline."
         ),
+    )
+    # Every option some verb lacks, at the value it takes when not given, so
+    # code shared between the verbs reads each one plainly. `out_dir` and
+    # `copied_from` are not options but are written onto the arguments as a
+    # verb runs. `solves` is set by `--force`, the mark of a verb that records
+    # an answer.
+    parser.set_defaults(
+        workdir=None,
+        copied=False,
+        copied_from=None,
+        out_dir=None,
+        force=False,
+        solves=False,
+        queue=False,
+        parsable=False,
+        after=None,
+        svg=False,
+        grid=False,
+        no_report=False,
     )
     parser.add_argument(
         "-V",
@@ -1684,10 +1702,12 @@ def _make_parser():
 def _add_force_argument(parser):
     """Add --force, which allows a run to replace an answer already recorded.
 
-    Only on the verbs that solve. `check_clobber` treats the absence of this
-    flag as the verb having nothing to destroy, so adding it to a verb that
-    writes no answer would switch a guard on rather than off.
+    Only on the verbs that solve, which it marks as such by `solves`.
+    `check_clobber` and `record_input` treat a verb without that mark as
+    having nothing to destroy, so adding this to a verb that writes no answer
+    would switch a guard on rather than off.
     """
+    parser.set_defaults(solves=True)
     parser.add_argument(
         "-f",
         "--force",

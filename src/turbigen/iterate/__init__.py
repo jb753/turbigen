@@ -2051,14 +2051,14 @@ class SurfaceReynolds(Iterator):
     @staticmethod
     def _mu(config):
         """Return the viscosity this iterator moves [kg/m/s]."""
-        mu = getattr(config.fluid, "mu", None)
-        if mu is None:
+        # A field, because moving it is a `dataclasses.replace` of the fluid.
+        if "mu" not in {field.name for field in dataclasses.fields(config.fluid)}:
             raise ValueError(
                 f"Cannot reach a surface Reynolds number by changing the "
                 f"viscosity of a {type(config.fluid).__name__}, which has no "
                 f"mu to change."
             )
-        return mu
+        return config.fluid.mu
 
 
 #
@@ -2199,7 +2199,7 @@ class Repeat(Iterator):
         profile = config.inlet_profile
         stored = {}
         for name in self.COLUMNS:
-            values = getattr(profile, name, ()) if profile is not None else ()
+            values = () if profile is None else getattr(profile, name)
             # Zeros where there is no profile yet, or where it is shorter than
             # this iterator wants: a uniform inlet is the first iteration.
             stored[name] = tuple(values) + (0.0,) * (self.order - len(values))

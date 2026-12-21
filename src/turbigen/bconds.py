@@ -58,6 +58,10 @@ class InletProfile(Node):
     angle. Empty means uniform in that quantity.
     """
 
+    identity: ClassVar[str | None] = None
+    """What another profile must share for its coefficients to mean the same;
+    None for one given as values, which has no modes."""
+
     def column(self, name, spf):
         """Return one perturbation evaluated at `spf`, or zero if not given."""
         raise NotImplementedError(

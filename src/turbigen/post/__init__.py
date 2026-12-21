@@ -196,6 +196,10 @@ def styled():
 class Post(Node):
     """Base for post-processors."""
 
+    data_class: ClassVar[type] = None
+    """The :class:`~turbigen.post._plotdata.PlotData` a :class:`DataPost`
+    extracts; None for a plain `Post`, which draws without keeping anything."""
+
     def report(self, config, result):
         """Return figures describing `result`.
 
@@ -238,10 +242,6 @@ class DataPost(Post):
     `report` is the two in sequence and is not overridden: a subclass that
     needs to draw from more than its data is a plain `Post`.
     """
-
-    data_class: ClassVar[type] = None
-    """The :class:`~turbigen.post._plotdata.PlotData` :meth:`extract` returns, which
-    is what a file of it is read back as."""
 
     cosmetic_fields: ClassVar[tuple[str, ...]] = ()
     """Fields that change only how the data is drawn, never what is extracted."""
@@ -456,9 +456,10 @@ class SectionWallPlot(RowPlot):
     def _prepare(self, config, result):
         """Return each section's blade walls, with y+ and the shape factor,
         keyed by span fraction."""
-        # Under the law the solution was marched with, which only ember has; a
-        # solver without one is read under ember's default.
-        wall_law = getattr(config.solver, "wall_law", "fit")
+        # Under the law the solution was marched with; a config that no longer
+        # names its solver is read under ember's default.
+        solver = config.solver
+        wall_law = "fit" if solver is None else solver.yplus_law()
         annulus = result.machine.annulus
         return {
             section.spf: turbigen._solution.surfaces.section_walls(
@@ -2338,6 +2339,10 @@ class PostChain:
     Split as a :class:`DataPost` is, into :meth:`extract` and :meth:`draw`,
     which `report` runs in sequence.
     """
+
+    type: ClassVar[str | None] = None
+    """None, as a chain is never named in a config; a post data file names its
+    plot after the class instead."""
 
     data_class = None
     """The :class:`~turbigen.post._plotdata.PlotData` :meth:`extract` returns."""

@@ -48,7 +48,7 @@ def main(argv=None):
         # In a finally block so that a run which fell over still reports how
         # long it took to get there, and where it left what it had written.
         logger.info(f"Total time: {_format_elapsed(timer() - start_tic)}")
-        if out_dir := getattr(args, "out_dir", None):
+        if out_dir := args.out_dir:
             logger.info(f"Output directory was: {out_dir}")
 
 

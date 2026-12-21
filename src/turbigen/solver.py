@@ -120,6 +120,14 @@ class Solver(Node):
         """
         return bool(history.check_convergence())
 
+    def yplus_law(self):
+        """Return the wall law y+ is read under for a solution this marched.
+
+        The law ember's own wall treatment uses, which is a setting only ember
+        has; another solver's solution is read under ember's default.
+        """
+        return "fit"
+
 
 class Ember(Solver, ember.solver.Solver):
     """The ember explicit time-marching solver.
@@ -136,6 +144,9 @@ class Ember(Solver, ember.solver.Solver):
     # Restated to carry a description, which ember does not give it.
     n_step: int
     """Number of time steps to march [--]."""
+
+    def yplus_law(self):
+        return self.wall_law
 
 
 if ember_ts is not None:

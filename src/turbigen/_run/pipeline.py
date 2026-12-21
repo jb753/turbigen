@@ -397,12 +397,7 @@ def _march(config, restart_path, warm, soft, retry, workdir):
         # A hard start that diverged gets one more go. Only one that had no
         # soft start: a soft pass that ran and still led here is not helped by
         # running it again.
-        if (
-            retry
-            and not soft_ran
-            and config.solver.n_step_retry
-            and getattr(history, "diverged", False)
-        ):
+        if retry and not soft_ran and config.solver.n_step_retry and history.diverged:
             run_log.info(
                 "Diverged without a soft start; retrying from the same field "
                 f"with {config.solver.n_step_retry} soft steps"
@@ -452,7 +447,7 @@ def _save_field(out_dir, config, grid, history, keep_grid=False):
     # needs the geometry most: a divergence reports where it happened in index
     # space, and turning `i[144:144]` into a trailing edge takes coordinates.
     # So the whole grid goes down, coordinates, patches and all; or on --grid.
-    if keep_grid or getattr(history, "diverged", False):
+    if keep_grid or history.diverged:
         save_grid(out_dir / GRID_NAME, grid)
 
 

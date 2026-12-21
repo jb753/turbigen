@@ -446,8 +446,8 @@ def sweep(config, run, direction=1):
 
 def _mdot(result):
     """Return the mass flow `result` passed at the outlet, or None if it
-    carries no flow, as a stand-in need not."""
-    if getattr(result, "mixed_out", None) is None:
+    could not be mixed out."""
+    if result.mixed_out is None:
         return None
     return float(result.mixed_out.outlet.mdot)
 
@@ -467,7 +467,7 @@ def format_table(points, bracket, name="DP_adjust"):
     ]
 
     for point in points:
-        actual = getattr(point.result, "mixed_out", None)
+        actual = point.result.mixed_out
         if actual is None:
             mdot = pr = "--"
         else:
