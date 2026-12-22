@@ -26,6 +26,7 @@ import pytest
 import yaml
 
 from turbigen import Config
+from turbigen._run import plugins
 
 EXAMPLES = sorted((Path(__file__).resolve().parents[2] / "examples").glob("*.yaml"))
 
@@ -73,6 +74,8 @@ def _without(data, path):
 def test_an_example_restates_no_default(path):
     """An example shows what its case needs, so a key that leaves the config as it
     was when dropped is one a reader is told to think about for nothing."""
+    # A config read from a dict has no path to look for its plugins from
+    plugins.discover(path.parent)
     data = yaml.safe_load(path.read_text())
     whole = repr(Config.from_dict(copy.deepcopy(data)))
 
