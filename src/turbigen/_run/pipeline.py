@@ -349,7 +349,7 @@ def soft_start(solver, grid, n_step=None, workdir=None):
     if n_step is None:
         n_step = solver.n_step_soft
 
-    soft = dataclasses.replace(solver.soft(), n_step=n_step)
+    soft = solver.soft(n_step=n_step)
 
     run_log.info(f"Soft start: {n_step} steps")
     history = soft.solve(grid, workdir)
