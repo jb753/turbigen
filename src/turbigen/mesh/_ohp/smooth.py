@@ -136,12 +136,16 @@ class Section:
             for k in (0, 1)
         )
 
-    def polish(self):
-        """Polish the cells the sweeps leave poor, the O block's first held."""
+    def poor(self):
+        """The nodes of the cells the sweeps leave poor."""
+        return self.mesher._poor_nodes(self.topo, self.topo.scatter(self.X))
+
+    def polish(self, poor):
+        """Polish the cells round nodes `poor`, the O block's first held."""
         tune, topo = self.mesher.tune, self.topo
         hold = self.gid[:, : tune.hold_coarse + 1].ravel()
         d = self.mesher._polish_shift(
-            topo, hold, topo.scatter(self.X), tune.polish_coarse_rings
+            topo, poor, hold, topo.scatter(self.X), tune.polish_coarse_rings
         )
         self.X = (self.X + d).astype(self.X.dtype)
 
@@ -375,6 +379,9 @@ def smooth(made, blade, spf, match):
     """Smooth sections `made` of a row at `spf`, all together, then polish each.
     Returns how many cells the O block is to have across, and how they settled.
 
+    The same nodes are polished on every section, those near a cell poor on any: were
+    each to choose its own, the lines up the span would kink where the choice changes.
+
     How many that is, and with `match` which blade nodes face each other, are found
     after the first :data:`FIRST` sweeps. The sections are swept :func:`n_thread` at a
     time."""
@@ -390,8 +397,10 @@ def smooth(made, blade, spf, match):
         if match:
             level_pairs(made, blade, spf)
         how = settle(made, sweep)
+    # Numbered alike on every section, as they share one topology
+    poor = np.unique(np.concatenate([s.poor() for s in made]))
     for s in made:
-        s.polish()
+        s.polish(poor)
     return across, how
 
 

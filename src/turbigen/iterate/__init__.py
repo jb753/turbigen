@@ -1775,7 +1775,7 @@ class MeanLine(Iterator):
     tolerance: float = 0.02
     """Permissible error, as a fraction of the nominal value."""
 
-    clip: float = 0.2
+    clip: float = 0.5
     """Largest change in one iteration, as a fraction of the nominal value.
 
     Relative for the reason :attr:`tolerance` is, and to the same nominal:

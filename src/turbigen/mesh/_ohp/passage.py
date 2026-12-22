@@ -294,9 +294,10 @@ class _Tune(Node):
     """Nodes along each side of the patch drawn in towards a corner."""
 
     polish_below: float = 45.0
-    """Once smoothed, the nodes of each section near any cell whose worst corner
-    angle, folded onto 0 to 90 degrees, is under this are polished: within a few
-    cells of it, short of the O block's first layers. None if zero."""
+    """Once smoothed, the nodes near any cell whose worst corner angle on any section,
+    folded onto 0 to 90 degrees, is under this are polished, the same ones on every
+    section: within a few cells of it, short of the O block's first layers. None if
+    zero."""
 
     tip_match: int = 0
     """How a tip gap's H block meets its O block: 1 node for node all round;
@@ -355,7 +356,7 @@ class _Tune(Node):
     round."""
 
     polish_coarse_rings: int = 2
-    """How many cells out from each poor cell of a swept plane are polished."""
+    """How many cells out from each cell poor on any swept plane are polished."""
 
     hold_coarse: int = 1
     """Layers of cells off the blade the polish of a swept plane leaves be."""
@@ -1139,12 +1140,7 @@ class OHPassage(Mesher):
             n[i3] = n[i1] = max(n[i3], n[i1], self.tune.n_side_min)
             n_wall.append([_up_even(k) for k in n])
             n_O.append(round(self.tune.o_coarse_factor * lay.t_O / lay.H_coarse))
-        n_wall = [max(k) for k in zip(*n_wall)]
-        if row.tip_gap and sum(n_wall) % 4:
-            # Eight times as many round the blade once refined, so that however a
-            # gap that matches all round is laid out, its H block is a multiple of
-            # four long: half of what is left of them past its nose and tail
-            n_wall[2] += 2
+        n_wall = _whole_blocks([max(k) for k in zip(*n_wall)])
         layout = dataclasses.replace(
             layout,
             n_wall=tuple(n_wall),
@@ -1591,20 +1587,23 @@ class OHPassage(Mesher):
         density = self._wall_density(points, s_LE, lay, blade, cmap.spf)
         return lay, wall, s, density
 
-    def _polish_shift(self, topo, hold, xy, rings):
-        """Return how far polishing moves each node of blocks `xy`.
-
-        The nodes within `rings` cells of every cell whose worst corner is
-        under :attr:`polish_below`, against cells the size they are; the
-        nodes `hold`, the O block's first layers of cells off the blade, held
-        so its spacing and squareness there stay as clustered.
-        """
+    def _poor_nodes(self, topo, xy):
+        """Return the nodes of every cell of blocks `xy` whose worst corner is
+        under :attr:`polish_below`."""
         poor = []
         for B, g in zip(xy, topo.gid):
             bad = _cell_angles(B) < self.tune.polish_below
             for corner in (g[:-1, :-1], g[1:, :-1], g[1:, 1:], g[:-1, 1:]):
                 poor.append(corner[bad])
-        poor = np.unique(np.concatenate(poor))
+        return np.unique(np.concatenate(poor))
+
+    def _polish_shift(self, topo, poor, hold, xy, rings):
+        """Return how far polishing moves each node of blocks `xy`.
+
+        The nodes within `rings` cells of nodes `poor`, against cells the size
+        they are; the nodes `hold`, the O block's first layers of cells off the
+        blade, held so its spacing and squareness there stay as clustered.
+        """
         X = topo.gather(xy)
         if not len(poor):
             return np.zeros_like(X)
@@ -1756,3 +1755,26 @@ class OHPassage(Mesher):
 #
 # GEOMETRY HELPERS
 #
+
+
+def _whole_blocks(n_wall):
+    """Return the coarse cells along each piece of the blade, even numbers, with
+    those along each block that meets it raised to a multiple of four.
+
+    The passage block runs along each side, the block ahead of the blade round
+    the nose, and the one behind it along both pieces of the rear, which are on
+    either side of the cut. Once refined each is a multiple of eight, so that
+    multigrid can halve those blocks, and the ducts beyond as wide as them, three
+    times. So is the whole way round the blade, so however a tip gap that matches
+    all round is laid out, its H block is a multiple of four long: half of what is
+    left of them past its nose and tail.
+    """
+    lower, side, nose, other, upper = n_wall
+    side, nose, other = (n + n % 4 for n in (side, nose, other))
+    # To the piece with more, where two cells change the spacing least
+    if (lower + upper) % 4:
+        if lower > upper:
+            lower += 2
+        else:
+            upper += 2
+    return [lower, side, nose, other, upper]
