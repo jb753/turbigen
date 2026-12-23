@@ -840,41 +840,39 @@ def test_a_cusp_changes_sides_up_a_blade_twisted_through_axial():
 RADIAL_OUTLET = Path(__file__).parents[1] / "data" / "cusp_radial_outlet.yaml"
 
 
-def _cusp_aspect_ratios(block, config, machine):
-    """Return the length of the cusp over the width of the trailing edge at
-    each span of `block` where the blade has its full thickness.
+def _cusp_aspect_ratios(block, row, config, machine):
+    """Return the length of the cusp of `row` over the thickness of its
+    trailing edge at each span of `block` where the blade is full size.
 
     Worked in the conformal plane, `m'` against theta, where the cusp's
-    shape is what it is on the blade-to-blade surface. The length is the chord
-    from the middle of the trailing edge to the tip, and the width is the
-    trailing edge's pitchwise width there, turned normal to that chord.
+    shape is what it is on the blade-to-blade surface. The trailing edge is
+    the blade's own, between the last points of its two surfaces, and the
+    length is the chord from the middle of that to the mesh's tip.
 
     Spans the tip gap's pinch reaches are left out: the blade thins to nothing
     over the top `pinch_ramp` gap-heights, narrowing the trailing edge under a
-    cusp sized for the full section, so the ratio there grows without bound.
-    Span fraction is arc length at the trailing edge, which is where the
-    mesher's own spanwise grid puts it.
+    cusp sized for the full section. Span fraction is arc length at the
+    trailing edge, which is where the mesher's own spanwise grid puts it.
     """
     cusp = next(p for p in block.patches if isinstance(p, ember.patch.CuspPatch))
     ite, itip = cusp.ist, cusp.ien
     pitch = 2.0 * np.pi / block.Nb
-    x, r, t = block.x[..., 0], block.r[..., 0], block.t
+    x, r, t = (v.astype(float) for v in (block.x[..., 0], block.r[..., 0], block.t))
     dmp = np.hypot(np.diff(x, axis=0), np.diff(r, axis=0)) / (0.5 * (r[1:] + r[:-1]))
     dm_cusp = dmp[ite:itip].sum(axis=0)
-
-    def centre(i):
-        return 0.5 * (t[i, :, 0] + t[i, :, -1] - pitch)
-
-    width = np.abs(pitch - (t[ite, :, -1] - t[ite, :, 0]))
-    length = np.hypot(dm_cusp, centre(itip) - centre(ite))
 
     ds = np.hypot(np.diff(x[ite]), np.diff(r[ite]))
     spf = np.concatenate(((0.0,), np.cumsum(ds))) / ds.sum()
     tip = config.mesh._uniform_tip_fraction(machine)
-    solid = spf <= 1.0 - tip * config.mesh.pinch_ramp
 
-    with np.errstate(divide="ignore"):
-        return (length**2 / (width * dm_cusp))[solid]
+    AR = []
+    for j in np.flatnonzero(spf <= 1.0 - tip * config.mesh.pinch_ramp):
+        a, b = (surf[-1, :3] for surf in row.blade.evaluate_section(spf[j]))
+        dm_TE = np.hypot(*(a - b)[:2]) / (0.5 * (a[1] + b[1]))
+        dt = t[itip, j, 0] - 0.5 * (a[2] + b[2])
+        dt -= pitch * np.round(dt / pitch)
+        AR.append(np.hypot(dm_cusp[j] + 0.5 * dm_TE, dt) / np.hypot(dm_TE, a[2] - b[2]))
+    return np.array(AR)
 
 
 def test_ar_cusp_max_defaults_to_three():
@@ -889,22 +887,37 @@ def test_ar_cusp_max_must_be_positive(AR_cusp_max):
 
 def test_the_cusp_is_at_most_ar_cusp_max_trailing_edges_long():
     """Where the tangents of the two surfaces meet further away than that,
-    the cusp is closed short of it.
-
-    Run on to where the tangents meet, these blades' cusps are 2.5 to 2.8
-    trailing edges long on the first row and 2.2 to 2.3 on the second.
-    Brought in, a cusp shortens only so far, and the first row's hub section
-    no shorter than 2.2: the mesher refuses a cap below that. So the cap sits
-    between the two, acting on every span of the first row, whose uncapped
-    cusps would fail the check, and on none of the second.
-    """
-    AR_cusp_max = 2.4
+    the cusp is closed short of it."""
+    AR_cusp_max = 1.7
     config = build(mesh={**CUSP, "AR_cusp_max": AR_cusp_max})
     machine = config.design()
-    grid = config.mesh.mesh(machine)
+    uncapped = build(mesh={**CUSP, "AR_cusp_max": 10.0}).mesh.mesh(machine)
 
-    for block in grid:
-        assert _cusp_aspect_ratios(block, config, machine).max() <= 1.1 * AR_cusp_max
+    for row, block, free in zip(machine.rows, config.mesh.mesh(machine), uncapped):
+        # The cap acts on every span
+        assert _cusp_aspect_ratios(free, row, config, machine).min() > 1.1 * AR_cusp_max
+        AR = _cusp_aspect_ratios(block, row, config, machine)
+        np.testing.assert_allclose(AR, AR_cusp_max, rtol=0.02)
+
+
+@pytest.mark.parametrize("dchi_TE", [-10.0, 0.0, 10.0])
+def test_a_steep_trailing_edge_is_closed_where_its_tangents_meet(dchi_TE):
+    """The cap is on the thickness of the trailing edge, not the narrower
+    width its sides have closed to by its last axial station, which would cut
+    short or refuse the same cusp on a steeper blade."""
+    blades = [blade(dchi_TE=dchi_TE), blade(dchi_LE=2.0)]
+    machine = build(blades=blades).design()
+    default = build(mesh=CUSP).mesh.mesh(machine)
+    uncapped = build(mesh={**CUSP, "AR_cusp_max": 10.0}).mesh.mesh(machine)
+
+    np.testing.assert_array_equal(default[0].xrt, uncapped[0].xrt)
+    assert (default[0].vol > 0.0).all()
+
+
+def test_a_cap_the_cusp_cannot_be_closed_within_is_refused():
+    config = build(mesh={**CUSP, "AR_cusp_max": 0.5})
+    with pytest.raises(ValueError, match="cannot be closed within AR_cusp_max"):
+        config.mesh.mesh(config.design())
 
 
 def test_a_cusp_short_of_the_cap_is_left_where_the_tangents_meet():
@@ -925,9 +938,9 @@ def test_a_narrow_radial_trailing_edge_wedge_is_capped_by_default():
     machine = config.design()
     grid = config.mesh.mesh(machine)
 
-    for block in grid:
-        AR = _cusp_aspect_ratios(block, config, machine)
-        assert AR.max() <= 1.1 * config.mesh.AR_cusp_max
+    for row, block in zip(machine.rows, grid):
+        AR = _cusp_aspect_ratios(block, row, config, machine)
+        assert AR.max() <= 1.02 * config.mesh.AR_cusp_max
 
 
 def test_a_radial_outlet_behind_a_cusp_is_not_sheared():

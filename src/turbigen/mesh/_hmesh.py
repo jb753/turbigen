@@ -225,8 +225,14 @@ class H(Mesher):
     A cusp runs on from the trailing edge to where the tangents of the two
     surfaces meet, unless that is further than this: then its tip is put this
     far along, midway between the tangent lines, and each side's cubic bends
-    to close on it. The length is along the cusp and the thickness across it,
-    both on the blade-to-blade surface.
+    to close on it. The length is from the middle of the squared-off trailing
+    edge to the tip, and the thickness that edge's own, both on the
+    blade-to-blade surface.
+
+    The tip has to be downstream of all of the blade, which at an exit angle
+    ``chi`` is ``tan(chi)/2`` thicknesses from that middle, so on a
+    steep enough blade, somewhat past 80 degrees for a cap of three, the cap
+    cannot be met and raises an error.
 
     A narrow trailing edge wedge puts the tangents' meeting a long way
     downstream, and the cusp takes the same streamwise nodes at every span, so
@@ -1699,18 +1705,6 @@ def _theta_limits(
 # located only to sub-sample accuracy on its own 500-point search.
 _DM_TE_SLOPE = 2e-3
 
-CUSP_SAMPLES = 64
-"""Tip positions, evenly along the cusp as it would be uncapped, that a cusp
-capped by :attr:`H.AR_cusp_max` searches for its shortest."""
-
-CUSP_SPLIT = 16
-"""Parts the bracket on a capped cusp's tip is cut into at each refinement."""
-
-CUSP_REFINE = 10
-"""Refinements a cusp capped by :attr:`H.AR_cusp_max` finds its tip in, each
-narrowing the bracket to one of :data:`CUSP_SPLIT` parts: to a 16^10 = 2^40th of
-the length it would have uncapped."""
-
 
 def _pitch_normal_max(blade, pitch_theta, spf=(0.0, 0.5, 1.0)):
     """Return the largest pitch times the cosine of the surface angle [m].
@@ -1844,68 +1838,36 @@ def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, AR_max=np.in
         raise _no_cusp_tip(f"spf={spf:g}")
     th_tip = th0[0] + s[0] * (x_tip - x0[0])
 
-    def closed_on(x):
-        """Tip angle, cubic coefficients and trailing edges long of the cusp
-        with its tip at `x`, midway between the tangent lines there; for an
-        array of tips, an array of each, the coefficients (n, 2).
-
-        Its length is the chord from the middle of the TE to the tip, and the
-        width the TE's pitchwise width turned across that chord: in the
-        conformal plane a length `dx` in m' at slope `q` is dx sqrt(1 + q^2)
-        long, and a pitchwise width w is w / sqrt(1 + q^2) across it. The
-        width is the cubic's own, the corner side being carried over the
-        closure on it, so it narrows as a nearer tip bends the cubic harder.
-        """
-        # Written for the two sides along the last axis, so that one call
-        # takes every sample; a mean of two is their sum halved
-        x = np.asarray(x, dtype=float)
-        X = x[..., None] - x0
-        th_sides = th0 + s * X
-        th = 0.5 * (th_sides[..., 0] + th_sides[..., 1])
-        cx = (th[..., None] - th0 - s * X - 0.5 * kap * X**2) / X**3
-        Xt = x_t - x0
-        th_te = th0 + s * Xt + 0.5 * kap * Xt**2 + cx * Xt**3
-        dx = x - x_t
-        q = (th - 0.5 * (th_te[..., 0] + th_te[..., 1])) / dx
-        width = np.abs(th_te[..., 1] - th_te[..., 0])
-        with np.errstate(divide="ignore"):
-            AR = dx * (1.0 + q**2) / width
-        # Scalars back for a scalar tip, as numpy floats
-        return th[()], cx, AR[()]
-
-    # Unless that is more than `AR_max` trailing edges along the cusp: then
-    # the tip is put where it is exactly that long. Brought in from where the
-    # tangents meet, the cusp first shortens, but only so far: the cubic
-    # narrows the TE as it bends harder, and the tip, midway between the
-    # tangent lines, ends up off to one side of the TE's middle. So the
-    # shortest is found on samples, and the tip bracketed between it and where
-    # the tangents meet, the bracket cut into parts and narrowed to the one the
-    # cap falls in, every part tried in one call.
-    th_tip, c, AR = closed_on(x_tip)
-    if AR > AR_max:
-        xs = x_t + (x_tip - x_t) * np.arange(1, CUSP_SAMPLES + 1) / CUSP_SAMPLES
-        AR_xs = closed_on(xs)[2]
-        i_min = int(np.argmin(AR_xs))
-        if AR_xs[i_min] > AR_max:
+    # Unless that is more than `AR_max` trailing edges along the cusp: then the
+    # tip is brought in to exactly that far, on the line midway between the two
+    # tangents. The trailing edge is between the points the sides leave from, on
+    # a steep blade a long way apart in `x`: the sides have closed on each other
+    # over that distance, so the width left between them at the TE is less than
+    # its thickness.
+    x_mid, th_mid = 0.5 * x0.sum(), 0.5 * th0.sum()
+    t_TE = np.hypot(x0[1] - x0[0], th0[1] - th0[0])
+    if np.hypot(x_tip - x_mid, th_tip - th_mid) > AR_max * t_TE:
+        # With X from the middle of the trailing edge, the line is e + q X. The
+        # tip has to be past the TE, and no nearer than the line comes.
+        q = 0.5 * s.sum()
+        e = 0.5 * (th0 + s * (x_mid - x0)).sum() - th_mid
+        X_near = max(x_t - x_mid, -q * e / (1.0 + q**2))
+        AR_near = np.hypot(X_near, e + q * X_near) / t_TE
+        if AR_near >= AR_max:
             raise ValueError(
                 f"The trailing edge cusp at spf={spf:g} is at least "
-                f"{AR_xs[i_min]:.3g} trailing edges long however near its tip, "
+                f"{AR_near:.3g} trailing edges long however near its tip, "
                 f"so cannot be closed within AR_cusp_max={AR_max:g}; raise it, "
                 f"or mesh it square with cusp: false."
             )
-        lo, hi = xs[i_min], x_tip
-        cuts = np.arange(1, CUSP_SPLIT) / CUSP_SPLIT
-        for _ in range(CUSP_REFINE):
-            x_cut = lo + (hi - lo) * cuts
-            # The first cut past the cap, if any, closes the bracket
-            over = closed_on(x_cut)[2] > AR_max
-            i_over = int(np.argmax(over)) if over.any() else len(x_cut)
-            if i_over > 0:
-                lo = x_cut[i_over - 1]
-            if i_over < len(x_cut):
-                hi = x_cut[i_over]
-        x_tip = lo
-        th_tip, c, _ = closed_on(x_tip)
+        disc = (1.0 + q**2) * (AR_max * t_TE) ** 2 - e**2
+        x_tip = x_mid + (np.sqrt(disc) - q * e) / (1.0 + q**2)
+
+    # Each side's cubic, from where it leaves the blade to the tip
+    X = x_tip - x0
+    th_sides = th0 + s * X
+    th_tip = 0.5 * (th_sides[0] + th_sides[1])
+    c = (th_tip - th0 - s * X - 0.5 * kap * X**2) / X**3
 
     u_tip = np.interp(x_tip, mp, u)
     frac = (u_tip - m_edge[1]) / (1.0 + L_dn - m_edge[1])
