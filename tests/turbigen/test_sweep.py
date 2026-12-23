@@ -44,6 +44,8 @@ Test cases:
 - test_the_h_mesh_puts_the_blade_between_its_swept_edges
 - test_the_h_mesh_walls_are_on_a_blade_past_its_stations: any gap length
 - test_the_h_mesh_is_periodic_up_to_a_swept_leading_edge
+- test_the_h_mesh_walls_are_on_a_blade_in_a_curved_annulus: unswept too
+- test_the_arc_fraction_is_distance_along_the_section: and its inverse
 - test_a_cusp_closes_a_blade_swept_past_its_stations
 - test_the_passage_mesh_puts_the_blade_between_its_swept_edges
 - test_swept_meshes_have_no_folded_cells
@@ -52,19 +54,21 @@ Test cases:
 - test_the_passage_mesh_refuses_an_edge_past_its_mixing_plane
 """
 
+import dataclasses
 import pickle
 
 import ember.util
 import numpy as np
 import pytest
 from test_blade import ANNULUS, blade, build
-from test_mesh import MESH
+from test_mesh import MESH, RADIAL_OUTLET
 from test_ohpmesh import MESH as MESH_OHP
 
 import turbigen.blade
 import turbigen._run.guess
 from turbigen.mesh._ohp.passage import OHPassage
 from turbigen._run import guess
+from turbigen.config import Config
 from turbigen.mesh import Mesher
 
 SWEEP = {"dm_LE": 0.1, "dm_TE": -0.05}
@@ -616,9 +620,9 @@ def test_the_h_mesh_is_periodic_up_to_a_swept_leading_edge(monkeypatch):
     """Though the leading edge is out by single-precision rounding along `m`,
     which a nose blunt in `m` turns into a much larger angle."""
     cls = turbigen.blade.Blade
-    unswept = cls.evaluate_unswept_m
+    fraction = cls.evaluate_arc_fraction
     monkeypatch.setattr(
-        cls, "evaluate_unswept_m", lambda self, m, spf: unswept(self, m, spf) + 1e-8
+        cls, "evaluate_arc_fraction", lambda self, m, spf: fraction(self, m, spf) + 1e-8
     )
     offset = {"dm_LE": 0.1, "dm_TE": 0.1}
     config = build(blades=[blade(section=offset), blade(section=offset)], mesh=MESH)
@@ -629,6 +633,42 @@ def test_the_h_mesh_is_periodic_up_to_a_swept_leading_edge(monkeypatch):
         t = block.t[: i_LE + 1].astype(float)
         pitch = t[:, :, -1] - t[:, :, 0]
         np.testing.assert_allclose(pitch, 2.0 * np.pi / block.Nb, rtol=0, atol=1e-7)
+
+
+def _radial():
+    """An impeller with no tip gap, so its grid lines keep to one span."""
+    config = Config.from_file(RADIAL_OUTLET)
+    blades = tuple(dataclasses.replace(b, tip=0.0) for b in config.blades)
+    mesh = dataclasses.replace(config.mesh, cusp=False)
+    return dataclasses.replace(config, blades=blades, mesh=mesh)
+
+
+def test_the_h_mesh_walls_are_on_a_blade_in_a_curved_annulus():
+    """Where equal steps in the row's `m` are not equal distances."""
+    config = _radial()
+    machine = config.design()
+    block = config.mesh.mesh(machine)[0]
+    for j in (block.shape[1] // 4, block.shape[1] // 2, 3 * block.shape[1] // 4):
+        spf = float(machine.annulus.evaluate_mspf(block.xrt[0, j, 0, :2])[1])
+        for k in (0, -1):
+            on, m = _on_blade(
+                machine, 0, *(v[:, j, k] for v in (block.x, block.r, block.t)), spf
+            )
+            inside = (m > 1e-3) & (m < 0.9)
+            assert inside.sum() > 10
+            assert on[inside].all()
+
+
+@pytest.mark.parametrize("spf", [0.0, 0.5, 1.0])
+def test_the_arc_fraction_is_distance_along_the_section(spf):
+    blade = _radial().design().rows[0].blade
+    m = np.linspace(-0.2, 1.2, 141)
+    frac = blade.evaluate_arc_fraction(m, spf)
+
+    row_annulus = blade.row_annulus
+    expected = _arc(row_annulus, spf, m) / _chord(row_annulus, spf)
+    np.testing.assert_allclose(frac, expected, atol=1e-5)
+    np.testing.assert_allclose(blade.evaluate_m_at_fraction(frac, spf), m, atol=1e-9)
 
 
 def test_a_cusp_closes_a_blade_swept_past_its_stations():

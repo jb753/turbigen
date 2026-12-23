@@ -1429,6 +1429,25 @@ class Blade:
         dm_LE, dm_TE, _ = self._placement(spf)
         return self.row_annulus.evaluate_unswept_m(m, spf, dm_LE, dm_TE)
 
+    def evaluate_arc_fraction(self, m, spf):
+        """Return how far along the section at `spf` row meridional coordinates
+        `m` lie, as a fraction of its meridional length.
+
+        0 at the section's leading edge and 1 at its trailing edge, below and
+        above those off its ends. What a section is laid out in, and not its
+        chordwise coordinate :meth:`evaluate_unswept_m` even where it is not
+        swept: equal steps in ``m`` are not equal distances along an annulus
+        whose lines are curved.
+        """
+        s_line, m_line, s_LE, length = self._at_spf(spf)[3]
+        return (np.interp(m, m_line, s_line) - s_LE) / length
+
+    def evaluate_m_at_fraction(self, frac, spf):
+        """Return the row meridional coordinate `frac` of the way along the
+        section at `spf`: the inverse of :meth:`evaluate_arc_fraction`."""
+        s_line, m_line, s_LE, length = self._at_spf(spf)[3]
+        return np.interp(s_LE + np.asarray(frac) * length, s_line, m_line)
+
     @functools.cached_property
     def _swept_tables(self):
         """Both maps between row and section coordinates, exact at a grid of
