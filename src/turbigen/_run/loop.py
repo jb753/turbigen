@@ -472,12 +472,8 @@ def promote_final(out_dir, iter_dir, converged, promote_input=False):
     run keeps every iteration whole, because that is exactly when the history
     is what you came to look at.
 
-    Moved rather than copied, and rather than linked as this once was. A copy
-    of `restart.npz` is megabytes duplicated and two files free to disagree; a
-    symlink avoids both but needs a filesystem that has them, and left the same
-    answer reachable by two paths --- which `database` counted twice, the
-    settled iteration being precisely the one that survives its filters.
-    Moving has neither problem: one answer, in one place, as a real file.
+    Moved rather than copied or linked, so that there is one answer in one
+    place: `database` would count a second path to it as another run.
 
     With `promote_input`, the settled iteration's config goes up too, over the
     root one, so that the config beside the promoted field is the design that

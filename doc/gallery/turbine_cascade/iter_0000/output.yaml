@@ -39,7 +39,7 @@ blades:
       round_TE: false
       s_tmax: 0.3
       t_TE: 0.03
-      t_max: 0.12
+      t_max: 0.24
       tanwedge: 0.18
       type: taylor
   tip: 0.0

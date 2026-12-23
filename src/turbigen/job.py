@@ -194,15 +194,8 @@ class Job(Node):
 class Slurm(Job):
     """Submit to SLURM as a single job array.
 
-    **Zero or empty means unstated**, and an unstated setting is left out of the
-    script entirely, so sbatch's own ``SBATCH_ACCOUNT``, ``SBATCH_PARTITION``
-    and friends still apply. A cluster that already sets those in your profile
-    therefore needs nothing here but ``type: slurm``.
-
-    One array rather than one submission per config, and the array indexes
-    *lines of a file* rather than numbered directories, so the members need
-    not be a consecutive range --- which the batches `turbigen batch` writes
-    are not, since a point that will not design is skipped and never retried.
+    A setting left at zero or empty is left out of the script, so sbatch's own
+    defaults, such as ``SBATCH_ACCOUNT`` and ``SBATCH_PARTITION``, still apply.
     """
 
     type: ClassVar[str] = "slurm"
@@ -326,15 +319,11 @@ class Slurm(Job):
 
 
 class Tsp(Job):
-    """Queue locally through task-spooler.
+    """Queue locally through task-spooler, a small Debian package.
 
-    A real queue --- slots, job ids, listing, cancellation --- for the price of
-    a small Debian package, rather than a lock file, a PID file and a service
-    written by hand to the same end. Watch it with ``tsp -l``, read a job with ``tsp -c ID``, stop
-    the rest with ``tsp -C``, and set how many run at once with ``tsp -S``.
-    That last one belongs to the user: task-spooler keeps one server per user,
-    shared with everything else they have queued, so submitting a batch here
-    never touches it.
+    List the queue with ``tsp -l``, read a job's output with ``tsp -c ID``,
+    stop the rest with ``tsp -C``, and set how many run at once with ``tsp
+    -S``. The queue is shared with anything else you have in task-spooler.
     """
 
     type: ClassVar[str] = "tsp"

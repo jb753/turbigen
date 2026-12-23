@@ -4,6 +4,10 @@ Changelog
 v4.0.0
 ^^^^^^
 
+* ``t_max`` of a ``taylor`` thickness is the full thickness of the blade, as
+  ``t_TE`` and an ``impeller``'s ``t_max`` already were, where it was the
+  thickness of each side. Double it in existing configs to keep the same blade:
+  an old value is still accepted, and gives a blade half as thick
 * The run browser is a verb, ``turbigen serve``, was ``python -m turbigen.serve``
 * The chordwise points a blade is evaluated at are ``Blade.M_EVAL``, was
   ``turbigen.blade.CHORD_FRACTION``

@@ -10,7 +10,7 @@ Every :program:`turbigen` command takes an input YAML file describing a
 turbomachine. The file holds one top-level key for each phase of the design
 pipeline. Only ``fluid:`` and ``mean_line:`` are required; every other key is
 optional and :program:`turbigen` will simply halt if it does not have the data
-to proceed any further. Every key and subkey is described in full the
+to proceed any further. Every key and subkey is described in full in the
 :ref:`config-reference` below. The following table lists which key is read by
 which command.
 
@@ -27,20 +27,23 @@ which command.
      - every command, listed in :ref:`usage`
    * - :ref:`mesh: <config-mesh>`, :ref:`solver: <config-solver>`,
        :ref:`operating_point: <config-operating_point>`,
-       :ref:`inlet_profile: <config-inlet_profile>`
+       :ref:`inlet_profile: <config-inlet_profile>`, ``restart:``
      - commands that run CFD: :ref:`run <usage-run>`,
        :ref:`iterate <usage-iterate>` and :ref:`chic <usage-chic>`
    * - :ref:`iterate: <config-iterate>`, :ref:`database: <config-database>`
-     - iterative geometry updates in :ref:`iterate <usage-iterate>`
+     - iterative geometry updates in :ref:`iterate <usage-iterate>`, and in
+       :ref:`chic <usage-chic>`, which settles the design before its sweep
    * - :ref:`chic: <config-chic>`
      - running a characteristic in :ref:`chic <usage-chic>`
    * - :ref:`batch: <config-batch>`
      - configuration sweeping in :ref:`batch <usage-batch>`
-   * - :ref:`post_process: <config-post_process>`
+   * - :ref:`cuts: <config-cuts>`, :ref:`post_process: <config-post_process>`
      - all commands excluding :ref:`design <usage-design>` and
        :ref:`batch <usage-batch>`
    * - :ref:`job: <config-job>`
-     - any command given ``--queue``, described in :ref:`usage`
+     - :ref:`run <usage-run>`, :ref:`iterate <usage-iterate>`,
+       :ref:`chic <usage-chic>` and :ref:`batch <usage-batch>`, when given
+       ``--queue``
 
 A key of the file is written with the trailing colon it carries there; a
 command typed at the shell is not. That tells apart the three names that are

@@ -645,8 +645,8 @@ def _check_not_someone_elses(args, copied, data):
     The other guards cover `output.yaml`, which is never a target, and a
     recorded answer, which `check_clobber` refuses. Neither covers a config
     sitting in the workdir with no answer beside it yet --- an unrun batch
-    member, or something being drafted --- and `-o` pointed at one used to
-    replace it without a word. The same goes for the `input.yaml` a solve in
+    member, or something being drafted --- and `-o` pointed at one would
+    otherwise replace it without a word. The same goes for the `input.yaml` a solve in
     place records, beside its config or over it, which may be someone's own.
 
     Compared as parsed documents rather than as text, so re-running `-o` into
@@ -1527,7 +1527,7 @@ def _make_parser():
         nargs="+",
         help=(
             "one or more configuration files in yaml format; several are run "
-            "one after another, or submitted together with --queue"
+            "one after another"
         ),
     )
     common.add_argument(
@@ -1819,8 +1819,7 @@ def _add_queue_argument(parser):
     """Add --queue, for the verbs that cost enough time to be worth queueing.
 
     A flag rather than a config key deciding it, so submission is never implied
-    by a file: the key says how, this says whether. That is what keeps the
-    recursion one level deep and needs no `--no-job` to break it.
+    by a file: the key says how, this says whether.
     """
     parser.add_argument(
         "-Q",
@@ -1911,7 +1910,10 @@ VERBS = (
             "Solve the machine, measure how far its design is from what the "
             "flow actually did, correct the design, and solve again. Each "
             "iteration is an ordinary run in a directory of its own beside the "
-            "config, with 'final' linked to the last and every iteration kept. "
+            "config. Once the design settles, the last iteration's results "
+            "move up beside the config and the others keep only their configs, "
+            "answers and convergence histories; if it does not settle, every "
+            "iteration is kept whole. "
             "Needs an iterate: key naming what to correct. Exits 2 if the "
             "design had not converged by iterate.max_iter."
         ),

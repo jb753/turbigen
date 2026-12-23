@@ -40,7 +40,7 @@ blades:
       round_TE: true
       s_tmax: 0.3
       t_TE: 0.0132
-      t_max: 0.0548
+      t_max: 0.1096
       tanwedge: 0.0892
       type: taylor
   - camber:
@@ -59,7 +59,7 @@ blades:
       round_TE: true
       s_tmax: 0.3
       t_TE: 0.0119
-      t_max: 0.0478
+      t_max: 0.0956
       tanwedge: 0.0714
       type: taylor
   - camber:
@@ -78,7 +78,7 @@ blades:
       round_TE: true
       s_tmax: 0.3
       t_TE: 0.0132
-      t_max: 0.0396
+      t_max: 0.0792
       tanwedge: 0.0535
       type: taylor
   tip: 0.01
@@ -109,7 +109,7 @@ blades:
       round_TE: true
       s_tmax: 0.3
       t_TE: 0.0144
-      t_max: 0.06
+      t_max: 0.12
       tanwedge: 0.0892
       type: taylor
   - camber:
@@ -128,7 +128,7 @@ blades:
       round_TE: true
       s_tmax: 0.3
       t_TE: 0.0144
-      t_max: 0.06
+      t_max: 0.12
       tanwedge: 0.0892
       type: taylor
   - camber:
@@ -147,7 +147,7 @@ blades:
       round_TE: true
       s_tmax: 0.3
       t_TE: 0.0144
-      t_max: 0.06
+      t_max: 0.12
       tanwedge: 0.0892
       type: taylor
   tip: 0.0

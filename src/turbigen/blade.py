@@ -856,7 +856,8 @@ class SectionDesign(Node):
     """Shape of the camber line between the end angles."""
 
     thickness: ThicknessDesign
-    """Thickness distribution, normalised by meridional chord."""
+    """Thickness distribution, its lengths fractions of
+    :attr:`ReferenceLength.thickness`."""
 
     dm_LE: float = 0.0
     """Offset of the leading edge from the row's leading edge station, as a

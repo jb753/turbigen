@@ -132,13 +132,8 @@ class H(Mesher):
     AR_mix: float = 2.0
     """Aspect ratio in blade-to-blade plane of cells at a mixing plane.
 
-    The row-to-row interface, as against the true machine inlet and outlet
-    that :attr:`AR_stream` governs. Same default, so a mesh is unchanged until
-    this is lowered --- which tightens the streamwise cells feeding a mixing
-    plane without refining the real boundaries. A coarse mixing-plane cell is
-    where a restart from a neighbouring design tends to come apart: a small
-    design change can drop a multigrid block out of the wake there, and the
-    field resampled onto the coarser grid then blows up.
+    Lower it to refine the cells either side of a mixing plane without refining
+    the inlet and outlet boundaries, which :attr:`AR_stream` sets.
     """
 
     AR_passage: float = 1.0
@@ -153,23 +148,10 @@ class H(Mesher):
     half_span: bool = False
     """Cluster the spanwise grid at the hub only, not at both ends.
 
-    For a row that is a wall at one end of the span and a symmetry plane at the
-    other --- half of a linear cascade, say --- there is nothing at the casing
-    to resolve, and the default two-sided distribution spends points reaching a
-    spacing it was never asked for. Setting this uses a single-sided
-    distribution instead: geometric growth from :attr:`WallSpacing.hub` at
-    spacing :attr:`ER_span`, capped at :attr:`dspf_mid`, and flat from there to
-    the casing, where the casing spacing is ignored.
-
-    Passing the mid-span spacing as the casing spacing gets close to the same
-    grid, since a two-sided distribution whose two targets coincide has nothing
-    left to cluster towards. It is not the same grid: the expansion ratio still
-    comes out well under :attr:`ER_span` because the two-sided solve is
-    matching a spacing at each end rather than growing freely from one. On a
-    half-span cascade that was 97 spanwise points at an expansion ratio of 1.03
-    where this gives 49 at the 1.2 that was asked for.
-
-    Incompatible with a tip gap, which needs the casing clustering it asks for.
+    For a row with a wall at the hub and a symmetry plane at the casing, such
+    as half of a linear cascade. The spacing grows from the hub at
+    :attr:`ER_span` up to :attr:`dspf_mid`, and is uniform from there to the
+    casing. Incompatible with a tip gap.
     """
 
     dm_LE: float = 0.0
@@ -180,10 +162,8 @@ class H(Mesher):
     """Aspect ratio of the cell at the LE, streamwise over pitchwise, when
     :attr:`dm_LE` is 0.
 
-    The pitchwise spacing is the surface wall spacing that `yplus` asks for,
-    so the LE resolution follows each row's Reynolds number rather than being
-    one fraction of chord for every row. The axial turbine example at
-    `yplus` 30 comes out at 1.35 and 1.67 with a fixed `dm_LE` of 0.001.
+    The pitchwise spacing is the wall spacing that `yplus` asks for, so the
+    streamwise one follows each row's Reynolds number.
     """
 
     frac_TE: float = 0.1
@@ -249,18 +229,9 @@ class H(Mesher):
     njtip_min: int = 9
     """Minimum number of spanwise grid points across the open tip gap.
 
-    Nine is not always affordable: the count sets a spacing, and a wide
-    passage stretches the pitchwise direction around it while the radial
-    spacing stays at a tenth of a millimetre. On a stage of pitch-to-chord
-    1.14 that gave cells up to 37:1 across the clearance, and a march that
-    failed in the tip flow at step 30 -- where the same design at five ran
-    four design iterations without trouble. Five is the setting to try there.
-
-    A minimum, not a target: where the wall spacing is already finer than the
-    clearance divided by this, the clustering puts in more. The total spanwise
-    count stays a multigrid one either way; see
-    :meth:`spanwise_grid`, where the main passage makes up whatever the gap
-    leaves.
+    More are used where the wall spacing asks for them. Try five if a row of
+    wide pitch diverges in the tip flow: over a small gap, nine can make cells
+    of very high aspect ratio.
     """
 
     nchord_relax: float = 1.0
@@ -301,20 +272,12 @@ class H(Mesher):
     nk_tip: int = 0
     """Number of points across the blade thickness in a gridded tip block.
 
-    Zero pinches the blade to nothing over the clearance: the two sides of the section are brought together
-    and the collapsed faces made periodic, so the flow crosses where the blade
-    used to be. Non-zero gives the clearance a block of its own, filling the
-    blade-shaped prism between the tip and the casing, and the blade keeps the
-    thickness it was designed with all the way up.
-
-    The prism closes to a line at the leading edge and at the trailing edge or
-    cusp tip, so the block is degenerate at both ends of `i`. Those faces carry
-    no flux, having no area, and are marked as such rather than left to look
-    like walls.
-
-    A count, not a flag, because the thickness has to be resolved: nine is the
-    least a multigrid level can halve twice, and `gap_contraction` and
-    `pinch_ramp` mean nothing once this is set.
+    Zero pinches the blade to nothing over the clearance, as
+    :attr:`gap_contraction` and :attr:`pinch_ramp` say, and joins the two sides
+    by a periodic boundary. Otherwise the clearance has a block of its own
+    between the tip and the casing, and the blade keeps its thickness all the
+    way up; the count must be one more than a multiple of eight, and nine or
+    more.
     """
 
     gap_contraction: float = 0.6
@@ -328,15 +291,9 @@ class H(Mesher):
     """Span over which the blade thins into the tip gap, as a multiple of the
     gap.
 
-    Ignored when :attr:`nk_tip` grids the clearance instead of pinching it.
-
-    The blade is at full thickness `pinch_ramp` gap-heights below the casing
-    and reaches zero at the top of the pinch, so this sets how abruptly it
-    ends. Too steep and the blade stops in what is nearly a step: the flow over
-    the last solid layer cannot follow it, and the tip can drive the solver
-    non-physical there. What matters is the spanwise distance the collapse
-    takes, not the thickness of the last solid layer, so a wider ramp is the
-    remedy rather than a blunter tip.
+    The blade is at full thickness `pinch_ramp` gap heights below the casing.
+    Raise it if the solution diverges at the tip: too short a ramp ends the
+    blade in nearly a step. Ignored when :attr:`nk_tip` grids the clearance.
     """
 
     def __post_init__(self):

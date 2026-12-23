@@ -109,33 +109,18 @@ class Iterator(Node):
     gain: float | tuple[float, ...] = 1.0
     """How much of the error to subtract from the unknown.
 
-    Carries the sign of the local sensitivity as well as its size: the step is
-    always ``u -= gain * e``, so an iterator whose error *falls* as its knob
-    rises declares a negative gain. Reciprocal of an assumed slope, so it is
-    the crudest possible Newton step.
+    Each step is ``u -= gain * e``, so the gain is the reciprocal of an assumed
+    slope, and is negative where the error falls as the unknown rises. It is
+    fixed for the whole run.
 
-    Kept for the whole run: no step is fitted to the trajectory. Secants
-    learned from a few clipped moves on a partly converged march were
-    dominated by noise, and more than once came out with the wrong sign.
-    Every step is therefore the one the declared gain asserts, and the sign
-    has to follow from what the knob *is*.
-
-    **One number or one per knob.** A scalar is a single declared prior, spread
-    over every knob the iterator owns; a sequence carries them separately, in
-    the order :meth:`unknowns` returns. A design is declared with the scalar,
-    because a prior is a statement about a *kind* of knob and the count is
-    rarely known while writing a file. A sequence is matched to the knobs it
-    was written for: one of the wrong length is refused, but one written for
-    different knobs of the same number cannot be told apart.
+    One number is used for every unknown the iterator owns; a list gives one
+    each, in the order of the iteration table, and is refused if it is the
+    wrong length.
     """
 
     clip: float = 0.0
-    """Largest change in one iteration, in the units of the unknown.
-
-    Zero for no limit. A clip is what keeps a bad early step --- taken on a
-    field that has not settled --- from throwing the design somewhere it cannot
-    be meshed.
-    """
+    """Largest change in one iteration, in the units of the unknown; zero for
+    no limit."""
 
     tolerance: float = 1.0
     """Error below which this iterator is converged, in the units of the error."""
@@ -270,27 +255,14 @@ class Iterator(Node):
 
 
 class Iteration(Node):
-    """Closing the loop between a design and the CFD that tests it.
-
-    A mapping rather than a bare list of iterators, because the loop has a
-    setting of its own --- how many passes to allow --- and a list has nowhere
-    to put one.
-
-    The other two commands with settings of their own, `chic:` and `batch:`,
-    are mappings for the same reason; this makes the three alike.
-    """
+    """Closing the loop between a design and the CFD that tests it."""
 
     correct: tuple[Iterator, ...] = ()
     """The mismatches to correct, one iterator each."""
 
     max_iter: int = 10
-    """Most design iterations before giving up.
-
-    A budget, not a target: a design that converges stops without reaching it.
-    Here rather than beside the design it bounds, because it says how hard to
-    try rather than what to build --- and an archived case still records what
-    it was run under, which is why it is a key at all rather than a flag.
-    """
+    """Most design iterations before giving up. A design that converges stops
+    without reaching it."""
 
     def check(self, machine):
         """Raise :class:`~turbigen.design.DesignError` if any iterator's target
@@ -468,21 +440,15 @@ def _recamber_paths(config):
 class Deviation(Iterator):
     """Match the exit flow angle to the design by moving the trailing edge.
 
-    Flow leaves a blade less turned than the metal. Recambering the trailing
-    edge by the shortfall is the classical fix, and one iteration of CFD
-    measures the shortfall exactly rather than correlating it.
+    Flow leaves a blade less turned than the metal, by the deviation. Each
+    iteration recambers the trailing edge by a part of the measured shortfall.
     """
 
     type: ClassVar[str] = "deviation"
 
     gain: float = 0.5
     clip: float = 1.0
-    """Largest recamber in one iteration [deg].
-
-    One degree, not two: a single large recamber moves the blade count and
-    throws the solution off, and a tighter clip bounds that excursion to
-    something the next iteration can walk back.
-    """
+    """Largest recamber in one iteration [deg]."""
     tolerance: float = 0.5
     """Permissible error on exit flow angle [deg]."""
 
@@ -523,31 +489,11 @@ def _sections(config):
 class Incidence(Iterator):
     """Set the leading edge to meet the flow at a chosen incidence.
 
-    Measured from the stagnation point on the blade itself, at each section's
-    own span fraction, rather than from the mixed-out mean line: incidence is a
-    local property of the leading edge, and the whole point of moving one is
-    that the mean line does not see what the tip and the hub are doing.
+    Measured from the stagnation point on the blade, at each section's own span
+    fraction, and corrected section by section, unlike :class:`Deviation` which
+    moves the whole row by one angle.
 
-    On the blade rather than on a plane ahead of it, because where the flow
-    attaches is the thing being controlled. A flow angle read upstream
-    answers a slightly different question at every
-    distance it is read from, and the distance was a setting nobody had grounds
-    to choose.
-
-    One knob per section, not the row mean :class:`Deviation` uses: a blade
-    with N sections has N independent leading-edge angles, and each should meet
-    the flow it actually sees. Collapsing them to a mean nulls the incidence at
-    one span and leaves the rest with whatever the starting distribution gave.
-
-    **Positive onto the pressure surface, on every row.** What the blade
-    measures is the flow angle less the metal angle, and that has the sign of
-    the angles rather than of the aerofoil: the same number is incidence onto
-    the pressure surface of a row whose metal angle falls and onto the suction
-    surface of one whose angle rises. So :attr:`target` is turned into that
-    frame row by row, by the blade's own reading of which side its pressure
-    surface is on (:attr:`~turbigen.blade.Blade.suction_is_upper`), and the
-    error stays in the frame the measurement and :attr:`gain` are in --- which
-    is what lets one negative gain serve rows turning either way.
+    Incidence is positive onto the pressure surface, whichever way a row turns.
     """
 
     type: ClassVar[str] = "incidence"
@@ -555,12 +501,7 @@ class Incidence(Iterator):
     targets: ClassVar[tuple[str, ...]] = ("target",)
 
     target: float = 0.0
-    """Incidence to aim for, positive onto the pressure surface [deg].
-
-    The same physical incidence on every row, whichever way it turns: a
-    positive target asks for flow arriving from the pressure side of the
-    metal angle, the side that demands more turning.
-    """
+    """Incidence to aim for, positive onto the pressure surface [deg]."""
 
     # Negative because incidence falls as the recamber rises. Small because
     # the stagnation point moves several degrees for one degree of metal.
@@ -569,11 +510,8 @@ class Incidence(Iterator):
     tolerance: float = 8.0
     """Permissible error on local incidence [deg].
 
-    Loose next to a deviation, because it is measured on the nose: how far the
-    surface turns across the cell the flow stagnated in bounds how accurate a
-    discrete solution can be about it, and on a mesh that resolves a blade well
-    that is still a few degrees. `_report_resolution` says when a case is
-    asking for more than its own mesh can answer.
+    Loose compared with a deviation, because it is only as accurate as the mesh
+    round the nose: a few degrees on one that resolves the blade well.
     """
 
     def unknowns(self, config):
@@ -864,68 +802,32 @@ class ClarkProfile(RowIterator):
     Ma_LE: float = 1.6
     """Height of the target's leading edge acceleration [--].
 
-    The value Clark's ramp line takes at its reference station, which is what
-    sets how hard the suction surface accelerates out of the nose. Not a Mach
-    number the curve is required to reach at that station.
-
-    Carries the `Ma_2 / Ma_1` factor, Clark (2019) parameter 3, so the same
-    number means the same style of leading edge across rows of differing
-    duty. Divided back out once,
-    on the way into the target curve, which works in plain `Ma / Ma_TE`
-    throughout --- a curve whose pieces are built from differences between its
-    own parameters cannot carry two normalisations at once.
+    The value Clark's ramp line takes at its reference station, which sets how
+    hard the suction surface accelerates out of the nose, not a Mach number the
+    curve reaches there. Includes the factor `Ma_2 / Ma_1`, Clark (2019)
+    parameter 3, so the same number means the same style of leading edge at any
+    duty.
     """
 
     Ma_PS: float = 1.0
-    """Target pressure-surface Mach number on the pre-acceleration plateau [--].
+    """Target pressure-surface Mach number on the pre-acceleration plateau
+    [--].
 
-    Carries the `Ma_2 / Max_1` factor --- the exit Mach number over the inlet
-    *axial* one, both relative --- and is divided by it on the way into the
-    target curve. Not the `Ma_2 / Ma_1` :attr:`Ma_LE` carries, though
-    the two agree wherever the flow enters a row nearly axially.
-
-    **Why the plateau is referred to a different velocity from the ramp.** What
-    this states is how far the pressure surface may be allowed to fall before
-    the passage accelerates it again, which is a claim about diffusion through
-    the passage; what is there to diffuse is what passes through it, and that
-    is the axial component. :attr:`Ma_LE` is a statement about how hard the
-    flow is turned around the nose, which the blade meets at whatever angle it
-    arrives, magnitude and all. Referring both to the magnitude makes the
-    plateau demand rise with inlet swirl for no aerodynamic reason: at fifty
-    degrees of relative inlet angle the two differ by half as much again, and a
-    row asked for a plateau it cannot reach shows up as a loading residual that
-    no thickness coefficient can move.
-
-    :attr:`Ma_peak` keeps its plain `Ma / Ma_TE`, being a statement about the
-    trailing edge value rather than about the inlet.
+    Includes the factor of exit Mach number over inlet *axial* Mach number,
+    both relative, rather than the `Ma_2 / Ma_1` of :attr:`Ma_LE`, so that the
+    diffusion asked of the pressure surface does not depend on inlet swirl.
     """
 
     gain: float | tuple[float, ...] = 0.5
     """How much of the error to subtract from each shape knob.
 
-    **One number covers every shape knob**, which is the whole reason the knobs
-    are shape-space coefficients: a thicker surface is a faster one wherever
-    the thickening happens, so nose, interior and wedge all share a sign.
+    Positive, since a larger coefficient thickens the surface and speeds up the
+    flow over it. The measured slopes are up to about 1.5, so a gain near one
+    is liable to oscillate.
 
-    **Positive**, and the sign is a
-    statement about what a coefficient *is* rather than a guess. A gain is the
-    reciprocal of an assumed slope, the step being `u -= gain * e`; here the
-    slope is positive, since raising a coefficient thickens the surface,
-    accelerates the flow over it and lifts the `fac` the error is measured in.
-    A surface running faster than its target is therefore one to thin. The
-    *size* is still a guess, and kept for the whole run.
-    A step `-gain * e` converges while `gain` times the true slope is between
-    zero and two, and the slopes measured are 0.2 to 1.5, so one is about as
-    large as it can be in theory. **In practice it is too large, so a half.**
-    The margin from 1.5 to two is small beside the noise a restarted field and
-    a recamber add to each residual. At a gain of one, a turbine stator went
-    sixteen passes with its worst shape residual swinging between 2.5 and 11
-    tolerances and never settling. Restarted from its last design at a half,
-    that residual fell from 3.3 to 1.0 tolerances in two passes.
-
-    :attr:`gain_Co` carries the level beside it. The two agree on sign; what
-    keeps them apart is that a circulation coefficient and a shape-space
-    coefficient are not the same quantity. See :meth:`gains`.
+    One number covers every shape knob; the blade count and leading-edge
+    recamber have :attr:`gain_Co` and :attr:`gain_dchi_LE`. A list gives one to
+    every knob, those two included.
     """
 
     clip: float = 0.1
@@ -939,83 +841,42 @@ class ClarkProfile(RowIterator):
     """
 
     gain_Co: float = 0.5
-    """How much of the level error to subtract from `Co`, as a prior [--].
+    """How much of the level error to subtract from `Co` [--].
 
-    **A half, though the error is in the units of the knob.** The level is a
-    circulation coefficient too high or too low, and `Co` is the circulation
-    coefficient, so a slope of one is what a coefficient measured against
-    itself ought to have. Measured, it is nearer two: moving `Co` changes the
-    blade count, and the pitch moves the incidence, the deviation and the
-    loading the level is read from along with it. At a gain of one a run sat
-    in a period-two orbit of about 0.03 either side for a dozen passes; at a
-    half the same case converged in ten. The half also damps the step a
-    noisy reading of the level asks for, and the blade count is the knob every
-    other one on the row answers to.
-
-    Positive, because more circulation per blade is a bigger loop. **Read only while
-    :attr:`gain` is a scalar**: declared as a sequence, `gain` carries every
-    knob including this one.
+    A half rather than one, because changing the blade count also moves the
+    incidence and deviation the level depends on. Read only while :attr:`gain`
+    is a single number.
     """
 
     level: bool = True
     """Whether this one drives the row's circulation coefficient `Co`.
 
-    Off on all but one of several on a row --- usually the one at midspan.
-    One that does not still measures its level and logs it, and still morphs
-    its target to the circulation drawn, so its shape knobs never see a level
-    nothing here is correcting. Off on a lone one leaves `Co` as designed.
+    With several on a row, set it on one, usually at midspan. Off on all of
+    them leaves `Co` as designed.
     """
 
     clip_Co: float = 0.05
     """Largest change in the circulation coefficient per iteration [--]."""
 
     tolerance_Co: float = 0.02
-    """Converged when the circulation is within this of the target's [--].
-
-    A `Co` of order 0.7, so this is three per cent or so of it. Not tighter,
-    because the level read off one solution scatters by about that much from
-    pass to pass with `Co` itself held still.
-    """
+    """Converged when the circulation is within this of the target's [--]."""
 
     tolerance_tau_LE: float = 0.02
     """Converged when the leading-edge shape residual is within this [--].
 
-    Declared apart from :attr:`tolerance`, and tighter than it by default,
-    because the nose is the knob most often left short of its target. A nose
-    held at its bounds and still wanting to go further no longer needs
-    this widened to stop it stalling a design: :meth:`error` counts it as
-    converged, so this governs only a nose that is free to move.
+    A nose held at its bounds that would go further counts as converged.
     """
 
     gain_dchi_LE: float = 25.0
     """How much of the leading-edge loading error to recamber by [deg].
 
-    **Positive**, because :meth:`error` turns the loading error into the frame
-    of the recamber, row by row: a nose loaded too heavily means flow arriving
-    too far onto the pressure surface, and which way `dchi_LE` moves to take
-    it off depends on which side the pressure surface is on
-    (:attr:`~turbigen.blade.Blade.suction_is_upper`). One positive gain then
-    serves rows turning either way, as one negative gain serves
-    :class:`Incidence`.
-
-    **Short of the full step on purpose.** Measured on a converged stage by
-    recambering both rows two and four degrees either way, the loading error
-    moved 0.022 in `fac` per degree on the stator and 0.008 on the rotor,
-    linear to within a tenth over that range. Twenty-five is then a little
-    over half the Newton step on the stator and a fifth of it on the rotor:
-    a rotor recamber mostly moves mid-chord suction loading rather than the
-    first station, so its slope is the small one, and a gain sized for it
-    would overshoot the stator. :attr:`clip_dchi_LE` bounds what a wrong
-    guess costs.
-
-    **Read only while :attr:`gain` is a scalar**, as :attr:`gain_Co` is.
+    Positive for rows turning either way, the error being signed so that a nose
+    loaded too heavily has flow arriving too far onto the pressure surface.
+    Read only while :attr:`gain` is a single number.
     """
 
     clip_dchi_LE: float = 2.0
-    """Largest leading-edge recamber in one iteration [deg].
-
-    The clip :class:`Incidence` defaults to, for the same knob.
-    """
+    """Largest leading-edge recamber in one iteration [deg]."""
 
     tolerance_dchi_LE: float = 0.02
     """Converged when the leading-edge loading error is within this [--].
@@ -1025,26 +886,11 @@ class ClarkProfile(RowIterator):
     """
 
     R_LE_lim: tuple[float, float] | None = None
-    """Deprecated: the bounds now live on the thickness [--].
+    """Deprecated: set :attr:`turbigen.thickness.ClarkThickness.R_LE_lim`
+    instead [--].
 
-    See :attr:`turbigen.thickness.ClarkThickness.R_LE_lim`, which the blade
-    enforces between sections as well as at them. Still accepted so old
-    configs load, but only if it agrees with the thickness's, since a
-    different value would read as a bound in force when it is not.
-
-    **A bound on where the knob arrives, which no clip provides.** `clip`
-    limits one step, not a run of them. On a stage whose loading target the
-    nose could not meet, `R_LE` climbed monotonically from 0.016 to 0.097 over
-    nine passes, and the next two iterations diverged in the CFD.
-
-    **Clamped, not refused.** Refusing would freeze every other knob because
-    one reached a limit; clamping lets the rest move and leaves this one at
-    its bound with its error still in the table.
-
-    **A nose held at a bound is converged.** Once there with an error that
-    would carry it further, the nose has done all it may, so :meth:`error`
-    reports that knob as converged and logs the residual. The upper bound is
-    thus the bluntest leading edge a converged design may finish with.
+    Accepted only if it agrees with the thickness's. A nose that reaches a
+    bound is held there, and counts as converged if it would go further.
     """
 
     def __post_init__(self):
@@ -1760,9 +1606,7 @@ class MeanLine(Iterator):
     """Relax nominal design variables towards what the CFD achieved.
 
     Loss, blockage and the like are guesses when a mean line is drawn, and the
-    solution measures them. Moving the design onto its own answer is what makes
-    the mean line describe the machine that was built rather than the one that
-    was assumed.
+    solution measures them.
     """
 
     type: ClassVar[str] = "mean_line"
@@ -1776,21 +1620,8 @@ class MeanLine(Iterator):
     """Permissible error, as a fraction of the nominal value."""
 
     clip: float = 0.5
-    """Largest change in one iteration, as a fraction of the nominal value.
-
-    Relative for the reason :attr:`tolerance` is, and to the same nominal:
-    design variables have no common scale, so an absolute number would mean
-    something different for every one of them. Written absolutely --- which is
-    what :attr:`Iterator.clip` means everywhere else, the other iterators
-    moving angles in degrees and coefficients that are already dimensionless
-    --- a single ``clip: 0.01`` beside a two-row ``Ys`` of ``[0.030, 0.076]``
-    permits a third of the first and an eighth of the second, while the
-    tolerance a line above it means two per cent of each. Two conventions, two
-    adjacent numbers, and a loss coefficient free to walk a third of its value
-    per pass.
-
-    Zero for no limit, as it is on the base class.
-    """
+    """Largest change in one iteration, as a fraction of the nominal value;
+    zero for no limit."""
 
     def unknowns(self, config):
         merged = {}
@@ -1897,17 +1728,11 @@ NAME_DP_ADJUST = "operating_point.DP_adjust"
 class Throttle(Iterator):
     """Settle a throttled exit at its mass flow.
 
-    Not a correction: the throttle's controller moves the exit pressure inside
-    each run, and the next pass starts from where it got to. This only
-    measures and judges, so the gain is zero and the knob is left alone ---
-    as a design-only knob is, which is also moved inside the run. What it adds
-    is that a design is settled only at its operating point, and the
-    iteration table shows how far off that is.
-
-    Added whenever the exit is throttled, so it need not be named. Its
-    tolerance is the operating point's
-    :attr:`~turbigen.bconds.OperatingPoint.throttle_tol`, and its error is the
-    mass flow's departure from its target, as a fraction of the target.
+    The throttle itself moves the exit pressure within each run. This holds the
+    design unsettled until the mass flow is within
+    :attr:`~turbigen.bconds.OperatingPoint.throttle_tol` of its target, and
+    shows the error in the iteration table. Added whenever the exit is
+    throttled, so it need not be named.
     """
 
     type: ClassVar[str] = "throttle"
@@ -1953,16 +1778,9 @@ class Throttle(Iterator):
 class SurfaceReynolds(Iterator):
     """Set the viscosity to reach a surface Reynolds number.
 
-    A Reynolds number is what a cascade is actually specified at --- it is the
-    number a designer carries between machines, where a viscosity in
-    kg/m/s is not. But it cannot simply be inverted for ``mu:``: it is measured
-    against a blade surface length and a mean-line reference state, so it needs
-    a whole design, which needs a viscosity to exist first.
-
-    That circularity is what makes this an iterator rather than a formula, and
-    the reason it is *this* kind of iterator is that closing it costs no CFD.
-    Everything it reads --- :meth:`turbigen.machine.Machine.Re_surf` --- comes
-    off the design, so it is converged in pure numpy inside every pass, and the solution iterators never see it.
+    The Reynolds number is a property of the design alone,
+    :meth:`turbigen.machine.Machine.Re_surf`, so this is converged within every
+    iteration and costs no CFD.
     """
 
     type: ClassVar[str] = "Re_surf"
@@ -1975,27 +1793,19 @@ class SurfaceReynolds(Iterator):
     i_row: int = 0
     """Index of the blade row whose Reynolds number meets the target.
 
-    There is one viscosity and one Reynolds number per row, so only one row can
-    be placed exactly and the rest follow from the design. The first row by
-    default, which is what the abandoned implementation indexed.
+    There is one viscosity for the machine, so the other rows' follow from the
+    design.
     """
 
     gain: float = -1.0
-    """Exactly the Newton step, rather than an approximation to one.
+    """How much of the error to subtract from the logarithm of the viscosity.
 
-    At fixed geometry `Re_surf` is exactly proportional to `1/mu`, so in the
-    logarithmic knob below the residual is linear with unit slope, and the
-    stepper's `u -= gain * e` at `gain = -1` lands on the answer in one move.
-    Negative because the Reynolds number *falls* as the viscosity rises, which
-    is the sign convention :attr:`Iterator.gain` documents.
+    At fixed geometry the Reynolds number is inversely proportional to
+    viscosity, so minus one is the exact step.
     """
 
     tolerance: float = 0.01
-    """Converged inside this fractional error on the Reynolds number.
-
-    In log units, so it reads directly as a relative error to within a
-    percent of itself.
-    """
+    """Converged inside this fractional error on the Reynolds number."""
 
     def unknowns(self, config):
         # The knob is log(mu), not mu. Viscosity is multiplicative -- the
@@ -2070,22 +1880,10 @@ class Repeat(Iterator):
     """Pass the exit profile back to the inlet, until the stage feeds itself.
 
     A repeating stage, in the middle of a multistage machine, is fed by its own
-    exit, so the inlet profile is a fixed point to find rather than an input.
-
-    **The copy is the existing step rule.** With the error taken as
-    ``inlet - outlet``, the loop's step ``u -= gain * e`` at ``gain = 1`` gives
-    ``u_new = outlet``; a smaller gain relaxes it.
-
-    **Modal coefficients, not samples**, are passed upstream: few, independent,
-    smooth over mesh noise, and independent of the mesh. The modes are chosen
-    by :attr:`basis`: Legendre polynomials by default, or POD modes from
-    earlier runs, which follow sharp hub and tip features better at low order.
-
-    **The fit is weighted by span**, so wall-clustered cut stations do not get
-    extra emphasis.
-
-    ``DBeta`` is not carried: pitch angle at a repeating station is essentially
-    zero.
+    exit, so the inlet profile is an outcome rather than an input. Stagnation
+    pressure and temperature and yaw angle are passed upstream, as coefficients
+    of a few smooth modes over the span, chosen by :attr:`basis`. Pitch angle
+    is not.
     """
 
     type: ClassVar[str] = "repeat"
@@ -2100,47 +1898,28 @@ class Repeat(Iterator):
     """Number of modes passed upstream, per column."""
 
     basis: str | None = None
-    """Absolute path to a POD basis file, or None for Legendre modes.
+    """Absolute path to a POD basis file, or null for Legendre modes.
 
-    Fixed for a sweep: the coefficients a run writes are in these modes, and a
-    database only blends samples whose profiles share them.
+    Keep it the same over a sweep: a ``database:`` only blends runs whose
+    profiles share a basis.
     """
 
     gain: float = 0.8
-    """One copies the exit profile outright; less under-relaxes it.
-
-    Relaxation only: the loop stops where the error is null, and `gain` scales
-    the path to that point rather than moving it. What fraction of the exit
-    profile the converged inlet actually carries is
-    :attr:`transfer_To` and nothing else.
-    """
+    """How far the inlet moves towards the exit profile each iteration: one
+    copies it outright, less under-relaxes it. The converged profile does
+    not depend on it."""
 
     transfer_To: float = 0.5
     """Fraction of the exit stagnation temperature profile fed back upstream.
 
-    One is a strictly repeating stage: whatever temperature redistribution
-    leaves, arrives. That is the right statement for pressure and for angle,
-    which the blade row re-establishes, and it overstates the temperature
-    profile, which mixes out between stages instead --- a hot streak that
-    survives one stage intact survives every stage, and the loop compounds it.
-
-    Below one the converged inlet carries that fraction of the exit profile,
-    because the error is measured against the damped exit rather than the raw
-    one. It is a claim about how much interstage mixing there is, so it belongs
-    here as a number somebody chooses rather than as a relaxation that would
-    slow the loop down and land in the same place anyway.
-
-    Only the temperature is damped. Pressure and angle keep their full
-    feedback. One is the loop as it was; the default of a half says the
-    stage mixes out half of what reaches it.
+    One is a strictly repeating stage, whose temperature profile can build up
+    from pass to pass. Less than one allows for mixing between stages. Pressure
+    and angle are always fed back in full.
     """
 
     atol_head: float = 0.01
-    """Converged when ``DPo`` and ``DTo`` are within this [--].
-
-    In fractions of dynamic head and of dynamic temperature, which is what
-    those columns are measured in.
-    """
+    """Converged when ``DPo`` and ``DTo`` are within this, in fractions of
+    dynamic head and of dynamic temperature [--]."""
 
     atol_angle: float = 1.0
     """Converged when ``DAlpha`` is within this [deg]."""

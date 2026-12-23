@@ -22,7 +22,7 @@ Built-in annulus shapes
 The annulus shapes that ship with :program:`turbigen` all define the
 annulus lines using cubic splines in arc-length space, as subclasses of
 :class:`PchipAnnulus`, and differ in how the meridional length of each row
-and gap is stated. Both lay their values out over the segments, which alternate
+and gap is stated. All lay their values out over the segments, which alternate
 gap, row, gap, row, ..., so there are ``2 * n_row + 1`` of them and the gaps
 include the inlet and outlet ducts.
 

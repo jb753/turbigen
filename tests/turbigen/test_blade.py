@@ -68,7 +68,7 @@ CAMBER = {"type": "quadratic", "aft_loading": 0.0}
 THICKNESS = {
     "type": "taylor",
     "R_LE": 0.04,
-    "t_max": 0.12,
+    "t_max": 0.24,
     "s_tmax": 0.35,
     "kappa_max": 0.0,
     "t_TE": 0.02,
@@ -179,8 +179,9 @@ def old_blade(machine, i_row, dchi_LE=-8.0, dchi_TE=0.0):
         camber=np.tile([dchi_LE, dchi_TE, CAMBER["aft_loading"]], (len(SPF), 1)),
         thick=np.tile(
             [
-                THICKNESS[key]
-                # The old package's `m_tmax` is in the place of `s_tmax`
+                # The old package's `t_max` is the thickness of one side, and
+                # its `m_tmax` is in the place of `s_tmax`
+                THICKNESS[key] / (2.0 if key == "t_max" else 1.0)
                 for key in ("R_LE", "t_max", "s_tmax", "kappa_max", "t_TE", "tanwedge")
             ],
             (len(SPF), 1),
@@ -1010,12 +1011,12 @@ def _plane(blade, spf=0.5):
     return [s / chord for s in surfaces]
 
 
-def _thick_blade(t_max=0.30, blend=False):
+def _thick_blade(t_max=0.60, blend=False):
     """A section thick enough on a camber curved enough to over-curve.
 
     The failure needs `t * kappa` to approach one, which the default section is
     nowhere near; this is the turning and the thickness that get there. At the
-    default the perpendicular offset spikes, and by 0.4 it folds.
+    default the perpendicular offset spikes, and by 0.8 it folds.
     """
     thickness = {**THICKNESS, "t_max": t_max, "s_tmax": 0.35, "blend_circum": blend}
     return (
@@ -1084,9 +1085,9 @@ def test_the_blend_unfolds_a_section_the_offset_folds():
     nine tenths of its points, clear of the nose, where it wraps round.
     """
     with pytest.raises(ValueError, match="pressure surface folds at spf=0.5"):
-        _plane(_thick_blade(t_max=0.45))
+        _plane(_thick_blade(t_max=0.90))
 
-    x = _plane(_thick_blade(t_max=0.45, blend=True))[1][:, 0]
+    x = _plane(_thick_blade(t_max=0.90, blend=True))[1][:, 0]
     inner = slice(len(x) // 20, -len(x) // 20)
     assert np.diff(x[inner]).min() > 0.0
 
@@ -1650,7 +1651,7 @@ def test_an_overshooting_thickness_is_refused_when_it_is_built():
     # A nose blunter than the blade is thick: the cubic has to bulge above
     # t_max to get from the leading edge radius down to the declared peak.
     with pytest.raises(ValueError, match="peaks at"):
-        Taylor(R_LE=0.02, t_max=0.03, s_tmax=0.35)
+        Taylor(R_LE=0.02, t_max=0.06, s_tmax=0.35)
 
 
 def test_a_valid_thickness_evaluates_without_bound_checks():
@@ -1659,7 +1660,7 @@ def test_a_valid_thickness_evaluates_without_bound_checks():
 
     t = thickness.thick(np.linspace(0.0, 1.0, 501))
 
-    assert t.max() <= thickness.t_max + 1e-10
+    assert t.max() <= thickness.t_max / 2.0 + 1e-10
     assert thickness._peak() == pytest.approx(t.max(), abs=1e-6)
 
 
@@ -1674,8 +1675,8 @@ def test_the_peak_is_found_exactly_not_sampled():
     dense = thickness.thick(np.linspace(0.0, 1.0, 200001)).max()
 
     assert thickness._peak() == pytest.approx(dense, abs=1e-9)
-    # Built to hit t_max at s_tmax, so the peak is the declared one.
-    assert thickness._peak() == pytest.approx(thickness.t_max, abs=1e-9)
+    # Built to hit t_max at s_tmax, so the peak is half the declared total.
+    assert thickness._peak() == pytest.approx(thickness.t_max / 2.0, abs=1e-9)
 
 
 def test_an_invalid_interpolated_section_names_the_span_fraction():
@@ -1687,8 +1688,8 @@ def test_an_invalid_interpolated_section_names_the_span_fraction():
     # Both ends are valid; their midpoint is a blunter nose on a thinner
     # blade than either, which is not.
     ends = [
-        Taylor(R_LE=0.002, t_max=0.03, s_tmax=0.35),
-        Taylor(R_LE=0.080, t_max=0.08, s_tmax=0.35),
+        Taylor(R_LE=0.002, t_max=0.06, s_tmax=0.35),
+        Taylor(R_LE=0.080, t_max=0.16, s_tmax=0.35),
     ]
 
     with pytest.raises(ValueError, match=r"spf=0\.5"):
@@ -1885,7 +1886,7 @@ def test_pitch_fraction_snaps_a_point_inside_the_blade_to_the_nearer_surface(mac
 def test_extrapolate_carries_every_section_parameter_to_the_endwalls(mode):
     """Camber, thickness, recamber and edge positions alike, beyond the
     outermost sections, as the blade's `extrapolate_section` says."""
-    t_max = (0.10, 0.12, 0.16)
+    t_max = (0.20, 0.24, 0.32)
     dchi = (-8.0, -4.0, -3.0)
     dm_LE = (0.0, 0.01, 0.04)
     sections = [
@@ -1934,7 +1935,7 @@ def test_extrapolate_must_be_a_known_mode():
 def test_extrapolate_sweep_carries_the_placement_alone():
     """The edges and rotation along their slopes, and the thickness and
     recamber held at the outermost sections."""
-    t_max = (0.10, 0.12, 0.16)
+    t_max = (0.20, 0.24, 0.32)
     dchi = (-8.0, -4.0, -3.0)
     dm_LE = (0.0, 0.01, 0.04)
     dm_TE = (0.03, 0.01, 0.0)

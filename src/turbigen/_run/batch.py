@@ -68,44 +68,23 @@ class Batch(Node):
     bounds: dict = dataclasses.field(default_factory=FrozenDict)
     """Range of each design variable, keyed by path: ``{path: [lo, hi]}``.
 
-    Points are drawn from the box quasi-randomly, in an order whose every
-    prefix fills it, so a batch can be extended without being regenerated.
+    Points are drawn from the box quasi-randomly, in an order that fills it
+    evenly however many are taken, so a batch can be extended later.
 
-    Paths are spelled as ``--set`` takes them, ``blades[0].sections[1].dchi_TE``,
-    the same as `database.variables`, so a design variable is named identically wherever
-    it appears.
-
-    A key may join several paths with commas, which ties them: one value is
-    drawn and written to every one of them. That is how a quantity spread
-    over several leaves --- the suction peak of each section of a row --- moves
-    as one variable, without a dimension of the box per leaf. See `members`.
-
-    A mapping rather than a list of triples because this is the one section a
-    user writes by hand and ``mean_line.psi: [1.2, 2.0]`` is the shortest
-    honest spelling of it. Held as a :class:`~turbigen.node.FrozenDict`, so a
-    `Config` holding one stays hashable.
+    Paths are spelled as ``--set`` takes them, such as
+    ``blades[0].sections[1].dchi_TE``. Several joined with commas are given the
+    same value, so vary together.
     """
 
     values: dict = dataclasses.field(default_factory=FrozenDict)
     """Values of each design variable to run at: ``{path: [v0, v1, ...]}``.
 
-    The members are the full factorial over these lists: every combination,
-    once. A mapping says that each variable takes each of its values, and the
-    product is the only reading of that which does not silently require the
-    lists to be the same length.
-
-    Named rather than drawn, so the batch is the same every time it is written
-    and no seed enters into it. This is the parameter study --- three values of
-    one variable, and a trend to plot --- as against ``bounds:``, which fills a
-    space to be interpolated in later.
+    The batch is every combination of the values listed. For a parameter study,
+    where ``bounds:`` fills a space to be interpolated in.
     """
 
     seed: int = 0
-    """Seed for the scrambled sequence. The space, so it lives in the file.
-
-    Read only when ``bounds:`` is what varies: a grid of named values is already
-    the same every time.
-    """
+    """Seed for the random sequence. Read only with ``bounds:``."""
 
     def is_grid(self):
         """Return whether this batch names its points rather than drawing them."""

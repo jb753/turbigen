@@ -57,60 +57,45 @@ class Chic(Node):
     """Increment in ``DP_adjust`` between points until one fails, or in the
     fraction of the throat closed for a `nozzle` sweep [--].
 
-    Positive is always *towards* the limit --- more throttled for a compressor,
-    more expanded for a turbine --- because ``DP_adjust`` already carries that
-    meaning through the sign of the design's own pressure change. There is no
-    direction to configure, and no machine type named anywhere.
+    Positive is always towards the limit: more throttled for a compressor, more
+    expanded for a turbine.
     """
 
     step_fine: float = 0.01
     """The fine step, marched from the last converged point once the coarse
     `step_coarse` has failed, until a point fails again [--].
 
-    The resolution of the answer, in the units the answer is given in. It
-    costs up to ``step_coarse / step_fine`` points beyond the coarse march.
+    Sets how finely the limit is found, and costs up to ``step_coarse /
+    step_fine`` more points.
     """
 
     step_choke: float | None = None
-    """The coarse step towards choke, in ``DP_adjust``; None for `step_coarse`
+    """The coarse step towards choke, in ``DP_adjust``; null for `step_coarse`
     [--].
 
-    Larger than towards stall, as a rule: lowering the back pressure moves
-    the mass flow less and less as the machine nears choke, and a converged
-    solution past it is still converged, so the leg has a long way to go and
-    nothing to refuse on the way.
+    Usually larger than towards stall, as the mass flow changes less and less
+    as the machine nears choke.
     """
 
     step_choke_fine: float | None = None
-    """The fine step towards choke, marched from the last point that stood
-    once a `step_choke` has been refused; None for `step_fine` [--].
+    """The fine step towards choke, marched from the last accepted point once a
+    `step_choke` has been refused; null for `step_fine` [--].
 
-    Coarser than towards stall, as a rule: the choke leg's coarse step is
-    larger, and the fine march costs up to ``step_choke / step_choke_fine``
-    points beyond it.
+    Costs up to ``step_choke / step_choke_fine`` more points.
     """
 
     choke_mdot: float = 0.001
     """Least the mass flow must rise over a coarse step towards choke, as a
-    fraction of it, for a point to stand [--].
+    fraction of it, for a point to be accepted [--].
 
-    The machine has choked once lowering the back pressure no longer passes
-    more flow, which a steady solver rarely signals by failing to converge.
-    So a point that converged but passed too little more than the last point
-    that stood is refused as one that diverged is, and the fine march refines
-    from the last that stood until a point is refused again. A fine step is
-    held to the same slope, the rise scaled by how far it stepped. The first
-    point of the leg, with nothing before it to compare, is never judged. 0
-    marches on until a point fails to converge.
+    A steady solver often converges beyond choke, so the leg ends once lowering
+    the back pressure passes little more flow. Scaled down in proportion for a
+    fine step, and not applied to the first point. Zero marches on until a
+    point fails to converge.
     """
 
     max_points: int = 20
-    """Most points to run before giving up.
-
-    A machine that never destabilises would otherwise march until the exit
-    pressure went negative, which `bconds.exit_pressure` refuses --- an error
-    about a pressure, several minutes in, rather than a budget stated here.
-    """
+    """Most points to run before giving up."""
 
     nozzle: bool = False
     """Throttle with a choked exit nozzle, sweeping its throat area, instead

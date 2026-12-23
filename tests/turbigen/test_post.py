@@ -1289,7 +1289,7 @@ def test_thickness_plot_draws_the_total_thickness_of_each_row(bladed, meshed):
     _, thickness = meshed.machine.rows[0].blade._get_cam_thick(0.5)
     t_s, t_p = thickness.thick_both(line.get_xdata())
     assert line.get_ydata() == pytest.approx(t_s + t_p)
-    assert line.get_ydata().max() == pytest.approx(2.0 * thickness.t_max, rel=0.01)
+    assert line.get_ydata().max() == pytest.approx(thickness.t_max, rel=0.01)
 
 
 def test_a_two_sided_thickness_draws_each_half_and_no_total():

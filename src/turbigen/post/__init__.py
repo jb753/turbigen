@@ -499,9 +499,7 @@ def _blade_annulus_lines(blade):
     Four lines per row -- leading edge, trailing edge, and the two diagonals of
     the passage -- each traced hub to casing along the blade's camber surface.
     Enough to show where a row sits and how it is staggered without drawing the
-    sections themselves. Ported from the annulus plot of the package this
-    replaces, which had to recamber the blade first; a `Blade` is already the
-    shape it will be meshed as.
+    sections themselves.
     """
     spf = np.linspace(0.0, 1.0, _N_SPAN_ANNULUS)
 
@@ -1108,20 +1106,7 @@ def _plot_reference(ax, reference):
 
 
 class CamberPlot(RowPlot):
-    """Metal angle along the camber line of each row.
-
-    The design-side companion to :class:`SurfacePlot`: that draws what the
-    flow did with a blade, this draws the blade.
-
-    The angle itself, in degrees, rather than a shape normalised between the
-    ends. Not every camber design has such a normalised form --- a
-    :class:`~turbigen.camber.CircularArc` is fixed by the end angles and says
-    nothing without them --- and the one curve every shape can be drawn as is
-    the angle it actually lands on. It reads directly against the metal angles
-    the mean line set, and a section with no turning draws as the flat line it
-    is rather than as nothing at all. The thickness wrapped around it is a
-    plot of its own.
-    """
+    """Metal angle along the camber line of each row, in degrees."""
 
     type: ClassVar[str] = "camber"
     data_class = CamberData
@@ -1168,10 +1153,8 @@ class ThicknessPlot(RowPlot):
     """Thickness distribution along the camber line of each row.
 
     The companion to :class:`CamberPlot`, drawing the other half of a section.
-    Total thickness, both surfaces summed, which is what the blade is built
-    with: a :class:`~turbigen.thickness.Taylor` hangs its `t_max` off each
-    side of the camber line, so it peaks here at twice that, while its `t_TE`
-    is already the total. A distribution that differs between the surfaces
+    Total thickness, both surfaces summed, as `t_max` and `t_TE` are. A
+    distribution that differs between the surfaces
     draws each one's half instead, doubled to the same scale, as two lines in
     the span's style and no total: their sum sits between them and says
     nothing more. Taken from the distribution itself, so a round trailing
@@ -1962,14 +1945,9 @@ class SpanwiseTargetPlot(DataPost):
 class SpanwisePlot(DataPost):
     """Pitch-averaged flow quantity against span fraction, at a design station.
 
-    Where a row loses, rather than how much: the mixed-out mean line reduces a
-    station to one number and a blade-to-blade contour shows one span fraction
-    at a time, so neither can say that the loss sits in a corner or at the tip.
-
-    Everything is referred to `result.mixed_out`, the mixed-out mean line the grid
-    achieved, so the datum and the field being averaged are the same flow. A
-    result that has not been mixed out yields no figures. The planes are the
-    ones the mean line was mixed out on, the inlet and outlet of each row.
+    Shows where over the span a row loses. Averaged on the planes the mean line
+    is mixed out on, the inlet and outlet of each row, and referred to the
+    mixed-out mean line.
     """
 
     type: ClassVar[str] = "spanwise"

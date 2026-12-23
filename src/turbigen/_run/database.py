@@ -61,49 +61,29 @@ class Database(Node):
     path: str = ""
     """Glob matching the case files to read, relative to the config file.
 
-    Recursive patterns are the point: ``../runs/**/output.yaml``. Matching the
-    per-iteration subdirectories of an earlier iterate as well as its final
-    answer is harmless, because what makes a match a sample is read from its
-    ``result:`` rather than from where it sits.
-
-    ``output.yaml`` is written by any command with something to record, `report`
-    included, so matching one is not by itself evidence that a run happened
-    there. What makes a match a sample is its ``result:``, and a report that
-    reached no answer writes the config alone --- which has no status but
-    :attr:`~turbigen.runs.Status.NONE`, and only a settled run is a sample.
-
-    The matches are found by :func:`turbigen.runs.find`, as any list of runs
-    is: one per directory, none under a hidden directory. An ``input.yaml``
-    matched is answered by the ``output.yaml`` beside it.
+    May be recursive, as in ``../runs/**/output.yaml``. Only runs whose design
+    settled are used, so matching the iterations of an earlier `iterate`, or
+    runs that failed, does no harm.
     """
 
     power: float = 2.0
     """Exponent on inverse distance. Higher weights the nearest sample more."""
 
     max_distance: float = 0.8
-    """Farthest normalised distance a sample's field is seeded from.
+    """Farthest normalised distance a sample's field is used from; beyond it
+    the march starts from the meridional guess.
 
-    Beyond it the march starts from the meridional guess instead. Distance is
-    measured in the unit cube the samples span, where a design inside a Sobol
-    sweep of 32 in seven variables is typically 0.5 from its nearest sample and
-    one of only six is 0.8, so this is past ordinary spacing once a sweep has
-    a few tens of runs finished, and early in one keeps only the closer half
-    of the seeds. A design that far
-    out lies outside the samples on some axis, and a neighbour's field corrected
-    onto it can carry flow the guess would not: reversed endwall flow at a
-    mixing plane, which diverges a soft start the guess survives.
-
-    Only the field. The knobs are still predicted by :func:`warm_start`,
-    whose clip to the range the samples span keeps it meshable at any
-    distance.
+    Each design variable is scaled to run from zero to one over the samples,
+    and distance measured in that space. The field of a design too different
+    from this one can diverge where the guess would not. The starting design
+    variables are predicted from the samples at any distance.
     """
 
     variables: tuple[str, ...] = ()
-    """Design variables to use, as `node.flatten` spells them.
+    """Design variables to measure distance in, spelled as `-s` takes them.
 
-    Empty, and normally left so: the point of this module is that they are
-    deduced. An escape hatch for a database whose runs happen to differ in
-    something that is not a design variable.
+    Normally left empty, for every design variable the runs differ in. Set it
+    if they differ in something that should not count.
     """
 
     def load(self, config, anchor, exclude=()):

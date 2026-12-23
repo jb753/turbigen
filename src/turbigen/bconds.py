@@ -44,10 +44,11 @@ class InletProfile(Node):
     a hot streak                 ``DTo`` alone
     ===========================  ===============================
 
-    Two members, differing only in how a column is written down. `Sampled` is
-    values at span fractions, as from rig data. `Legendre` is series
+    Three types, differing only in how a column is written down. ``sampled``
+    is values at span fractions, as from rig data. ``legendre`` is series
     coefficients, which an analytic profile should use because sampling and
-    interpolating it back loses accuracy.
+    interpolating it back loses accuracy. ``pod`` is coefficients of modes
+    tabulated in a file.
     """
 
     COLUMNS: ClassVar[tuple[str, ...]] = ("DPo", "DTo", "DAlpha", "DBeta")
@@ -498,12 +499,9 @@ class Pod(Modal):
 class OperatingPoint(Node):
     """Where a fixed machine is run, as a departure from its design point.
 
-    A design states one condition; a machine has a whole characteristic. This
-    is how to reach the rest of it without redesigning anything, which is why
-    it is read here and not by any design stage --- and why a warm start from
-    a ``database:`` does not measure distance along it, so that two runs of
-    one machine at different back pressures are not read as two different
-    designs.
+    Reaches the rest of the characteristic without redesigning anything. A
+    ``database:`` does not count runs of one machine at different operating
+    points as different designs.
     """
 
     # The exit static pressure is moved so that
@@ -538,13 +536,7 @@ class OperatingPoint(Node):
 
     throttle_tol: float = 1.0e-2
     """Mass-flow error a throttled run must finish inside, as a fraction of its
-    target, for its design to count as settled [--]: the tolerance of the
-    :class:`~turbigen.iterate.Throttle` iterator. Measured on the mixed-out
-    mean line, :func:`mdot_error`, so that it can be judged again from a
-    stored result. The pressure the throttle reached is recorded either way,
-    being nearer the answer than the guess it started from. ember's controller
-    reaches parts in ten thousand on a converged march; a solver whose throttle
-    closes more slowly may want it looser."""
+    target, for its design to count as settled [--]."""
 
     # A third way: squeeze the exit duct into a choked nozzle, morphing the
     # mesh (see turbigen._run.nozzle), so the throat fixes mdot sqrt(To)/Po and the

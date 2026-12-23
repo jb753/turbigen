@@ -60,20 +60,11 @@ class Config(Node):
     """A complete turbigen case."""
 
     notes: dict = dataclasses.field(default_factory=FrozenDict)
-    """Free text about this case, keyed by whatever wrote it: ``{key: text}``.
+    """Free text about this case: ``{name: text}``.
 
-    Read by nothing, and carried into every config turbigen writes, so a note
-    survives where a YAML comment does not --- the copy into a workdir and the
-    ``output.yaml`` beside it are written from the parsed config, and comments
-    never reach it. Where a design came from is the intended use: a build
-    script records the commits it ran at under its own name.
-
-    A mapping rather than one string because includes merge mappings a level
-    deep, so each file down a chain adds its own key and a later one replaces
-    an earlier only by reusing its key. Names and text must both be strings,
-    so a value YAML would read as a number or a boolean is quoted: anything
-    else is refused rather than converted, which could not give back what was
-    typed. Not stamped, so a note never disowns a stored field.
+    Not used by :program:`turbigen`, but carried into every config it writes,
+    where a YAML comment would be lost. Names and text must both be strings, so
+    quote a value YAML would read as a number or a boolean.
     """
 
     fluid: Fluid
@@ -99,70 +90,57 @@ class Config(Node):
     """Flow solver. Only needed by the commands that solve."""
 
     operating_point: OperatingPoint | None = None
-    """Where to run the machine, as a departure from its design point. Read by
-    no design stage: the same geometry runs at every point of its
-    characteristic, so this changes the boundary conditions and nothing else."""
+    """Where to run the machine, as a departure from its design point. Changes
+    the boundary conditions but not the geometry."""
 
     inlet_profile: InletProfile | None = None
-    """What feeds the machine, if not a uniform flow.
-
-    Beside the operating point rather than inside it, because the same profile
-    applies at every point of a characteristic --- a rig's intake or the stage
-    upstream does not change because you moved along the map. Nested, a `batch`
-    over `operating_point.DP_adjust` would copy the whole profile into every
-    member."""
+    """What feeds the machine, if not a uniform flow. Applies at every point of
+    a characteristic."""
 
     restart: str | None = None
     """Flow field to start the march from, a ``restart.npz`` written by a
     previous run, instead of the meridional guess.
 
-    A path that resolves as an ``include:`` does: relative to the file that
-    names it, and written relative to wherever turbigen writes the config
-    next, so a case and its field move together. Absolute in memory. Set from
-    the command line with ``-s restart=PATH``, relative to the working
-    directory, or ``-s restart=null`` to start from the guess. A field named
-    but not there is an error rather than a quiet start from the guess.
+    A path relative to the file that names it, or to the working directory when
+    set on the command line with ``-s restart=PATH``. Use ``-s restart=null``
+    to start from the guess. A missing file is an error.
 
-    In a config, the field this run *starts* from. In an ``output.yaml`` or an
-    ``input.yaml`` turbigen wrote, the field the run it records *started* from,
-    or null for the guess --- a record, which may name a field since pruned.
-    Seeds only the first march of ``iterate`` and ``chic``: each later one
-    starts from the one before. A field holds no exit pressure, so a throttled
-    ``iterate`` or ``chic`` also starts from the ``DP_adjust`` in the
-    ``output.yaml`` beside it. Not stamped, so changing it neither re-meshes
-    nor disowns a stored field. ``report`` ignores it, taking its field from
-    beside the config."""
+    Starts only the first march of ``iterate`` and ``chic``: each later one
+    starts from the one before. Either of them, if throttled, also takes its
+    starting ``DP_adjust`` from the ``output.yaml`` beside the field. In a
+    config :program:`turbigen` wrote, this records what the run started from.
+    ``report`` ignores it.
+    """
 
     iterate: Iteration = Iteration()
-    """Closing the loop between the design and its CFD. Only needed by the
-    command that iterates, but the errors it names are measured by every run
-    that solves."""
+    """How to correct the design from its CFD. The errors it names are measured
+    by every run that solves."""
 
     database: Database | None = None
-    """Finished runs to start the iterators from, instead of from whatever this
-    file says. Read once, by the command that iterates."""
+    """Finished runs to start the iterators from, instead of from the values in
+    this file."""
 
     chic: Chic | None = None
-    """How to sweep a characteristic to its stability limit. Read only by the
-    command that sweeps, which holds the geometry fixed and moves the operating
-    point alone."""
+    """How to sweep a characteristic to its stability limit."""
 
     batch: Batch | None = None
-    """Design variables to vary, for covering a space with runs. Read only by
-    the command that writes a batch, and stripped from the configs it emits: a
-    member is one design, not a design of experiments."""
+    """Design variables to vary, for covering a space with runs. Left out of
+    the configs a batch writes."""
 
     cuts: CutSpec = CutSpec()
     """Where the solved grid is cut, once, for the mix-out, the iterators and
     the report to read."""
 
     post_process: tuple[Post, ...] = ()
-    """Post-processors to run. Nothing is added implicitly: what the config
-    asks for is what runs."""
+    """Plots to add to the standard ones, or to tune them.
+
+    Every report draws ``annulus``, ``sections``, ``thickness``, ``camber``,
+    ``convergence`` and ``surface``, each only if it has what it needs. An entry
+    here of one of those types replaces the standard plot; any other is drawn
+    after them."""
 
     job: Job | None = None
-    """Where to execute, when ``--queue`` asks for it. Read by no design stage:
-    a partition is a property of where you are, not of the machine."""
+    """Where to execute, when ``--queue`` asks for it."""
 
     def __post_init__(self):
         object.__setattr__(self, "notes", _as_notes(self.notes))

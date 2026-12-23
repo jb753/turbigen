@@ -60,10 +60,8 @@ run would write back over it --- the default, where output lands beside the
 input. With `-o` sending the run to another directory the file is readable,
 because the write goes somewhere else and nothing is lost.
 
-The check earns its keep now that `report` writes here too. While only the
-solving verbs did, the rule held by construction --- nothing read an
-`output.yaml` and wrote one back. `report` reads a config and writes one
-beside it, so without the refusal it would write over its own input.
+`report` reads a config and writes one beside it, so without the refusal it
+would write over its own input.
 """
 
 

@@ -36,7 +36,7 @@ annulus:
   AR_gap: [1.0, 3.0, 0.7]
 
 # Thicknesses are fractions of the mid-span axial chord, while a C4 is laid out on
-# true chord, longer by the stagger. t_max is half the maximum thickness.
+# true chord, longer by the stagger.
 #
 # Each taylor distribution below is within 0.03% of chord of the C4's ordinates:
 # thickest at 30% chord, round at both ends.
@@ -59,7 +59,7 @@ blades:
         thickness:
           type: taylor
           R_LE: 0.0121
-          t_max: 0.0548
+          t_max: 0.1096
           s_tmax: 0.3
           kappa_max: 0.286
           t_TE: 0.0132
@@ -72,7 +72,7 @@ blades:
         thickness:
           type: taylor
           R_LE: 0.0084
-          t_max: 0.0478
+          t_max: 0.0956
           s_tmax: 0.3
           kappa_max: 0.249
           t_TE: 0.0119
@@ -85,7 +85,7 @@ blades:
         thickness:
           type: taylor
           R_LE: 0.0053
-          t_max: 0.0396
+          t_max: 0.0792
           s_tmax: 0.3
           kappa_max: 0.207
           # Thicker than a C4's, 1% of chord, for the mesh round it
@@ -105,7 +105,7 @@ blades:
         thickness: &stator
           type: taylor
           R_LE: 0.0133
-          t_max: 0.0600
+          t_max: 0.1200
           s_tmax: 0.3
           kappa_max: 0.313
           t_TE: 0.0144

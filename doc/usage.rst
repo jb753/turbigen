@@ -11,10 +11,11 @@ each implies the stages before it:
 * `iterate` updates the geometry and repeats a run until the CFD-predicted flow field matches the nominal design intent;
 * `chic` sweeps a geometry along its mass flow characteristic.
 
-There are two more commands:
+There are three more commands:
 
 * `report` recreates plots from a finished run;
-* `batch` writes a set of configuration files over a design space.
+* `batch` writes a set of configuration files over a design space;
+* `serve` browses finished runs in a web browser.
 
 Examples
 ^^^^^^^^
@@ -41,6 +42,9 @@ Examples
 
    # Write configurations over a design space
    $ turbigen batch case.yaml
+
+   # Browse the runs under a directory
+   $ turbigen serve runs
 
 A command only asks of a configuration what its own stage needs, and says so
 when it is missing: `run`, `iterate` and `chic` want a
@@ -89,6 +93,10 @@ there, and write all output there. The commands produce the following files:
        everything a report draws, so that it needs no grid
    * - `conv.cnv`
      - the CFD convergence history
+   * - `grid.emb`
+     - the whole three-dimensional grid with its flow field, gzipped. Written
+       only with `--grid`, or when a run diverges or its solution cannot be
+       processed
    * - `log_turbigen.txt`
      - a transcript, same as the console output
 
@@ -101,10 +109,13 @@ Three notes on the output files:
 
 * `output.yaml` is refused as an input file name, to prevent results being
   overwritten.
-* After `iterate` or `chic`, the final run's `output.yaml`, `restart.npz`,
-  `cuts.npz`, `conv.cnv`, `post.pdf` and `post.json.gz` are promoted to the top level working
-  directory, whereas the intermediate iterations stay in their own directories.
-* The full three-dimensional mesh is never written, only stored in memory.
+* When `iterate` settles, the last iteration's results move to the top level
+  working directory, and the earlier iterations keep only `input.yaml`,
+  `output.yaml` and `conv.cnv`. If the design does not settle, nothing moves
+  and every iteration is kept whole.
+* `chic` settles the design first in the same way, unless it has settled
+  already, so the results at the top level are the design point's. Every point
+  of the sweep stays in its own `chic_NNNN`.
 
 turbigen
 ^^^^^^^^

@@ -221,9 +221,7 @@ def _load(path):
 
     Checked before the document is built, because building it is what loses
     the evidence: every YAML loader keeps the last of a repeated key and says
-    nothing, so ``n_step`` set twice is a setting silently ignored. The old
-    package wrote this check and then wired it to `read_yaml_list` only, so no
-    config has ever been checked by it.
+    nothing, so ``n_step`` set twice is a setting silently ignored.
     """
     # Explicit encoding, because Python's default is the locale's: a config
     # with a degree sign in a comment reads differently on a machine that is
