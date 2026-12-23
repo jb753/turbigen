@@ -612,25 +612,18 @@ class H(Mesher):
                 [blade.evaluate_swept_m(f, s) for f, s in zip(tte_span, span_frac)]
             )
 
-        # The cusp of every section, its side with the corner the midspan's.
+        # The cusp of every section, each with the corner on its own side: it
+        # changes over where the exit angle of a twisted blade passes through
+        # zero, where the closure has no length and either side does.
         # One node is the tip at every span, so the grid's cusp reaches the
         # geometric mean of the shortest and longest, which scales the grid
         # least at the worst span to put it on each one's tip.
         cusps, L_cusp = None, 0.0
         if self.cusp:
-            *m_edge_mid, m_corner_mid = blade.evaluate_swept_m([0.0, 1.0, tte], 0.5)
             args = (blade, machine.annulus, geom.ist, L[1])
-            AR_max = self.AR_cusp_max
-            mid = _cusp_section(
-                *args,
-                0.5,
-                m_edge_mid,
-                m_corner_mid,
-                AR_max=AR_max,
-            )
             cusps = [
                 _cusp_section(
-                    *args, span_frac[j], m_edge[j], m_corner[j], mid.k, AR_max
+                    *args, span_frac[j], m_edge[j], m_corner[j], self.AR_cusp_max
                 )
                 for j in range(nj)
             ]
@@ -1788,14 +1781,12 @@ class _CuspSection:
         )
 
 
-def _cusp_section(
-    blade, annulus, ist, L_dn, spf, m_edge, m_corner, k=None, AR_max=np.inf
-):
+def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, AR_max=np.inf):
     """Return the :class:`_CuspSection` of `blade` at span fraction `spf`.
 
     `m_edge` and `m_corner` are row `m` of the edges and of the TE corner, and
     `L_dn` the length of the downstream gap. The corner side `k` is the one
-    whose slope turns most between the corner and the TE, unless given.
+    that ends furthest from where its slope up to the corner would carry it.
 
     The tip is where the two sides' tangent lines meet, or `AR_max` trailing
     edge thicknesses along the cusp if that is nearer: see
@@ -1832,8 +1823,15 @@ def _cusp_section(
 
     x_c, th_c, s_c, kap_c = fit(m_corner)
     x_t, th_t, s_t, kap_t = fit(m_edge[1])
-    if k is None:
-        k = int(np.argmax(np.abs(s_t - s_c)))
+    # Straight lines, one up to the corner and one from it to the TE: the slope
+    # fitted at the TE cannot see a closure shorter than its points' spacing,
+    # and the curvature fitted at the corner is too rough to carry over a long
+    # one.
+    u_turn = np.array((m_corner - h[0], m_corner - h[-1], m_corner, m_edge[1]))
+    th = np.stack(surfaces.theta_at(blade.evaluate_unswept_m(u_turn, spf)))
+    x = np.interp(u_turn, u, mp)
+    ahead = (th[:, 1] - th[:, 0]) / (x[1] - x[0])
+    k = int(np.argmax(np.abs(th[:, 3] - th[:, 2] - ahead * (x[3] - x[2]))))
 
     x0 = np.array((x_t, x_t))
     th0, s, kap = th_t.copy(), s_t.copy(), kap_t.copy()

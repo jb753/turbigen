@@ -2518,7 +2518,7 @@ def test_iterate_starts_from_the_database(iterate_case, tmp_path):
     from turbigen import Config, Result, case
 
     archived = Config.from_file(iterate_case)
-    archived = iterate.Deviation().with_unknowns(archived, {"dchi_TE[0]": 7.5})
+    archived = iterate.Deviation().with_unknowns(archived, {"dchi_TE[0]": 4.5})
     archived = iterate.Incidence().with_unknowns(archived, {"dchi_LE[0][0]": -3.25})
 
     directory = tmp_path / "archive" / "000"
@@ -2548,7 +2548,7 @@ def test_iterate_starts_from_the_database(iterate_case, tmp_path):
 
     started, _ = case.read(out / "iter_0000" / cli.OUTPUT_NAME, design=False)
 
-    assert _loop.unknowns(started)["dchi_TE[0]"] == pytest.approx(7.5)
+    assert _loop.unknowns(started)["dchi_TE[0]"] == pytest.approx(4.5)
     assert _loop.unknowns(started)["dchi_LE[0][0]"] == pytest.approx(-3.25)
 
 

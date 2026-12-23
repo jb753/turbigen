@@ -814,6 +814,29 @@ def test_a_narrow_trailing_edge_wedge_cusps_without_crossing():
         assert 1.0 / ER <= step <= ER
 
 
+def test_a_cusp_changes_sides_up_a_blade_twisted_through_axial():
+    """The corner of a square trailing edge is on the side the flow turns
+    away from, so moves to the other where the exit angle changes sign."""
+    twisted = blade(count={"type": "Nb", "Nb": 40})
+    for section, dchi_TE in zip(twisted["sections"], (-38.0, -62.0, -86.0)):
+        section["dchi_TE"] = dchi_TE
+    config = build(blades=[twisted, blade(dchi_LE=2.0)], mesh=CUSP)
+    machine = config.design()
+    chi_TE = [machine.rows[0].blade.evaluate_chi(spf)[1] for spf in (0.0, 1.0)]
+    assert chi_TE[0] > 20.0 and chi_TE[1] < -20.0
+
+    block = config.mesh.mesh(machine)[0]
+    assert (block.vol > 0.0).all()
+
+    # One side's cusp shrinks to nothing on the wrong side of the crossing, so
+    # nor is there a step in the length
+    cusp = next(p for p in block.patches if isinstance(p, ember.patch.CuspPatch))
+    x, r = (v[cusp.ist : cusp.ien + 1, :, 0] for v in (block.x, block.r))
+    length = np.hypot(np.diff(x, axis=0), np.diff(r, axis=0)).sum(axis=0)
+    ratio = length[1:] / length[:-1]
+    assert np.all((ratio > 0.9) & (ratio < 1.1))
+
+
 RADIAL_OUTLET = Path(__file__).parents[1] / "data" / "cusp_radial_outlet.yaml"
 
 
