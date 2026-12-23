@@ -1472,7 +1472,7 @@ def _clark_profile(config, result, i_row, spf, mas):
     if not ma_TE:
         return (), ()
 
-    thickness = profile._section(config).thickness
+    thickness = profile.section(config).thickness
 
     # The target on its own abscissa, which is the surface fraction of each
     # side separately -- the two surfaces are not the same length, so one grid
@@ -1878,10 +1878,12 @@ class SpanwiseTargetPlot(DataPost):
     def extract(self, config, result):
         from turbigen import iterate
         from turbigen._curves import spancurve
-        from turbigen.iterate import _loop
 
-        kinds = (iterate._OutletIterator, iterate.SpanwiseInflow)
-        iterators = [it for it in config.iterate.correct if isinstance(it, kinds)]
+        iterators = [
+            it
+            for it in config.iterate.correct
+            if isinstance(it, iterate.SpanwiseIterator)
+        ]
         if not iterators:
             logger.info("No spanwise iterators, skipping their plot.")
             return None
@@ -1896,54 +1898,23 @@ class SpanwiseTargetPlot(DataPost):
 
         s = np.linspace(0.0, 1.0, 201)
 
-        def draw(knots, profile, values, line, labels, title, xlabel):
-            spf = np.asarray(profile["spf"])
-            return TargetFigure(
-                spf=spf,
-                values=values,
-                fitted=iterate._fitted_faces(knots, spf),
-                knots=knots,
-                target=line,
+        figures = [
+            TargetFigure(
+                spf=c.spf,
+                values=c.values,
+                fitted=c.fitted,
+                knots=c.knots,
+                target=c.target,
                 s=s,
-                curve=spancurve.spline(knots, line)(s),
-                measured_label=labels[0],
-                target_label=labels[1],
-                title=title,
-                xlabel=xlabel,
+                curve=spancurve.spline(c.knots, c.target)(s),
+                measured_label=c.labels[0],
+                target_label=c.labels[1],
+                title=c.title,
+                xlabel=_TARGET_LABELS[c.quantity],
             )
-
-        figures = []
-        for it in iterators:
-            if isinstance(it, iterate._OutletIterator):
-                m = it.measure(config, result)
-                figures.append(
-                    draw(
-                        m["knots"],
-                        m["profile"],
-                        m["values"],
-                        m["target"] + m["shift"],
-                        ("Actual", "Target"),
-                        f"Row {it.i_row} {it.type}",
-                        _TARGET_LABELS[it.type],
-                    )
-                )
-                continue
-
-            for k, field in it._owned(config):
-                profile, values = it.measure(config, result, k, field)
-                nominal = np.asarray(getattr(config.spanwise.stations[k], field))
-                figures.append(
-                    draw(
-                        iterate._knots(config, k // 2),
-                        profile,
-                        values,
-                        nominal,
-                        ("CFD", "Design"),
-                        f"Station {k} {field}",
-                        _TARGET_LABELS[field],
-                    )
-                )
-
+            for it in iterators
+            for c in it.comparisons(config, result)
+        ]
         return TargetData(figures=figures)
 
     def draw(self, data):

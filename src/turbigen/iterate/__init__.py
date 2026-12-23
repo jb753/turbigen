@@ -1238,7 +1238,7 @@ class ClarkProfile(RowIterator):
         # The control points are fractions of the camber line's arc length,
         # and the surfaces are measured against meridional distance
         m_ctl = result.machine.rows[self.i_row].blade.evaluate_m_of_s(
-            self.spf, self._section(config).thickness.s_ctl
+            self.spf, self.section(config).thickness.s_ctl
         )
         measured = turbigen._solution.loading.measure_clark_profile(
             result, self.i_row, self.spf, m_ctl
@@ -1630,7 +1630,7 @@ class ClarkProfile(RowIterator):
             f"exists rather than one interpolated between them."
         )
 
-    def _section(self, config):
+    def section(self, config):
         """Return the section this measures at."""
         return self._blade(config).sections[self._i_section(config)]
 
@@ -2348,7 +2348,37 @@ def _swirl_offset(mean_line, k, rVt):
     return (np.asarray(rVt) - float(ml.r * ml.Vt)) / float(ml.r * ml.Vm)
 
 
-class _SpanwiseIterator(Iterator):
+@dataclasses.dataclass(frozen=True)
+class SpanwiseComparison:
+    """A spanwise profile a :class:`SpanwiseIterator` measured, against what
+    it drives the knots to."""
+
+    title: str
+    """What was measured, and where."""
+
+    quantity: str
+    """Name of the quantity: a type of iterator, or a field of a station."""
+
+    labels: tuple[str, str]
+    """What to call the profile measured, and what it is compared with."""
+
+    spf: np.ndarray
+    """Span fraction of each face the profile was measured on [--]."""
+
+    values: np.ndarray
+    """The profile measured, at each face, in knot units."""
+
+    fitted: np.ndarray
+    """Whether each face is one the knots are fitted to."""
+
+    knots: np.ndarray
+    """Span fraction of each knot [--]."""
+
+    target: np.ndarray
+    """What the fit at each knot is driven to, in knot units."""
+
+
+class SpanwiseIterator(Iterator):
     """Base for the iterators that move knots of a spline spanwise design.
 
     Their knobs are leaves of the config, one apiece, so the two namings
@@ -2405,8 +2435,15 @@ class _SpanwiseIterator(Iterator):
     def paths(self, config):
         return set(self.unknowns(config))
 
+    def comparisons(self, config, result):
+        """Return a :class:`SpanwiseComparison` for each profile this measures,
+        of the same numbers its error is made of."""
+        raise NotImplementedError(
+            f"{type(self).__name__} must implement comparisons(self, config, result)"
+        )
 
-class SpanwiseInflow(_SpanwiseIterator):
+
+class SpanwiseInflow(SpanwiseIterator):
     """Copy the spanwise flow arriving at each row in from the CFD.
 
     Two profiles, both states the CFD measures rather than settings of a
@@ -2479,8 +2516,28 @@ class SpanwiseInflow(_SpanwiseIterator):
             merged.update(zip(names, map(float, current - measured)))
         return merged
 
+    def comparisons(self, config, result):
+        out = []
+        for k, field in self._owned(config):
+            profile, values = self.measure(config, result, k, field)
+            spf = np.asarray(profile["spf"])
+            knots = _knots(config, k // 2)
+            out.append(
+                SpanwiseComparison(
+                    title=f"Station {k} {field}",
+                    quantity=field,
+                    labels=("CFD", "Design"),
+                    spf=spf,
+                    values=values,
+                    fitted=_fitted_faces(knots, spf),
+                    knots=knots,
+                    target=np.asarray(getattr(config.spanwise.stations[k], field)),
+                )
+            )
+        return out
 
-class _OutletIterator(_SpanwiseIterator):
+
+class _OutletIterator(SpanwiseIterator):
     """Base for the iterators that set one row's outlet angular momentum,
     every knot of it."""
 
@@ -2573,6 +2630,22 @@ class _OutletIterator(_SpanwiseIterator):
         error = m["measured"] - (m["target"] + m["shift"])
         names = _station_names(2 * self.i_row + 1, "rVt", error.size)
         return dict(zip(names, map(float, error)))
+
+    def comparisons(self, config, result):
+        m = self.measure(config, result)
+        spf = np.asarray(m["profile"]["spf"])
+        return [
+            SpanwiseComparison(
+                title=f"Row {self.i_row} {self.type}",
+                quantity=self.type,
+                labels=("Actual", "Target"),
+                spf=spf,
+                values=m["values"],
+                fitted=_fitted_faces(m["knots"], spf),
+                knots=m["knots"],
+                target=m["target"] + m["shift"],
+            )
+        ]
 
 
 class SpanwiseWork(_OutletIterator):
