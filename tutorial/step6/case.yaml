@@ -53,7 +53,6 @@ solver:
   type: ember
   n_step: 1500     # Time steps to march
   n_step_avg: 250  # Average the solution over this many at the end
-  n_step_log: 100  # Print progress every this many
 
 # Neither of these is drawn by default, so ask for them
 post_process:

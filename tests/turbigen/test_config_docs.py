@@ -14,13 +14,11 @@ caused it, instead of on whichever build somebody happens to read.
 Deliberately not restricted to turbigen's own fields. Everything under
 `solver:` is documented by ember, whose text this project quotes and does not
 control, so this is also what says that an upgrade has taken a description
-away --- at which point the field is restated here carrying one, as `n_step`
-already is.
+away --- at which point the field is restated here carrying one.
 
 Test cases:
 - test_every_key_has_a_description: no blank cells in the reference
 - test_the_walk_reaches_the_whole_file: it is the same tree the page draws
-- test_the_key_restated_to_document_it_behaves: and the restatement costs nothing
 """
 
 import dataclasses
@@ -31,7 +29,6 @@ from sphinx.pycode import ModuleAnalyzer
 
 from turbigen.config import Config
 from turbigen.node import Node
-from turbigen.solver import Ember
 
 DOCS = {}
 """Attribute docstrings, by module, read once per session."""
@@ -110,23 +107,6 @@ def test_every_key_has_a_description(cls, name):
         f"and nothing in its class hierarchy describes it. Give it a docstring, "
         f"or restate it here with one if it belongs to another package."
     )
-
-
-def test_the_key_restated_to_document_it_behaves():
-    """`Ember.n_step` is restated in turbigen only to carry a description.
-
-    ember requires the field and describes it nowhere, so without the
-    restatement the reference would have one blank cell, in the one key every
-    solving run has to write. This is what says the restatement bought that
-    description and changed nothing else: the field is still required, and
-    still holds what a config gives it.
-    """
-    assert described(Ember, "n_step")
-
-    with pytest.raises(TypeError):
-        Ember()
-
-    assert Ember(n_step=100).n_step == 100
 
 
 def test_the_walk_reaches_the_whole_file():

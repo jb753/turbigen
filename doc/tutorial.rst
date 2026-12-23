@@ -467,12 +467,13 @@ threads as the environment variable `OMP_NUM_THREADS` allows:
    $ OMP_NUM_THREADS=4 turbigen run case.yaml
 
 After the same printout of the design as before come the size of the mesh and
-the progress of the solver, a block of lines every `n_step_log` steps:
+the progress of the solver, a block of lines every 50 steps unless
+`n_step_log` says otherwise:
 
 .. literalinclude:: ../tutorial/step6/run.txt
    :language: none
    :start-at: Mesh:
-   :end-before: Step  200:
+   :end-before: Step  100:
 
 The most useful lines to watch are:
 

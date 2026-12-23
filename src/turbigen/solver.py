@@ -118,10 +118,6 @@ class Ember(Solver, ember.solver.Solver):
 
     type: ClassVar[str] = "ember"
 
-    # Restated to carry a description, which ember does not give it.
-    n_step: int
-    """Number of time steps to march [--]."""
-
     def yplus_law(self):
         return self.wall_law
 

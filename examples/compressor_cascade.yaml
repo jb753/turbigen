@@ -90,4 +90,3 @@ solver:
   type: ember
   n_step: 500
   n_step_avg: 100
-  n_step_log: 50
