@@ -666,10 +666,16 @@ def _check_not_someone_elses(args, copied, data):
     if existing == data:
         return
 
+    # Only a verb that solves takes --force
+    remedy = (
+        "pass -f to do that anyway"
+        if args.solves
+        else "give -o another directory, or one ending in % for a new one each time"
+    )
     raise ValueError(
         f"{copied} is not the config about to be solved there, every default "
         f"written out, and {batch.INPUT_NAME} is where turbigen records that. "
-        "Writing it would lose whatever it says; pass -f to do that anyway. "
+        f"Writing it would lose whatever it says; {remedy}. "
         f"Keep a config of your own under another name, such as case.yaml, "
         f"and turbigen writes {batch.INPUT_NAME} beside it."
     )

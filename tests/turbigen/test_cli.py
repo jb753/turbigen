@@ -1829,6 +1829,23 @@ def test_out_dir_needs_no_force(ran_case, tmp_path):
     ) == 0
 
 
+def test_report_does_not_advise_a_force_it_lacks(run_case, tmp_path, capsys):
+    """Refused over another config, it says what report itself can do."""
+    from turbigen._run import batch
+
+    workdir = tmp_path / "drawn"
+    command = ["report", str(run_case), "-o", str(workdir)]
+    assert main.main(command) == 0
+    recorded = (workdir / batch.INPUT_NAME).read_text()
+
+    assert main.main(command + ["-s", "mesh.yplus=25.0"]) == 1
+
+    printed = capsys.readouterr().err
+    assert "is not the config about to be solved" in printed
+    assert "-f" not in printed and "-o" in printed
+    assert (workdir / batch.INPUT_NAME).read_text() == recorded
+
+
 @pytest.mark.parametrize("verb", ["design", "report"])
 def test_a_verb_with_no_answer_to_lose_never_refuses(run_case, tmp_path, verb):
     """Scoped by capability, so neither needs naming.
