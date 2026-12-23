@@ -142,6 +142,12 @@ class AxialTurbine(MeanLineDesign):
                 "strictly between -1 and 1."
             )
 
+        if len(self.Ys) != self.n_row:
+            raise DesignError(
+                f"Mean-line type {self.type!r}: Ys={self.Ys} must have one value "
+                "for each row."
+            )
+
         ml = self.allocate(fluid)
 
         Ys = np.asarray(self.Ys, dtype=float)

@@ -481,6 +481,12 @@ def test_fixed_count_returns_what_it_was_given():
     assert config.design().rows[0].n_blade == 37
 
 
+@pytest.mark.parametrize("Nb", [0, -3])
+def test_a_row_of_no_blades_is_rejected(Nb):
+    with pytest.raises(ValueError, match="at least one blade"):
+        FixedCount(Nb=Nb)
+
+
 def test_diffusion_factor_count_delivers_the_factor_on_the_true_chord():
     """Lieblein's factor, worked back from the count, is the one asked for.
 
@@ -558,6 +564,11 @@ def test_an_unknown_reference_length_is_rejected(field):
 def test_a_negative_tip_clearance_is_rejected():
     with pytest.raises(ValueError, match="must not be negative"):
         BladeDesign.from_dict(blade(tip=-0.01))
+
+
+def test_a_tip_clearance_of_the_whole_span_is_rejected():
+    with pytest.raises(ValueError, match="leaves no blade"):
+        build(blades=[blade(), blade(tip=1.0)]).design()
 
 
 #

@@ -381,6 +381,12 @@ def test_axial_turbine_refuses_dzeta_that_stops_the_flow(dzeta):
         axial_turbine(dzeta=dzeta).design()
 
 
+@pytest.mark.parametrize("Ys", [[0.02], [0.02, 0.05, 0.05]])
+def test_axial_turbine_refuses_a_loss_not_given_for_each_row(Ys):
+    with pytest.raises(DesignError, match="one value for each row"):
+        axial_turbine(Ys=Ys).design()
+
+
 def test_axial_turbine_accepts_an_inlet_mach_number_under_the_limit():
     # The default limit of one is well clear of the inlet Mach number this
     # case reaches, so the check has to be invisible until it is asked for.

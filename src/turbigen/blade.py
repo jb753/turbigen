@@ -1047,6 +1047,13 @@ class BladeDesign(Node):
 
         ref = self.reference_length
         tip_gap = self.tip * ref._metres(ref.tip, mean_line_row, row_annulus)
+        ends = row_annulus.evaluate_xr(np.linspace(0.0, 1.0)[:, None], [0.0, 1.0])
+        span = float(ember.util.vecnorm(ends[:, 1] - ends[:, 0]).min())
+        if tip_gap >= span:
+            raise ValueError(
+                f"Tip clearance tip={self.tip} is a gap of {tip_gap:.4g} m, which "
+                f"leaves no blade in a row whose least span is {span:.4g} m."
+            )
 
         blade = Blade(
             row_annulus=row_annulus,
@@ -1102,6 +1109,10 @@ class FixedCount(BladeCount):
 
     Nb: int
     """Number of blades [--]."""
+
+    def __post_init__(self):
+        if self.Nb < 1:
+            raise ValueError(f"A row needs at least one blade, got Nb={self.Nb}.")
 
     def count(self, mean_line_row, blade):
         del mean_line_row, blade
