@@ -349,7 +349,7 @@ def load_document(config_path, args):
     # reach into a previous run's answer. Re-running a case rewrites it anyway.
     data.pop(case.RESULT_KEY, None)
 
-    # A field named by `-s` has no file to be relative to, so it is relative to
+    # A path named by `-s` has no file to be relative to, so it is relative to
     # where it was typed. Anything the file named is absolute by now.
     apply_overrides(data, args.overrides)
     data = include.anchor(data, Path.cwd())
@@ -899,16 +899,28 @@ def task_options(args):
 def _anchored_override(override):
     """Return `override` with a relative path it sets made absolute.
 
-    A field named by `-s` is relative to where it was typed, and a queued job
+    A path named by `-s` is relative to where it was typed, and a queued job
     runs somewhere else, so it goes to the queue absolute. Every other override
     passes through as typed.
     """
     key, _, raw = override.partition("=")
-    if key not in include.PATH_KEYS:
+    if key.split(".")[0] not in {path[0] for path in include.PATH_KEYS}:
         return override
 
-    anchored = include.anchor({key: yaml.safe_load(raw)}, Path.cwd())[key]
-    return override if anchored is None else f"{key}={anchored}"
+    typed = value = yaml.safe_load(raw)
+    for part in reversed(key.split(".")):
+        value = {part: value}
+
+    anchored = include.anchor(value, Path.cwd())
+    for part in key.split("."):
+        anchored = anchored[part]
+    if anchored == typed:
+        return override
+
+    # A whole mapping, `database={path: ...}`, on the one line it was typed on
+    if isinstance(anchored, dict):
+        anchored = yaml.safe_dump(anchored, default_flow_style=True, width=float("inf"))
+    return f"{key}={anchored.strip()}"
 
 
 def is_copy(args):

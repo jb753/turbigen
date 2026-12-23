@@ -524,6 +524,25 @@ def test_a_submitted_restart_names_the_same_field(batch, tmp_path, monkeypatch):
     ]
 
 
+@pytest.mark.parametrize(
+    "typed, sent",
+    [
+        ("database.path=runs/*/output.yaml", "database.path={}"),
+        ("database={path: runs/*/output.yaml, k: 3}", "database={{k: 3, path: {}}}"),
+        ("database.k=3", "database.k=3"),
+        ("database=null", "database=null"),
+    ],
+)
+def test_a_submitted_database_globs_the_same_runs(
+    typed, sent, batch, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    args = cli._make_parser().parse_args(["run", str(batch[0]), "-s", typed, "-Q"])
+
+    glob = tmp_path.resolve() / "runs" / "*" / "output.yaml"
+    assert cli.task_options(args) == ["-s", sent.format(glob)]
+
+
 def test_a_submitted_copy_still_knows_it_is_one(batch):
     """`-o` is not passed on, but what it implies about the config is.
 

@@ -165,6 +165,21 @@ def test_an_output_matched_directly_is_read(tmp_path):
     assert run.status is Status.UNSETTLED
 
 
+def test_an_absolute_glob_needs_no_anchor(tmp_path):
+    """As `database.path` is once read, under a directory that looks like one."""
+    root = tmp_path / "odd[1]"
+    solved(root / "a")
+    solved(root / "b")
+
+    found = runs.find(str(root / "*" / "output.yaml"))
+    assert [run.directory.name for run in found] == ["a", "b"]
+
+    (run,) = runs.find(str(root / "a" / "output.yaml"))
+    assert run.directory == (root / "a").resolve()
+
+    assert not runs.find(str(tmp_path / "missing" / "*" / "output.yaml"))
+
+
 def test_one_run_per_directory_however_many_files_match(tmp_path):
     solved(tmp_path / "a")
 

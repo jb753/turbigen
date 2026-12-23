@@ -116,11 +116,10 @@ Position through the machine
    trailing edge; see :ref:`annulus-coordinate`.
 
 File names
-   The files named by ``include:`` and ``restart:`` are found relative to the
-   file that names them, not to the directory the command is run from; a
-   ``restart:`` given on the command line is relative to that directory. The
-   ``path:`` of ``database:`` is relative to the directory the run writes in:
-   that of the config file, or `DIR` with `-o DIR`.
+   The files named by ``include:``, ``restart:`` and the ``path:`` of
+   ``database:`` are found relative to the file that names them, not to the
+   directory the command is run from. One given on the command line with `-s`
+   is relative to that directory.
 
 
 Includes

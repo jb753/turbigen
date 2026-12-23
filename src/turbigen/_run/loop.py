@@ -511,10 +511,10 @@ def promote_final(out_dir, iter_dir, converged, promote_input=False):
         destination = out_dir / name
         source.rename(destination)
 
-        # The record of what it started from was written relative to where it
-        # was, so it is rewritten against where it is now.
+        # The files it names were written relative to where it was, so they are
+        # rewritten against where it is now.
         if name == OUTPUT_NAME:
-            _rebase_restart(destination, iter_dir)
+            _rebase_paths(destination, iter_dir)
 
     if promote_input:
         _promote_input(iter_dir / batch.INPUT_NAME, out_dir / batch.INPUT_NAME)
@@ -539,20 +539,22 @@ def _promote_input(source, destination):
     pruned iteration does, so its directory still reads as one run.
     """
     data = ember.yaml_util.read_yaml(source)
+    data = include.relative(include.anchor(data, source.parent), destination.parent)
     data["restart"] = RESTART_NAME
     ember.yaml_util.write_yaml(data, destination)
     iterate.logger.info(f"Wrote the settled design's config over {destination}")
 
 
-def _rebase_restart(path, was_in):
-    """Rewrite the `restart:` of the case file at `path`, which was written in
-    the directory `was_in`, to name the same field from where it is now."""
+def _rebase_paths(path, was_in):
+    """Rewrite the paths in the case file at `path`, which was written in the
+    directory `was_in`, to name the same files from where it is now."""
     data = ember.yaml_util.read_yaml(path)
-    if not isinstance(data, dict) or data.get("restart") is None:
+    if not isinstance(data, dict):
         return
 
-    data = include.relative(include.anchor(data, was_in), path.parent)
-    ember.yaml_util.write_yaml(data, path)
+    rebased = include.relative(include.anchor(data, was_in), path.parent)
+    if rebased != data:
+        ember.yaml_util.write_yaml(rebased, path)
 
 
 def _forget_pruned_start(path):

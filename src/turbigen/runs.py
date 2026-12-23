@@ -199,6 +199,8 @@ def find(pattern=f"**/{batch.INPUT_NAME}", anchor="."):
     design it started from, and `answered_by` names the child.
     """
     anchor = Path(anchor)
+    if Path(pattern).is_absolute():
+        anchor, pattern = _split_glob(pattern)
 
     chosen = {}
     for match in sorted(anchor.glob(pattern)):
@@ -252,6 +254,17 @@ def varying(runs):
     return config_paths.varying(
         config_paths.flatten(run.config) for run in runs if run.config is not None
     )
+
+
+def _split_glob(pattern):
+    """Return the deepest directory an absolute `pattern` names, and the rest of
+    it, as a glob has to be relative. By what exists, so that a directory with
+    a bracket in its name is not read as part of the glob."""
+    first, *parts, last = Path(pattern).parts
+    anchor = Path(first)
+    while parts and (anchor / parts[0]).is_dir():
+        anchor /= parts.pop(0)
+    return anchor, str(Path(*parts, last))
 
 
 def _hidden(part):

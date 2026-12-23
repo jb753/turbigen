@@ -2269,6 +2269,23 @@ def test_a_copied_config_is_replaced_by_the_settled_design(tmp_path):
         assert kept["design"] == "settled"
 
 
+def test_promoted_files_glob_the_same_database(tmp_path):
+    """Both were written one directory further down."""
+    from turbigen._run import batch
+
+    iter_dir = tmp_path / "iter_0000"
+    iter_dir.mkdir()
+    for name in (batch.INPUT_NAME, cli.OUTPUT_NAME):
+        data = {"restart": None, "database": {"path": "../../runs/*/output.yaml"}}
+        (iter_dir / name).write_text(yaml.safe_dump(data))
+
+    loop.promote_final(tmp_path, iter_dir, converged=True, promote_input=True)
+
+    for name in (batch.INPUT_NAME, cli.OUTPUT_NAME):
+        promoted = yaml.safe_load((tmp_path / name).read_text())
+        assert promoted["database"]["path"] == "../runs/*/output.yaml"
+
+
 def test_a_settled_copy_re_runs_from_its_own_field(settled_case, tmp_path, caplog):
     """The whole point: the promoted config and its field go together."""
     from turbigen._run import batch
@@ -2507,13 +2524,15 @@ def test_iterate_moves_the_design_and_records_why(iterate_case):
     assert after == pytest.approx(before - gain * error)
 
 
-def test_iterate_starts_from_the_database(iterate_case, tmp_path):
+@pytest.mark.parametrize("elsewhere", [False, True])
+def test_iterate_starts_from_the_database(elsewhere, iterate_case, tmp_path):
     """A design near one already solved starts where that one finished.
 
     The archive is fabricated rather than solved: what is under test is that
     the verb reads the key, anchors the glob on the config file and applies the
     prediction before the first run, none of which needs a march to prove. One
-    sample, so every query sits on top of it and the answer is exact.
+    sample, so every query sits on top of it and the answer is exact. The glob
+    is the config file's wherever `-o` puts the run.
     """
     from turbigen import Config, Result, case
 
@@ -2543,8 +2562,11 @@ def test_iterate_starts_from_the_database(iterate_case, tmp_path):
             "-s",
             "iterate.max_iter=1",
             "--no-report",
+            *(["-o", str(tmp_path / "some" / "where")] if elsewhere else []),
         ]
     )
+    if elsewhere:
+        out = tmp_path / "some" / "where"
 
     started, _ = case.read(out / "iter_0000" / cli.OUTPUT_NAME, design=False)
 

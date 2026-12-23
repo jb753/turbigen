@@ -8,6 +8,9 @@ v4.0.0
   ``t_TE`` and an ``impeller``'s ``t_max`` already were, where it was the
   thickness of each side. Double it in existing configs to keep the same blade:
   an old value is still accepted, and gives a blade half as thick
+* A relative ``path`` of ``database:`` is relative to the file that names it, as
+  ``restart:`` is, where it was relative to the directory of the run: with ``-o``
+  it looked for runs in the wrong place
 * The run browser is a verb, ``turbigen serve``, was ``python -m turbigen.serve``
 * The chordwise points a blade is evaluated at are ``Blade.M_EVAL``, was
   ``turbigen.blade.CHORD_FRACTION``
