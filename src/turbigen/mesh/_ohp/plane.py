@@ -268,21 +268,6 @@ def _by_density(s, density, a, b, n):
     return out
 
 
-def _coarse_density(wall, h_free, turn, ER, *, tune):
-    """Return nodes per unit length along a closed line (n, 2), evenly spaced,
-    for cells of `h_free` or less, across which it turns by no more than
-    `turn` radians, growing from one to the next by `ER` at most."""
-    import scipy.ndimage
-
-    d = np.gradient(wall, axis=0)
-    phi = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
-    ds = ember.util.arc_length(wall) / (len(wall) - 1)
-    kappa = np.abs(np.gradient(phi)) / ds
-    kappa = scipy.ndimage.uniform_filter1d(kappa, tune.n_smooth_turn, mode="wrap")
-    h = 1.0 / np.maximum(kappa / turn, 1.0 / h_free)
-    return 1.0 / _grow_limited(h, ember.util.cum_arc_length(wall), ER - 1.0)
-
-
 def _grow_limited(h, s, g):
     """Return cell lengths `h` at `s` round a closed line, its last point its
     first, growing away from each short cell at `g` per unit length at most:

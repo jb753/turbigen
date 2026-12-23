@@ -75,7 +75,6 @@ from turbigen.mesh._ohp.plane import (
     _cell_angles,
     _chord,
     _closed_wall,
-    _coarse_density,
     _distance,
     _double,
     _grow_limited,
@@ -161,7 +160,8 @@ class _Layout:
     """Free stream cell size, in conformal units."""
 
     H_coarse: float = 0.0
-    """Cell size of the coarse mesh in the free stream, in conformal units."""
+    """Cell size of the coarse mesh in the free stream, in conformal units, on
+    one plane: set for each as it is meshed."""
 
     r_free: float = 1.0
     """Radius at which :attr:`H` and :attr:`H_coarse` hold [m]: the least on
@@ -193,6 +193,10 @@ class _Layout:
         return tuple(2 * i - self.cut for i in self.i_corners_coarse())
 
 
+DUCT_CELL = 1.25
+"""Cell size of the coarse mesh from the blocks ahead of and behind the blades
+to a mixing plane, as a multiple of `ds` meridional chords."""
+
 SPANS = (0.02, 0.26, 0.5, 0.74, 0.98)
 """Span fractions the corners and cell counts of a row are found from."""
 
@@ -210,9 +214,6 @@ class _Tune(Node):
     n_span_smooth: int = 17
     """Number of spanwise planes to smooth, evenly spaced, hub and casing included. The
     rest have their nodes on curves through them."""
-
-    turn_max: float = 10.0
-    """Most the blade turns across one cell of the coarse mesh, degrees."""
 
     ER_surf: float = 1.15
     """Expansion ratio along the blade away from its edges."""
@@ -285,11 +286,6 @@ class _Tune(Node):
     """How hard the nodes near each corner are drawn in towards it each
     sweep: lower draws them in harder."""
 
-    cor_fac_mid: float | None = 0.7
-    """`cor_fac` of the first row's corners part way along the blade, more
-    than `corner_mid` of the way round it from both edges, rather than by one
-    of them; null for `cor_fac`."""
-
     n_corner: int = 16
     """Nodes along each side of the patch drawn in towards a corner."""
 
@@ -350,11 +346,6 @@ class _Tune(Node):
     n_wall: int = 5001
     """Samples along the blade, which nodes on it are placed on."""
 
-    corner_mid: float = 0.1
-    """How far round the blade from either edge a corner must be to count as part
-    way along it, for `cor_fac_mid`; the leading edge taken half way
-    round."""
-
     polish_coarse_rings: int = 2
     """How many cells out from each cell poor on any swept plane are polished."""
 
@@ -384,18 +375,6 @@ class _Tune(Node):
 
     n_side_min: int = 4
     """Least coarse cells along each side of the passage block."""
-
-    coarse_factor: float = 1.25
-    """Cell size of the coarse mesh in the free stream, as a multiple of `ds`
-    measured meridionally, as `ds_free` is. Its own, not a fraction of
-    `ds_free`: the coarse mesh is what the sweeps smooth, and how many sweeps
-    it takes to settle grows with its density, so the free stream is refined
-    finer without the coarse mesh following. It leaves the refined mesh's
-    cell sizes as they are."""
-
-    er_coarse: float = 1.3
-    """Expansion ratio along the blade of the coarse mesh, away from where
-    `turn_max` clusters it round the edges."""
 
     orth: float = 1.0
     """How far, as a fraction of the way, each sweep draws the coarse nodes one
@@ -481,7 +460,8 @@ class OHPassage(Mesher):
     meshes_sweep: ClassVar[bool] = True
 
     tune: _Tune = dataclasses.field(default_factory=_Tune)
-    """The numbers the mesher is tuned by."""
+    """The mesher's internal numbers, which a user has no need to set: each is
+    described in ``turbigen/mesh/_ohp/passage.py``."""
 
     dspf_mid: float = 0.03
     """Spanwise grid spacing at midspan, as a fraction of span."""
@@ -527,7 +507,7 @@ class OHPassage(Mesher):
     the same at both. The blade's
     cells are `ds` true chords along its surface, which is about `ds`
     meridional chords in the meridional plane whatever its wrap. The coarse
-    mesh that is smoothed is sized apart, by `tune.coarse_factor`."""
+    mesh that is smoothed is sized apart, from `ds`."""
 
     cut: float = 0.3
     """Distance from the leading edge of the first row and the trailing edge
@@ -1004,7 +984,7 @@ class OHPassage(Mesher):
             _, marks_C, _, _ = self._wall(blade, cmap_C, t_O, pitch=pitch)
             return tuple(float(c) for c in marks_C[1:5] / marks_C[-1])
 
-        Hc = self.tune.coarse_factor * self.ds * _chord(blade, 0.5)
+        H_duct = DUCT_CELL * self.ds * _chord(blade, 0.5)
         mp_in, mp_Zin, mp_Zout, mp_out = cmap.mp_from_m([m_in, m_Zin, m_Zout, m_out])
         periodic = _periodic_line(blade, cmap, pitch, tune=self.tune)
         eps = 1e-6 * (mp_out - mp_in)
@@ -1025,25 +1005,10 @@ class OHPassage(Mesher):
             in conformal lengths at `r_free`, so free stream cells are as long in
             metres at any radius; across the passage, where the count per pitch is
             fixed, in conformal units as they are."""
-            blade_wall = self._wall(blade, cmap, t_O, corners)
-            wall, marks, (i3, _, i1, _), _ = blade_wall
+            wall, marks, i_C, _ = self._wall(blade, cmap, t_O, corners)
+            outer = wall + t_O * _outward_normals(wall, tune=self.tune)
             s = np.linspace(0.0, marks[-1], self.tune.n_wall)
-            density = _coarse_density(
-                wall,
-                Hc,
-                np.radians(self.tune.turn_max),
-                self.tune.er_coarse,
-                tune=self.tune,
-            )
-            pieces = _pairs(marks)
-            n = [max(1, round(_integral(s, density, a, b))) for a, b in pieces]
-            n[i3] = n[i1] = max(n[i3], n[i1], self.tune.n_side_min)
-            f_wall = tuple(
-                (_by_density(s, density, a, b, k) - a) / (b - a)
-                for (a, b), k in zip(pieces, n)
-            )
-            geo = self._geometry(blade_wall, t_O, f_wall)
-            C1, C2, C3, C4 = (geo[k] for k in ("C1", "C2", "C3", "C4"))
+            C3, C4, C1, C2 = _interp_rows(marks[list(i_C)], s, outer)
             L_P = max(
                 np.linalg.norm(C4 - C1 + pitch * _J),
                 np.linalg.norm(C3 - C2 + pitch * _J),
@@ -1096,7 +1061,7 @@ class OHPassage(Mesher):
 
         def to_mixing_plane(mp0, mp1, stretch):
             k = _radius_metric(cmap, mp0, mp1, r_free)[0]
-            return _up8(round(abs(mp1 - mp0) * stretch * k / Hc))
+            return _up8(round(abs(mp1 - mp0) * stretch * k / H_duct))
 
         layout = _Layout(
             pitch=pitch,
@@ -1117,7 +1082,6 @@ class OHPassage(Mesher):
             n_up=1 if extrude_in else to_mixing_plane(mp_Zin, mp_in, stretch_in),
             n_dn=1 if extrude_out else to_mixing_plane(mp_Zout, mp_out, stretch_out),
             H=H,
-            H_coarse=Hc,
             r_free=r_free,
             extrude_in=extrude_in,
             extrude_out=extrude_out,
@@ -1192,15 +1156,12 @@ class OHPassage(Mesher):
         h = _grow_limited(h, sw, self.tune.ER_surf - 1.0)
         return 0.5 / h / S
 
-    def _coarse_wall(self, blade_wall, density, counts=None):
-        """Return coarse cells along each piece of the blade on one plane, as
-        :meth:`_wall` returns it, as many as `density` asks for, or with
-        `counts`, where they lie along each piece as fractions of its length.
-        """
+    def _coarse_wall(self, blade_wall, density, counts):
+        """Return where `counts` coarse cells lie along each piece of the blade on
+        one plane, as :meth:`_wall` returns it, spaced as `density` asks, as
+        fractions of its length."""
         _, marks, _, _ = blade_wall
         s = np.linspace(0.0, marks[-1], self.tune.n_wall)
-        if counts is None:
-            return [_integral(s, density, a, b) for a, b in _pairs(marks)]
         return tuple(
             (_by_density(s, density, a, b, k) - a) / (b - a)
             for (a, b), k in zip(_pairs(marks), counts)
@@ -1363,7 +1324,7 @@ class OHPassage(Mesher):
     # SMOOTHING
     #
 
-    def _sweep_operators(self, topo, corners=()):
+    def _sweep_operators(self, topo):
         """Return `topo` with the operators the sweeps need attached."""
         import scipy.sparse
 
@@ -1388,13 +1349,11 @@ class OHPassage(Mesher):
         # the mean of those inside.
         topo.sweep_irr = matrix(topo.irregular_nb, lambda nb, m: nb[2])
         topo.sweep_slide = matrix(topo.slide_nb, lambda nb, m: 1.0 / m)
-        topo.sweep_corner = self._corner_patches(topo, corners)
+        topo.sweep_corner = self._corner_patches(topo)
         return topo
 
-    def _corner_patches(self, topo, corners=()):
-        """Return the nodes drawn in towards each corner, and how far, a corner
-        of `corners`, fractions of the way round the blade, in order, that is
-        part way along the blade by `cor_fac_mid` if set.
+    def _corner_patches(self, topo):
+        """Return the nodes drawn in towards each corner, and how far.
 
         For each cell round each singular point, the patch of nodes in its
         block within `n_corner` of the point along each side, or half way
@@ -1408,14 +1367,6 @@ class OHPassage(Mesher):
         free[topo.slide] = False
         free[topo.irregular] = False
         out = {"node": [], "corner": [], "shift": [], "f": []}
-        # The corners in order round the O block's outer face, as `corners` is
-        outer = [int(c) for c in topo.gid[0][:, -1]]
-        round_blade = sorted((int(c) for c in topo.irregular), key=outer.index)
-        fac = {c: self.tune.cor_fac for c in round_blade}
-        if self.tune.cor_fac_mid is not None:
-            for c, x in zip(round_blade, corners):
-                if min(x, 1.0 - x, abs(x - 0.5)) > self.tune.corner_mid:
-                    fac[c] = self.tune.cor_fac_mid
         for c in topo.irregular:
             for b, (g, s) in enumerate(zip(topo.gid, topo.shift)):
                 ni, nk = g.shape
@@ -1438,7 +1389,7 @@ class OHPassage(Mesher):
                         )
                         if m < 2:
                             continue
-                        f = np.tanh(np.arange(1, m + 1) * fac[int(c)])
+                        f = np.tanh(np.arange(1, m + 1) * self.tune.cor_fac)
                         fc = np.ones((m, m))
                         fc[:, 0] = f
                         fc[0, :] = f

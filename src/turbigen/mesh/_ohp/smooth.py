@@ -108,7 +108,7 @@ class Section:
             self.outside = same.outside
         else:
             self.topo = _plane_topology(plane["xy"], lay.pitch)
-            mesher._sweep_operators(self.topo, lay.corners)
+            mesher._sweep_operators(self.topo)
         topo, pitch = self.topo, lay.pitch
         self.gid, self.shift = topo.gid[0], topo.shift[0] * pitch
         if not same:

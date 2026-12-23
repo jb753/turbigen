@@ -154,6 +154,9 @@ def yaml_value(value):
         return "[" + ", ".join(yaml_value(item) for item in value) + "]"
     if isinstance(value, dict):
         return "{}" if not value else str(value)
+    if type(value).__name__.startswith("_"):
+        # A private class, whose keys the page leaves out: all its defaults
+        return "{}"
     if isinstance(value, str):
         return repr(value)
     return str(value)
@@ -430,7 +433,10 @@ class Schema:
             # Claim the label before the Key cell asks for it, so that the
             # name links to the section this key opens -- or, for a mapping
             # already written under another key, to where it was written.
+            # One of a private class is internal, and its keys are left out.
             held = mapping_in(annotation)
+            if held is not None and held.__name__.startswith("_"):
+                held = None
             if held is not None:
                 self.label_for(held, here)
 
