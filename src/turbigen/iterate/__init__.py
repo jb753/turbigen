@@ -1950,10 +1950,6 @@ class Throttle(Iterator):
         return {NAME_DP_ADJUST: error}
 
 
-NAME_LOG_MU = "fluid.log_mu"
-"""Table key of the viscosity knob. See :class:`SurfaceReynolds`."""
-
-
 class SurfaceReynolds(Iterator):
     """Set the viscosity to reach a surface Reynolds number.
 
@@ -2007,31 +2003,26 @@ class SurfaceReynolds(Iterator):
         # so a step of constant size in mu means nothing, and a *scalar* gain
         # cannot be the Newton step for a knob whose sensitivity scales with
         # its own value. In the log it can, exactly. The table shows the log
-        # because that is what is being solved for; the config still holds mu,
-        # which is what `paths` reports.
-        return {NAME_LOG_MU: float(np.log(self._mu(config)))}
+        # because that is what is being solved for; the config still holds the
+        # field itself, which is what `paths` reports.
+        field = self._field(config)
+        return {self._knob(config): float(np.log(getattr(config.fluid, field)))}
 
     def with_unknowns(self, config, values):
-        if NAME_LOG_MU not in values:
+        knob = self._knob(config)
+        if knob not in values:
             return config
 
-        mu = float(np.exp(values[NAME_LOG_MU]))
-        try:
-            fluid = dataclasses.replace(config.fluid, mu=mu)
-        except TypeError as err:
-            raise ValueError(
-                f"Cannot reach a surface Reynolds number by changing the "
-                f"viscosity of a {type(config.fluid).__name__}, which has no "
-                f"mu to change."
-            ) from err
-
-        return dataclasses.replace(config, fluid=fluid)
+        moved = {self._field(config): float(np.exp(values[knob]))}
+        return dataclasses.replace(
+            config, fluid=dataclasses.replace(config.fluid, **moved)
+        )
 
     def paths(self, config):
         # The leaf, not the knob. `node.flatten` spells the config's own field,
-        # and it is mu that is written there even though log(mu) is what moves
-        # -- which is exactly the mismatch this method exists to bridge.
-        return {"fluid.mu"}
+        # and it is that which is written there even though its log is what
+        # moves -- which is exactly the mismatch this method exists to bridge.
+        return {f"fluid.{self._field(config)}"}
 
     def error(self, config, result):
         if result.machine is None:
@@ -2050,19 +2041,24 @@ class SurfaceReynolds(Iterator):
             )
         _check_i_row(self.i_row, len(Re_surf))
 
-        return {NAME_LOG_MU: float(np.log(Re_surf[self.i_row] / self.target))}
+        return {self._knob(config): float(np.log(Re_surf[self.i_row] / self.target))}
 
     @staticmethod
-    def _mu(config):
-        """Return the viscosity this iterator moves [kg/m/s]."""
+    def _field(config):
+        """Return the name of the fluid's field this iterator moves."""
         # A field, because moving it is a `dataclasses.replace` of the fluid.
-        if "mu" not in {field.name for field in dataclasses.fields(config.fluid)}:
+        name = config.fluid.viscosity_field
+        if name not in {field.name for field in dataclasses.fields(config.fluid)}:
             raise ValueError(
                 f"Cannot reach a surface Reynolds number by changing the "
                 f"viscosity of a {type(config.fluid).__name__}, which has no "
-                f"mu to change."
+                f"{name} to change."
             )
-        return config.fluid.mu
+        return name
+
+    def _knob(self, config):
+        """Return the name of the unknown, the log of :meth:`_field`."""
+        return f"fluid.log_{self._field(config)}"
 
 
 #

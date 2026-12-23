@@ -720,6 +720,25 @@ def test_resolve_moves_the_viscosity_and_nothing_else():
     assert resolved.fluid.mu != config.fluid.mu
 
 
+def test_resolve_scales_the_viscosity_of_a_real_fluid():
+    """A real fluid has no mu, so the factor on its fitted surface moves."""
+    # The real gas of the fluid tests, from an inlet state inside its box
+    from test_fluid import CASE
+
+    config = with_Re(target=4e5)
+    data = config.to_dict()
+    data["fluid"] = CASE
+    data["mean_line"].update(Po1=3.3e5, To1=260.0)
+    config = Config.from_dict(data)
+
+    resolved = _loop.resolve(config)
+
+    before, after = config_paths.flatten(config), config_paths.flatten(resolved)
+    moved = {path for path, value in before.items() if after.get(path) != value}
+    assert moved == {"fluid.scale_visc"}
+    assert resolved.design().Re_surf()[0] == pytest.approx(4e5, rel=1e-4)
+
+
 def test_resolve_is_exact_in_one_move():
     """Re_surf is exactly proportional to 1/mu at fixed geometry, so in the log
     the residual is linear with unit slope and gain=-1 is the Newton step.
