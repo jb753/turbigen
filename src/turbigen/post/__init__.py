@@ -2092,7 +2092,9 @@ class SpanwisePlot(DataPost):
         elif self.variable == "CP":
             values = (area_avg(cut.P) - float(row.Po_rel[0])) / dP
         elif self.variable == "CPo":
-            values = (mass_avg(cut.Po) - float(row.Po_rel[0])) / dP
+            # Both in the row's own frame, so a rotor's is not offset by the
+            # work it does
+            values = (mass_avg(cut.Po_rel) - float(row.Po_rel[0])) / dP
         elif self.variable == "Cho":
             values = (mass_avg(cut.ho) - float(row.ho[0])) / U_ref**2
         elif self.variable == "Vm":

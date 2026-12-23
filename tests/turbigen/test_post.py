@@ -748,6 +748,29 @@ def test_spanwise_yaw_angle_is_taken_in_the_frame_it_is_asked_for(gapped):
     )
 
 
+def test_spanwise_stagnation_pressure_is_in_the_frame_of_its_row(gapped):
+    """A rotor's is its relative stagnation pressure, inlet and profile both.
+
+    An absolute profile against the relative inlet would be offset by the work
+    the rotor does, which is far more than what it loses.
+    """
+    config, result = gapped
+
+    (figure,) = SpanwisePlot(station=(3,), variable="CPo").report(config, result)
+    CPo, _ = figure.axes[0].lines[0].get_data()
+
+    row = result.mixed_out[:, 1]
+    is_compressor = float(row.P[1]) > float(row.P[0])
+    end = 0 if is_compressor else 1
+    dP = float(row.Po_rel[end] - row.P[end])
+    expected = float(row.Po_rel[1] - row.Po_rel[0]) / dP
+    absolute = float(row.Po[1] - row.Po_rel[0]) / dP
+
+    # The two frames are far enough apart here to tell which was plotted
+    assert abs(absolute - expected) > 0.3
+    assert np.mean(CPo) == pytest.approx(expected, abs=0.1)
+
+
 def test_spanwise_plot_rejects_a_variable_it_cannot_build(bladed, solved):
     with pytest.raises(ValueError, match="no spanwise variable 'Wobble'"):
         SpanwisePlot(station=(1,), variable="Wobble").report(bladed, solved)
