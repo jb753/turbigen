@@ -90,9 +90,11 @@ class _RowGrids:
     """Streamwise points along the cusp, trailing edge and tip included, or 0."""
     tte_span: np.ndarray
     """Where the trailing edge closure starts at each span, as a fraction of
-    the chord between the edges."""
+    the way along the section."""
     m_edge: np.ndarray
     """Row `m` of the leading and trailing edge at each span, (nj, 2)."""
+    m_corner: np.ndarray
+    """Row `m` the trailing edge closure starts at, at each span."""
     cusps: list
     """The :class:`_CuspSection` at each span, or None without a cusp."""
 
@@ -592,8 +594,9 @@ class H(Mesher):
 
         # Where the blade's edges are at each span, in row `m`: on the
         # stations, unless the blade is swept. The corner was found as a
-        # fraction of the chord between them.
+        # fraction of the section, which is moved as the edges are.
         m_edge = np.tile([0.0, 1.0], (nj, 1))
+        m_corner = tte_span
         ends = (-L[0], 1.0 + L[1])
         if blade.swept:
             m_edge = np.array(
@@ -605,7 +608,9 @@ class H(Mesher):
                     f"and {m_edge[:, 1].max():.4g} of the row, past the ends of "
                     f"its mesh at {ends[0]:.4g} and {ends[1]:.4g}."
                 )
-        m_corner = m_edge[:, 0] + tte_span * np.ptp(m_edge, axis=1)
+            m_corner = np.array(
+                [blade.evaluate_swept_m(f, s) for f, s in zip(tte_span, span_frac)]
+            )
 
         # The cusp of every section, its side with the corner the midspan's.
         # One node is the tip at every span, so the grid's cusp reaches the
@@ -613,16 +618,14 @@ class H(Mesher):
         # least at the worst span to put it on each one's tip.
         cusps, L_cusp = None, 0.0
         if self.cusp:
-            m_edge_mid = np.array((0.0, 1.0))
-            if blade.swept:
-                m_edge_mid = np.asarray(blade.evaluate_swept_m([0.0, 1.0], 0.5))
+            *m_edge_mid, m_corner_mid = blade.evaluate_swept_m([0.0, 1.0, tte], 0.5)
             args = (blade, machine.annulus, geom.ist, L[1])
             AR_max = self.AR_cusp_max
             mid = _cusp_section(
                 *args,
                 0.5,
                 m_edge_mid,
-                m_edge_mid[0] + tte * np.ptp(m_edge_mid),
+                m_corner_mid,
                 AR_max=AR_max,
             )
             cusps = [
@@ -666,6 +669,7 @@ class H(Mesher):
             ni_cusp=ni_cusp,
             tte_span=tte_span,
             m_edge=m_edge,
+            m_corner=m_corner,
             cusps=cusps,
         )
 
@@ -691,7 +695,6 @@ class H(Mesher):
         tte_span = grids.tte_span
         m_edge = grids.m_edge
         ends = (-grids.L[0], 1.0 + grids.L[1])
-        tte_row = m_edge[:, 0] + tte_span * (m_edge[:, 1] - m_edge[:, 0])
 
         # 1. Meridional xr on a (ni, nj) grid
         stream_frac_span = np.broadcast_to(stream_frac.reshape(-1, 1), (ni, nj)).copy()
@@ -705,7 +708,13 @@ class H(Mesher):
                 stream_frac_span[:, j] = np.interp(
                     stream_frac_span[:, j],
                     [ends[0], 0, tte, 1, ends[1]],
-                    [ends[0], *m_edge[j, :1], tte_row[j], *m_edge[j, 1:], ends[1]],
+                    [
+                        ends[0],
+                        *m_edge[j, :1],
+                        grids.m_corner[j],
+                        *m_edge[j, 1:],
+                        ends[1],
+                    ],
                 )
                 continue
             stream_frac_span[:, j] = np.interp(
@@ -744,6 +753,7 @@ class H(Mesher):
                 geom.chord_mid[(0, -1),],
                 Theta_max=self.skew_max,
                 deswirl_dn=self.deswirl and (i_row == n_row - 1),
+                frac=blade.evaluate_unswept_m(stream_frac_now, span_frac[j]),
             )[:2]
 
         # 4. Cusp insertion
@@ -1589,16 +1599,16 @@ class _Surfaces:
         m_l /= m_l[-1]
         return cls((xrt_u, xrt_l), (m_u, m_l))
 
-    def m_in(self, mlim):
-        """Arc length along each surface in the grid's `m`, the blade spanning
-        `mlim`."""
-        return tuple(mlim[0] + np.ptp(mlim) * m for m in self.m)
+    def theta_at(self, frac):
+        """Angle of each surface at `frac` of the way along the section, held
+        at its end value outside the blade.
 
-    def theta_at(self, tq, mlim):
-        """Angle of each surface at `tq`, held at its end value outside the
-        blade."""
+        On a swept blade that is not a fraction of the row's `m` between its
+        edges, as the scale of `m` jumps at each station: see
+        :meth:`~turbigen.blade.Blade.evaluate_unswept_m`.
+        """
         theta_u, theta_l = (
-            np.interp(tq, m, xrt[:, 2]) for m, xrt in zip(self.m_in(mlim), self.xrt)
+            np.interp(frac, m, xrt[:, 2]) for m, xrt in zip(self.m, self.xrt)
         )
         if np.any(theta_u < theta_l):
             raise ValueError("Blade is thicker than the calculated pitch.")
@@ -1614,31 +1624,38 @@ def _theta_limits(
     c=(1.0, 1.0),
     Theta_max=30.0,
     deswirl_dn=False,
+    frac=None,
 ):
     """Evaluate pitchwise limits given upper/lower surface section coordinates,
-    each (n, 3) points ``(x, r, theta)``."""
+    each (n, 3) points ``(x, r, theta)``.
+
+    The blade's edges are at `mlim` in the row `m` of the points `tq`, and
+    `frac` is how far along the section each point is, 0 to 1 over the blade;
+    `tq` itself if None, for a blade that is not swept. The corner returned is
+    such a fraction."""
+    if frac is None:
+        frac = tq
     surfaces = _Surfaces.of(xrt_u, xrt_l)
     xrt_u, xrt_l = surfaces.xrt
-    m_u, m_l = surfaces.m_in(mlim)
-    theta_u, theta_l = surfaces.theta_at(tq, mlim)
+    m_u, m_l = surfaces.m
+    theta_u, theta_l = surfaces.theta_at(frac)
 
     # TE corner = sharpest turning point (peak curvature) of theta(m) in the
     # last ~20% chord, found on each surface and refined to sub-sample. Pick the
     # surface with the stronger corner. Single continuous criterion, so tte
     # varies smoothly with span unless the geometry has a real spanwise step.
-    m_lo = mlim[1] - 0.2 * np.ptp(mlim)
-    tte_l, str_l = _te_corner_curvature(tq, theta_l, m_lo, mlim[1])
-    tte_u, str_u = _te_corner_curvature(tq, theta_u, m_lo, mlim[1])
+    tte_l, str_l = _te_corner_curvature(frac, theta_l, 0.8, 1.0)
+    tte_u, str_u = _te_corner_curvature(frac, theta_u, 0.8, 1.0)
     if tte_l is None and tte_u is None:
         # Fallback: cluster grid over last 1.0% chord
-        tte = mlim[1] - 0.01 * np.ptp(mlim)
+        tte = 0.99
     elif tte_u is None or (tte_l is not None and str_l >= str_u):
         tte = tte_l
     else:
         tte = tte_u
 
-    r_u = np.interp(tq, m_u, xrt_u[:, 1])
-    r_l = np.interp(tq, m_l, xrt_l[:, 1])
+    r_u = np.interp(frac, m_u, xrt_u[:, 1])
+    r_l = np.interp(frac, m_l, xrt_l[:, 1])
     rref = 0.5 * (r_u + r_l)
 
     # Skew the mesh upstream of LE and downstream of TE
@@ -1801,7 +1818,7 @@ def _cusp_section(
     def fit(u_end):
         """Value, slope and second derivative of each side at `u_end`."""
         u_fit = u_end - h
-        th = np.stack(surfaces.theta_at(u_fit, m_edge))
+        th = np.stack(surfaces.theta_at(blade.evaluate_unswept_m(u_fit, spf)))
         x0 = np.interp(u_end, u, mp)
         X = np.interp(u_fit, u, mp) - x0
         # The quadratic through the three points, by divided differences, and
@@ -1902,7 +1919,8 @@ def _cusp_section(
     other = 1 - k
     th_other = cusp.theta(other, xq)
     upstream = xq < 0.0
-    th_other[upstream] = surfaces.theta_at(np.interp(xq[upstream], mp, u), m_edge)[
+    u_other = np.interp(xq[upstream], mp, u)
+    th_other[upstream] = surfaces.theta_at(blade.evaluate_unswept_m(u_other, spf))[
         other
     ]
     th_k = cusp.theta(k, xq)
