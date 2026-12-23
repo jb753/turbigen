@@ -5,6 +5,7 @@ import pytest
 
 import turbigen.mesh._clusterfunc.double as double
 from turbigen.mesh._clusterfunc.exceptions import ClusteringException
+from turbigen.mesh._ohp.plane import _double
 
 
 @pytest.fixture
@@ -47,3 +48,24 @@ def test_least_length_is_that_of_the_shortest_cells_and_grows_with_them(ends):
         cells[1:] = np.maximum(cells[1:], cells[:-1] / ER)
         cells[:-1] = np.maximum(cells[:-1], cells[1:] / ER)
     np.testing.assert_allclose(double._least_length(*ends, ER, n), cells.sum())
+
+
+@pytest.mark.parametrize("ends, N", [((0.45, 0.6), 17), ((0.3, 0.9), 5), ((0.1, 0.2), 3)])
+def test_fixed_refuses_end_spacings_it_cannot_meet(ends, N):
+    """Rather than return points at other spacings: end cells that overfill the
+    interval, or two cells that would have to fill it alone."""
+    with pytest.raises(ClusteringException, match="end spacings"):
+        double.fixed(*ends, N)
+
+
+def test_a_failure_to_cluster_is_an_ordinary_exception():
+    """So that a handler for any failure of a run catches it."""
+    assert issubclass(ClusteringException, Exception)
+
+
+@pytest.mark.parametrize("ends", [(0.3, 0.8), (0.058, 0.987)])
+def test_a_passage_too_short_for_its_end_cells_is_two_in_proportion(ends):
+    """The O-H mesher's last resort, where no count meets both spacings."""
+    x = _double(*ends, 1.0, 1.2)
+    assert len(x) == 3
+    np.testing.assert_allclose(np.diff(x), np.array(ends) / sum(ends))

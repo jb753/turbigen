@@ -637,7 +637,12 @@ def _double(d0, d1, dmax, ER):
         # Too short to grow at this ratio: the end spacings, whatever the
         # growth between them.
         n = max(int(np.ceil(2.0 / (d0 + d1))), 2) + 1
+    try:
         return clusterfunc.double.fixed(d0, d1, n)
+    except clusterfunc.exceptions.ClusteringException:
+        # The end cells all but fill it, or overfill it: those two alone, in
+        # proportion.
+        return np.array([0.0, d0 / (d0 + d1), 1.0])
 
 
 def _stitch_mixing_planes(rows, labels=LABELS):

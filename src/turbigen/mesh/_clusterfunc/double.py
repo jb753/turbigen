@@ -202,7 +202,11 @@ def _invert_sinx_x(y):
 
 
 def _unit_fixed(dx0, dx1, N, rtol=1e-2):
-    """General double-side clustering with fixed number of points"""
+    """General double-side clustering with fixed number of points.
+
+    Raises :class:`ClusteringException` if the end spacings do not come out
+    within `rtol`, as when the two end cells alone overfill the interval.
+    """
     maxiter = 100
     dx = np.array([dx0, dx1])
     dx_in = np.copy(dx)
@@ -211,10 +215,12 @@ def _unit_fixed(dx0, dx1, N, rtol=1e-2):
         dx_out = np.diff(x)[(0, -1),]
         fac_dx = dx_out / dx
         if (np.abs(fac_dx - 1.0) < rtol).all():
-            break
-        else:
-            dx_in /= fac_dx
-    return x
+            return x
+        dx_in /= fac_dx
+    raise ClusteringException(
+        f"Could not double cluster {N} points with end spacings dx0={dx0}, "
+        f"dx1={dx1} of the interval: they came out {fac_dx} times too large."
+    )
 
 
 def _least_length(dx0, dx1, ER, n):
@@ -243,7 +249,7 @@ def _unit_free(dx0, dx1, dmax, ERmax, mult=8, rtol=1e-2):
                 break
             try:
                 x = _unit_fixed(dx0, dx1, N, rtol)
-            except RuntimeWarning:
+            except (RuntimeWarning, ClusteringException):
                 n += 1
                 continue
             dx = np.diff(x)
