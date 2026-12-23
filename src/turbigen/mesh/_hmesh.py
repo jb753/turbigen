@@ -743,6 +743,12 @@ class H(Mesher):
             xr[:, j] = annulus.evaluate_xr(
                 stream_frac_now + geom.ist + 1.0, span_frac[j]
             )
+            # The nodes on the edges are at the section's ends exactly: the
+            # nose is so blunt in `m` that being off it by rounding parts the
+            # periodic lines that meet there
+            frac = np.array(blade.evaluate_unswept_m(stream_frac_now, span_frac[j]))
+            frac[: grids.ile + 1] = np.minimum(frac[: grids.ile + 1], 0.0)
+            frac[grids.ite :] = np.maximum(frac[grids.ite :], 1.0)
             theta_lim[..., j] = _theta_limits(
                 stream_frac_now,
                 xrt_u,
@@ -752,7 +758,7 @@ class H(Mesher):
                 geom.chord_mid[(0, -1),],
                 Theta_max=self.skew_max,
                 deswirl_dn=self.deswirl and (i_row == n_row - 1),
-                frac=blade.evaluate_unswept_m(stream_frac_now, span_frac[j]),
+                frac=frac,
             )[:2]
 
         # 4. Cusp insertion

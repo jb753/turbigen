@@ -43,6 +43,7 @@ Test cases:
 - test_the_guess_of_a_swept_machine_is_finite
 - test_the_h_mesh_puts_the_blade_between_its_swept_edges
 - test_the_h_mesh_walls_are_on_a_blade_past_its_stations: any gap length
+- test_the_h_mesh_is_periodic_up_to_a_swept_leading_edge
 - test_a_cusp_closes_a_blade_swept_past_its_stations
 - test_the_passage_mesh_puts_the_blade_between_its_swept_edges
 - test_swept_meshes_have_no_folded_cells
@@ -609,6 +610,25 @@ def test_the_h_mesh_walls_are_on_a_blade_past_its_stations(dm, cx_gap):
             inside = (m > edges[0] + 1e-3) & (m < edges[0] + 0.9 * np.ptp(edges))
             assert inside.sum() > 10
             assert on[inside].all()
+
+
+def test_the_h_mesh_is_periodic_up_to_a_swept_leading_edge(monkeypatch):
+    """Though the leading edge is out by single-precision rounding along `m`,
+    which a nose blunt in `m` turns into a much larger angle."""
+    cls = turbigen.blade.Blade
+    unswept = cls.evaluate_unswept_m
+    monkeypatch.setattr(
+        cls, "evaluate_unswept_m", lambda self, m, spf: unswept(self, m, spf) + 1e-8
+    )
+    offset = {"dm_LE": 0.1, "dm_TE": 0.1}
+    config = build(blades=[blade(section=offset), blade(section=offset)], mesh=MESH)
+    for block in config.mesh.mesh(config.design()):
+        i_LE = next(
+            p.ien for p in block.patches if type(p).__name__ == "PeriodicPatch"
+        )
+        t = block.t[: i_LE + 1].astype(float)
+        pitch = t[:, :, -1] - t[:, :, 0]
+        np.testing.assert_allclose(pitch, 2.0 * np.pi / block.Nb, rtol=0, atol=1e-7)
 
 
 def test_a_cusp_closes_a_blade_swept_past_its_stations():
