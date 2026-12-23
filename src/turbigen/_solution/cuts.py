@@ -22,6 +22,7 @@ an iterator measuring at a span not among them is refused as the config loads.
 
 import dataclasses
 import json
+import logging
 from pathlib import Path
 
 import ember.block
@@ -32,6 +33,8 @@ import turbigen._solution.surfaces
 from turbigen.machine import CUT_OFFSET
 from turbigen.node import Node
 from turbigen._util import lock_fields
+
+logger = logging.getLogger("turbigen")
 
 CUTS_NAME = "cuts.npz"
 """The file a run saves its cuts to, beside its config."""
@@ -55,6 +58,34 @@ STAMP_KEY = "design_stamp"
 """Key of the digest of the design the cuts were taken from."""
 
 
+TIP_MARGIN = 0.15
+"""How far a section is held off the span fractions of a blade's tip, as a
+fraction of the tip gap.
+
+A gap is one height in metres, so along the chord the tip wanders in span
+fraction, and a section at a constant one near it passes in and out of a
+gridded gap's blocks, which ember refuses to cut. The blocks reach a little past
+the blade's edges, where the tip wanders a few percent of the gap further.
+"""
+
+
+def _off_tips(spf, machine):
+    """Return span fraction `spf` moved to just below any blade tip of
+    `machine` it grazes; above or below the tips it is returned as it is."""
+    bands = []
+    for i_row, row in enumerate(machine.rows):
+        if row.tip_gap > 0.0:
+            m = 2.0 * i_row + np.linspace(1.0, 2.0, 101)
+            gap = row.tip_gap / machine.annulus.evaluate_span(m)
+            margin = TIP_MARGIN * gap.max()
+            bands.append((1.0 - gap.max() - margin, 1.0 - gap.min() + margin))
+    # From the casing down, as moving below one tip may meet a lower one
+    for low, high in sorted(bands, reverse=True):
+        if low < spf < high:
+            spf = float(max(low, SPF_WALL))
+    return spf
+
+
 class CutSpec(Node):
     """Where the cuts every consumer reads are taken.
 
@@ -70,7 +101,8 @@ class CutSpec(Node):
     spf: tuple[float, ...] = ()
     """Span fractions of the blade-to-blade sections, and of every plot drawn
     at a span [--]. Empty for every row's designed sections. One on an endwall
-    is held off it by :data:`SPF_WALL`."""
+    is held off it by :data:`SPF_WALL`, and one grazing a blade's tip under a
+    clearance is taken just below the tip."""
 
     def __post_init__(self):
         outside = [s for s in self.spf if not 0.0 <= s <= 1.0]
@@ -81,8 +113,12 @@ class CutSpec(Node):
             )
 
     def section_spf(self, machine):
-        """Return the span fractions of the sections to cut `machine` at."""
-        return self.span_fractions(s for row in machine.rows for s in row.blade.spf)
+        """Return the span fractions of the sections to cut `machine` at.
+
+        Those of :meth:`span_fractions`, held off the tips of its blades.
+        """
+        asked = self.span_fractions(s for row in machine.rows for s in row.blade.spf)
+        return tuple(dict.fromkeys(_off_tips(s, machine) for s in asked))
 
     def span_fractions(self, designed):
         """Return the span fractions to cut at, given those `designed`.
@@ -239,6 +275,13 @@ class Cuts:
         if spec is None:
             spec = CutSpec()
         annulus = machine.annulus
+        asked = spec.span_fractions(s for row in machine.rows for s in row.blade.spf)
+        for spf in asked:
+            if (moved := _off_tips(spf, machine)) != spf:
+                logger.info(
+                    f"Section at spf={spf:g} grazes a blade tip, so is cut at "
+                    f"spf={moved:.4f}, just below it"
+                )
         hub, casing = turbigen._solution.surfaces.cut_hub_casing(grid)
 
         return cls(

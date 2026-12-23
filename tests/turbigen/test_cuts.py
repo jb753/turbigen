@@ -2,6 +2,7 @@
 
 Test cases:
 - test_the_designed_sections_leave_out_the_endwalls: and explicit ones are held off
+- test_a_section_at_a_blade_tip_is_cut_below_it: where ember can cut a gridded gap
 - test_a_span_fraction_off_the_span_is_refused: as the config loads
 - test_every_cut_is_taken: one per station, per row and per section
 - test_the_cuts_carry_no_patches: so nothing of the grid comes with them
@@ -17,9 +18,10 @@ Test cases:
 - test_a_run_saves_its_cuts_and_a_report_reads_them: with no grid at all
 """
 
+import ember.cut
 import numpy as np
 import pytest
-from test_blade import build
+from test_blade import blade, build
 from test_cli import RUN_CASE
 from test_mesh import MESH, TIP
 
@@ -55,6 +57,24 @@ def test_the_designed_sections_are_held_off_the_endwalls(case):
     held = [min(max(s, 1e-4), 1.0 - 1e-4) for s in designed]
     assert CutSpec().section_spf(machine) == tuple(held)
     assert CutSpec(spf=(0.0, 0.5, 1.0)).section_spf(machine) == (1e-4, 0.5, 1.0 - 1e-4)
+
+
+@pytest.mark.parametrize("tip", [0.02, 0.1])
+def test_a_section_at_a_blade_tip_is_cut_below_it(tip):
+    """The tip wanders in span fraction, in and out of a gridded gap's blocks,
+    so a section at it is moved; one clear of it is not."""
+    config = build(
+        blades=[blade(), blade(dchi_LE=2.0, tip=tip)], mesh={**MESH, "nk_tip": 9}
+    )
+    machine = config.design()
+    spec = CutSpec(spf=(0.5, 1.0 - tip))
+
+    clear, moved = spec.section_spf(machine)
+
+    assert clear == 0.5
+    assert 1.0 - 1.5 * tip < moved < 1.0 - tip
+    grid = config.mesh.mesh(machine)
+    assert ember.cut.structured_multiblock(grid, span_curve(machine.annulus, moved))
 
 
 def test_a_span_fraction_off_the_span_is_refused():
