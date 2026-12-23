@@ -65,9 +65,8 @@ jobs:
           uv pip install --only-binary ember-cfd . pytest pytest-xdist sphinx filelock
 
       - name: Test
-        # Not --no-sync, which is for a uv-managed project: this one sets
-        # tool.uv.managed = false, so there is no environment for uv to sync
-        # and the flag is not accepted.
+        # --no-project, or uv would sync the environment made above to uv.lock,
+        # with the whole dev group.
         run: uv run --no-project pytest
 
   docs:

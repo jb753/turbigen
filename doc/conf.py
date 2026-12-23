@@ -190,7 +190,7 @@ extensions = [
 # resolves against this inventory, so a mismatched version silently drops or
 # misdirects the link. Keep the two in sync: bump both together.
 intersphinx_mapping = {
-    "ember": ("https://ember-cfd.org/0.8.0/", None),
+    "ember": ("https://ember-cfd.org/0.9.0/", None),
     "python": ("https://docs.python.org/3", None),
     "numpy": ("https://numpy.org/doc/stable/", None),
 }
@@ -200,6 +200,9 @@ napoleon_google_docstring = False
 napoleon_numpy_docstring = True
 
 autodoc_member_order = "bysource"
+# Sphinx 9 rewrote autodoc without the documenter classes that
+# _ext/turbigen_members.py extends, and keeps the old ones behind this.
+autodoc_use_legacy_class_based = True
 
 # A method in the sidebar is listed as `forward()`, not `MeanLineDesign.forward()`.
 # The class it belongs to is the entry directly above it, so repeating the name

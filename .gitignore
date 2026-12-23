@@ -1,7 +1,6 @@
 venv
 .coverage
 plug
-uv.lock
 tests/back-to-back/*/emb
 doc/_examples/
 doc/_generated/

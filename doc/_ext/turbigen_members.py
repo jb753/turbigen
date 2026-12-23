@@ -63,5 +63,11 @@ class ClassMembers(ClassDocumenter):
 
 def setup(app):
     app.setup_extension("sphinx.ext.autodoc")
-    app.add_autodocumenter(ClassMembers, override=True)
+    # Sphinx 9 registers its own documenters on this event, at priority 500, so
+    # ours can only replace the one for classes after that.
+    app.connect(
+        "config-inited",
+        lambda app, config: app.add_autodocumenter(ClassMembers, override=True),
+        priority=600,
+    )
     return {"parallel_read_safe": True}

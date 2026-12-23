@@ -152,6 +152,26 @@ with the symbol of whatever reference velocity was available, by
 """
 
 
+_NOT_STYLE = {
+    "backend",
+    "backend_fallback",
+    "date.epoch",
+    "docstring.hardcopy",
+    "figure.max_open_warning",
+    "figure.raise_window",
+    "interactive",
+    "savefig.directory",
+    "timezone",
+    "tk.window_focus",
+    "toolbar",
+    "webagg.address",
+    "webagg.open_in_browser",
+    "webagg.port",
+    "webagg.port_retries",
+}
+"""The rc keys matplotlib refuses in a style, a list it keeps private from 3.11."""
+
+
 @contextlib.contextmanager
 def styled():
     """Draw with turbigen's defaults while the user's own rc still wins.
@@ -168,7 +188,6 @@ def styled():
     """
     import matplotlib as mpl
     import matplotlib.pyplot as plt
-    from matplotlib.style.core import STYLE_BLACKLIST
 
     with importlib.resources.as_file(_STYLE) as style_path:
         layers = [str(style_path)]
@@ -185,9 +204,7 @@ def styled():
             explicit = mpl.rc_params_from_file(
                 user_rc, fail_on_error=False, use_default_template=False
             )
-            layers.append(
-                {k: v for k, v in explicit.items() if k not in STYLE_BLACKLIST}
-            )
+            layers.append({k: v for k, v in explicit.items() if k not in _NOT_STYLE})
 
         with plt.style.context(layers):
             yield
