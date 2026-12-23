@@ -1549,6 +1549,11 @@ def _split_at_nose(xrt_u, xrt_l, ind_split, sign):
     return upper, lower
 
 
+_T_SQUARE = 1e-6
+"""Least trailing edge thickness, over a surface's length, that is square
+rather than closed: only rounding is any thinner."""
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class _Surfaces:
     """A section's two surfaces, split at the nose and joined at the trailing
@@ -1560,6 +1565,11 @@ class _Surfaces:
     """Upper and lower surfaces, each (n, 3) points ``(x, r, theta)``."""
     m: tuple
     """Arc length along each, from 0 at the nose to 1 at the trailing edge."""
+    k_corner: int
+    """The surface that ends first, and so has a square trailing edge's corner."""
+    square: bool
+    """Whether the trailing edge is square, not closed with the two surfaces
+    ending together."""
 
     def __post_init__(self):
         # Frozen stops a field being reassigned; this stops one being written
@@ -1585,8 +1595,15 @@ class _Surfaces:
         # with how finely the section is sampled
         xrt_u, xrt_l = _split_at_nose(xrt_u, xrt_l, ind_split, sign)
 
+        # The surface that ends short of the other, along the way they run
+        # there, has the corner of a square trailing edge at its end
+        across = xrt_u[-1] - xrt_l[-1]
+        run = xrt_u[-1, :2] - xrt_u[-2, :2] + xrt_l[-1, :2] - xrt_l[-2, :2]
+        k = int(across[:2] @ run > 0.0)
+        t_TE = np.hypot(np.hypot(*across[:2]), xrt_u[-1, 1] * across[2])
+
         # Join the curves together at trailing edge
-        if xrt_u[:, ind_split].max() > xrt_l[:, ind_split].max():
+        if k:
             xrt_l = np.concatenate((xrt_l, xrt_u[-1:]))
         else:
             xrt_u = np.concatenate((xrt_u, xrt_l[-1:]))
@@ -1594,9 +1611,10 @@ class _Surfaces:
         # Evaluate normalised meridional distances for each surface
         m_u = ember.util.cum_arc_length(xrt_u[:, :2])
         m_l = ember.util.cum_arc_length(xrt_l[:, :2])
+        square = bool(t_TE > _T_SQUARE * m_u[-1])
         m_u /= m_u[-1]
         m_l /= m_l[-1]
-        return cls((xrt_u, xrt_l), (m_u, m_l))
+        return cls((xrt_u, xrt_l), (m_u, m_l), k, square)
 
     def theta_at(self, frac):
         """Angle of each surface at `frac` of the way along the section, held
@@ -1640,11 +1658,17 @@ def _theta_limits(
     theta_u, theta_l = surfaces.theta_at(frac)
 
     # TE corner = sharpest turning point (peak curvature) of theta(m) in the
-    # last ~20% chord, found on each surface and refined to sub-sample. Pick the
-    # surface with the stronger corner. Single continuous criterion, so tte
-    # varies smoothly with span unless the geometry has a real spanwise step.
+    # last ~20% chord, found on each surface and refined to sub-sample. A square
+    # edge has it on the surface that ends first, where the other can still be
+    # the more sharply curved in m, turning towards the pitchwise direction. A
+    # closed one takes the surface with the stronger corner.
     tte_l, str_l = _te_corner_curvature(frac, theta_l, 0.8, 1.0)
     tte_u, str_u = _te_corner_curvature(frac, theta_u, 0.8, 1.0)
+    if surfaces.square:
+        if surfaces.k_corner:
+            tte_u = None
+        else:
+            tte_l = None
     if tte_l is None and tte_u is None:
         # Fallback: cluster grid over last 1.0% chord
         tte = 0.99
@@ -1780,7 +1804,7 @@ def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, AR_max=np.in
 
     `m_edge` and `m_corner` are row `m` of the edges and of the TE corner, and
     `L_dn` the length of the downstream gap. The corner side `k` is the one
-    that ends furthest from where its slope up to the corner would carry it.
+    that ends first.
 
     The tip is where the two sides' tangent lines meet, or `AR_max` trailing
     edge thicknesses along the cusp if that is nearer: see
@@ -1817,15 +1841,7 @@ def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, AR_max=np.in
 
     x_c, th_c, s_c, kap_c = fit(m_corner)
     x_t, th_t, s_t, kap_t = fit(m_edge[1])
-    # Straight lines, one up to the corner and one from it to the TE: the slope
-    # fitted at the TE cannot see a closure shorter than its points' spacing,
-    # and the curvature fitted at the corner is too rough to carry over a long
-    # one.
-    u_turn = np.array((m_corner - h[0], m_corner - h[-1], m_corner, m_edge[1]))
-    th = np.stack(surfaces.theta_at(blade.evaluate_unswept_m(u_turn, spf)))
-    x = np.interp(u_turn, u, mp)
-    ahead = (th[:, 1] - th[:, 0]) / (x[1] - x[0])
-    k = int(np.argmax(np.abs(th[:, 3] - th[:, 2] - ahead * (x[3] - x[2]))))
+    k = surfaces.k_corner
 
     x0 = np.array((x_t, x_t))
     th0, s, kap = th_t.copy(), s_t.copy(), kap_t.copy()

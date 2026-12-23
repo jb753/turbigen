@@ -21,7 +21,7 @@ from test_blade import ANNULUS, blade, build
 
 import turbigen.mesh._clusterfunc
 from turbigen import Mesher
-from turbigen.mesh._hmesh import H
+from turbigen.mesh._hmesh import H, _Surfaces, _theta_limits
 from turbigen.mesh import WallSpacing
 from turbigen.config import Config
 from turbigen.mesh import InviscidStretch, StationaryStretch
@@ -912,6 +912,27 @@ def test_a_steep_trailing_edge_is_closed_where_its_tangents_meet(dchi_TE):
 
     np.testing.assert_array_equal(default[0].xrt, uncapped[0].xrt)
     assert (default[0].vol > 0.0).all()
+
+
+@pytest.mark.parametrize("sign", [1.0, -1.0])
+def test_the_corner_is_on_the_surface_that_ends_first(sign):
+    """Even where the other, near the pitchwise direction at its end, turns
+    faster in `m` than the corner does."""
+    x = np.linspace(0.0, 1.0, 401)
+    r = np.ones_like(x)
+    # Turned towards increasing theta, the upper side stops short, and the
+    # lower steepens to its end at the trailing edge's other corner
+    long = np.stack((x, r, 2.0 * x + 0.002 * (1.0 / (1.004 - x) - 1.0)), axis=-1)
+    short = np.stack((0.97 * x, r, 2.6 * x), axis=-1)
+    long[0] = short[0]
+    short, long = (s * (1.0, 1.0, sign) for s in (short, long))
+    upper, lower = (short, long) if sign > 0.0 else (long, short)
+
+    tq = np.linspace(0.8, 1.0, 500)
+    _, _, tte = _theta_limits(tq, upper, lower, (0, 1))
+
+    assert _Surfaces.of(upper, lower).k_corner == (0 if sign > 0.0 else 1)
+    assert tte == pytest.approx(0.97, abs=2e-3)
 
 
 def test_a_cap_the_cusp_cannot_be_closed_within_is_refused():
