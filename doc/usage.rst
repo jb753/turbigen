@@ -54,6 +54,8 @@ variables to vary. `design` and `report` need neither, which is why a
 configuration describing only a mean line still has two commands that work on
 it. The whole file is described in :ref:`config`.
 
+.. _usage-files:
+
 Output files
 ^^^^^^^^^^^^
 

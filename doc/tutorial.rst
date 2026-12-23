@@ -2,7 +2,8 @@
 Tutorial
 ========
 
-This tutorial walks through writing a new mean-line class in order to design a compressor. Running actual CFD is out of scope for now.
+This tutorial walks through writing a new mean-line class in order to design a compressor, then giving it an annulus and blades, and
+finally running CFD on it to see how close it comes to the design.
 
 We first need to install :program:`turbigen`, which can be achieved on Linux or
 macOS with something like these shell commands:
@@ -436,15 +437,153 @@ sections of each row:
 .. figure:: /_static/tut_step5_sections.svg
    :width: 90%
 
+Running CFD
+^^^^^^^^^^^
+
+Everything so far describes the fan we asked for. To find out what the blades
+really do, we solve the flow through them. That takes three more sections in
+the input file. :ref:`mesh: <config-mesh>` chooses how to grid the blade
+passage, and :ref:`solver: <config-solver>` how to march the solution, and for
+how many time steps. By default the exit pressure is held at its design value
+and the mass flow left to find its own level;
+:ref:`operating_point: <config-operating_point>` instead asks for a throttle,
+which moves the exit pressure until the mass flow is the design one, with a
+gain raised from its default so that it gets there sooner. We also
+ask for a contour plot of the flow between the blades:
+
+.. literalinclude:: ../tutorial/step6/case.yaml
+   :language: yaml
+   :caption: case.yaml
+   :start-at: mesh:
+   :prepend:
+      # ...
+
+The :ref:`run <usage-run>` mode designs the machine, meshes it, solves the
+flow and writes a report. It takes a few minutes; the solver uses as many
+threads as the environment variable `OMP_NUM_THREADS` allows:
+
+.. code-block:: console
+
+   $ OMP_NUM_THREADS=4 turbigen run case.yaml
+
+After the same printout of the design as before come the size of the mesh and
+the progress of the solver, a block of lines every `n_step_log` steps:
+
+.. literalinclude:: ../tutorial/step6/run.txt
+   :language: none
+   :start-at: Mesh:
+   :end-before: Step  200:
+
+The most useful lines to watch are:
+
+* `Throt`: the mass flow through one blade passage and its target, and how far
+  apart they are as a fraction
+* `m ho s`: the fractional difference between the mass flows out and in,
+  :math:`\varepsilon`, which should fall towards zero; and the
+  nondimensional rises in stagnation enthalpy, :math:`\psi`, and entropy,
+  :math:`\zeta`, which should level off. This :math:`\psi` is not the loading
+  coefficient, being made nondimensional by a different scale
+* `Resid`: the average change in each conserved variable, which should fall
+
+When the solver has finished, :program:`turbigen` mixes out the flow at the
+inlet and outlet of the row to a mean line, and passes that through the same
+`backward` method that checked the design. The `actual` column is what the CFD
+achieved:
+
+.. literalinclude:: ../tutorial/step6/run.txt
+   :language: none
+   :start-at: Solver:
+   :end-at: eta_ts
+
+`Solver: converged` says only that the solution did not blow up. Whether it
+has settled is for us to judge, from the convergence history in `post.pdf`:
+
+.. figure:: /_static/tut_step6_convergence_0.svg
+   :width: 90%
+
+The report now includes the plots that were skipped before, and the contours of
+relative Mach number at mid-span:
+
+.. figure:: /_static/tut_step6_span_contour_0.svg
+   :width: 90%
+
+The flow field is saved in `restart.npz`, and everything the report draws in
+`cuts.npz`, so :ref:`report <usage-report>` can draw it again without solving
+it again. :ref:`usage-files` lists the rest.
+
+Correcting the blades
+^^^^^^^^^^^^^^^^^^^^^
+
+The fan passes the right mass flow, but makes only about half the pressure rise
+we asked for. The relative flow angles in the printout above show why. The
+design wants the flow to leave the rotor at :math:`-50.2^\circ`, and that is the
+angle the blades were given at their trailing edge; but the flow leaves at
+:math:`-56.7^\circ`. This :math:`6.5^\circ` of *deviation* means less turning, a
+lower :math:`V_{\theta 2}`, and by the Euler work equation less work.
+
+The cure is to turn the metal further than the flow has to go. The angle
+`dchi_TE` is added to the trailing edge angle of the blade. The flow follows
+only part of any change in the metal, as a more cambered blade has more
+deviation, so :math:`6.5^\circ` is not enough; a few trials arrive at
+:math:`14^\circ`:
+
+.. literalinclude:: ../tutorial/step7/case.yaml
+   :language: yaml
+   :caption: case.yaml
+   :start-at: dchi_LE:
+   :end-at: dchi_TE:
+   :dedent: 8
+   :prepend: # ...
+   :append: # ...
+
+The design also guessed an efficiency of 0.9, a little more than the
+CFD gives a fan working as intended, so we lower that too:
+
+.. literalinclude:: ../tutorial/step7/case.yaml
+   :language: yaml
+   :caption: case.yaml
+   :start-at: psi:
+   :end-at: eta_tt:
+   :dedent: 2
+   :prepend: # ...
+   :append: # ...
+
+A directory that already holds a solution is not run again, in case the answer
+there is wanted, unless forced with `-f`. Better, `-o` puts the new run in a
+directory of its own, and keeps both:
+
+.. code-block:: console
+
+   $ OMP_NUM_THREADS=4 turbigen run case.yaml -o recambered
+
+.. literalinclude:: ../tutorial/step7/run.txt
+   :language: none
+   :start-at: Solver:
+   :end-at: eta_ts
+
+Now the flow leaves within a fraction of a degree of the design angle, and all
+the design variables are within a few percent of what we asked for. The blades
+turn the flow visibly further:
+
+.. figure:: /_static/tut_step7_span_contour_0.svg
+   :width: 90%
+
 Extensions
 ^^^^^^^^^^
 
 This tutorial has demonstrated some of the functionality of
-:program:`turbigen`. We have now designed a new turbomachine and had a look at the resulting geometry.
+:program:`turbigen`. We have now designed a new turbomachine, looked at the
+resulting geometry, and used CFD to bring it close to its design intent.
+
+We corrected the blades by hand, one run at a time. The
+:ref:`iterate <usage-iterate>` mode automates this, running CFD and
+adjusting the design until the two agree.
 
 Within the current choice of mean-line parameterisation,
 any change to the design is just an edit to `case.yaml`:
 
+* Change the operating point with `mdot_adjust`: ``-0.05`` is 5% less than the
+  design mass flow
 * Change the number of blades by changing the diffusion factor
   :ref:`DFL <config-blades-count-dfl>`, or fix a
   :ref:`count <config-blades-count>` directly with ``count: {type: Nb, Nb: 55}``
