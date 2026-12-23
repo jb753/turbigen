@@ -59,7 +59,8 @@ class Database(Node):
     """Finished runs to start an iteration from."""
 
     path: str = ""
-    """Glob matching the case files to read, relative to the config file.
+    """Glob matching the case files to read, relative to the directory the run
+    writes in: that of the config file, or ``DIR`` with ``-o DIR``.
 
     May be recursive, as in ``../runs/**/output.yaml``. Only runs whose design
     settled are used, so matching the iterations of an earlier `iterate`, or
