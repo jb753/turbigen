@@ -1,5 +1,5 @@
-*** TURBIGEN v3.0.1.dev304+g8cee48625.d20261125 ***
-Starting at 2026-12-20T16:49:49
+*** TURBIGEN v3.0.1.dev440+ga52f1c7cd.d20261221 ***
+Starting at 2026-12-23T09:13:42
 Output directory: axial_turbine
 Iteration 0 in axial_turbine/iter_0000
 Mean line:          Row 0           Row 1
@@ -28,107 +28,103 @@ Mesh: n_block=2, n_cell/1e6=1.36
 Soft start: 500 steps
 Step    0:
   Timing: insufficient data
-  In/Out:  To=1600.0/1429.2 K  Po=1600.023/966.461 kPa
+  In/Out:  To=1600.0/1429.2 K  Po=1600.022/966.461 kPa
   m ho s:  ε=-0.0001  ψ=-1.2640  ζ=0.0492
-  Rows  :  row0 ε=-0.0031  row1 ε=+0.0029  mix ε=-0.0000
+  Rows  :  row0 ε=-0.0031  row1 ε=+0.0029  mix ε=+0.0000
   Resid :  7.55e-07  1.12e-06  1.38e-07  1.26e-06  8.07e-07
 Step  100:
-  Timing:  tpnps=0.188 µs  Elapsed/Remaining=0.4/1.7 min
-  In/Out:  To=1600.8/1429.8 K  Po=1603.360/967.487 kPa
+  Timing:  tpnps=0.207 µs  Elapsed/Remaining=0.5/1.9 min
+  In/Out:  To=1600.8/1429.8 K  Po=1603.361/967.487 kPa
   m ho s:  ε=0.0076  ψ=-1.2660  ζ=0.0497
   Rows  :  row0 ε=-0.1733  row1 ε=+0.3414  mix ε=-0.1631
   Resid :  9.98e-07  1.57e-06  5.94e-07  1.44e-06  1.36e-06
 Step  200:
-  Timing:  tpnps=0.188 µs  Elapsed/Remaining=0.9/1.3 min
+  Timing:  tpnps=0.275 µs  Elapsed/Remaining=1.1/1.9 min
   In/Out:  To=1602.3/1423.6 K  Po=1609.350/950.199 kPa
   m ho s:  ε=0.2816  ψ=-1.3228  ζ=0.0503
   Rows  :  row0 ε=+0.2611  row1 ε=+0.1240  mix ε=-0.1032
   Resid :  8.84e-07  1.38e-06  6.42e-07  1.26e-06  1.11e-06
 Step  300:
-  Timing:  tpnps=0.182 µs  Elapsed/Remaining=1.3/0.8 min
-  In/Out:  To=1596.6/1431.3 K  Po=1586.357/970.313 kPa
+  Timing:  tpnps=0.277 µs  Elapsed/Remaining=1.7/1.3 min
+  In/Out:  To=1596.6/1431.3 K  Po=1586.357/970.312 kPa
   m ho s:  ε=0.1907  ψ=-1.2237  ζ=0.0510
   Rows  :  row0 ε=+0.2469  row1 ε=-0.0783  mix ε=+0.0215
   Resid :  6.33e-07  1.04e-06  5.94e-07  1.01e-06  1.04e-06
 Step  400:
-  Timing:  tpnps=0.186 µs  Elapsed/Remaining=1.7/0.4 min
-  In/Out:  To=1598.2/1424.9 K  Po=1592.940/952.266 kPa
+  Timing:  tpnps=0.283 µs  Elapsed/Remaining=2.4/0.6 min
+  In/Out:  To=1598.2/1424.9 K  Po=1592.940/952.265 kPa
   m ho s:  ε=0.0026  ψ=-1.2830  ζ=0.0518
   Rows  :  row0 ε=+0.0250  row1 ε=-0.0649  mix ε=+0.0425
   Resid :  4.55e-07  7.80e-07  4.49e-07  7.72e-07  8.54e-07
 Solver: converged
 Step    0:
   Timing: insufficient data
-  In/Out:  To=1599.0/1432.4 K  Po=1596.109/970.685 kPa
+  In/Out:  To=1599.0/1432.4 K  Po=1596.110/970.685 kPa
   m ho s:  ε=-0.0393  ψ=-1.2335  ζ=0.0537
   Rows  :  row0 ε=-0.0925  row1 ε=+0.0575  mix ε=-0.0043
   Resid :  3.37e-07  6.46e-07  3.85e-07  6.06e-07  6.61e-07
 Step  100:
-  Timing:  tpnps=0.195 µs  Elapsed/Remaining=0.4/4.0 min
-  In/Out:  To=1598.4/1427.5 K  Po=1593.476/968.505 kPa
+  Timing:  tpnps=0.294 µs  Elapsed/Remaining=0.7/6.0 min
+  In/Out:  To=1598.4/1427.5 K  Po=1593.477/968.505 kPa
   m ho s:  ε=0.0109  ψ=-1.2645  ζ=0.0423
   Rows  :  row0 ε=+0.0041  row1 ε=+0.0165  mix ε=-0.0096
   Resid :  1.13e-07  3.14e-07  1.98e-07  3.45e-07  3.58e-07
 Step  200:
-  Timing:  tpnps=0.199 µs  Elapsed/Remaining=0.9/3.6 min
+  Timing:  tpnps=0.280 µs  Elapsed/Remaining=1.3/5.1 min
   In/Out:  To=1600.5/1427.6 K  Po=1602.109/967.896 kPa
   m ho s:  ε=-0.0012  ψ=-1.2796  ζ=0.0432
   Rows  :  row0 ε=+0.0070  row1 ε=-0.0014  mix ε=-0.0068
   Resid :  5.44e-08  1.65e-07  1.08e-07  1.85e-07  2.14e-07
 Step  300:
-  Timing:  tpnps=0.187 µs  Elapsed/Remaining=1.3/3.0 min
+  Timing:  tpnps=0.290 µs  Elapsed/Remaining=2.0/4.6 min
   In/Out:  To=1600.2/1429.0 K  Po=1600.972/969.758 kPa
   m ho s:  ε=-0.0001  ψ=-1.2675  ζ=0.0452
   Rows  :  row0 ε=-0.0018  row1 ε=+0.0023  mix ε=-0.0006
   Resid :  3.13e-08  9.37e-08  6.26e-08  1.06e-07  1.33e-07
 Step  400:
-  Timing:  tpnps=0.189 µs  Elapsed/Remaining=1.8/2.6 min
+  Timing:  tpnps=0.323 µs  Elapsed/Remaining=2.7/4.4 min
   In/Out:  To=1599.9/1430.5 K  Po=1599.649/970.833 kPa
   m ho s:  ε=0.0055  ψ=-1.2538  ζ=0.0483
   Rows  :  row0 ε=-0.0007  row1 ε=+0.0025  mix ε=+0.0037
   Resid :  2.12e-08  5.99e-08  3.92e-08  6.51e-08  8.36e-08
 Step  500:
-  Timing:  tpnps=0.187 µs  Elapsed/Remaining=2.2/2.1 min
-  In/Out:  To=1600.0/1431.0 K  Po=1599.912/971.069 kPa
+  Timing:  tpnps=0.314 µs  Elapsed/Remaining=3.4/3.6 min
+  In/Out:  To=1600.0/1431.0 K  Po=1599.911/971.069 kPa
   m ho s:  ε=0.0076  ψ=-1.2509  ζ=0.0494
   Rows  :  row0 ε=+0.0010  row1 ε=+0.0019  mix ε=+0.0047
   Resid :  1.70e-08  4.29e-08  2.61e-08  4.57e-08  5.81e-08
 Step  600:
-  Timing:  tpnps=0.188 µs  Elapsed/Remaining=2.6/1.7 min
-  In/Out:  To=1600.0/1431.2 K  Po=1600.018/971.125 kPa
+  Timing:  tpnps=0.319 µs  Elapsed/Remaining=4.1/2.9 min
+  In/Out:  To=1600.0/1431.2 K  Po=1600.018/971.124 kPa
   m ho s:  ε=0.0055  ψ=-1.2493  ζ=0.0500
   Rows  :  row0 ε=+0.0001  row1 ε=+0.0017  mix ε=+0.0038
   Resid :  1.44e-08  3.44e-08  1.87e-08  3.53e-08  4.20e-08
 Step  700:
-  Timing:  tpnps=0.189 µs  Elapsed/Remaining=3.0/1.3 min
-  In/Out:  To=1600.0/1431.4 K  Po=1599.919/971.048 kPa
+  Timing:  tpnps=0.315 µs  Elapsed/Remaining=4.9/2.1 min
+  In/Out:  To=1600.0/1431.4 K  Po=1599.917/971.047 kPa
   m ho s:  ε=0.0039  ψ=-1.2479  ζ=0.0506
   Rows  :  row0 ε=-0.0001  row1 ε=+0.0012  mix ε=+0.0027
   Resid :  1.29e-08  2.89e-08  1.38e-08  2.95e-08  3.13e-08
 Step  800:
-  Timing:  tpnps=0.186 µs  Elapsed/Remaining=3.5/0.8 min
-  In/Out:  To=1600.0/1431.4 K  Po=1599.989/970.927 kPa
+  Timing:  tpnps=0.322 µs  Elapsed/Remaining=5.6/1.5 min
+  In/Out:  To=1600.0/1431.4 K  Po=1599.988/970.927 kPa
   m ho s:  ε=0.0030  ψ=-1.2477  ζ=0.0508
   Rows  :  row0 ε=+0.0001  row1 ε=+0.0011  mix ε=+0.0018
   Resid :  1.21e-08  2.60e-08  1.11e-08  2.63e-08  2.64e-08
 Step  900:
-  Timing:  tpnps=0.187 µs  Elapsed/Remaining=3.9/0.4 min
-  In/Out:  To=1600.0/1431.5 K  Po=1600.003/970.806 kPa
+  Timing:  tpnps=0.317 µs  Elapsed/Remaining=6.3/0.7 min
+  In/Out:  To=1600.0/1431.5 K  Po=1600.003/970.805 kPa
   m ho s:  ε=0.0021  ψ=-1.2472  ζ=0.0511
   Rows  :  row0 ε=-0.0002  row1 ε=+0.0010  mix ε=+0.0012
-  Resid :  1.18e-08  2.43e-08  9.26e-09  2.44e-08  2.36e-08
+  Resid :  1.17e-08  2.43e-08  9.32e-09  2.44e-08  2.36e-08
 Wrote the flow field to axial_turbine/iter_0000/restart.npz
 Outlet: area-averaged Ma_m=0.3343
 Wrote the cuts to axial_turbine/iter_0000/cuts.npz
-The leading edge of row 0 at spf=0.20 turns 22.5 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
-The leading edge of row 0 at spf=0.50 turns 22.5 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
-The leading edge of row 0 at spf=0.80 turns 22.5 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
-The leading edge of row 1 at spf=0.80 turns 18.7 deg across the cell the flow stagnated in, so its incidence is unlikely to be accurate to the 8.0 deg being iterated to. Refine the nose, or ask for less.
 Solver: converged
 Mean line:          Row 0           Row 1
                  Inlet  Outlet   Inlet  Outlet
 Po/bar          15.985  15.731  15.680   9.701
-To/K           1600.01 1599.90 1599.61 1430.68
+To/K           1600.00 1599.90 1599.61 1430.68
 Ma               0.338   0.693   0.690   0.358
 Ma_rel           0.338   0.693   0.353   0.699
 Alpha/deg        -21.4    62.3    62.1   -22.0
@@ -141,21 +137,21 @@ phi2                0.7      0.6922     0.00785      1.12
 Ma2                 0.7      0.6928     0.00717      1.02
 fac_Ma3_rel           1       1.009    -0.00852     -0.85
 mdot                500       494.9        5.07      1.01
-Ys[0]             0.024     0.02366    0.000342      1.43
+Ys[0]             0.024     0.02366    0.000342      1.42
 Ys[1]             0.074     0.07316    0.000838      1.13
 r_rms                 1           1           0      0.00
-dzeta                 0    -0.00071     0.00071        --
-Po1             1.6e+06   1.599e+06    1.48e+03      0.09
-To1                1600        1600    -0.00525     -0.00
+dzeta                 0  -0.0007098     0.00071        --
+Po1             1.6e+06   1.599e+06    1.49e+03      0.09
+To1                1600        1600    -0.00464     -0.00
 ---------------------------------------------------------
 Alpha1           -21.54      -21.39      -0.154      0.72
 Ma1              0.3416      0.3376     0.00404      1.18
 Alpha3           -21.54      -21.97       0.433     -2.01
-Ma3_rel             0.7      0.6987     0.00127      0.18
-Lam              0.4763      0.4841    -0.00779     -1.64
+Ma3_rel             0.7      0.6987     0.00126      0.18
+Lam              0.4763      0.4841     -0.0078     -1.64
 PR_ts             1.805       1.793      0.0115      0.64
 PR_tt             1.656       1.648     0.00783      0.47
-eta_tt           0.9078       0.908    -0.00013     -0.01
+eta_tt           0.9078      0.9079    -0.00013     -0.01
 eta_ts           0.7835      0.7845    -0.00108     -0.14
 Omega             342.7       342.7           0      0.00
 Wrote resolved configuration to axial_turbine/iter_0000/output.yaml
@@ -163,25 +159,1257 @@ Fewer than two iterations, so there is no history to draw.
 Wrote what the report plotted to axial_turbine/iter_0000/post.json.gz
 Wrote report to axial_turbine/iter_0000/post.pdf
 Iteration 0:
-name                  value       error        tol  ok
-dchi_LE[0][0]            -2     -0.6796          8  y
-dchi_LE[0][1]            -2      -2.897          8  y
-dchi_LE[0][2]            -2      -4.075          8  y
-dchi_LE[1][0]             2     -0.3973          8  y
-dchi_LE[1][1]           1.5       1.625          8  y
-dchi_LE[1][2]             1      -5.043          8  y
-dchi_TE[0]               -3      0.1385        0.5  y
-dchi_TE[1]                1     -0.3415        0.5  y
-mean_line.Ys[0]       0.024   0.0003431     0.0012  y
-mean_line.Ys[1]       0.074   0.0008385     0.0037  y
-Converged after 1 iteration(s).
-Wrote the settled design's config over axial_turbine/input.yaml
-Moved the settled design's artefacts to axial_turbine
+name                          value       error        tol  ok
+Co[0]                           0.6     0.01074       0.02  y
+dchi_LE[0]                       -2     -0.0399       0.02  n
+tau_LE[0]                    0.1892      0.0222       0.02  n
+tau_TE[0]                    0.1688     0.07913      0.025  n
+tau[0][0][1]                 0.1767   -0.009877      0.025  y
+tau[0][0][2]                 0.2809   -0.008069      0.025  y
+tau[0][0][3]                 0.2875     0.02453      0.025  y
+tau[0][0][4]                 0.2964      0.1407      0.025  n
+tau[0][0][5]                 0.2345      0.1427      0.025  n
+tau[0][1][1]                 0.2086     0.01359      0.025  y
+tau[0][1][2]                 0.2978      0.0203      0.025  y
+tau[0][1][3]                 0.2828     0.04681      0.025  n
+tau[0][1][4]                 0.3036     0.08517      0.025  n
+tau[0][1][5]                 0.2843      0.1183      0.025  n
+Co[1]                           0.6     0.02257       0.02  n
+dchi_LE[1]                      1.5      0.0669       0.02  n
+tau_LE[1]                    0.2577   -0.007222       0.02  y
+tau_TE[1]                    0.2044      0.1018      0.025  n
+tau[1][0][1]                 0.2273    -0.06097      0.025  n
+tau[1][0][2]                 0.3652     -0.0542      0.025  n
+tau[1][0][3]                 0.3452     0.04073      0.025  n
+tau[1][0][4]                 0.3558      0.1931      0.025  n
+tau[1][0][5]                 0.2523      0.1708      0.025  n
+tau[1][1][1]                 0.2365    -0.01156      0.025  y
+tau[1][1][2]                 0.3569    -0.00245      0.025  y
+tau[1][1][3]                 0.3509     0.03949      0.025  n
+tau[1][1][4]                 0.3687     0.09861      0.025  n
+tau[1][1][5]                 0.3661      0.1499      0.025  n
+dchi_TE[0]                       -3      0.1384        0.5  y
+dchi_TE[1]                        1     -0.3414        0.5  y
+mean_line.Ys[0]               0.024   0.0003424     0.0012  y
+mean_line.Ys[1]               0.074   0.0008383     0.0037  y
+inlet_profile.DPo[0]              0      -0.264       0.01  n
+inlet_profile.DPo[1]              0     -0.1536       0.01  n
+inlet_profile.DPo[2]              0     -0.1013       0.01  n
+inlet_profile.DPo[3]              0      0.2449       0.01  n
+inlet_profile.DTo[0]              0      -0.208       0.01  n
+inlet_profile.DTo[1]              0     -0.3067       0.01  n
+inlet_profile.DTo[2]              0    -0.09155       0.01  n
+inlet_profile.DTo[3]              0      0.0695       0.01  n
+inlet_profile.DAlpha[0]           0      -10.63          1  n
+inlet_profile.DAlpha[1]           0      -8.628          1  n
+inlet_profile.DAlpha[2]           0      -3.968          1  n
+inlet_profile.DAlpha[3]           0       5.495          1  n
+Iteration 1 in axial_turbine/iter_0001
 Mean line:          Row 0           Row 1
                  Inlet  Outlet   Inlet  Outlet
-Po/bar          15.985  15.731  15.680   9.701
-To/K           1600.01 1599.90 1599.61 1430.68
-Ma               0.338   0.693   0.690   0.358
-Ma_rel           0.338   0.693   0.353   0.699
-Alpha/deg        -21.4    62.3    62.1   -22.0
-Alpha_rel/deg    -21.4    62.3    23.8   -61.6
+Po/bar          16.000  15.748  15.748   9.666
+To/K           1600.00 1600.00 1600.00 1429.19
+Ma               0.342   0.700   0.700   0.362
+Ma_rel           0.342   0.700   0.361   0.700
+Alpha/deg        -21.5    62.1    62.1   -21.5
+Alpha_rel/deg    -21.5    62.1    24.8   -61.3
+Annulus:            Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+r_rms/m         1.0000  0.9999  0.9999  1.0000
+r_hub/m         0.9508  0.9426  0.9341  0.9258
+r_tip/m         1.0469  1.0542  1.0617  1.0690
+Am/m2           0.6027  0.7001  0.8003  0.8974
+htr             0.9083  0.8941  0.8798  0.8661
+cx/m               0.1000          0.1000
+AR                 1.0382          1.3541
+Blades:          Row 0   Row 1
+N_blade             82      81
+Gap/m           0.0000  0.0013
+s/cm             0.776   0.787
+Re_s/1e5         10.00    8.34
+Mesh: n_block=2, n_cell/1e6=1.36
+Started from the restart field in axial_turbine/iter_0000/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=1600.0/1431.5 K  Po=1599.997/970.869 kPa
+  m ho s:  ε=0.0022  ψ=-1.2471  ζ=0.0511
+  Rows  :  row0 ε=+0.0000  row1 ε=+0.0008  mix ε=+0.0014
+  Resid :  3.11e-07  3.44e-07  4.32e-08  2.36e-07  1.96e-07
+Step  100:
+  Timing:  tpnps=0.304 µs  Elapsed/Remaining=0.7/6.2 min
+  In/Out:  To=1600.8/1434.7 K  Po=1603.278/979.136 kPa
+  m ho s:  ε=0.0178  ψ=-1.2290  ζ=0.0518
+  Rows  :  row0 ε=+0.0077  row1 ε=+0.0114  mix ε=-0.0013
+  Resid :  7.48e-08  1.33e-07  8.34e-08  1.66e-07  2.02e-07
+Step  200:
+  Timing:  tpnps=0.298 µs  Elapsed/Remaining=1.4/5.4 min
+  In/Out:  To=1600.2/1433.4 K  Po=1600.888/973.191 kPa
+  m ho s:  ε=-0.0023  ψ=-1.2348  ζ=0.0540
+  Rows  :  row0 ε=+0.0001  row1 ε=-0.0090  mix ε=+0.0067
+  Resid :  3.62e-08  9.12e-08  5.45e-08  1.17e-07  1.36e-07
+Step  300:
+  Timing:  tpnps=0.295 µs  Elapsed/Remaining=2.0/4.7 min
+  In/Out:  To=1600.4/1433.4 K  Po=1601.809/975.990 kPa
+  m ho s:  ε=0.0048  ψ=-1.2363  ζ=0.0512
+  Rows  :  row0 ε=+0.0017  row1 ε=+0.0006  mix ε=+0.0025
+  Resid :  2.41e-08  6.05e-08  3.46e-08  7.53e-08  8.62e-08
+Step  400:
+  Timing:  tpnps=0.302 µs  Elapsed/Remaining=2.7/4.1 min
+  In/Out:  To=1600.5/1432.3 K  Po=1602.104/975.611 kPa
+  m ho s:  ε=0.0026  ψ=-1.2447  ζ=0.0486
+  Rows  :  row0 ε=+0.0002  row1 ε=+0.0013  mix ε=+0.0012
+  Resid :  1.80e-08  4.20e-08  2.19e-08  4.87e-08  5.65e-08
+Step  500:
+  Timing:  tpnps=0.305 µs  Elapsed/Remaining=3.4/3.5 min
+  In/Out:  To=1600.4/1431.8 K  Po=1601.775/974.940 kPa
+  m ho s:  ε=0.0020  ψ=-1.2476  ζ=0.0480
+  Rows  :  row0 ε=-0.0009  row1 ε=+0.0019  mix ε=+0.0010
+  Resid :  1.50e-08  3.22e-08  1.46e-08  3.56e-08  3.98e-08
+Step  600:
+  Timing:  tpnps=0.311 µs  Elapsed/Remaining=4.1/2.8 min
+  In/Out:  To=1600.4/1431.9 K  Po=1601.702/975.100 kPa
+  m ho s:  ε=0.0019  ψ=-1.2467  ζ=0.0481
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0011  mix ε=+0.0010
+  Resid :  1.32e-08  2.70e-08  1.06e-08  2.83e-08  3.03e-08
+Step  700:
+  Timing:  tpnps=0.298 µs  Elapsed/Remaining=4.8/2.0 min
+  In/Out:  To=1600.4/1432.0 K  Po=1601.850/975.142 kPa
+  m ho s:  ε=0.0015  ψ=-1.2465  ζ=0.0482
+  Rows  :  row0 ε=+0.0002  row1 ε=+0.0008  mix ε=+0.0004
+  Resid :  1.23e-08  2.45e-08  8.69e-09  2.48e-08  2.50e-08
+Step  800:
+  Timing:  tpnps=0.286 µs  Elapsed/Remaining=5.5/1.3 min
+  In/Out:  To=1600.4/1432.1 K  Po=1601.912/975.157 kPa
+  m ho s:  ε=0.0010  ψ=-1.2461  ζ=0.0484
+  Rows  :  row0 ε=-0.0000  row1 ε=+0.0009  mix ε=+0.0001
+  Resid :  1.16e-08  2.33e-08  7.67e-09  2.30e-08  2.20e-08
+Step  900:
+  Timing:  tpnps=0.277 µs  Elapsed/Remaining=6.1/0.6 min
+  In/Out:  To=1600.4/1432.1 K  Po=1601.862/975.132 kPa
+  m ho s:  ε=0.0007  ψ=-1.2459  ζ=0.0485
+  Rows  :  row0 ε=-0.0004  row1 ε=+0.0009  mix ε=+0.0001
+  Resid :  1.13e-08  2.27e-08  7.17e-09  2.21e-08  2.03e-08
+Wrote the flow field to axial_turbine/iter_0001/restart.npz
+Outlet: area-averaged Ma_m=0.3464
+Wrote the cuts to axial_turbine/iter_0001/cuts.npz
+Solver: converged
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          15.989  15.752  15.707   9.750
+To/K           1600.43 1600.41 1600.27 1431.33
+Ma               0.351   0.701   0.699   0.369
+Ma_rel           0.351   0.701   0.367   0.703
+Alpha/deg        -20.9    61.3    61.2   -20.9
+Alpha_rel/deg    -20.9    61.3    23.3   -60.6
+Design variables:
+name            nominal      actual         err     err/%
+---------------------------------------------------------
+psi                 1.6       1.584       0.016      1.00
+phi2                0.7      0.7212     -0.0212     -3.03
+Ma2                 0.7      0.7011    -0.00112     -0.16
+fac_Ma3_rel           1       1.002    -0.00243     -0.24
+mdot                500       514.1       -14.1     -2.82
+Ys[0]           0.02383     0.02235     0.00148      6.22
+Ys[1]           0.07358      0.0671     0.00648      8.80
+r_rms                 1           1           0      0.00
+dzeta                 0   -0.003968     0.00397        --
+Po1             1.6e+06   1.599e+06    1.09e+03      0.07
+To1                1600        1600      -0.433     -0.03
+---------------------------------------------------------
+Alpha1           -21.54      -20.86      -0.681      3.16
+Ma1              0.3416      0.3513    -0.00965     -2.82
+Alpha3           -21.54      -20.92      -0.622      2.89
+Ma3_rel             0.7      0.7028    -0.00282     -0.40
+Lam              0.4763      0.4804     -0.0041     -0.86
+PR_ts             1.804       1.794      0.0105      0.58
+PR_tt             1.655        1.64      0.0152      0.92
+eta_tt           0.9083      0.9147    -0.00646     -0.71
+eta_ts           0.7838       0.783    0.000833      0.11
+Omega             342.7       342.7           0      0.00
+Wrote resolved configuration to axial_turbine/iter_0001/output.yaml
+Wrote what the report plotted to axial_turbine/iter_0001/post.json.gz
+Wrote report to axial_turbine/iter_0001/post.pdf
+Iteration 1:
+name                          value       error        tol  ok
+Co[0]                        0.5946    -0.01738       0.02  y
+dchi_LE[0]                   -1.003     0.04353       0.02  n
+tau_LE[0]                    0.1781     0.01438       0.02  y
+tau_TE[0]                    0.1292     0.01974      0.025  y
+tau[0][0][1]                 0.1816  -0.0007569      0.025  y
+tau[0][0][2]                 0.2849    -0.02349      0.025  y
+tau[0][0][3]                 0.2752    -0.02983      0.025  n
+tau[0][0][4]                 0.2261     0.04079      0.025  n
+tau[0][0][5]                 0.1631     0.02531      0.025  n
+tau[0][1][1]                 0.2018    -0.01918      0.025  y
+tau[0][1][2]                 0.2877    -0.01229      0.025  y
+tau[0][1][3]                 0.2594    0.005363      0.025  y
+tau[0][1][4]                  0.261     0.02969      0.025  n
+tau[0][1][5]                 0.2252     0.05101      0.025  n
+Co[1]                        0.5887    -0.03497       0.02  n
+dchi_LE[1]                  -0.1725     -0.0126       0.02  y
+tau_LE[1]                    0.2613    -0.00848       0.02  y
+tau_TE[1]                    0.1535     0.02717      0.025  n
+tau[1][0][1]                 0.2578    -0.01847      0.025  y
+tau[1][0][2]                 0.3923    -0.04474      0.025  n
+tau[1][0][3]                 0.3249    -0.02017      0.025  y
+tau[1][0][4]                 0.2592     0.05197      0.025  n
+tau[1][0][5]                 0.1669     0.02294      0.025  y
+tau[1][1][1]                 0.2423    -0.04579      0.025  n
+tau[1][1][2]                 0.3581    -0.04042      0.025  n
+tau[1][1][3]                 0.3312      -0.012      0.025  y
+tau[1][1][4]                 0.3194     0.02515      0.025  n
+tau[1][1][5]                 0.2911     0.05687      0.025  n
+dchi_TE[0]                   -3.138     -0.8167        0.5  n
+dchi_TE[1]                    1.341      0.6287        0.5  n
+mean_line.Ys[0]             0.02383    0.001483    0.00119  n
+mean_line.Ys[1]             0.07358    0.006478    0.00368  n
+inlet_profile.DPo[0]            0.2     0.05783       0.01  n
+inlet_profile.DPo[1]         0.1229      0.0633       0.01  n
+inlet_profile.DPo[2]        0.08106    -0.00196       0.01  y
+inlet_profile.DPo[3]        -0.1959     0.08121       0.01  n
+inlet_profile.DTo[0]         0.1664    0.006822       0.01  y
+inlet_profile.DTo[1]            0.2    -0.08594       0.01  n
+inlet_profile.DTo[2]        0.07324    -0.01057       0.01  n
+inlet_profile.DTo[3]        -0.0556     0.04792       0.01  n
+inlet_profile.DAlpha[0]           5      -2.844          1  n
+inlet_profile.DAlpha[1]           5      -2.372          1  n
+inlet_profile.DAlpha[2]       3.175      -1.148          1  n
+inlet_profile.DAlpha[3]      -4.396        1.87          1  n
+Iteration 2 in axial_turbine/iter_0002
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          16.000  15.756  15.756   9.687
+To/K           1600.00 1600.00 1600.00 1429.19
+Ma               0.342   0.700   0.700   0.362
+Ma_rel           0.342   0.700   0.361   0.700
+Alpha/deg        -21.5    62.1    62.1   -21.5
+Alpha_rel/deg    -21.5    62.1    24.8   -61.3
+Annulus:            Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+r_rms/m         1.0000  0.9999  0.9999  1.0000
+r_hub/m         0.9508  0.9426  0.9342  0.9260
+r_tip/m         1.0469  1.0541  1.0616  1.0689
+Am/m2           0.6027  0.6994  0.7990  0.8955
+htr             0.9083  0.8942  0.8800  0.8663
+cx/m               0.1000          0.1000
+AR                 1.0377          1.3515
+Blades:          Row 0   Row 1
+N_blade             80      78
+Gap/m           0.0000  0.0013
+s/cm             0.795   0.817
+Re_s/1e5         10.00    8.36
+Mesh: n_block=2, n_cell/1e6=1.33
+Started from the restart field in axial_turbine/iter_0001/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=1600.4/1432.1 K  Po=1601.782/975.191 kPa
+  m ho s:  ε=-0.0013  ψ=-1.2458  ζ=0.0484
+  Rows  :  row0 ε=-0.0018  row1 ε=+0.0000  mix ε=+0.0005
+  Resid :  1.32e-07  1.51e-07  2.11e-08  1.28e-07  9.61e-08
+Step  100:
+  Timing:  tpnps=0.305 µs  Elapsed/Remaining=0.7/6.1 min
+  In/Out:  To=1600.7/1432.3 K  Po=1602.483/975.262 kPa
+  m ho s:  ε=0.0060  ψ=-1.2463  ζ=0.0486
+  Rows  :  row0 ε=+0.0057  row1 ε=-0.0052  mix ε=+0.0055
+  Resid :  2.68e-08  5.55e-08  3.34e-08  6.02e-08  7.05e-08
+Step  200:
+  Timing:  tpnps=0.298 µs  Elapsed/Remaining=1.3/5.3 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.936/975.053 kPa
+  m ho s:  ε=0.0049  ψ=-1.2460  ζ=0.0486
+  Rows  :  row0 ε=+0.0005  row1 ε=+0.0015  mix ε=+0.0030
+  Resid :  1.52e-08  3.60e-08  1.94e-08  3.74e-08  4.35e-08
+Step  300:
+  Timing:  tpnps=0.294 µs  Elapsed/Remaining=2.0/4.6 min
+  In/Out:  To=1600.4/1431.9 K  Po=1601.672/974.726 kPa
+  m ho s:  ε=0.0034  ψ=-1.2472  ζ=0.0482
+  Rows  :  row0 ε=+0.0001  row1 ε=+0.0007  mix ε=+0.0026
+  Resid :  1.29e-08  2.85e-08  1.33e-08  2.92e-08  3.08e-08
+Step  400:
+  Timing:  tpnps=0.316 µs  Elapsed/Remaining=2.7/4.2 min
+  In/Out:  To=1600.4/1431.6 K  Po=1601.684/974.537 kPa
+  m ho s:  ε=0.0031  ψ=-1.2498  ζ=0.0475
+  Rows  :  row0 ε=+0.0001  row1 ε=+0.0012  mix ε=+0.0018
+  Resid :  1.20e-08  2.51e-08  9.79e-09  2.53e-08  2.43e-08
+Step  500:
+  Timing:  tpnps=0.304 µs  Elapsed/Remaining=3.4/3.4 min
+  In/Out:  To=1600.4/1431.5 K  Po=1601.686/974.458 kPa
+  m ho s:  ε=0.0027  ψ=-1.2506  ζ=0.0473
+  Rows  :  row0 ε=-0.0000  row1 ε=+0.0012  mix ε=+0.0014
+  Resid :  1.15e-08  2.36e-08  8.22e-09  2.32e-08  2.11e-08
+Step  600:
+  Timing:  tpnps=0.296 µs  Elapsed/Remaining=4.0/2.6 min
+  In/Out:  To=1600.4/1431.5 K  Po=1601.677/974.403 kPa
+  m ho s:  ε=0.0021  ψ=-1.2501  ζ=0.0475
+  Rows  :  row0 ε=-0.0001  row1 ε=+0.0011  mix ε=+0.0011
+  Resid :  1.13e-08  2.28e-08  7.55e-09  2.23e-08  1.98e-08
+Step  700:
+  Timing:  tpnps=0.304 µs  Elapsed/Remaining=4.7/2.0 min
+  In/Out:  To=1600.4/1431.7 K  Po=1601.677/974.335 kPa
+  m ho s:  ε=0.0017  ψ=-1.2493  ζ=0.0479
+  Rows  :  row0 ε=-0.0001  row1 ε=+0.0010  mix ε=+0.0007
+  Resid :  1.12e-08  2.25e-08  7.25e-09  2.21e-08  1.92e-08
+Step  800:
+  Timing:  tpnps=0.297 µs  Elapsed/Remaining=5.4/1.3 min
+  In/Out:  To=1600.4/1431.7 K  Po=1601.680/974.263 kPa
+  m ho s:  ε=0.0013  ψ=-1.2489  ζ=0.0481
+  Rows  :  row0 ε=-0.0001  row1 ε=+0.0010  mix ε=+0.0005
+  Resid :  1.12e-08  2.25e-08  7.10e-09  2.20e-08  1.90e-08
+Step  900:
+  Timing:  tpnps=0.314 µs  Elapsed/Remaining=6.1/0.7 min
+  In/Out:  To=1600.4/1431.7 K  Po=1601.683/974.212 kPa
+  m ho s:  ε=0.0011  ψ=-1.2487  ζ=0.0482
+  Rows  :  row0 ε=-0.0001  row1 ε=+0.0010  mix ε=+0.0003
+  Resid :  1.12e-08  2.24e-08  7.03e-09  2.19e-08  1.89e-08
+Wrote the flow field to axial_turbine/iter_0002/restart.npz
+Outlet: area-averaged Ma_m=0.3406
+Wrote the cuts to axial_turbine/iter_0002/cuts.npz
+Solver: converged
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          15.983  15.748  15.701   9.739
+To/K           1600.46 1600.46 1600.34 1430.97
+Ma               0.344   0.704   0.702   0.362
+Ma_rel           0.344   0.704   0.365   0.697
+Alpha/deg        -20.6    61.9    61.7   -20.7
+Alpha_rel/deg    -20.6    61.9    24.4   -60.9
+Design variables:
+name            nominal      actual         err     err/%
+---------------------------------------------------------
+psi                 1.6       1.588      0.0123      0.77
+phi2                0.7      0.7108     -0.0108     -1.54
+Ma2                 0.7      0.7039    -0.00391     -0.56
+fac_Ma3_rel           1      0.9899      0.0101      1.01
+mdot                500       505.2       -5.17     -1.03
+Ys[0]           0.02309     0.02223    0.000856      3.71
+Ys[1]           0.07034     0.06658     0.00376      5.35
+r_rms                 1           1           0      0.00
+dzeta                 0   -0.002384     0.00238        --
+Po1             1.6e+06   1.598e+06    1.69e+03      0.11
+To1                1600        1600      -0.461     -0.03
+---------------------------------------------------------
+Alpha1           -21.54      -20.62      -0.918      4.26
+Ma1              0.3416      0.3437     -0.0021     -0.62
+Alpha3           -21.54      -20.71      -0.825      3.83
+Ma3_rel             0.7      0.6968     0.00321      0.46
+Lam              0.4763      0.4694     0.00688      1.44
+PR_ts               1.8       1.789       0.011      0.61
+PR_tt             1.652       1.641      0.0105      0.63
+eta_tt            0.912      0.9155     -0.0036     -0.39
+eta_ts           0.7865      0.7878    -0.00133     -0.17
+Omega             342.7       342.7           0      0.00
+Wrote resolved configuration to axial_turbine/iter_0002/output.yaml
+Wrote what the report plotted to axial_turbine/iter_0002/post.json.gz
+Wrote report to axial_turbine/iter_0002/post.pdf
+Iteration 2:
+name                          value       error        tol  ok
+Co[0]                        0.6033    -0.01105       0.02  y
+dchi_LE[0]                   -2.091     0.03008       0.02  n
+tau_LE[0]                    0.1709   -0.009504       0.02  y
+tau_TE[0]                    0.1194    0.002227      0.025  y
+tau[0][0][1]                  0.182    -0.02177      0.025  y
+tau[0][0][2]                 0.2967    -0.03804      0.025  n
+tau[0][0][3]                 0.2902    -0.03895      0.025  n
+tau[0][0][4]                 0.2057      0.0273      0.025  n
+tau[0][0][5]                 0.1505   0.0005544      0.025  y
+tau[0][1][1]                 0.2114    -0.03458      0.025  n
+tau[0][1][2]                 0.2938    -0.03105      0.025  n
+tau[0][1][3]                 0.2567    -0.01753      0.025  y
+tau[0][1][4]                 0.2462    0.002288      0.025  y
+tau[0][1][5]                 0.1996     0.02217      0.025  y
+Co[1]                        0.6062    -0.02683       0.02  n
+dchi_LE[1]                   0.1424    -0.01636       0.02  y
+tau_LE[1]                    0.2655   -0.008358       0.02  y
+tau_TE[1]                    0.1399    0.006847      0.025  y
+tau[1][0][1]                  0.267    -0.01121      0.025  y
+tau[1][0][2]                 0.4147    -0.04085      0.025  n
+tau[1][0][3]                  0.335    -0.02149      0.025  y
+tau[1][0][4]                 0.2332     0.03348      0.025  n
+tau[1][0][5]                 0.1554   -0.007308      0.025  y
+tau[1][1][1]                 0.2652    -0.03612      0.025  n
+tau[1][1][2]                 0.3784    -0.03522      0.025  n
+tau[1][1][3]                 0.3372      -0.017      0.025  y
+tau[1][1][4]                 0.3068     0.00689      0.025  y
+tau[1][1][5]                 0.2627     0.02907      0.025  n
+dchi_TE[0]                   -2.322     -0.2419        0.5  y
+dchi_TE[1]                   0.7127      0.3659        0.5  y
+mean_line.Ys[0]             0.02309    0.000856    0.00115  y
+mean_line.Ys[1]             0.07034     0.00376    0.00352  n
+inlet_profile.DPo[0]         0.1537     0.02734       0.01  n
+inlet_profile.DPo[1]        0.07224     0.04684       0.01  n
+inlet_profile.DPo[2]        0.08263    0.002817       0.01  y
+inlet_profile.DPo[3]        -0.2609     0.03549       0.01  n
+inlet_profile.DTo[0]         0.1609   -0.009324       0.01  y
+inlet_profile.DTo[1]         0.2688    -0.03446       0.01  n
+inlet_profile.DTo[2]         0.0817     0.01095       0.01  n
+inlet_profile.DTo[3]       -0.09393      0.0484       0.01  n
+inlet_profile.DAlpha[0]       7.275     -0.7329          1  y
+inlet_profile.DAlpha[1]       6.898     -0.2149          1  y
+inlet_profile.DAlpha[2]       4.093    -0.03288          1  y
+inlet_profile.DAlpha[3]      -5.892       1.331          1  n
+Iteration 3 in axial_turbine/iter_0003
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          16.000  15.761  15.761   9.699
+To/K           1600.00 1600.00 1600.00 1429.19
+Ma               0.342   0.700   0.700   0.362
+Ma_rel           0.342   0.700   0.361   0.700
+Alpha/deg        -21.5    62.1    62.1   -21.5
+Alpha_rel/deg    -21.5    62.1    24.8   -61.3
+Annulus:            Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+r_rms/m         1.0000  0.9999  0.9999  1.0000
+r_hub/m         0.9508  0.9427  0.9343  0.9261
+r_tip/m         1.0469  1.0541  1.0616  1.0688
+Am/m2           0.6027  0.6991  0.7982  0.8944
+htr             0.9083  0.8943  0.8801  0.8665
+cx/m               0.1000          0.1000
+AR                 1.0374          1.3500
+Blades:          Row 0   Row 1
+N_blade             79      76
+Gap/m           0.0000  0.0013
+s/cm             0.805   0.839
+Re_s/1e5         10.00    8.37
+Mesh: n_block=2, n_cell/1e6=1.30
+Started from the restart field in axial_turbine/iter_0002/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=1600.4/1431.7 K  Po=1601.641/974.260 kPa
+  m ho s:  ε=-0.0000  ψ=-1.2487  ζ=0.0482
+  Rows  :  row0 ε=-0.0010  row1 ε=+0.0004  mix ε=+0.0006
+  Resid :  9.13e-08  9.44e-08  1.59e-08  8.93e-08  6.76e-08
+Step  100:
+  Timing:  tpnps=0.317 µs  Elapsed/Remaining=0.7/6.2 min
+  In/Out:  To=1600.4/1431.8 K  Po=1601.314/974.149 kPa
+  m ho s:  ε=-0.0020  ψ=-1.2479  ζ=0.0484
+  Rows  :  row0 ε=-0.0012  row1 ε=-0.0036  mix ε=+0.0027
+  Resid :  2.35e-08  4.86e-08  3.08e-08  4.92e-08  5.37e-08
+Step  200:
+  Timing:  tpnps=0.293 µs  Elapsed/Remaining=1.3/5.1 min
+  In/Out:  To=1600.4/1431.8 K  Po=1601.552/974.052 kPa
+  m ho s:  ε=0.0007  ψ=-1.2482  ζ=0.0485
+  Rows  :  row0 ε=+0.0002  row1 ε=+0.0014  mix ε=-0.0009
+  Resid :  1.44e-08  3.21e-08  1.74e-08  3.29e-08  3.54e-08
+Step  300:
+  Timing:  tpnps=0.288 µs  Elapsed/Remaining=1.9/4.4 min
+  In/Out:  To=1600.5/1431.8 K  Po=1601.646/974.105 kPa
+  m ho s:  ε=0.0005  ψ=-1.2486  ζ=0.0484
+  Rows  :  row0 ε=-0.0000  row1 ε=+0.0009  mix ε=-0.0003
+  Resid :  1.25e-08  2.62e-08  1.17e-08  2.64e-08  2.63e-08
+Step  400:
+  Timing:  tpnps=0.282 µs  Elapsed/Remaining=2.6/3.7 min
+  In/Out:  To=1600.5/1431.7 K  Po=1601.623/974.100 kPa
+  m ho s:  ε=0.0008  ψ=-1.2492  ζ=0.0481
+  Rows  :  row0 ε=-0.0001  row1 ε=+0.0010  mix ε=-0.0001
+  Resid :  1.18e-08  2.41e-08  9.08e-09  2.39e-08  2.21e-08
+Step  500:
+  Timing:  tpnps=0.285 µs  Elapsed/Remaining=3.2/3.1 min
+  In/Out:  To=1600.5/1431.7 K  Po=1601.607/974.157 kPa
+  m ho s:  ε=0.0010  ψ=-1.2493  ζ=0.0480
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0011  mix ε=+0.0001
+  Resid :  1.15e-08  2.33e-08  7.99e-09  2.28e-08  2.03e-08
+Step  600:
+  Timing:  tpnps=0.299 µs  Elapsed/Remaining=3.8/2.6 min
+  In/Out:  To=1600.5/1431.7 K  Po=1601.605/974.189 kPa
+  m ho s:  ε=0.0010  ψ=-1.2490  ζ=0.0481
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0010  mix ε=+0.0001
+  Resid :  1.15e-08  2.30e-08  7.50e-09  2.24e-08  1.96e-08
+Step  700:
+  Timing:  tpnps=0.339 µs  Elapsed/Remaining=4.6/2.2 min
+  In/Out:  To=1600.5/1431.8 K  Po=1601.600/974.193 kPa
+  m ho s:  ε=0.0009  ψ=-1.2487  ζ=0.0482
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0010  mix ε=+0.0001
+  Resid :  1.15e-08  2.28e-08  7.26e-09  2.22e-08  1.92e-08
+Step  800:
+  Timing:  tpnps=0.332 µs  Elapsed/Remaining=5.3/1.4 min
+  In/Out:  To=1600.5/1431.8 K  Po=1601.598/974.194 kPa
+  m ho s:  ε=0.0009  ψ=-1.2484  ζ=0.0483
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0010  mix ε=+0.0001
+  Resid :  1.15e-08  2.27e-08  7.18e-09  2.22e-08  1.91e-08
+Step  900:
+  Timing:  tpnps=0.322 µs  Elapsed/Remaining=6.0/0.7 min
+  In/Out:  To=1600.5/1431.8 K  Po=1601.599/974.191 kPa
+  m ho s:  ε=0.0009  ψ=-1.2483  ζ=0.0484
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0010  mix ε=+0.0001
+  Resid :  1.14e-08  2.27e-08  7.18e-09  2.22e-08  1.91e-08
+Wrote the flow field to axial_turbine/iter_0003/restart.npz
+Outlet: area-averaged Ma_m=0.3376
+Wrote the cuts to axial_turbine/iter_0003/cuts.npz
+Solver: converged
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          15.982  15.746  15.700   9.737
+To/K           1600.48 1600.48 1600.42 1431.06
+Ma               0.340   0.702   0.700   0.359
+Ma_rel           0.340   0.702   0.362   0.695
+Alpha/deg        -20.6    62.1    62.0   -20.8
+Alpha_rel/deg    -20.6    62.1    24.6   -61.1
+Design variables:
+name            nominal      actual         err     err/%
+---------------------------------------------------------
+psi                 1.6       1.587      0.0131      0.82
+phi2                0.7      0.7038    -0.00384     -0.55
+Ma2                 0.7      0.7024    -0.00238     -0.34
+fac_Ma3_rel           1      0.9894      0.0106      1.06
+mdot                500       500.7      -0.685     -0.14
+Ys[0]           0.02266     0.02239     0.00027      1.19
+Ys[1]           0.06846     0.06705     0.00141      2.06
+r_rms                 1           1           0      0.00
+dzeta        -3.181e-08   -0.001785     0.00178  -5612139.27
+Po1             1.6e+06   1.598e+06    1.79e+03      0.11
+To1                1600        1600      -0.476     -0.03
+---------------------------------------------------------
+Alpha1           -21.54       -20.6      -0.938      4.35
+Ma1              0.3416      0.3402     0.00144      0.42
+Alpha3           -21.54      -20.84      -0.704      3.27
+Ma3_rel             0.7      0.6949     0.00508      0.73
+Lam              0.4763       0.469     0.00728      1.53
+PR_ts             1.798       1.787      0.0111      0.62
+PR_tt              1.65       1.641     0.00825      0.50
+eta_tt           0.9141       0.915   -0.000877     -0.10
+eta_ts            0.788      0.7891    -0.00105     -0.13
+Omega             342.7       342.7           0      0.00
+Wrote resolved configuration to axial_turbine/iter_0003/output.yaml
+Wrote what the report plotted to axial_turbine/iter_0003/post.json.gz
+Wrote report to axial_turbine/iter_0003/post.pdf
+Iteration 3:
+name                          value       error        tol  ok
+Co[0]                        0.6088   -0.009498       0.02  y
+dchi_LE[0]                   -2.843     0.01326       0.02  y
+tau_LE[0]                    0.1757    -0.01463       0.02  y
+tau_TE[0]                    0.1183   -0.001646      0.025  y
+tau[0][0][1]                 0.1929    -0.01855      0.025  y
+tau[0][0][2]                 0.3157    -0.02618      0.025  n
+tau[0][0][3]                 0.3096    -0.02523      0.025  n
+tau[0][0][4]                  0.192     0.02824      0.025  n
+tau[0][0][5]                 0.1502   -0.009895      0.025  y
+tau[0][1][1]                 0.2287    -0.02821      0.025  n
+tau[0][1][2]                 0.3093    -0.02721      0.025  n
+tau[0][1][3]                 0.2655     -0.0174      0.025  y
+tau[0][1][4]                  0.245   -0.001658      0.025  y
+tau[0][1][5]                 0.1886     0.01577      0.025  y
+Co[1]                        0.6196    -0.01692       0.02  y
+dchi_LE[1]                   0.5514   0.0009836       0.02  y
+tau_LE[1]                    0.2697    -0.01369       0.02  y
+tau_TE[1]                    0.1365    0.002086      0.025  y
+tau[1][0][1]                 0.2726    -0.01074      0.025  y
+tau[1][0][2]                 0.4351    -0.03339      0.025  n
+tau[1][0][3]                 0.3457   -0.009449      0.025  y
+tau[1][0][4]                 0.2165     0.03469      0.025  n
+tau[1][0][5]                 0.1591    -0.01401      0.025  y
+tau[1][1][1]                 0.2832    -0.02616      0.025  n
+tau[1][1][2]                  0.396     -0.0282      0.025  n
+tau[1][1][3]                 0.3457    -0.01563      0.025  y
+tau[1][1][4]                 0.3033      0.0011      0.025  y
+tau[1][1][5]                 0.2482     0.01843      0.025  y
+dchi_TE[0]                    -2.08     -0.0127        0.5  y
+dchi_TE[1]                   0.3468      0.1638        0.5  y
+mean_line.Ys[0]             0.02266   0.0002701    0.00113  y
+mean_line.Ys[1]             0.06846    0.001413    0.00342  y
+inlet_profile.DPo[0]         0.1319    0.003561       0.01  y
+inlet_profile.DPo[1]        0.03477     0.01912       0.01  n
+inlet_profile.DPo[2]        0.08037   -0.002913       0.01  y
+inlet_profile.DPo[3]        -0.2893     0.01031       0.01  n
+inlet_profile.DTo[0]         0.1684    -0.01548       0.01  n
+inlet_profile.DTo[1]         0.2963    -0.02171       0.01  n
+inlet_profile.DTo[2]        0.07294     0.01076       0.01  n
+inlet_profile.DTo[3]        -0.1327     0.02631       0.01  n
+inlet_profile.DAlpha[0]       7.862     -0.4633          1  y
+inlet_profile.DAlpha[1]        7.07    -0.03711          1  y
+inlet_profile.DAlpha[2]       4.119     0.06217          1  y
+inlet_profile.DAlpha[3]      -6.957      0.6268          1  y
+Iteration 4 in axial_turbine/iter_0004
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          16.000  15.762  15.762   9.704
+To/K           1600.00 1600.00 1600.00 1429.19
+Ma               0.342   0.700   0.700   0.362
+Ma_rel           0.342   0.700   0.361   0.700
+Alpha/deg        -21.5    62.1    62.1   -21.5
+Alpha_rel/deg    -21.5    62.1    24.8   -61.3
+Annulus:            Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+r_rms/m         1.0000  0.9999  0.9999  1.0000
+r_hub/m         0.9508  0.9427  0.9343  0.9261
+r_tip/m         1.0469  1.0541  1.0615  1.0688
+Am/m2           0.6027  0.6989  0.7979  0.8940
+htr             0.9083  0.8943  0.8801  0.8665
+cx/m               0.1000          0.1000
+AR                 1.0373          1.3495
+Blades:          Row 0   Row 1
+N_blade             78      74
+Gap/m           0.0000  0.0013
+s/cm             0.816   0.862
+Re_s/1e5         10.00    8.38
+Mesh: n_block=2, n_cell/1e6=1.24
+Started from the restart field in axial_turbine/iter_0003/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=1600.5/1431.8 K  Po=1601.583/974.203 kPa
+  m ho s:  ε=0.0004  ψ=-1.2483  ζ=0.0483
+  Rows  :  row0 ε=-0.0006  row1 ε=+0.0008  mix ε=+0.0003
+  Resid :  1.02e-07  1.06e-07  1.91e-08  1.11e-07  8.74e-08
+Step  100:
+  Timing:  tpnps=0.291 µs  Elapsed/Remaining=0.6/5.4 min
+  In/Out:  To=1600.4/1431.7 K  Po=1601.466/974.908 kPa
+  m ho s:  ε=0.0013  ψ=-1.2486  ζ=0.0474
+  Rows  :  row0 ε=-0.0011  row1 ε=+0.0015  mix ε=+0.0008
+  Resid :  2.68e-08  5.85e-08  3.56e-08  6.68e-08  7.16e-08
+Step  200:
+  Timing:  tpnps=0.291 µs  Elapsed/Remaining=1.2/4.8 min
+  In/Out:  To=1600.5/1431.9 K  Po=1601.488/974.503 kPa
+  m ho s:  ε=0.0003  ψ=-1.2472  ζ=0.0484
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0007  mix ε=-0.0001
+  Resid :  1.65e-08  4.06e-08  2.23e-08  4.32e-08  4.84e-08
+Step  300:
+  Timing:  tpnps=0.317 µs  Elapsed/Remaining=1.9/4.6 min
+  In/Out:  To=1600.5/1432.0 K  Po=1601.612/974.719 kPa
+  m ho s:  ε=0.0007  ψ=-1.2470  ζ=0.0483
+  Rows  :  row0 ε=-0.0001  row1 ε=+0.0010  mix ε=-0.0002
+  Resid :  1.40e-08  3.29e-08  1.64e-08  3.31e-08  3.51e-08
+Step  400:
+  Timing:  tpnps=0.297 µs  Elapsed/Remaining=2.5/3.7 min
+  In/Out:  To=1600.5/1432.0 K  Po=1601.622/974.810 kPa
+  m ho s:  ε=0.0010  ψ=-1.2467  ζ=0.0483
+  Rows  :  row0 ε=-0.0001  row1 ε=+0.0011  mix ε=+0.0000
+  Resid :  1.32e-08  2.89e-08  1.30e-08  2.87e-08  2.85e-08
+Step  500:
+  Timing:  tpnps=0.293 µs  Elapsed/Remaining=3.1/3.0 min
+  In/Out:  To=1600.5/1432.1 K  Po=1601.623/974.801 kPa
+  m ho s:  ε=0.0012  ψ=-1.2467  ζ=0.0484
+  Rows  :  row0 ε=-0.0001  row1 ε=+0.0011  mix ε=+0.0002
+  Resid :  1.29e-08  2.73e-08  1.05e-08  2.66e-08  2.53e-08
+Step  600:
+  Timing:  tpnps=0.285 µs  Elapsed/Remaining=3.7/2.4 min
+  In/Out:  To=1600.5/1432.1 K  Po=1601.618/974.823 kPa
+  m ho s:  ε=0.0011  ψ=-1.2464  ζ=0.0484
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0010  mix ε=+0.0002
+  Resid :  1.26e-08  2.61e-08  9.25e-09  2.56e-08  2.32e-08
+Step  700:
+  Timing:  tpnps=0.282 µs  Elapsed/Remaining=4.3/1.7 min
+  In/Out:  To=1600.5/1432.1 K  Po=1601.614/974.833 kPa
+  m ho s:  ε=0.0010  ψ=-1.2461  ζ=0.0485
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0010  mix ε=+0.0002
+  Resid :  1.25e-08  2.54e-08  8.55e-09  2.49e-08  2.22e-08
+Step  800:
+  Timing:  tpnps=0.307 µs  Elapsed/Remaining=4.9/1.3 min
+  In/Out:  To=1600.5/1432.1 K  Po=1601.616/974.836 kPa
+  m ho s:  ε=0.0009  ψ=-1.2459  ζ=0.0486
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0010  mix ε=+0.0001
+  Resid :  1.25e-08  2.52e-08  8.30e-09  2.46e-08  2.17e-08
+Step  900:
+  Timing:  tpnps=0.303 µs  Elapsed/Remaining=5.5/0.6 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.616/974.837 kPa
+  m ho s:  ε=0.0009  ψ=-1.2459  ζ=0.0486
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0009  mix ε=+0.0001
+  Resid :  1.25e-08  2.50e-08  8.07e-09  2.45e-08  2.14e-08
+Wrote the flow field to axial_turbine/iter_0004/restart.npz
+Outlet: area-averaged Ma_m=0.3382
+Wrote the cuts to axial_turbine/iter_0004/cuts.npz
+Solver: converged
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          15.981  15.745  15.696   9.742
+To/K           1600.50 1600.50 1600.40 1431.42
+Ma               0.341   0.703   0.701   0.359
+Ma_rel           0.341   0.703   0.362   0.694
+Alpha/deg        -20.6    62.1    61.9   -20.6
+Alpha_rel/deg    -20.6    62.1    24.6   -61.0
+Design variables:
+name            nominal      actual         err     err/%
+---------------------------------------------------------
+psi                 1.6       1.584      0.0162      1.01
+phi2                0.7       0.705    -0.00499     -0.71
+Ma2                 0.7      0.7026     -0.0026     -0.37
+fac_Ma3_rel           1      0.9876      0.0124      1.24
+mdot                500       501.4       -1.44     -0.29
+Ys[0]           0.02252     0.02242    0.000109      0.48
+Ys[1]           0.06776     0.06761    0.000149      0.22
+r_rms                 1           1           0      0.00
+dzeta                 0   -0.001824     0.00182        --
+Po1             1.6e+06   1.598e+06    1.87e+03      0.12
+To1                1600        1601      -0.503     -0.03
+---------------------------------------------------------
+Alpha1           -21.54      -20.58      -0.964      4.47
+Ma1              0.3416      0.3407    0.000892      0.26
+Alpha3           -21.54      -20.59       -0.95      4.41
+Ma3_rel             0.7      0.6939     0.00614      0.88
+Lam              0.4763      0.4677     0.00861      1.81
+PR_ts             1.797       1.786      0.0113      0.63
+PR_tt             1.649        1.64     0.00841      0.51
+eta_tt           0.9149      0.9142    0.000744      0.08
+eta_ts           0.7886      0.7883    0.000359      0.05
+Omega             342.7       342.7           0      0.00
+Wrote resolved configuration to axial_turbine/iter_0004/output.yaml
+Wrote what the report plotted to axial_turbine/iter_0004/post.json.gz
+Wrote report to axial_turbine/iter_0004/post.pdf
+Iteration 4:
+name                          value       error        tol  ok
+Co[0]                        0.6136   -0.003477       0.02  y
+dchi_LE[0]                   -3.174   -0.004629       0.02  y
+tau_LE[0]                     0.183    -0.01079       0.02  y
+tau_TE[0]                    0.1191  -8.627e-05      0.025  y
+tau[0][0][1]                 0.2022   -0.009469      0.025  y
+tau[0][0][2]                 0.3288   -0.008591      0.025  y
+tau[0][0][3]                 0.3222   -0.006912      0.025  y
+tau[0][0][4]                 0.1779     0.03468      0.025  n
+tau[0][0][5]                 0.1552   -0.009964      0.025  y
+tau[0][1][1]                 0.2428    -0.01153      0.025  y
+tau[0][1][2]                 0.3229    -0.01272      0.025  y
+tau[0][1][3]                 0.2742   -0.007051      0.025  y
+tau[0][1][4]                 0.2459    0.003456      0.025  y
+tau[0][1][5]                 0.1807     0.01649      0.025  y
+Co[1]                        0.6281   -0.002214       0.02  y
+dchi_LE[1]                   0.5268     0.02327       0.02  n
+tau_LE[1]                    0.2766     -0.0115       0.02  y
+tau_TE[1]                    0.1355    0.002791      0.025  y
+tau[1][0][1]                  0.278   -0.004716      0.025  y
+tau[1][0][2]                 0.4518    -0.01791      0.025  y
+tau[1][0][3]                 0.3504     0.01063      0.025  y
+tau[1][0][4]                 0.1992     0.04127      0.025  n
+tau[1][0][5]                 0.1661    -0.01326      0.025  y
+tau[1][1][1]                 0.2963   -0.007285      0.025  y
+tau[1][1][2]                 0.4101    -0.01169      0.025  y
+tau[1][1][3]                 0.3535   -0.004275      0.025  y
+tau[1][1][4]                 0.3028    0.005357      0.025  y
+tau[1][1][5]                 0.2389     0.01666      0.025  y
+dchi_TE[0]                   -2.067    -0.05887        0.5  y
+dchi_TE[1]                    0.183      0.2621        0.5  y
+mean_line.Ys[0]             0.02252    0.000109    0.00113  y
+mean_line.Ys[1]             0.06776   0.0001493    0.00339  y
+inlet_profile.DPo[0]          0.129    -0.01512       0.01  n
+inlet_profile.DPo[1]        0.01948    0.003663       0.01  y
+inlet_profile.DPo[2]         0.0827   -0.001842       0.01  y
+inlet_profile.DPo[3]        -0.2976     0.01264       0.01  n
+inlet_profile.DTo[0]         0.1808    -0.01641       0.01  n
+inlet_profile.DTo[1]         0.3137    -0.01226       0.01  n
+inlet_profile.DTo[2]        0.06433    0.009772       0.01  y
+inlet_profile.DTo[3]        -0.1537     0.01542       0.01  n
+inlet_profile.DAlpha[0]       8.232     -0.4247          1  y
+inlet_profile.DAlpha[1]         7.1       0.071          1  y
+inlet_profile.DAlpha[2]        4.07      0.1777          1  y
+inlet_profile.DAlpha[3]      -7.459      0.5344          1  y
+Iteration 5 in axial_turbine/iter_0005
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          16.000  15.763  15.763   9.704
+To/K           1600.00 1600.00 1600.00 1429.19
+Ma               0.342   0.700   0.700   0.362
+Ma_rel           0.342   0.700   0.361   0.700
+Alpha/deg        -21.5    62.1    62.1   -21.5
+Alpha_rel/deg    -21.5    62.1    24.8   -61.3
+Annulus:            Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+r_rms/m         1.0000  0.9999  0.9999  1.0000
+r_hub/m         0.9508  0.9427  0.9343  0.9261
+r_tip/m         1.0469  1.0541  1.0615  1.0688
+Am/m2           0.6027  0.6989  0.7979  0.8939
+htr             0.9083  0.8943  0.8801  0.8665
+cx/m               0.1000          0.1000
+AR                 1.0373          1.3494
+Blades:          Row 0   Row 1
+N_blade             78      74
+Gap/m           0.0000  0.0013
+s/cm             0.816   0.862
+Re_s/1e5         10.00    8.40
+Mesh: n_block=2, n_cell/1e6=1.24
+Started from the restart field in axial_turbine/iter_0004/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=1600.5/1432.2 K  Po=1601.613/974.836 kPa
+  m ho s:  ε=0.0009  ψ=-1.2459  ζ=0.0486
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0008  mix ε=+0.0002
+  Resid :  5.15e-08  6.00e-08  1.16e-08  4.97e-08  4.03e-08
+Step  100:
+  Timing:  tpnps=0.309 µs  Elapsed/Remaining=0.6/5.8 min
+  In/Out:  To=1600.5/1432.1 K  Po=1601.741/974.321 kPa
+  m ho s:  ε=-0.0082  ψ=-1.2467  ζ=0.0489
+  Rows  :  row0 ε=-0.0017  row1 ε=-0.0026  mix ε=-0.0040
+  Resid :  1.87e-08  3.96e-08  2.00e-08  4.19e-08  4.24e-08
+Step  200:
+  Timing:  tpnps=0.310 µs  Elapsed/Remaining=1.3/5.1 min
+  In/Out:  To=1600.5/1432.0 K  Po=1601.713/974.300 kPa
+  m ho s:  ε=-0.0040  ψ=-1.2470  ζ=0.0488
+  Rows  :  row0 ε=-0.0009  row1 ε=+0.0011  mix ε=-0.0042
+  Resid :  1.44e-08  3.06e-08  1.37e-08  3.19e-08  3.21e-08
+Step  300:
+  Timing:  tpnps=0.314 µs  Elapsed/Remaining=1.9/4.5 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.802/974.614 kPa
+  m ho s:  ε=-0.0023  ψ=-1.2460  ζ=0.0489
+  Rows  :  row0 ε=-0.0005  row1 ε=+0.0007  mix ε=-0.0026
+  Resid :  1.33e-08  2.77e-08  1.12e-08  2.79e-08  2.70e-08
+Step  400:
+  Timing:  tpnps=0.340 µs  Elapsed/Remaining=2.6/4.2 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.814/974.800 kPa
+  m ho s:  ε=-0.0013  ψ=-1.2463  ζ=0.0486
+  Rows  :  row0 ε=-0.0004  row1 ε=+0.0008  mix ε=-0.0017
+  Resid :  1.28e-08  2.62e-08  9.53e-09  2.60e-08  2.42e-08
+Step  500:
+  Timing:  tpnps=0.315 µs  Elapsed/Remaining=3.3/3.3 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.814/974.907 kPa
+  m ho s:  ε=-0.0006  ψ=-1.2462  ζ=0.0486
+  Rows  :  row0 ε=-0.0003  row1 ε=+0.0008  mix ε=-0.0011
+  Resid :  1.27e-08  2.55e-08  8.63e-09  2.50e-08  2.26e-08
+Step  600:
+  Timing:  tpnps=0.328 µs  Elapsed/Remaining=4.0/2.7 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.808/974.988 kPa
+  m ho s:  ε=-0.0002  ψ=-1.2462  ζ=0.0485
+  Rows  :  row0 ε=-0.0003  row1 ε=+0.0009  mix ε=-0.0008
+  Resid :  1.26e-08  2.50e-08  8.20e-09  2.46e-08  2.18e-08
+Step  700:
+  Timing:  tpnps=0.338 µs  Elapsed/Remaining=4.7/2.1 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.802/975.037 kPa
+  m ho s:  ε=0.0001  ψ=-1.2462  ζ=0.0484
+  Rows  :  row0 ε=-0.0003  row1 ε=+0.0009  mix ε=-0.0005
+  Resid :  1.25e-08  2.48e-08  8.05e-09  2.44e-08  2.13e-08
+Step  800:
+  Timing:  tpnps=0.323 µs  Elapsed/Remaining=5.3/1.3 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.800/975.070 kPa
+  m ho s:  ε=0.0003  ψ=-1.2462  ζ=0.0484
+  Rows  :  row0 ε=-0.0003  row1 ε=+0.0009  mix ε=-0.0004
+  Resid :  1.24e-08  2.47e-08  8.00e-09  2.43e-08  2.11e-08
+Step  900:
+  Timing:  tpnps=0.318 µs  Elapsed/Remaining=6.0/0.7 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.797/975.092 kPa
+  m ho s:  ε=0.0004  ψ=-1.2462  ζ=0.0484
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0009  mix ε=-0.0002
+  Resid :  1.24e-08  2.46e-08  7.96e-09  2.42e-08  2.10e-08
+Wrote the flow field to axial_turbine/iter_0005/restart.npz
+Outlet: area-averaged Ma_m=0.3366
+Wrote the cuts to axial_turbine/iter_0005/cuts.npz
+Solver: converged
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          15.982  15.750  15.705   9.746
+To/K           1600.55 1600.57 1600.54 1431.40
+Ma               0.339   0.697   0.695   0.360
+Ma_rel           0.339   0.697   0.358   0.698
+Alpha/deg        -20.5    62.1    62.0   -21.5
+Alpha_rel/deg    -20.5    62.1    24.1   -61.3
+Design variables:
+name            nominal      actual         err     err/%
+---------------------------------------------------------
+psi                 1.6       1.585      0.0155      0.97
+phi2                0.7      0.6989     0.00107      0.15
+Ma2                 0.7      0.6966     0.00343      0.49
+fac_Ma3_rel           1       1.002    -0.00193     -0.19
+mdot                500       499.5       0.529      0.11
+Ys[0]           0.02247     0.02204    0.000432      1.92
+Ys[1]           0.06768     0.06684    0.000841      1.24
+r_rms                 1           1           0      0.00
+dzeta                 0    -0.00183     0.00183        --
+Po1             1.6e+06   1.598e+06    1.78e+03      0.11
+To1                1600        1601      -0.553     -0.03
+---------------------------------------------------------
+Alpha1           -21.54      -20.51       -1.03      4.78
+Ma1              0.3416       0.339     0.00262      0.77
+Alpha3           -21.54      -21.49     -0.0532      0.25
+Ma3_rel             0.7      0.6979     0.00208      0.30
+Lam              0.4763      0.4788    -0.00247     -0.52
+PR_ts             1.797       1.786      0.0113      0.63
+PR_tt             1.649        1.64     0.00885      0.54
+eta_tt            0.915      0.9151   -9.09e-05     -0.01
+eta_ts           0.7887      0.7887     2.5e-05      0.00
+Omega             342.7       342.7           0      0.00
+Wrote resolved configuration to axial_turbine/iter_0005/output.yaml
+Wrote what the report plotted to axial_turbine/iter_0005/post.json.gz
+Wrote report to axial_turbine/iter_0005/post.pdf
+Iteration 5:
+name                          value       error        tol  ok
+Co[0]                        0.6153   -0.005594       0.02  y
+dchi_LE[0]                   -3.058   0.0006954       0.02  y
+tau_LE[0]                    0.1884   -0.006005       0.02  y
+tau_TE[0]                    0.1191    0.001227      0.025  y
+tau[0][0][1]                 0.2069   9.911e-05      0.025  y
+tau[0][0][2]                 0.3331   0.0002634      0.025  y
+tau[0][0][3]                 0.3257   -0.004777      0.025  y
+tau[0][0][4]                 0.1606     0.02399      0.025  y
+tau[0][0][5]                 0.1601    -0.01619      0.025  y
+tau[0][1][1]                 0.2486   -0.006799      0.025  y
+tau[0][1][2]                 0.3293   -0.008166      0.025  y
+tau[0][1][3]                 0.2777   -0.003811      0.025  y
+tau[0][1][4]                 0.2441    0.004594      0.025  y
+tau[0][1][5]                 0.1724     0.01615      0.025  y
+Co[1]                        0.6292   -0.002601       0.02  y
+dchi_LE[1]                 -0.05498     0.02056       0.02  n
+tau_LE[1]                    0.2823    -0.02424       0.02  n
+tau_TE[1]                    0.1341    0.003725      0.025  y
+tau[1][0][1]                 0.2804    -0.01345      0.025  y
+tau[1][0][2]                 0.4608    -0.02308      0.025  y
+tau[1][0][3]                 0.3451    0.004586      0.025  y
+tau[1][0][4]                 0.1785     0.02758      0.025  n
+tau[1][0][5]                 0.1727    -0.01748      0.025  y
+tau[1][1][1]                    0.3    -0.01852      0.025  y
+tau[1][1][2]                 0.4159    -0.02098      0.025  y
+tau[1][1][3]                 0.3557    -0.01214      0.025  y
+tau[1][1][4]                 0.3001   -0.002206      0.025  y
+tau[1][1][5]                 0.2306     0.01034      0.025  y
+dchi_TE[0]                   -2.008    -0.05232        0.5  y
+dchi_TE[1]                 -0.07908     -0.0641        0.5  y
+mean_line.Ys[0]             0.02247   0.0004319    0.00112  y
+mean_line.Ys[1]             0.06768    0.000841    0.00338  y
+inlet_profile.DPo[0]         0.1411     0.01801       0.01  n
+inlet_profile.DPo[1]        0.01655       0.014       0.01  n
+inlet_profile.DPo[2]        0.08418    0.003114       0.01  y
+inlet_profile.DPo[3]        -0.3077     -0.0143       0.01  n
+inlet_profile.DTo[0]         0.1939    0.002432       0.01  y
+inlet_profile.DTo[1]         0.3235   -0.002467       0.01  y
+inlet_profile.DTo[2]        0.05652    0.001423       0.01  y
+inlet_profile.DTo[3]         -0.166    -0.00366       0.01  y
+inlet_profile.DAlpha[0]       8.572      0.1453          1  y
+inlet_profile.DAlpha[1]       7.043     0.03161          1  y
+inlet_profile.DAlpha[2]       3.927     0.02668          1  y
+inlet_profile.DAlpha[3]      -7.886     -0.1049          1  y
+Iteration 6 in axial_turbine/iter_0006
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          16.000  15.765  15.765   9.707
+To/K           1600.00 1600.00 1600.00 1429.19
+Ma               0.342   0.700   0.700   0.362
+Ma_rel           0.342   0.700   0.361   0.700
+Alpha/deg        -21.5    62.1    62.1   -21.5
+Alpha_rel/deg    -21.5    62.1    24.8   -61.3
+Annulus:            Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+r_rms/m         1.0000  0.9999  0.9999  1.0000
+r_hub/m         0.9508  0.9427  0.9343  0.9262
+r_tip/m         1.0469  1.0541  1.0615  1.0688
+Am/m2           0.6027  0.6988  0.7977  0.8937
+htr             0.9083  0.8943  0.8801  0.8666
+cx/m               0.1000          0.1000
+AR                 1.0372          1.3491
+Blades:          Row 0   Row 1
+N_blade             77      74
+Gap/m           0.0000  0.0013
+s/cm             0.826   0.862
+Re_s/1e5         10.00    8.40
+Mesh: n_block=2, n_cell/1e6=1.24
+Started from the restart field in axial_turbine/iter_0005/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=1600.5/1432.2 K  Po=1601.786/975.094 kPa
+  m ho s:  ε=0.0001  ψ=-1.2462  ζ=0.0484
+  Rows  :  row0 ε=-0.0006  row1 ε=+0.0007  mix ε=+0.0000
+  Resid :  4.62e-08  5.83e-08  1.09e-08  5.69e-08  3.47e-08
+Step  100:
+  Timing:  tpnps=0.312 µs  Elapsed/Remaining=0.6/5.8 min
+  In/Out:  To=1600.6/1432.5 K  Po=1601.907/976.178 kPa
+  m ho s:  ε=0.0019  ψ=-1.2437  ζ=0.0483
+  Rows  :  row0 ε=+0.0007  row1 ε=+0.0029  mix ε=-0.0017
+  Resid :  1.81e-08  3.58e-08  1.74e-08  3.69e-08  3.70e-08
+Step  200:
+  Timing:  tpnps=0.318 µs  Elapsed/Remaining=1.3/5.3 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.593/975.399 kPa
+  m ho s:  ε=-0.0003  ψ=-1.2455  ζ=0.0482
+  Rows  :  row0 ε=-0.0005  row1 ε=+0.0004  mix ε=-0.0002
+  Resid :  1.41e-08  3.02e-08  1.29e-08  3.05e-08  3.03e-08
+Step  300:
+  Timing:  tpnps=0.321 µs  Elapsed/Remaining=2.0/4.6 min
+  In/Out:  To=1600.5/1432.4 K  Po=1601.579/975.761 kPa
+  m ho s:  ε=0.0007  ψ=-1.2442  ζ=0.0483
+  Rows  :  row0 ε=-0.0003  row1 ε=+0.0011  mix ε=-0.0002
+  Resid :  1.32e-08  2.74e-08  1.05e-08  2.71e-08  2.55e-08
+Step  400:
+  Timing:  tpnps=0.320 µs  Elapsed/Remaining=2.6/4.0 min
+  In/Out:  To=1600.5/1432.3 K  Po=1601.589/975.745 kPa
+  m ho s:  ε=0.0007  ψ=-1.2447  ζ=0.0481
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0009  mix ε=+0.0000
+  Resid :  1.29e-08  2.60e-08  9.09e-09  2.56e-08  2.36e-08
+Step  500:
+  Timing:  tpnps=0.313 µs  Elapsed/Remaining=3.3/3.2 min
+  In/Out:  To=1600.5/1432.3 K  Po=1601.590/975.730 kPa
+  m ho s:  ε=0.0008  ψ=-1.2449  ζ=0.0481
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0009  mix ε=+0.0001
+  Resid :  1.27e-08  2.55e-08  8.41e-09  2.47e-08  2.23e-08
+Step  600:
+  Timing:  tpnps=0.345 µs  Elapsed/Remaining=4.0/2.8 min
+  In/Out:  To=1600.5/1432.3 K  Po=1601.593/975.748 kPa
+  m ho s:  ε=0.0008  ψ=-1.2448  ζ=0.0481
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0009  mix ε=+0.0001
+  Resid :  1.26e-08  2.51e-08  8.20e-09  2.45e-08  2.16e-08
+Step  700:
+  Timing:  tpnps=0.310 µs  Elapsed/Remaining=4.6/1.9 min
+  In/Out:  To=1600.5/1432.3 K  Po=1601.595/975.754 kPa
+  m ho s:  ε=0.0008  ψ=-1.2448  ζ=0.0481
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0009  mix ε=+0.0001
+  Resid :  1.26e-08  2.50e-08  8.06e-09  2.44e-08  2.13e-08
+Step  800:
+  Timing:  tpnps=0.326 µs  Elapsed/Remaining=5.3/1.3 min
+  In/Out:  To=1600.5/1432.3 K  Po=1601.595/975.760 kPa
+  m ho s:  ε=0.0008  ψ=-1.2448  ζ=0.0481
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0009  mix ε=+0.0001
+  Resid :  1.26e-08  2.49e-08  7.95e-09  2.43e-08  2.12e-08
+Step  900:
+  Timing:  tpnps=0.316 µs  Elapsed/Remaining=6.0/0.6 min
+  In/Out:  To=1600.5/1432.3 K  Po=1601.595/975.761 kPa
+  m ho s:  ε=0.0008  ψ=-1.2448  ζ=0.0481
+  Rows  :  row0 ε=-0.0002  row1 ε=+0.0009  mix ε=+0.0001
+  Resid :  1.26e-08  2.48e-08  7.88e-09  2.43e-08  2.11e-08
+Wrote the flow field to axial_turbine/iter_0006/restart.npz
+Outlet: area-averaged Ma_m=0.3374
+Wrote the cuts to axial_turbine/iter_0006/cuts.npz
+Solver: converged
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          15.981  15.749  15.702   9.753
+To/K           1600.51 1600.52 1600.43 1431.57
+Ma               0.340   0.695   0.693   0.361
+Ma_rel           0.340   0.695   0.357   0.699
+Alpha/deg        -20.6    62.0    61.9   -21.5
+Alpha_rel/deg    -20.6    62.0    23.8   -61.3
+Design variables:
+name            nominal      actual         err     err/%
+---------------------------------------------------------
+psi                 1.6       1.583      0.0174      1.09
+phi2                0.7      0.7002   -0.000153     -0.02
+Ma2                 0.7      0.6953     0.00467      0.67
+fac_Ma3_rel           1       1.005    -0.00495     -0.49
+mdot                500       500.4      -0.441     -0.09
+Ys[0]           0.02225     0.02198    0.000274      1.23
+Ys[1]           0.06726     0.06652    0.000739      1.10
+r_rms                 1           1           0      0.00
+dzeta                 0   -0.001844     0.00184        --
+Po1             1.6e+06   1.598e+06     1.9e+03      0.12
+To1                1600        1601      -0.514     -0.03
+---------------------------------------------------------
+Alpha1           -21.54      -20.57      -0.969      4.50
+Ma1              0.3416        0.34     0.00168      0.49
+Alpha3           -21.54      -21.53      -0.015      0.07
+Ma3_rel             0.7      0.6988     0.00123      0.18
+Lam              0.4763      0.4812    -0.00486     -1.02
+PR_ts             1.797       1.785      0.0114      0.64
+PR_tt             1.648       1.639     0.00968      0.59
+eta_tt           0.9155      0.9153    0.000128      0.01
+eta_ts            0.789      0.7882    0.000876      0.11
+Omega             342.7       342.7           0      0.00
+Wrote resolved configuration to axial_turbine/iter_0006/output.yaml
+Wrote what the report plotted to axial_turbine/iter_0006/post.json.gz
+Wrote report to axial_turbine/iter_0006/post.pdf
+Iteration 6:
+name                          value       error        tol  ok
+Co[0]                        0.6181    0.004871       0.02  y
+dchi_LE[0]                   -3.076    -0.01156       0.02  y
+tau_LE[0]                    0.1914   -0.001446       0.02  y
+tau_TE[0]                    0.1185     0.00357      0.025  y
+tau[0][0][1]                 0.2069    0.003355      0.025  y
+tau[0][0][2]                  0.333    0.008219      0.025  y
+tau[0][0][3]                 0.3281    0.004397      0.025  y
+tau[0][0][4]                 0.1486     0.02916      0.025  n
+tau[0][0][5]                 0.1682    -0.01022      0.025  y
+tau[0][1][1]                  0.252    0.005149      0.025  y
+tau[0][1][2]                 0.3334    0.002453      0.025  y
+tau[0][1][3]                 0.2796    0.004175      0.025  y
+tau[0][1][4]                 0.2418    0.008841      0.025  y
+tau[0][1][5]                 0.1644     0.01671      0.025  y
+Co[1]                        0.6305   -0.003448       0.02  y
+dchi_LE[1]                  -0.5691     0.02154       0.02  n
+tau_LE[1]                    0.2944    -0.01893       0.02  y
+tau_TE[1]                    0.1322    0.004231      0.025  y
+tau[1][0][1]                 0.2871   -0.002915      0.025  y
+tau[1][0][2]                 0.4723    -0.01103      0.025  y
+tau[1][0][3]                 0.3428    0.007995      0.025  y
+tau[1][0][4]                 0.1647     0.01978      0.025  y
+tau[1][0][5]                 0.1814    -0.01969      0.025  y
+tau[1][1][1]                 0.3092   -0.007736      0.025  y
+tau[1][1][2]                 0.4264    -0.01106      0.025  y
+tau[1][1][3]                 0.3617   -0.005021      0.025  y
+tau[1][1][4]                 0.3012   0.0005259      0.025  y
+tau[1][1][5]                 0.2254    0.009541      0.025  y
+dchi_TE[0]                   -1.956     -0.1445        0.5  y
+dchi_TE[1]                 -0.01498    -0.03125        0.5  y
+mean_line.Ys[0]             0.02225   0.0002741    0.00111  y
+mean_line.Ys[1]             0.06726   0.0007393    0.00336  y
+inlet_profile.DPo[0]         0.1267     0.01241       0.01  n
+inlet_profile.DPo[1]       0.005344     0.01269       0.01  n
+inlet_profile.DPo[2]        0.08169   -0.002665       0.01  y
+inlet_profile.DPo[3]        -0.2962    -0.01542       0.01  n
+inlet_profile.DTo[0]         0.1919    0.001274       0.01  y
+inlet_profile.DTo[1]         0.3255  -0.0002135       0.01  y
+inlet_profile.DTo[2]        0.05538     0.00031       0.01  y
+inlet_profile.DTo[3]        -0.1631   -0.006718       0.01  y
+inlet_profile.DAlpha[0]       8.456      0.1447          1  y
+inlet_profile.DAlpha[1]       7.017     -0.0519          1  y
+inlet_profile.DAlpha[2]       3.906    -0.03833          1  y
+inlet_profile.DAlpha[3]      -7.802     -0.2935          1  y
+Iteration 7 in axial_turbine/iter_0007
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          16.000  15.766  15.766   9.709
+To/K           1600.00 1600.00 1600.00 1429.19
+Ma               0.342   0.700   0.700   0.362
+Ma_rel           0.342   0.700   0.361   0.700
+Alpha/deg        -21.5    62.1    62.1   -21.5
+Alpha_rel/deg    -21.5    62.1    24.8   -61.3
+Annulus:            Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+r_rms/m         1.0000  0.9999  0.9999  1.0000
+r_hub/m         0.9508  0.9427  0.9343  0.9262
+r_tip/m         1.0469  1.0541  1.0615  1.0687
+Am/m2           0.6027  0.6988  0.7976  0.8934
+htr             0.9083  0.8943  0.8802  0.8666
+cx/m               0.1000          0.1000
+AR                 1.0372          1.3488
+Blades:          Row 0   Row 1
+N_blade             77      73
+Gap/m           0.0000  0.0013
+s/cm             0.826   0.874
+Re_s/1e5         10.00    8.40
+Mesh: n_block=2, n_cell/1e6=1.24
+Started from the restart field in axial_turbine/iter_0006/restart.npz
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=1600.5/1432.3 K  Po=1601.588/975.768 kPa
+  m ho s:  ε=0.0005  ψ=-1.2447  ζ=0.0481
+  Rows  :  row0 ε=-0.0004  row1 ε=+0.0007  mix ε=+0.0002
+  Resid :  5.53e-08  6.62e-08  1.32e-08  6.10e-08  5.10e-08
+Step  100:
+  Timing:  tpnps=0.300 µs  Elapsed/Remaining=0.6/5.6 min
+  In/Out:  To=1600.5/1432.5 K  Po=1601.654/976.526 kPa
+  m ho s:  ε=0.0098  ψ=-1.2436  ζ=0.0478
+  Rows  :  row0 ε=+0.0007  row1 ε=+0.0037  mix ε=+0.0054
+  Resid :  1.84e-08  3.97e-08  1.87e-08  4.24e-08  4.21e-08
+Step  200:
+  Timing:  tpnps=0.287 µs  Elapsed/Remaining=1.2/4.7 min
+  In/Out:  To=1600.5/1432.4 K  Po=1601.401/976.010 kPa
+  m ho s:  ε=0.0055  ψ=-1.2436  ζ=0.0481
+  Rows  :  row0 ε=+0.0001  row1 ε=+0.0009  mix ε=+0.0045
+  Resid :  1.44e-08  3.10e-08  1.33e-08  3.18e-08  3.25e-08
+Step  300:
+  Timing:  tpnps=0.306 µs  Elapsed/Remaining=1.8/4.4 min
+  In/Out:  To=1600.4/1432.3 K  Po=1601.378/975.811 kPa
+  m ho s:  ε=0.0040  ψ=-1.2443  ζ=0.0481
+  Rows  :  row0 ε=+0.0001  row1 ε=+0.0011  mix ε=+0.0029
+  Resid :  1.35e-08  2.76e-08  1.08e-08  2.75e-08  2.66e-08
+Step  400:
+  Timing:  tpnps=0.293 µs  Elapsed/Remaining=2.5/3.6 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.406/975.626 kPa
+  m ho s:  ε=0.0031  ψ=-1.2452  ζ=0.0480
+  Rows  :  row0 ε=+0.0000  row1 ε=+0.0011  mix ε=+0.0020
+  Resid :  1.31e-08  2.64e-08  9.57e-09  2.60e-08  2.43e-08
+Step  500:
+  Timing:  tpnps=0.276 µs  Elapsed/Remaining=3.0/2.8 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.430/975.479 kPa
+  m ho s:  ε=0.0024  ψ=-1.2456  ζ=0.0479
+  Rows  :  row0 ε=+0.0000  row1 ε=+0.0010  mix ε=+0.0014
+  Resid :  1.29e-08  2.59e-08  8.67e-09  2.51e-08  2.29e-08
+Step  600:
+  Timing:  tpnps=0.284 µs  Elapsed/Remaining=3.6/2.3 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.442/975.403 kPa
+  m ho s:  ε=0.0019  ψ=-1.2457  ζ=0.0480
+  Rows  :  row0 ε=-0.0000  row1 ε=+0.0010  mix ε=+0.0010
+  Resid :  1.28e-08  2.55e-08  8.31e-09  2.48e-08  2.21e-08
+Step  700:
+  Timing:  tpnps=0.290 µs  Elapsed/Remaining=4.2/1.8 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.446/975.350 kPa
+  m ho s:  ε=0.0015  ψ=-1.2457  ζ=0.0480
+  Rows  :  row0 ε=-0.0001  row1 ε=+0.0009  mix ε=+0.0007
+  Resid :  1.28e-08  2.53e-08  8.17e-09  2.47e-08  2.16e-08
+Step  800:
+  Timing:  tpnps=0.324 µs  Elapsed/Remaining=4.9/1.3 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.447/975.316 kPa
+  m ho s:  ε=0.0013  ψ=-1.2458  ζ=0.0481
+  Rows  :  row0 ε=-0.0001  row1 ε=+0.0009  mix ε=+0.0005
+  Resid :  1.28e-08  2.52e-08  8.09e-09  2.46e-08  2.15e-08
+Step  900:
+  Timing:  tpnps=0.339 µs  Elapsed/Remaining=5.6/0.7 min
+  In/Out:  To=1600.5/1432.2 K  Po=1601.448/975.293 kPa
+  m ho s:  ε=0.0011  ψ=-1.2458  ζ=0.0481
+  Rows  :  row0 ε=-0.0001  row1 ε=+0.0009  mix ε=+0.0004
+  Resid :  1.28e-08  2.52e-08  7.98e-09  2.46e-08  2.15e-08
+Wrote the flow field to axial_turbine/iter_0007/restart.npz
+Outlet: area-averaged Ma_m=0.3377
+Wrote the cuts to axial_turbine/iter_0007/cuts.npz
+Solver: converged
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          15.980  15.744  15.693   9.747
+To/K           1600.48 1600.47 1600.32 1431.41
+Ma               0.340   0.701   0.699   0.359
+Ma_rel           0.340   0.701   0.361   0.695
+Alpha/deg        -20.6    62.1    61.9   -20.8
+Alpha_rel/deg    -20.6    62.1    24.4   -61.1
+Design variables:
+name            nominal      actual         err     err/%
+---------------------------------------------------------
+psi                 1.6       1.584      0.0163      1.02
+phi2                0.7      0.7034    -0.00342     -0.49
+Ma2                 0.7       0.701   -0.000958     -0.14
+fac_Ma3_rel           1       0.991     0.00898      0.90
+mdot                500       500.5       -0.53     -0.11
+Ys[0]           0.02212     0.02233    -0.00021     -0.95
+Ys[1]           0.06689     0.06675    0.000136      0.20
+r_rms                 1           1           0      0.00
+dzeta                 0   -0.001613     0.00161        --
+Po1             1.6e+06   1.598e+06    1.97e+03      0.12
+To1                1600        1600      -0.481     -0.03
+---------------------------------------------------------
+Alpha1           -21.54      -20.62      -0.917      4.26
+Ma1              0.3416      0.3402     0.00147      0.43
+Alpha3           -21.54       -20.8      -0.741      3.44
+Ma3_rel             0.7      0.6947     0.00534      0.76
+Lam              0.4763      0.4703     0.00604      1.27
+PR_ts             1.796       1.785      0.0113      0.63
+PR_tt             1.648       1.639     0.00843      0.51
+eta_tt           0.9159      0.9151    0.000755      0.08
+eta_ts           0.7893       0.789    0.000337      0.04
+Omega             342.7       342.7           0      0.00
+Wrote resolved configuration to axial_turbine/iter_0007/output.yaml
+Wrote what the report plotted to axial_turbine/iter_0007/post.json.gz
+Wrote report to axial_turbine/iter_0007/post.pdf
+Iteration 7:
+name                          value       error        tol  ok
+Co[0]                        0.6157    0.005792       0.02  y
+dchi_LE[0]                   -2.787   -0.005357       0.02  y
+tau_LE[0]                    0.1921   -0.004614       0.02  y
+tau_TE[0]                    0.1167    0.002664      0.025  y
+tau[0][0][1]                 0.2052   -0.001998      0.025  y
+tau[0][0][2]                 0.3289  -0.0004326      0.025  y
+tau[0][0][3]                 0.3259   -0.005589      0.025  y
+tau[0][0][4]                  0.134     0.02021      0.025  y
+tau[0][0][5]                 0.1733    -0.01195      0.025  y
+tau[0][1][1]                 0.2494   -0.001162      0.025  y
+tau[0][1][2]                 0.3321   -0.003178      0.025  y
+tau[0][1][3]                 0.2775    -0.00121      0.025  y
+tau[0][1][4]                 0.2374    0.003023      0.025  y
+tau[0][1][5]                  0.156     0.01062      0.025  y
+Co[1]                        0.6322    0.005308       0.02  y
+dchi_LE[1]                   -1.107     0.01156       0.02  y
+tau_LE[1]                    0.3039    0.001632       0.02  y
+tau_TE[1]                    0.1301    0.006491      0.025  y
+tau[1][0][1]                 0.2885     0.01396      0.025  y
+tau[1][0][2]                 0.4778    0.002305      0.025  y
+tau[1][0][3]                 0.3388     0.01549      0.025  y
+tau[1][0][4]                 0.1548     0.01857      0.025  y
+tau[1][0][5]                 0.1913    -0.01758      0.025  y
+tau[1][1][1]                 0.3131     0.01431      0.025  y
+tau[1][1][2]                 0.4319     0.01073      0.025  y
+tau[1][1][3]                 0.3642     0.01304      0.025  y
+tau[1][1][4]                 0.3009     0.01278      0.025  y
+tau[1][1][5]                 0.2207     0.01574      0.025  y
+dchi_TE[0]                   -1.811    -0.04663        0.5  y
+dchi_TE[1]                  0.01627      0.1764        0.5  y
+mean_line.Ys[0]             0.02212  -0.0002097    0.00111  y
+mean_line.Ys[1]             0.06689   0.0001365    0.00334  y
+inlet_profile.DPo[0]         0.1168   -0.007141       0.01  y
+inlet_profile.DPo[1]      -0.004808    0.005855       0.01  y
+inlet_profile.DPo[2]        0.08382   -0.002559       0.01  y
+inlet_profile.DPo[3]        -0.2839  -0.0001643       0.01  y
+inlet_profile.DTo[0]         0.1909   -0.006255       0.01  y
+inlet_profile.DTo[1]         0.3256   0.0001587       0.01  y
+inlet_profile.DTo[2]        0.05513    0.003456       0.01  y
+inlet_profile.DTo[3]        -0.1577    0.008436       0.01  y
+inlet_profile.DAlpha[0]        8.34   -0.002954          1  y
+inlet_profile.DAlpha[1]       7.059      0.2147          1  y
+inlet_profile.DAlpha[2]       3.937     0.08505          1  y
+inlet_profile.DAlpha[3]      -7.567      0.2498          1  y
+Converged after 8 iteration(s).
+Wrote the settled design's config over axial_turbine/input.yaml
+Moved the settled design's artefacts to axial_turbine
+Removed 28 intermediate file(s); re-run an iteration's input.yaml to rebuild one.
+Mean line:          Row 0           Row 1
+                 Inlet  Outlet   Inlet  Outlet
+Po/bar          15.980  15.744  15.693   9.747
+To/K           1600.48 1600.47 1600.32 1431.41
+Ma               0.340   0.701   0.699   0.359
+Ma_rel           0.340   0.701   0.361   0.695
+Alpha/deg        -20.6    62.1    61.9   -20.8
+Alpha_rel/deg    -20.6    62.1    24.4   -61.1

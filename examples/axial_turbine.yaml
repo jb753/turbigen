@@ -5,6 +5,9 @@
 # span. Unlike the cascades it has viscous endwalls, so its loss includes
 # secondary flow and tip leakage.
 #
+# Both blades are shaped to a loading distribution, and the stage repeats: what
+# leaves it is what enters it. Both start close to where the design loop settles.
+#
 # On an H mesh, whose blunt trailing edges are closed by cusps.
 
 fluid:
@@ -27,7 +30,7 @@ mean_line:
   fac_Ma3_rel: 1.0
   # Close to the loss the CFD settles to; the mean_line iterator below keeps it
   # in step with the solution
-  Ys: [0.024, 0.074]
+  Ys: [0.0221, 0.0669]
 
 # Dimensional chords, rather than aspect ratios, because the duty above already
 # fixes the annulus radius: the gaps are inlet duct, interspace, exit duct.
@@ -40,67 +43,75 @@ blades:
   # Stator: turning the flow from axial into the rotor.
   - count:
       type: Co
-      Co: 0.6
+      Co: 0.616
     sections:
       - spf: 0.2
-        dchi_LE: -2.0
-        dchi_TE: -3.0
+        dchi_LE: -2.8
+        dchi_TE: -1.8
         camber: &camber
           type: clark
           exponent: 2.6
-        # A shape per surface, set by a sweep's design loop for a smooth
-        # rise to peak Mach number and a steady diffusion after it
+        # A shape per surface, close to what the clark_profile iterators below
+        # settle to
         thickness: &stator
           type: clark
-          R_LE: 0.0179
+          R_LE: 0.0185
           # Interior coefficients of the suction surface, then the pressure
           coeff:
-            - [-0.0091, 0.0985, 0.1085, 0.1208, 0.0623]
-            - [0.0228, 0.1154, 0.1038, 0.1280, 0.1121]
-          tanwedge: 0.1438
+            - [0.026, 0.162, 0.171, -0.008, 0.044]
+            - [0.070, 0.165, 0.123, 0.096, 0.027]
+          tanwedge: 0.092
           t_TE: 0.025
           blend_circum: true
       - spf: 0.5
-        dchi_LE: -2.0
-        dchi_TE: -3.0
+        dchi_LE: -2.8
+        dchi_TE: -1.8
         camber: *camber
         thickness: *stator
       - spf: 0.8
-        dchi_LE: -2.0
-        dchi_TE: -3.0
+        dchi_LE: -2.8
+        dchi_TE: -1.8
         camber: *camber
         thickness: *stator
 
   # Rotor: running with a clearance under a stationary casing.
   - count:
       type: Co
-      Co: 0.6
+      Co: 0.632
     tip: 0.01
     sections:
       - spf: 0.2
-        dchi_LE: 2.0
-        dchi_TE: 1.0
+        dchi_LE: -0.6
+        dchi_TE: 0.0
         camber: *camber
         thickness: &rotor
           type: clark
-          R_LE: 0.0332
+          R_LE: 0.0462
           # Interior coefficients of the suction surface, then the pressure
           coeff:
-            - [-0.0215, 0.1253, 0.1142, 0.1336, 0.0390]
-            - [-0.0123, 0.1170, 0.1199, 0.1465, 0.1528]
-          tanwedge: 0.1794
+            - [0.014, 0.232, 0.122, -0.033, 0.032]
+            - [0.038, 0.186, 0.147, 0.113, 0.062]
+          tanwedge: 0.105
           t_TE: 0.025
           blend_circum: true
       - spf: 0.5
-        dchi_LE: 1.5
-        dchi_TE: 1.0
+        dchi_LE: -1.1
+        dchi_TE: 0.0
         camber: *camber
         thickness: *rotor
       - spf: 0.8
-        dchi_LE: 1.0
-        dchi_TE: 1.0
+        dchi_LE: -1.6
+        dchi_TE: 0.0
         camber: *camber
         thickness: *rotor
+
+# What the repeating stage feeds itself, in Legendre polynomials over the span,
+# near to what the repeat iterator settles to
+inlet_profile:
+  type: legendre
+  DPo: [0.117, -0.005, 0.084, -0.284]
+  DTo: [0.191, 0.326, 0.055, -0.158]
+  DAlpha: [8.3, 7.1, 3.9, -7.6]
 
 spanwise:
   type: vortex_expon
@@ -118,19 +129,28 @@ post_process:
   - type: mesh
 
 iterate:
+  max_iter: 20
   correct:
     # Viscosity set to hold the first row's surface Reynolds number, the same
     # in every example
     - type: Re_surf
       target: 1.0e6
-    # Leading-edge recamber onto the stagnation point
-    - type: incidence
+    # Thickness, leading-edge recamber and blade count of each row, to a
+    # loading distribution with a chosen peak Mach number at midspan
+    - type: clark_profile
+      Ma_peak: 1.3
+    - type: clark_profile
+      i_row: 1
+      Ma_peak: 1.3
     - type: deviation
       gain: 1.0
       clip: 2.0
     - type: mean_line
       variables: [Ys]
       tolerance: 0.05
+    # A stage in the middle of a multistage machine: the spanwise profile at
+    # the exit is passed back to the inlet, as Legendre polynomials
+    - type: repeat
 
 solver:
   type: ember
