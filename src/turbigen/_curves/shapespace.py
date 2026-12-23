@@ -17,8 +17,8 @@ camber line, arc length along the camber line for a thickness distribution,
 or whatever else the caller lays the shape out on. *Shape space* is the curve
 ``tau`` left after dividing a half-thickness by the class function
 ``sqrt(m) * (1 - m)``, which is what carries the square-root nose and the
-closing trailing edge; :func:`thickness_from_tau` and
-:func:`tau_from_thickness` move between the two. :cite:`Taylor2016` writes a
+closing trailing edge; :func:`thickness_from_tau` goes from one to the
+other. :cite:`Taylor2016` writes a
 cubic in that space and Clark (2019) a Bernstein polynomial, but both are the
 same transform, and the two ends of it are physical: the value at the leading
 edge is fixed by the leading edge radius (:func:`tau_LE`) and the value at the
@@ -260,37 +260,6 @@ def ramp_TE(m, t_TE):
 
     """
     return np.asarray(m, dtype=float) * t_TE / 2.0
-
-
-def tau_from_thickness(m, t, t_TE):
-    """Return shape space from a half-thickness, inverting :func:`thickness_from_tau`.
-
-    How a thickness distribution measured off an existing aerofoil is read
-    into the parametrisation. Undefined at both ends, where the class
-    function vanishes and every shape space curve gives the same
-    half-thickness: ask :func:`tau_LE` and :func:`tau_TE` for those instead,
-    which is where the leading edge radius and the wedge angle come from.
-
-    Parameters
-    ----------
-    m : array_like
-        Normalised chordwise positions, strictly between 0 and 1.
-    t : array_like
-        Half-thickness at those positions.
-    t_TE : float
-        Trailing edge thickness, the total due to both sides [--].
-
-    """
-    m = np.asarray(m, dtype=float)
-    validate_domain(m)
-    if np.any(m <= 0.0) or np.any(m >= 1.0):
-        raise ValueError(
-            "Shape space is undefined at the ends of the chord, where the "
-            "class function vanishes; take tau_LE and tau_TE from the "
-            "leading edge radius and the wedge angle instead."
-        )
-
-    return (np.asarray(t, dtype=float) - ramp_TE(m, t_TE)) / (np.sqrt(m) * (1.0 - m))
 
 
 def tau_LE(R_LE):

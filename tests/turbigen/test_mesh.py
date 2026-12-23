@@ -384,7 +384,7 @@ def vinokur(monkeypatch):
         return cf.double.free(dx0, dx1, dmax, ERmax, x0, x1, mult)
 
     def symmetric_free(dmin, dmax, ERmax, x0=0.0, x1=1.0, mult=8, width=None):
-        return cf.symmetric.free(dmin, dmax, ERmax, x0, x1, mult)
+        return cf.double.free(dmin, dmin, dmax, ERmax, x0, x1, mult)
 
     def symmetric_fixed(dmin, dmax, ERmax, N, x0=0.0, x1=1.0, width=None):
         return cf.symmetric.fixed(dmin, N, x0, x1)

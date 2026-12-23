@@ -1134,24 +1134,15 @@ def test_station_contour_plot_without_a_grid_is_empty(config, result):
     assert TraverseContourPlot().report(config, result) == []
 
 
-def test_shape_factor_on_an_h_mesh_matches_the_blade_surface(solved_grid):
-    """One value per node of the surface the distributions are drawn on."""
-    import turbigen._solution.surfaces
-
-    _, grid, _ = solved_grid
-    (H,) = turbigen._solution.surfaces.blade_shape_factor(grid)
-    (surface,) = turbigen._solution.surfaces.cut_blade_surfs(grid)
-    assert H[0].shape == surface[0].shape
-    # Mostly measurable, however briefly the march ran
-    assert np.isfinite(H[0]).mean() > 0.5
-    assert np.nanmin(H[0]) >= 1.0
-
-
 def test_shape_factor_plot_draws_an_h_mesh(bladed, solved):
     (figure,) = ShapeFactorPlot().report(bladed, solved)
     # The section's curve, and the H_TE = 2.2 reference line under it
     curve, reference = figure.axes[0].lines
     assert list(reference.get_ydata()) == [2.2, 2.2]
+    # Mostly measurable, however briefly the march ran
+    H = np.asarray(curve.get_ydata(), dtype=float)
+    assert np.isfinite(H).mean() > 0.5
+    assert np.nanmin(H) >= 1.0
 
 
 def test_shape_factor_plot_without_a_grid_is_empty(config, result):

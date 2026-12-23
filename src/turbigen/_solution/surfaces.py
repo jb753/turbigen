@@ -523,60 +523,15 @@ def cut_blade_sides(grid, offset=0):
     cuts = []
 
     for i in range(len(grid.rows)):
-        ile = None
-        ite = None
-        j_gap = None
-
         # The passage alone: a block filling a clearance carries k-face
         # periodics of its own, spanning all of its own i and j, and they say
         # nothing about where the blade begins or ends.
         passage, _ = row_blocks(grid, i)
-
-        for patch in passage.patches.periodic:
-            # A pitchwise periodic spans the span and sits on one k face,
-            # and the pair of them stop at the two edges of the blade.
-            lim = patch.ijk_lim_abs
-            spans_j = np.allclose(lim[1], [0, passage.shape[1] - 1])
-            spans_i = np.allclose(lim[0], [0, passage.shape[0] - 1])
-            at_k_boundary = (lim[2, 0] == lim[2, 1]) and (
-                lim[2, 0] == 0 or lim[2, 0] == passage.shape[2] - 1
-            )
-
-            if spans_j and at_k_boundary and not spans_i:
-                if lim[0, 0] == 0:
-                    ile = lim[0, 1]
-                elif lim[0, 1] == passage.shape[0] - 1:
-                    ite = lim[0, 0]
-
-            # The one k-face periodic that does not span the span is the
-            # clearance gap: it runs along the blade rather than upstream
-            # or downstream of it. Both sides carry one with the same
-            # limits, so finding it twice is finding the same gap.
-            if at_k_boundary and not spans_j and not spans_i:
-                j_gap = lim[1]
-
-        # A cusp or an inviscid patch on a k face marks the trailing edge
-        # where the periodics do not.
-        for patch in passage.patches:
-            if (
-                isinstance(patch, (ember.patch.CuspPatch, ember.patch.InviscidPatch))
-                and patch.const_dim == 2
-            ):
-                ite = patch.ijk_lim_abs[0, 0]
-
-        if not ile or not ite:
+        limits = _blade_side_limits(passage)
+        if limits is None:
             cuts.append(None)
             continue
-
-        # Where the gap sits comes from its own patch rather than being assumed
-        # to be at the casing, so a hub clearance would trim the other end.
-        nj = passage.shape[1]
-        if j_gap is None:
-            jst, jen = 0, nj
-        elif j_gap[1] == nj - 1:
-            jst, jen = 0, j_gap[0] + 1
-        else:
-            jst, jen = j_gap[1], nj
+        ile, ite, jst, jen = limits
 
         sides = [
             passage[ile : (ite + 1), jst:jen, 0 + offset].copy(keep_patches=False),
@@ -1282,12 +1237,15 @@ OVERSHOOT = 1.01
 its free stream reference is taken to have failed."""
 
 
-def blade_shape_factor(grid):
-    r"""Return the kinematic shape factor of the blade boundary layer of each row.
+def _shape_factor(B, wrap):
+    r"""Return the kinematic shape factor of the layer on the ``k = 0`` face of `B`.
 
-    Integrated along each line of an O block off the blade, in distance
-    normal to the wall, against the isentropic velocity at each point, from
-    its static pressure and the free stream's entropy and rothalpy,
+    The ``k`` lines of `B` run out from the wall far enough to leave the layer,
+    and its ``i`` runs along the wall: round it and back to the same node if
+    `wrap`, as an O block's does, or from end to end. Shaped ``(ni, nj)``.
+
+    Integrated normal to the wall, against the isentropic velocity at each
+    point, from its pressure and the free stream's entropy and rothalpy,
 
     .. math::
         V_I = \sqrt{2\left(I_e + \tfrac{1}{2}U^2 - h(p, s_e)\right)},
@@ -1303,87 +1261,14 @@ def blade_shape_factor(grid):
 
     The free stream is taken at the edge `delta`, the first point out from
     the wall where `V / V_I` reaches `EDGE_RATIO`, found against the block's
-    outer face and then against that first edge, so a shock leaning through
-    the block sets only the first guess. A line whose reference still fails,
+    outer face and then that first edge, so a shock leaning through the block
+    sets only the first guess. A line whose reference still fails,
     `V / V_I` above `OVERSHOOT` inside its edge or `theta` not positive, is
     NaN: a shock reaching into the layer.
 
-    Kinematic, the density taken constant across the layer, as the
-    correlations and the familiar values (about 1.4 turbulent, 2.6 laminar)
-    are: the compressible one rises with Mach number for the same profile
-    (Drela & Giles 1986, eq. 15). The relative velocity's magnitude, so
-    crossflow counts as streamwise. On an H mesh each side of the blade is
-    integrated out to mid-pitch, along the pitchwise grid lines.
-
-    Parameters
-    ----------
-    grid : ember.grid.Grid
-        A solved grid.
-
-    Returns
-    -------
-    list
-        Shaped as `cut_blade_surfs` returns: one list of ``(ni, nj)`` arrays
-        per row, at the nodes of its blade surface, or None for a row whose
-        blade edges were not found.
-
-    """
-    return _blade_layer(grid, 0)
-
-
-def _blade_layer(grid, which):
-    """Return one of the integrals of :func:`_layer_integrals` on every blade."""
-    if _is_h_mesh(grid):
-        return _h_blade_layer(grid, which)
-
-    out = []
-    for row in grid.rows:
-        out.append([])
-        for block, jen in _o_blade_blocks(row):
-            B = block[:, :jen, :].copy(keep_patches=False)
-            out[-1].append(_layer_integrals(B, wrap=True)[which])
-
-    return out
-
-
-def _h_blade_layer(grid, which):
-    """The H-mesh half of :func:`_blade_layer`.
-
-    The blade is the two k faces between the edges, with pitchwise lines
-    running off each into the passage, so each side is integrated over its own
-    half of the pitch and the two are joined as :func:`cut_blade_surfs` joins
-    the surfaces: trailing edge, round the nose, and back.
-    """
-    out = []
-    for i in range(len(grid.rows)):
-        passage, _ = row_blocks(grid, i)
-        limits = _blade_side_limits(passage)
-        if limits is None:
-            out.append(None)
-            continue
-        ile, ite, jst, jen = limits
-        kmid = passage.shape[2] // 2
-
-        # Each side with its wall at k = 0 and the passage middle outermost
-        near = passage[ile : (ite + 1), jst:jen, : kmid + 1].copy(keep_patches=False)
-        far = passage[ile : (ite + 1), jst:jen, kmid:].copy(keep_patches=False)
-        sides = [
-            _layer_integrals(B, wrap=False)[which] for B in (near, far.flip(axis=2))
-        ]
-        out.append([np.concatenate((sides[0][::-1], sides[1][1:]), axis=0)])
-
-    return out
-
-
-def _layer_integrals(B, wrap):
-    """Return the shape factor and displacement thickness of the layer on the
-    ``k = 0`` face of `B`.
-
-    `B` is a block whose ``k`` lines run out from a wall at ``k = 0`` far enough
-    to leave the layer, and whose ``i`` runs along the wall: round it and back
-    to the same node if `wrap`, as an O block's does, or from end to end.
-    See :func:`blade_shape_factor` for the integrals. Each shaped ``(ni, nj)``,
-    and NaN together.
+    Kinematic, the density constant across the layer, as the usual
+    correlations are (Drela & Giles 1986, eq. 15), and of the relative speed,
+    so crossflow counts too.
     """
     x, r, t = (np.asarray(v, dtype=float) for v in (B.x, B.r, B.t))
     X = np.stack((x, r * np.cos(t), r * np.sin(t)), axis=-1)
@@ -1427,7 +1312,7 @@ def _layer_integrals(B, wrap):
         )
         H = d_star / theta
     bad = np.any(inside & (ratio > OVERSHOOT), axis=-1) | ~(theta > 0.0)
-    return np.where(bad, np.nan, H), np.where(bad, np.nan, d_star)
+    return np.where(bad, np.nan, H)
 
 
 N_EXTRUDE = 3
@@ -1527,9 +1412,8 @@ def section_walls(pieces, xr_curve, annulus, edges, wall_law="fit"):
     O block wrapping each blade on an O-H mesh, or on an H mesh the stretch of
     each passage's two pitchwise ends the blade occupies, with the lines across
     the passage running off it. Each is extruded one cell thick, by
-    :func:`extrude`, and given to the same wall function and layer integrals
-    that :func:`blade_shape_factor` uses on a whole grid, so the section is
-    measured in its own plane.
+    :func:`extrude`, and given to the wall function and to
+    :func:`_shape_factor`, so the section is measured in its own plane.
 
     Parameters
     ----------
@@ -1568,7 +1452,7 @@ def section_walls(pieces, xr_curve, annulus, edges, wall_law="fit"):
             out[i_row] = (
                 piece[:, :1].copy(keep_patches=False),
                 _faces_to_nodes(yplus, wrap=True)[:, 1],
-                _layer_integrals(B, wrap=True)[0][:, 1],
+                _shape_factor(B, wrap=True)[:, 1],
             )
             continue
 
@@ -1593,7 +1477,7 @@ def section_walls(pieces, xr_curve, annulus, edges, wall_law="fit"):
         kmid = piece.shape[1] // 2
         near = B[ile : (ite + 1), :, : kmid + 1].copy(keep_patches=False)
         far = B[ile : (ite + 1), :, kmid:].copy(keep_patches=False).flip(axis=2)
-        H0, H1 = (_layer_integrals(side, wrap=False)[0][:, 1] for side in (near, far))
+        H0, H1 = (_shape_factor(side, wrap=False)[:, 1] for side in (near, far))
 
         # Joined as `cut_blade_surfs` joins the sides: trailing edge, round the
         # nose, and back
