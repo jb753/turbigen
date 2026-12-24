@@ -52,14 +52,16 @@ dependencies = [
     # the settling sweeps and cost the passage mesher calls, and changes the
     # solver's defaults; 0.8.1 fixes the structured cut of a hole whose sides
     # lean, which the comp_022_stage inlet plane of the mesher's hard cases is;
-    # 0.9.0 makes fluids immutable and takes numpy from 2.3.
+    # 0.9.0 makes fluids immutable and takes numpy from 2.3; 0.9.1 logs every 50
+    # steps by default and describes `Solver.n_step`, neither of which turbigen
+    # restates, and stops refusing some sound cuts and matching mixing planes.
     # It ships wheels for every platform CI runs on -- which is what lets CI
     # install with --only-binary ember-cfd on runners that have no Fortran
     # toolchain.
     #
     # Keep in sync with the "ember" intersphinx URL in doc/conf.py, which must
     # point at the docs for the minor release pinned here.
-    'ember-cfd~=0.9.0',
+    'ember-cfd~=0.9.1',
 ]
 description = "Framework for turbomachinery design and computational fluid dynamics simulation"
 readme = "README.md"
