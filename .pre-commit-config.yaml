@@ -54,4 +54,18 @@ repos:
         args: [--config, "extend-exclude = ['tests', '_version.py']", src, bin, bench, doc, tutorial]
         pass_filenames: false
         always_run: true
+# The workflows that deploy and release run on no pull request, so a mistake in
+# one is caught here or not until then. Bump these deliberately, as with ruff.
+-   repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+    -   id: actionlint
+        # Not shellcheck, which the CI runner has and a developer may not.
+        args: [-shellcheck=]
+-   repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+    -   id: zizmor
+        # Offline, so that having a GitHub token does not change the answer.
+        args: [--no-progress, --offline, --min-severity, medium]
 exclude: '(tests|turbigen/install|configs|scripts|runs|fig)/.*'

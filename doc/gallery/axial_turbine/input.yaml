@@ -14,7 +14,7 @@ annulus:
 batch: null
 blades:
 - count:
-    Co: 0.6
+    Co: 0.6156920447076686
     spf: 0.5
     type: Co
   extrapolate_section: const
@@ -27,96 +27,96 @@ blades:
   - camber:
       exponent: 2.6
       type: clark
-    dchi_LE: -2.0
-    dchi_TE: -3.0
+    dchi_LE: -2.7868215750225165
+    dchi_TE: -1.8114013671875
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.2
     thickness:
-      R_LE: 0.0179
+      R_LE: 0.018452237415248526
       R_LE_lim:
       - 0.01
       - 0.15
       blend_circum: true
       coeff:
-      - - -0.0091
-        - 0.0985
-        - 0.1085
-        - 0.1208
-        - 0.0623
-      - - 0.0228
-        - 0.1154
-        - 0.1038
-        - 0.128
-        - 0.1121
+      - - 0.025650864397566142
+        - 0.16187228599763606
+        - 0.17147936263975655
+        - -0.007867495852444284
+        - 0.044050886559927976
+      - - 0.06985119300751813
+        - 0.165170759821242
+        - 0.1231131146266028
+        - 0.0955606792125373
+        - 0.026717376179878627
       round_TE: false
       t_TE: 0.025
-      tanwedge: 0.1438
+      tanwedge: 0.09172340047740635
       type: clark
   - camber:
       exponent: 2.6
       type: clark
-    dchi_LE: -2.0
-    dchi_TE: -3.0
+    dchi_LE: -2.7868215750225165
+    dchi_TE: -1.8114013671875
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.5
     thickness:
-      R_LE: 0.0179
+      R_LE: 0.018452237415248526
       R_LE_lim:
       - 0.01
       - 0.15
       blend_circum: true
       coeff:
-      - - -0.0091
-        - 0.0985
-        - 0.1085
-        - 0.1208
-        - 0.0623
-      - - 0.0228
-        - 0.1154
-        - 0.1038
-        - 0.128
-        - 0.1121
+      - - 0.025650864397566142
+        - 0.16187228599763606
+        - 0.17147936263975655
+        - -0.007867495852444284
+        - 0.044050886559927976
+      - - 0.06985119300751813
+        - 0.165170759821242
+        - 0.1231131146266028
+        - 0.0955606792125373
+        - 0.026717376179878627
       round_TE: false
       t_TE: 0.025
-      tanwedge: 0.1438
+      tanwedge: 0.09172340047740635
       type: clark
   - camber:
       exponent: 2.6
       type: clark
-    dchi_LE: -2.0
-    dchi_TE: -3.0
+    dchi_LE: -2.7868215750225165
+    dchi_TE: -1.8114013671875
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.8
     thickness:
-      R_LE: 0.0179
+      R_LE: 0.018452237415248526
       R_LE_lim:
       - 0.01
       - 0.15
       blend_circum: true
       coeff:
-      - - -0.0091
-        - 0.0985
-        - 0.1085
-        - 0.1208
-        - 0.0623
-      - - 0.0228
-        - 0.1154
-        - 0.1038
-        - 0.128
-        - 0.1121
+      - - 0.025650864397566142
+        - 0.16187228599763606
+        - 0.17147936263975655
+        - -0.007867495852444284
+        - 0.044050886559927976
+      - - 0.06985119300751813
+        - 0.165170759821242
+        - 0.1231131146266028
+        - 0.0955606792125373
+        - 0.026717376179878627
       round_TE: false
       t_TE: 0.025
-      tanwedge: 0.1438
+      tanwedge: 0.09172340047740635
       type: clark
   tip: 0.0
 - count:
-    Co: 0.6
+    Co: 0.6322028093248813
     spf: 0.5
     type: Co
   extrapolate_section: const
@@ -129,92 +129,92 @@ blades:
   - camber:
       exponent: 2.6
       type: clark
-    dchi_LE: 2.0
-    dchi_TE: 1.0
+    dchi_LE: -0.6074703180177585
+    dchi_TE: 0.016265869140625
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.2
     thickness:
-      R_LE: 0.0332
+      R_LE: 0.04617507673139116
       R_LE_lim:
       - 0.01
       - 0.15
       blend_circum: true
       coeff:
-      - - -0.0215
-        - 0.1253
-        - 0.1142
-        - 0.1336
-        - 0.039
-      - - -0.0123
-        - 0.117
-        - 0.1199
-        - 0.1465
-        - 0.1528
+      - - 0.01361089955311362
+        - 0.23186359870031514
+        - 0.12182922128604443
+        - -0.033181933784900475
+        - 0.03222956714510103
+      - - 0.038160052860599536
+        - 0.18596522575070495
+        - 0.1472385246408636
+        - 0.11291734584742047
+        - 0.06160772793478589
       round_TE: false
       t_TE: 0.025
-      tanwedge: 0.1794
+      tanwedge: 0.10509991544149747
       type: clark
   - camber:
       exponent: 2.6
       type: clark
-    dchi_LE: 1.5
-    dchi_TE: 1.0
+    dchi_LE: -1.1074703180177585
+    dchi_TE: 0.016265869140625
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.5
     thickness:
-      R_LE: 0.0332
+      R_LE: 0.04617507673139116
       R_LE_lim:
       - 0.01
       - 0.15
       blend_circum: true
       coeff:
-      - - -0.0215
-        - 0.1253
-        - 0.1142
-        - 0.1336
-        - 0.039
-      - - -0.0123
-        - 0.117
-        - 0.1199
-        - 0.1465
-        - 0.1528
+      - - 0.01361089955311362
+        - 0.23186359870031514
+        - 0.12182922128604443
+        - -0.033181933784900475
+        - 0.03222956714510103
+      - - 0.038160052860599536
+        - 0.18596522575070495
+        - 0.1472385246408636
+        - 0.11291734584742047
+        - 0.06160772793478589
       round_TE: false
       t_TE: 0.025
-      tanwedge: 0.1794
+      tanwedge: 0.10509991544149747
       type: clark
   - camber:
       exponent: 2.6
       type: clark
-    dchi_LE: 1.0
-    dchi_TE: 1.0
+    dchi_LE: -1.6074703180177585
+    dchi_TE: 0.016265869140625
     dm_LE: 0.0
     dm_TE: 0.0
     dtheta: 0.0
     spf: 0.8
     thickness:
-      R_LE: 0.0332
+      R_LE: 0.04617507673139116
       R_LE_lim:
       - 0.01
       - 0.15
       blend_circum: true
       coeff:
-      - - -0.0215
-        - 0.1253
-        - 0.1142
-        - 0.1336
-        - 0.039
-      - - -0.0123
-        - 0.117
-        - 0.1199
-        - 0.1465
-        - 0.1528
+      - - 0.01361089955311362
+        - 0.23186359870031514
+        - 0.12182922128604443
+        - -0.033181933784900475
+        - 0.03222956714510103
+      - - 0.038160052860599536
+        - 0.18596522575070495
+        - 0.1472385246408636
+        - 0.11291734584742047
+        - 0.06160772793478589
       round_TE: false
       t_TE: 0.025
-      tanwedge: 0.1794
+      tanwedge: 0.10509991544149747
       type: clark
   tip: 0.01
 chic: null
@@ -228,7 +228,24 @@ fluid:
   gamma: 1.33
   mu: 5.6e-05
   type: perfect
-inlet_profile: null
+inlet_profile:
+  DAlpha:
+  - 8.339917880781368
+  - 7.058942164196648
+  - 3.9367288145216572
+  - -7.5674174618457934
+  DBeta: []
+  DPo:
+  - 0.1167785595498721
+  - -0.0048083623946811056
+  - 0.08381921768593556
+  - -0.2838935853812189
+  DTo:
+  - 0.19091642830223685
+  - 0.32563533507432973
+  - 0.055128762622629376
+  - -0.15772852367759824
+  type: legendre
 iterate:
   correct:
   - clip: 0.0
@@ -237,22 +254,68 @@ iterate:
     target: 1000000.0
     tolerance: 0.01
     type: Re_surf
-  - clip: 1.0
-    gain: -0.05
-    target: 0.0
-    tolerance: 8.0
-    type: incidence
+  - Ma_LE: 1.6
+    Ma_PS: 1.0
+    Ma_peak: 1.3
+    Ma_peak_max: 1.1
+    R_LE_lim: null
+    clip: 0.1
+    clip_Co: 0.05
+    clip_dchi_LE: 2.0
+    gain: 0.5
+    gain_Co: 0.5
+    gain_dchi_LE: 25.0
+    i_row: 0
+    level: true
+    spf: 0.5
+    tolerance: 0.025
+    tolerance_Co: 0.02
+    tolerance_dchi_LE: 0.02
+    tolerance_tau_LE: 0.02
+    type: clark_profile
+    z_peak: 0.55
+  - Ma_LE: 1.6
+    Ma_PS: 1.0
+    Ma_peak: 1.3
+    Ma_peak_max: 1.1
+    R_LE_lim: null
+    clip: 0.1
+    clip_Co: 0.05
+    clip_dchi_LE: 2.0
+    gain: 0.5
+    gain_Co: 0.5
+    gain_dchi_LE: 25.0
+    i_row: 1
+    level: true
+    spf: 0.5
+    tolerance: 0.025
+    tolerance_Co: 0.02
+    tolerance_dchi_LE: 0.02
+    tolerance_tau_LE: 0.02
+    type: clark_profile
+    z_peak: 0.55
   - clip: 2.0
     gain: 1.0
     tolerance: 0.5
     type: deviation
-  - clip: 0.2
+  - clip: 0.5
     gain: 0.5
     tolerance: 0.05
     type: mean_line
     variables:
     - Ys
-  max_iter: 10
+  - atol_angle: 1.0
+    atol_head: 0.01
+    basis: null
+    clip: 0.0
+    clip_angle: 5.0
+    clip_head: 0.2
+    gain: 0.8
+    order: 4
+    tolerance: 1.0
+    transfer_To: 0.5
+    type: repeat
+  max_iter: 20
 job: null
 mean_line:
   Ma1_max: 1.0
@@ -261,8 +324,8 @@ mean_line:
   Po1: 1600000.0
   To1: 1600.0
   Ys:
-  - 0.024
-  - 0.074
+  - 0.022116840218775906
+  - 0.06689025909127667
   dzeta: 0.0
   fac_Ma3_rel: 1.0
   mdot: 500.0

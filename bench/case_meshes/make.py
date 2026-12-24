@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from points import Blade, Machine, read_loops
 from turbigen.mesh import WallSpacing
-from turbigen._mesh.ohpmesh import OHPassage
+from turbigen.mesh._ohp.passage import OHPassage
 
 
 def plate(chord, Re, yplus):

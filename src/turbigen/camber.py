@@ -64,7 +64,7 @@ from typing import ClassVar
 
 import numpy as np
 
-from turbigen import _shapespace as shapespace
+from turbigen._curves import shapespace
 from turbigen.node import Node
 
 logger = logging.getLogger("turbigen")
@@ -75,6 +75,17 @@ class CamberDesign(Node):
 
     The :doc:`/blade` page covers where the end angles come from.
     """
+
+    @classmethod
+    def bounded_fields(cls, fields):
+        """Return constructor `fields`, blended between sections, pulled back
+        inside whatever bounds this design keeps; unchanged by default.
+
+        For :func:`turbigen.blade._interpolate`, which hands every section it
+        builds through this first: a spline between valid sections can
+        overshoot to one that is not.
+        """
+        return fields
 
     def dydm(self, m, tanchi_LE, tanchi_TE):
         """Return camber line slope at normalised meridional distance `m`.
@@ -112,11 +123,8 @@ class BernsteinShape(CamberDesign):
     Holds the :attr:`order` and :attr:`coeff` and checks they agree. What the
     coefficients perturb, and so their units, is each subclass's to say.
 
-    To read a lower-order design as a higher-order one, raise its
-    coefficients with :func:`turbigen._shapespace.elevate_bernstein`, which
-    leaves the curve unchanged, and construct the shape from those::
-
-        c = shapespace.elevate_bernstein((0.0, *coeff, 0.0), order)[1:-1]
+    A lower-order design can be read as a higher-order one by degree
+    elevation of its Bernstein coefficients, which leaves the curve unchanged.
     """
 
     order: int = 3
@@ -172,19 +180,9 @@ class BernsteinCamber(BernsteinShape):
 class CircularArc(CamberDesign):
     """Camber line of constant curvature between the end angles.
 
-    The shape with nothing to state: the end angles fix the arc, so there is
-    no parameter here and nothing for an iterator to move. Constant curvature
-    means the camber angle turns uniformly with arc length, or
-    ``sin chi = (1 - m) sin chi_LE + m sin chi_TE`` against meridional
-    distance --- closed form, so the arc costs no more to evaluate than the
-    polynomial shapes do.
-
-    The curvature is constant in the unwrapped meridional-tangential plane the
-    other shapes are written in, before
-    :meth:`~turbigen.blade.Blade.evaluate_section` projects onto the annulus.
-    On a constant-radius annulus that is a true circle in ``(m, r theta)``;
-    where the radius changes it is not, which is the same approximation every
-    shape here already makes.
+    The end angles alone fix the arc, so it has no parameters. The curvature is
+    constant in the unwrapped meridional-tangential plane, which is a true
+    circle on a constant-radius annulus.
     """
 
     type: ClassVar[str] = "circular_arc"
@@ -200,7 +198,7 @@ class CircularArc(CamberDesign):
         return s / np.sqrt(1.0 - s * s)
 
 
-N_SIGMA = 512
+_N_SIGMA = 512
 """Intervals in arc length on which :class:`IntrinsicCamber` tabulates its
 angle before inverting for meridional distance. Set by the convergence test
 in ``test_camber.py``."""
@@ -306,33 +304,13 @@ def _interval(m, m_k):
 class IntrinsicCamber(BernsteinShape):
     """Bernstein perturbation of a circular arc, written against arc length.
 
-    The camber angle runs linearly in normalised arc length `sigma` between
-    the end angles, plus a perturbation in degrees,
+    The camber angle runs linearly in normalised arc length between the end
+    angles, plus a Bernstein polynomial in degrees that is zero at both ends.
+    All-zero coefficients are a :class:`CircularArc`.
 
-    ``chi(sigma) = chi_LE + (chi_TE - chi_LE) sigma + B(sigma)``,
-
-    with ``B`` a Bernstein polynomial of :attr:`order` whose end coefficients
-    are pinned at zero. All-zero coefficients are a :class:`CircularArc`.
-
-    **Invariant to rotation.** Arc length does not move when the curve is
-    turned, so adding the same angle to both ends adds it to the camber
-    angle everywhere: the same curve, rotated, and rescaled to unit
-    meridional chord. A shape written against meridional distance, as every
-    other one here is, cannot do this with a perturbation, because turning
-    the line moves the meridional position of every point on it.
-
-    The slope against meridional distance is had by tabulating the angle at
-    uniform arc length, integrating ``cos chi`` for the meridional distance
-    of each table point, and interpolating ``sin chi`` back with a cubic
-    Hermite spline whose slopes are exact. Constant curvature makes
-    ``sin chi`` linear in meridional distance, so the unperturbed arc comes
-    out exactly whatever the table size. The angle must stay below 90 degrees all along,
-    or the line doubles back in meridional distance; a shape that does not is
-    refused with a :class:`ValueError` when it is evaluated.
-
-    As for :class:`CircularArc`, the rotation is in the unwrapped
-    meridional-tangential plane, before
-    :meth:`~turbigen.blade.Blade.evaluate_section` projects onto the annulus.
+    Adding the same angle to both ends rotates the same curve, which no shape
+    written against meridional distance does. The angle must stay below 90
+    degrees all along.
     """
 
     type: ClassVar[str] = "intrinsic"
@@ -347,7 +325,7 @@ class IntrinsicCamber(BernsteinShape):
     ``- 1`` interior values here, or none at all for a circular arc.
     """
 
-    def dydm(self, m, tanchi_LE, tanchi_TE, n_sigma=N_SIGMA):
+    def dydm(self, m, tanchi_LE, tanchi_TE, n_sigma=_N_SIGMA):
         shapespace.validate_domain(m)
         m = np.asarray(m, dtype=float)
         m_k, cubic = _intrinsic_table(
@@ -364,45 +342,22 @@ class ClarkCamber(CamberDesign):
     """Power-law camber line after :cite:`Clark2019`.
 
     The camber line paired with :class:`~turbigen.thickness.ClarkThickness`.
-    Clark states the camber itself,
+    Its slope is ``tanchi_TE m^(n-1) + tanchi_LE (1 - m)^(n-1)``, the two end
+    tangents each faded along the chord by the same :attr:`exponent` ``n``. The
+    end angles are exact, and the stagger is a result, reported by
+    :meth:`stagger`, where Clark specifies it.
 
-    ``zeta = a m^n + b (1 - m)^n``, with ``a = tanchi_TE / n`` and
-    ``b = -tanchi_LE / n``,
-
-    whose slope is ``tanchi_TE m^(n-1) + tanchi_LE (1 - m)^(n-1)``: the two end
-    tangents, each faded along the chord by the same power. The end angles are
-    exact for any :attr:`exponent` above one, and the stagger follows from the
-    exponent.
-
-    **The exponent is the parameter, not the stagger.** Clark specifies
-    stagger, but the reachable staggers depend on the end angles, so the same
-    number would mean different curves at hub and casing and could become
-    unreachable as an iterator moves the angles. The exponent is a normalised
-    shape independent of the ends. :meth:`stagger` reports the resulting angle.
-
-    An exponent of two is :class:`Quadratic` with zero aft loading. The
+    An exponent of two is :class:`Quadratic` with zero aft loading. Raising it
+    concentrates the turning at the ends, and above two a section whose end
+    angles have the same sign overshoots its exit angle and comes back. The
     paper's converged designs have exponents of about 1.9 to 3.2.
-
-    **The exponent concentrates turning at the ends.** Raising it pushes the
-    mid-chord camber angle towards axial. On a typical turbine section, where
-    the leading edge is near axial, this looks like aft loading; on a section
-    turned the other way it front-loads instead.
-
-    **Above two, end tangents of the same sign inflect the camber line**, so
-    the angle overshoots the exit angle and comes back. A section that turns
-    through axial is monotonic at any exponent.
     """
 
     type: ClassVar[str] = "clark"
 
     exponent: float = 2.0
-    """Power the end tangents are faded along the chord by [--].
-
-    Strictly greater than one, or the camber line does not reach the tangents
-    it is placed between: the fading factors ``m^(n-1)`` and ``(1 - m)^(n-1)``
-    only vanish at the far end for a positive power. Two is the quadratic
-    camber line.
-    """
+    """Power the end tangents are faded along the chord by [--]. Must be
+    greater than one; two is the quadratic camber line."""
 
     def __post_init__(self):
         if not self.exponent > 1.0:

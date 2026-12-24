@@ -22,7 +22,7 @@ Built-in annulus shapes
 The annulus shapes that ship with :program:`turbigen` all define the
 annulus lines using cubic splines in arc-length space, as subclasses of
 :class:`PchipAnnulus`, and differ in how the meridional length of each row
-and gap is stated. Both lay their values out over the segments, which alternate
+and gap is stated. All lay their values out over the segments, which alternate
 gap, row, gap, row, ..., so there are ``2 * n_row + 1`` of them and the gaps
 include the inlet and outlet ducts.
 
@@ -105,35 +105,36 @@ from scipy.interpolate import PchipInterpolator
 
 import turbigen._util
 from turbigen.node import Node
+from turbigen._util import lock_arrays, lock_fields
 
 logger = logging.getLogger("turbigen")
 
-N_SWEPT_PTS = 3001
+_N_SWEPT_PTS = 3001
 """Points along a constant-span line when placing a section with swept edges,
 over the row and the segment either side."""
 
-N_SEED_M = 32
+_N_SEED_M = 32
 """Samples per segment along `m` of the grid that seeds the inverse map."""
 
-N_SEED_SPF = 9
+_N_SEED_SPF = 9
 """Samples across the span of the grid that seeds the inverse map."""
 
-N_NEWTON = 20
+_N_NEWTON = 20
 """Most Newton steps the inverse map takes to place a point."""
 
-N_DUCT = 8
+_N_DUCT = 8
 """Control-point intervals along the outlet duct, on which its area is set."""
 
-N_ARC = 1024
+_N_ARC = 1024
 """Samples per knot interval of the table relating `m` to the curves'
 parameter."""
 
-TOL_ENDS = 1e-12
+_TOL_ENDS = 1e-12
 """How far, as a fraction of the whole arc-length range, the inverse map may
 place a point beyond the inlet or outlet and still count it inside, on top of
-`ULP_ENDS` of the rounding of its coordinates."""
+`_ULP_ENDS` of the rounding of its coordinates."""
 
-ULP_ENDS = 8.0
+_ULP_ENDS = 8.0
 """Units in the last place of the coordinates passed to the inverse map, at
 their largest, that a point may lie beyond the inlet or outlet and still count
 inside: a node on the outlet plane stored in single precision rounds to either
@@ -175,12 +176,12 @@ def _interleave(row, gap, n_segment, name_row, name_gap):
     return values
 
 
-N_ROW_AREA = 16
+_N_ROW_AREA = 16
 """Intervals an :class:`ImpellerAnnulus` splits its row into to set the area
 through it. The inlet duct, straight and of constant area, is split as
 finely, so that the row's added points do not bow its hub and casing."""
 
-BETA_RADIAL = 45.0
+_BETA_RADIAL = 45.0
 """Least pitch angle at the radial end of an :class:`ImpellerAnnulus`, the
 exit of a compressor impeller or the inlet of a radial turbine rotor [deg]."""
 
@@ -196,7 +197,7 @@ def _row_area_points(plain, xhub, rhub, xcas, rcas, Ds, m_knot, span, r_mid):
     fit's mid-line, its hub and casing either side along the normal to it, as
     the stations' are.
     """
-    f = np.linspace(0.0, 1.0, N_ROW_AREA + 1)[1:-1]
+    f = np.linspace(0.0, 1.0, _N_ROW_AREA + 1)[1:-1]
     pts = [np.asarray(q, dtype=float) for q in (xhub, rhub, xcas, rcas, m_knot)]
     Ds_new = []
     for k in range(len(Ds)):
@@ -207,7 +208,7 @@ def _row_area_points(plain, xhub, rhub, xcas, rcas, Ds, m_knot, span, r_mid):
             # on the lines between its ends
             new = [q[0] + f * (q[1] - q[0]) for q in (xhub, rhub, xcas, rcas)]
             pts = [np.insert(q, 1, v) for q, v in zip(pts, (*new, f * m_knot[1]))]
-            Ds_new.extend(np.full(N_ROW_AREA, Ds[0] / N_ROW_AREA))
+            Ds_new.extend(np.full(_N_ROW_AREA, Ds[0] / _N_ROW_AREA))
             continue
         if not is_row:
             Ds_new.append(Ds[k])
@@ -356,7 +357,7 @@ class RowAnnulus:
         Raises if the section reaches off the line, or does not run downstream
         all along it.
         """
-        m_line = np.linspace(-1.0, 2.0, N_SWEPT_PTS)
+        m_line = np.linspace(-1.0, 2.0, _N_SWEPT_PTS)
         s_line = ember.util.cum_arc_length(self.evaluate_xr(m_line, spf))
         s_LE, s_TE = np.interp([0.0, 1.0], m_line, s_line)
         chord = s_TE - s_LE
@@ -489,8 +490,7 @@ class Annulus:
 
     The stations are at the integers, and a segment may hold more control
     points in between, as the outlet duct does to set its area. Only the
-    stations are read from it: between them `m` follows arc length, see
-    :attr:`_m_s`.
+    stations are read from it: between them `m` follows arc length.
     """
 
     curves: object = dataclasses.field(repr=False)
@@ -509,6 +509,10 @@ class Annulus:
 
     n_row: int
     """Number of blade rows."""
+
+    def __post_init__(self):
+        # Frozen stops a field being reassigned; this stops one being written
+        lock_fields(self)
 
     #
     # STRUCTURE
@@ -607,7 +611,7 @@ class Annulus:
         S = self.s[-1] - self.s[0]
         tol = tol * S
         active = np.arange(sq.size)
-        for _ in range(N_NEWTON):
+        for _ in range(_N_NEWTON):
             s_a = sq[active]
             xh, rh, xc, rc = self._hub_casing(s_a)
             dxh, drh, dxc, drc = self._hub_casing(s_a, nu=1)
@@ -628,7 +632,7 @@ class Annulus:
 
         # Outside the annulus at either end, by more than the coordinates'
         # own rounding, or not placed at all
-        ends = TOL_ENDS * S + ULP_ENDS * np.finfo(dtype).eps * np.abs(P).max(
+        ends = _TOL_ENDS * S + _ULP_ENDS * np.finfo(dtype).eps * np.abs(P).max(
             initial=0.0
         )
         lost = (sq < self.s[0] - ends) | (sq > self.s[-1] + ends)
@@ -662,7 +666,7 @@ class Annulus:
         stretch the other.
         """
         # Clustered at every knot, where the speed changes fastest
-        u = 0.5 * (1.0 - np.cos(np.linspace(0.0, np.pi, N_ARC + 1)))[:-1]
+        u = 0.5 * (1.0 - np.cos(np.linspace(0.0, np.pi, _N_ARC + 1)))[:-1]
         m_tab, s_tab = [], []
         for k in range(self.n_segment):
             knots = self.s[(self._m_knot >= k) & (self._m_knot <= k + 1)]
@@ -673,7 +677,8 @@ class Annulus:
             s_tab.append(sq[:-1])
         m_tab.append([float(self.n_segment)])
         s_tab.append([self.s[-1]])
-        return np.concatenate(m_tab), np.concatenate(s_tab)
+        # Locked, as the fields are: a cache shared by every caller
+        return lock_arrays((np.concatenate(m_tab), np.concatenate(s_tab)))
 
     @functools.cached_property
     def _seed_tree(self):
@@ -683,25 +688,26 @@ class Annulus:
 
         Cached, as :attr:`_xr_stations` is, being built once per annulus.
         """
-        m = np.linspace(0.0, self.m_max, N_SEED_M * self.n_segment + 1)
-        spf = np.linspace(0.0, 1.0, N_SEED_SPF)
+        m = np.linspace(0.0, self.m_max, _N_SEED_M * self.n_segment + 1)
+        spf = np.linspace(0.0, 1.0, _N_SEED_SPF)
         xr = self.evaluate_xr(m[:, None], spf[None, :])
         m_grid = np.broadcast_to(m[:, None], xr.shape[:-1])
-        pts = np.ascontiguousarray(xr.reshape(-1, 2), dtype=np.float32)
-        return KDTree(pts), m_grid.ravel()
+        pts = lock_arrays(np.ascontiguousarray(xr.reshape(-1, 2), dtype=np.float32))
+        return KDTree(pts), lock_arrays(m_grid.ravel())
 
     @functools.cached_property
     def _xr_stations(self):
         """Hub and casing coordinates at every row inlet and outlet.
 
         Cached: every station property below reads it, so printing the annulus
-        table used to evaluate the splines ten times over for five rows of
-        numbers. Caching is safe because the annulus is frozen, and possible
+        table would otherwise evaluate the splines ten times over for five rows
+        of numbers. Caching is safe because the annulus is frozen, and possible
         because `cached_property` writes the instance dict directly rather than
         going through the `__setattr__` that freezing blocks.
         """
         m = np.arange(1, 2 * self.n_row + 1, dtype=float)
-        return self.evaluate_xr(m, spf=0.0), self.evaluate_xr(m, spf=1.0)
+        # Locked: the station properties hand out views of these
+        return lock_arrays((self.evaluate_xr(m, spf=0.0), self.evaluate_xr(m, spf=1.0)))
 
     #
     # GEOMETRY AT THE STATIONS
@@ -943,9 +949,9 @@ class PchipAnnulus(AnnulusDesign):
         x_mid -= x_mid[1]
 
         # Control points at the stations, with straight ducts at constant pitch
-        # angle ahead and behind. The outlet duct has N_DUCT intervals, so
+        # angle ahead and behind. The outlet duct has _N_DUCT intervals, so
         # that its area follows the nozzle all along rather than at its ends.
-        f = np.linspace(0.0, 1.0, N_DUCT + 1)[1:]
+        f = np.linspace(0.0, 1.0, _N_DUCT + 1)[1:]
         sin_Beta_in, sin_Beta_out = np.sin(np.radians(Beta[[0, -1]]))
         r_duct = r_mid[-1] + f * Ds[-1] * sin_Beta_out
         A_duct = self._nozzle_area(f)
@@ -960,8 +966,8 @@ class PchipAnnulus(AnnulusDesign):
         x_mid = np.concatenate((x_mid[:-1], x_duct))
         r_mid_ext = np.concatenate(([r_mid[0] - Ds[0] * sin_Beta_in], r_mid, r_duct))
         span_ext = np.concatenate(([span[0]], span, span_duct))
-        Beta_ext = np.concatenate(([Beta[0]], Beta, np.full(N_DUCT, Beta[-1])))
-        Ds = np.concatenate((Ds[:-1], np.full(N_DUCT, Ds[-1] / N_DUCT)))
+        Beta_ext = np.concatenate(([Beta[0]], Beta, np.full(_N_DUCT, Beta[-1])))
+        Ds = np.concatenate((Ds[:-1], np.full(_N_DUCT, Ds[-1] / _N_DUCT)))
         m_knot = np.concatenate((np.arange(n_segment, dtype=float), n_segment - 1 + f))
 
         # Hub and casing control points
@@ -1079,8 +1085,8 @@ class AspectRatio(PchipAnnulus):
     def __post_init__(self):
         # Checked on the way in rather than at design time, because it needs
         # no mean line: a non-positive aspect ratio is wrong on sight.
-        for name in ("AR_row", "AR_gap"):
-            values = np.asarray(getattr(self, name), dtype=float)
+        for name, given in dict(AR_row=self.AR_row, AR_gap=self.AR_gap).items():
+            values = np.asarray(given, dtype=float)
             if np.any(values <= 0.0):
                 raise ValueError(f"{name} must be positive, got {list(values)}.")
 
@@ -1138,11 +1144,11 @@ class ImpellerAnnulus(AspectRatio):
             raise ValueError(
                 f"An impeller annulus has one row, but the mean line has {n_row}."
             )
-        if not (abs(Beta[0]) > BETA_RADIAL or abs(Beta[-1]) > BETA_RADIAL):
+        if not (abs(Beta[0]) > _BETA_RADIAL or abs(Beta[-1]) > _BETA_RADIAL):
             raise ValueError(
                 f"An impeller annulus needs a radial inlet or a radial exit, but the "
                 f"pitch angles are {Beta[0]:.3g} and {Beta[-1]:.3g} degrees, "
-                f"neither over {BETA_RADIAL:g}."
+                f"neither over {_BETA_RADIAL:g}."
             )
 
     def _row_points(self, plain, xhub, rhub, xcas, rcas, Ds, m_knot, span, r_mid):

@@ -95,9 +95,9 @@ def make(bounds=None, values=None, seed=0, **kwargs):
 
 def values_of(pairs, path="mean_line.psi"):
     """Return the value of `path` in each emitted design."""
-    from turbigen import node
+    from turbigen._run import paths as config_paths
 
-    return [node.flatten(config)[path] for _, config in pairs]
+    return [config_paths.flatten(config)[path] for _, config in pairs]
 
 
 #
@@ -173,12 +173,12 @@ def test_from_is_the_tail_of_a_longer_batch():
 
 def _points(pairs):
     """Return each emitted design as a (psi, phi2) tuple."""
-    from turbigen import node
+    from turbigen._run import paths as config_paths
 
     return [
         (
-            node.flatten(c)["mean_line.psi"],
-            node.flatten(c)["mean_line.phi2"],
+            config_paths.flatten(c)["mean_line.psi"],
+            config_paths.flatten(c)["mean_line.phi2"],
         )
         for _, c in pairs
     ]
@@ -531,13 +531,13 @@ def test_an_integer_bound_is_refused():
 
 def test_an_integer_value_is_allowed():
     """Named values cannot collide, so the reason for the ban does not apply."""
-    from turbigen import node
+    from turbigen._run import paths as config_paths
     from turbigen.solver import Ember
 
     config = make(values={"solver.n_step": [10, 100]}, solver=Ember(n_step=10))
     pairs = batch.generate(config)
 
-    assert [node.flatten(c)["solver.n_step"] for _, c in pairs] == [10, 100]
+    assert [config_paths.flatten(c)["solver.n_step"] for _, c in pairs] == [10, 100]
 
 
 def test_an_empty_range_is_refused():

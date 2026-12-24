@@ -35,7 +35,7 @@ from typing import ClassVar
 
 import numpy as np
 
-from turbigen import _shapespace as shapespace
+from turbigen._curves import shapespace
 from turbigen.node import Node
 
 logger = logging.getLogger("turbigen")
@@ -48,10 +48,25 @@ _ROOT_TOL = 1e-9
 
 
 class ThicknessDesign(Node):
-    """Base for thickness distributions, normalised by camber line length.
+    """Base for thickness distributions.
+
+    Lengths are written as fractions of one length per blade, named by
+    :attr:`turbigen.blade.ReferenceLength.thickness`, the mid-span meridional
+    chord by default. Positions are fractions of the camber line's length.
 
     The :doc:`/blade` page covers how a distribution is placed on a blade.
     """
+
+    @classmethod
+    def bounded_fields(cls, fields):
+        """Return constructor `fields`, blended between sections, pulled back
+        inside whatever bounds this design keeps; unchanged by default.
+
+        For :func:`turbigen.blade._interpolate`, which hands every section it
+        builds through this first: a spline between valid sections can
+        overshoot to one that is not.
+        """
+        return fields
 
     round_TE: bool = False
     """Close the trailing edge with a circular arc rather than leave it blunt.
@@ -75,7 +90,7 @@ class ThicknessDesign(Node):
     ``1 / (1 - t kappa)`` and folds it once ``t kappa`` reaches one, which a
     blade refuses with a :class:`ValueError`. On, the pressure side shares
     its thickness between the camber normal and the circumferential direction
-    as :func:`turbigen.blade.normal_fraction` says, which cannot fold; but the
+    as the :mod:`turbigen.blade` notes describe, which cannot fold; but the
     circumferential direction is fixed to the machine, so the pressure side
     then thins against the suction side as a section is restaggered.
     """
@@ -157,16 +172,20 @@ class Taylor(ThicknessDesign):
 
     With :attr:`fac_nose` above one, the front spline is evaluated at a
     squashed arc length ``g(s)`` rather than at `s`, for a blunter front
-    behind the same nose radius; see :meth:`squash`.
+    behind the same nose radius: ``g(s) = s (1 + (fac_nose - 1) (1 - x)^3)``
+    with ``x = s / s_tmax`` ahead of maximum thickness, and ``g(s) = s``
+    behind it.
     """
 
     type: ClassVar[str] = "taylor"
 
     R_LE: float
-    """Leading edge radius, normalised by camber line length [--]."""
+    """Leading edge radius, as a fraction of the blade's
+    :attr:`~turbigen.blade.ReferenceLength.thickness` [--]."""
 
     t_max: float
-    """Maximum thickness, normalised by camber line length [--]."""
+    """Maximum thickness, the total due to both sides, as a fraction of the blade's
+    :attr:`~turbigen.blade.ReferenceLength.thickness` [--]."""
 
     s_tmax: float
     """Position of maximum thickness, as a fraction of camber line length [--]."""
@@ -175,7 +194,8 @@ class Taylor(ThicknessDesign):
     """Curvature in shape space at maximum thickness [--]."""
 
     t_TE: float = 0.0
-    """Trailing edge thickness, the total due to both sides [--]."""
+    """Trailing edge thickness, the total due to both sides, as a fraction of the blade's
+    :attr:`~turbigen.blade.ReferenceLength.thickness` [--]."""
 
     tanwedge: float = 0.0
     """Tangent of the trailing edge wedge angle [--]."""
@@ -188,10 +208,10 @@ class Taylor(ThicknessDesign):
     behind the nose: a blunter leading edge, for the same `R_LE`, which stays
     the true radius of the nose. One leaves the distribution as it was, and
     less than one sharpens the front instead; it must be between zero and
-    five for ``g`` to stay one-to-one. See :meth:`squash`.
+    five for ``g`` to stay one-to-one.
     """
 
-    def squash(self, s):
+    def _squash(self, s):
         """Return the squashed arc length ``g(s)`` the splines are evaluated at.
 
         Ahead of maximum thickness, with ``x = s / s_tmax``,
@@ -204,7 +224,7 @@ class Taylor(ThicknessDesign):
         themselves, and `t_max`, `s_tmax` and `kappa_max` mean what they did;
         the third derivative of ``g`` jumps there, as the splines' already do.
         ``g`` maps the domain onto itself, so the distribution takes the same
-        values as the unsquashed splines and :meth:`peak` holds for both. It
+        values as the unsquashed splines and :meth:`_peak` holds for both. It
         runs slowest, ``g' = 1 - (fac_nose - 1) / 4``, at ``x = 1/2`` for
         `fac_nose` above one, and at the nose, ``g' = fac_nose``, below.
         """
@@ -222,7 +242,7 @@ class Taylor(ThicknessDesign):
         # tau_LE * sqrt(g) = tau_LE * sqrt(fac_nose * s), so the splines' own
         # radius is R_LE / fac_nose for the squashed one to be R_LE
         s_LE = shapespace.tau_LE(self.R_LE / self.fac_nose)
-        s_max = (self.t_max - s_tmax * t_TE / 2.0) / np.sqrt(s_tmax) / (1.0 - s_tmax)
+        s_max = (self.t_max - s_tmax * t_TE) / 2.0 / np.sqrt(s_tmax) / (1.0 - s_tmax)
         ds_max = (
             (
                 s_max * (np.sqrt(s_tmax) - (1.0 - s_tmax) / 2.0 / np.sqrt(s_tmax))
@@ -265,7 +285,7 @@ class Taylor(ThicknessDesign):
                 f"fac_nose must be between zero and five for the squashed arc "
                 f"length to stay one-to-one, got fac_nose={self.fac_nose}."
             )
-        peak = self.peak()
+        peak = 2.0 * self._peak()
         if peak > self.t_max + _PEAK_TOL:
             raise ValueError(
                 f"This thickness distribution peaks at {peak:.4g}, above the "
@@ -274,7 +294,7 @@ class Taylor(ThicknessDesign):
                 f"smaller R_LE, a larger s_tmax, or a different kappa_max."
             )
 
-    def peak(self):
+    def _peak(self):
         """Return the largest half-thickness anywhere in ``0 <= s <= 1`` [--].
 
         Exact rather than sampled. The square root in :meth:`thick` is what
@@ -292,8 +312,8 @@ class Taylor(ThicknessDesign):
         obviously enough.
 
         The ends are always included, so the peak location can never be missed
-        outright; and because ``s_tmax`` is an end of both pieces, ``t_max``
-        itself is always a candidate. The comparison is therefore always
+        outright; and because ``s_tmax`` is an end of both pieces, half of
+        ``t_max`` is always a candidate. The comparison is therefore always
         "does it exceed its declared peak", never "did we happen to find it".
 
         The squash of :attr:`fac_nose` maps the domain onto itself, so it
@@ -322,11 +342,11 @@ class Taylor(ThicknessDesign):
 
         return float(best)
 
-    def tau(self, s):
+    def _tau(self, s):
         """Return thickness in shape space at squashed arc length `s`.
 
         The splines themselves, before the squash of :attr:`fac_nose`: the
-        distribution at arc length `s` is this at ``squash(s)``.
+        distribution at arc length `s` is this at ``_squash(s)``.
         """
         s = np.asarray(s, dtype=float)
         coeff_front, coeff_rear = self._coeff
@@ -344,8 +364,8 @@ class Taylor(ThicknessDesign):
         """
         shapespace.validate_domain(s)
 
-        g = self.squash(s)
-        t = shapespace.thickness_from_tau(g, self.tau(g), self.t_TE)
+        g = self._squash(s)
+        t = shapespace.thickness_from_tau(g, self._tau(g), self.t_TE)
 
         # No bound check here. Whether the distribution stays under its own
         # t_max is a property of the parameters, not of the points asked for,
@@ -354,7 +374,7 @@ class Taylor(ThicknessDesign):
         return float(t.item()) if np.isscalar(s) else t
 
     def ramp_TE(self, s):
-        return shapespace.ramp_TE(self.squash(s), self.t_TE)
+        return shapespace.ramp_TE(self._squash(s), self.t_TE)
 
     def scaled(self, factor):
         # Shape space is a half-thickness over a dimensionless class function,
@@ -371,89 +391,46 @@ class Taylor(ThicknessDesign):
 class ClarkThickness(ThicknessDesign):
     """A Bernstein polynomial in shape space per surface, after Clark (2019).
 
-    Where :class:`Taylor` describes one thickness reflected in the camber
-    line, this describes each surface separately, which is what lets a
-    section be shaped to a loading distribution rather than to a thickness
-    parameter. The camber line stays where it was put: only the two surfaces
-    move.
-
-    Two things are shared rather than written per surface. The leading edge
-    radius, so that the nose is one curvature rather than two meeting at a
-    point --- Clark's own reason, and the one sharing that cannot be undone.
-    And the trailing edge thickness, split evenly, so a blunt trailing edge
-    stays centred on the camber line however the surfaces arrive at it.
-
-    And the wedge angle, so that the two surfaces depart symmetrically about
-    the camber line and the camber's exit angle is the section's --- see
-    :attr:`tanwedge` for why that sharing is worth a degree of freedom.
-
-    What is left is the interior of each surface, and only the interior: each
-    is the straight line in shape space between the two shared endpoints plus
-    a Bernstein perturbation pinned at zero at both ends. So the leading edge
-    radius and the wedge angle are exactly what they say however the
-    coefficients move, and all-zero coefficients give a section symmetric
-    about the camber line.
+    Each surface has its own thickness about the same camber line, so a section
+    can be shaped to a loading distribution. The two share a leading edge
+    radius, a trailing edge thickness and a wedge angle, and :attr:`coeff`
+    perturbs each between those ends. All-zero coefficients give a section
+    symmetric about the camber line.
     """
 
     type: ClassVar[str] = "clark"
 
     R_LE: float
-    """Leading edge radius, normalised by camber line length [--]. Shared by
-    both surfaces, so that the nose is a single curvature."""
+    """Leading edge radius, as a fraction of the blade's
+    :attr:`~turbigen.blade.ReferenceLength.thickness` [--].
+    Shared by both surfaces, so that the nose is a single curvature."""
 
     coeff: tuple[tuple[float, ...], ...] = ((), ())
-    """Interior Bernstein coefficients in shape space, one row per surface
-    [--].
+    """Interior Bernstein coefficients in shape space, one row per surface, the
+    suction surface first [--].
 
-    The suction surface first, which is the order
-    :meth:`~turbigen.blade.Blade.evaluate_section` returns the surfaces in and
-    the order :meth:`thick_both` answers in --- so a row here and the surface
-    it shapes line up by index, with nothing in between to get backwards.
-
-    Which side that is comes from the camber line, not from here: see
-    :meth:`ThicknessDesign.thick_both` for why a thickness distribution cannot
-    check its own row ordering, and
-    :attr:`~turbigen.blade.Blade.suction_is_upper` for where it is decided.
-
-    The two rows are the same length, and that length sets the order of the
-    curve --- `order - 1` interior coefficients, the two endpoint ones being
-    the leading edge radius and the wedge angle rather than free. Empty rows
-    are the straight line in shape space between them, and a section
-    symmetric about its camber line.
+    Both rows are the same length, which sets the order of the curve. The end
+    coefficients are not given, being fixed by the leading edge radius and the
+    wedge angle. Empty rows are a straight line in shape space between them.
     """
 
     tanwedge: float = 0.0
     """Tangent of the trailing edge wedge angle [--].
 
-    One number, shared by both surfaces, so the two depart symmetrically about
-    the camber line.
-
-    **Why shared.** A different wedge on each surface rotates the direction
-    the aerofoil leaves in, which gives the thickness a second say over the
-    exit angle. :class:`~turbigen.iterate.Deviation` then fights it through
-    ``dchi_TE`` and the two need not settle. So the exit angle belongs to the
-    camber line alone, and the rear of each surface is left to the interior
-    coefficients, which need a higher order to reach as far aft.
+    Shared by both surfaces, so that the exit angle of the section is that of
+    its camber line.
     """
 
     t_TE: float = 0.0
-    """Trailing edge thickness, the total due to both sides [--]."""
+    """Trailing edge thickness, the total due to both sides, as a fraction of the blade's
+    :attr:`~turbigen.blade.ReferenceLength.thickness` [--]."""
 
     R_LE_lim: tuple[float, float] = (0.01, 0.15)
-    """Bounds on the leading edge radius, normalised by camber line length [--].
+    """Bounds on the leading edge radius, in the same terms as :attr:`R_LE`
+    [--].
 
-    Carried by the thickness rather than by whatever moves it, so that every
-    route to a nose answers to the same numbers: a section written in a config
-    is refused outside them, an iterator stepping the nose clamps to them, and
-    a section interpolated between others is pulled back inside them by
-    :meth:`bounded_fields`. The last is the one no section-wise check can
-    cover, since a spline through three valid noses can dip below all of them.
-
-    **Why bounds at all.** A nose radius of a tenth of a chord is a cylinder
-    rather than a leading edge, and one of a hundredth or less is asking for
-    no nose at all; see
-    :class:`~turbigen.iterate.ClarkProfile` for the run that walked from one
-    towards the other.
+    A section written outside them is refused; an iterator, or interpolation
+    between sections, is held to them.
     """
 
     def __post_init__(self):
@@ -524,7 +501,7 @@ class ClarkThickness(ThicknessDesign):
 
         One array, not one per surface: it is a property of the basis, and both
         rows carry the same number of coefficients by construction. See
-        :func:`turbigen._shapespace.control_m` for why these sit strictly inside
+        :func:`turbigen._curves.shapespace.control_m` for why these sit strictly inside
         the ends.
 
         Public because an iterator shaping this distribution against a loading
@@ -547,8 +524,8 @@ class ClarkThickness(ThicknessDesign):
             c_k = \\tau_{LE} + (\\tau_{TE} - \\tau_{LE}) k / n + p_k
 
         with `p_0` and `p_n` zero. That makes ``c[0]`` exactly
-        :func:`~turbigen._shapespace.tau_LE` of the leading edge radius and
-        ``c[-1]`` exactly :func:`~turbigen._shapespace.tau_TE` of the trailing
+        :func:`~turbigen._curves.shapespace.tau_LE` of the leading edge radius and
+        ``c[-1]`` exactly :func:`~turbigen._curves.shapespace.tau_TE` of the trailing
         edge --- the two ends are not special cases of the curve, they *are* its
         first and last coefficients.
 
@@ -626,7 +603,7 @@ class ClarkThickness(ThicknessDesign):
             coeff=tuple(tuple(float(v) for v in row[1:-1]) for row in (c - line)),
         )
 
-    def tau(self, s):
+    def _tau(self, s):
         """Return shape space of each surface at normalised arc length `s`.
 
         Suction first, as :meth:`thick_both` returns them.
@@ -636,7 +613,7 @@ class ClarkThickness(ThicknessDesign):
         # The straight line between the two endpoints the physics fixes. It is
         # added to the evaluated perturbation rather than to its coefficients,
         # which is what keeps the coefficients purely the perturbation --- see
-        # `turbigen._shapespace`.
+        # `turbigen._curves.shapespace`.
         tau_LE = shapespace.tau_LE(self.R_LE)
 
         # One line for both surfaces: they leave the same nose and arrive at
@@ -660,7 +637,7 @@ class ClarkThickness(ThicknessDesign):
         s_array = np.asarray(s, dtype=float)
         t = tuple(
             shapespace.thickness_from_tau(
-                s_array, np.stack(self.tau(s_array)), self.t_TE
+                s_array, np.stack(self._tau(s_array)), self.t_TE
             )
         )
 
@@ -685,25 +662,19 @@ class ClarkThickness(ThicknessDesign):
 class Impeller(ThicknessDesign):
     """An elliptic nose, a constant thickness, and a parabolic taper.
 
-    The shape of a radial compressor impeller blade, after
-    :cite:`Brind2024`: a nose approximating an ellipse of the stated axis
-    ratio, then the maximum thickness held constant, then a parabola down to
-    a blunt trailing edge from :attr:`s_taper` of chord.
-
-    The nose is ``sqrt(1 - (1 - x)^3 (1 + x))`` over its length ``x`` from 0
-    to 1. Against a true ellipse, ``sqrt(1 - (1 - x)^2)``, it has the same
-    length and the same leading edge radius, but its slope and curvature both
-    fall to zero where it meets the constant thickness, rather than leaving a
-    step in curvature there. It thickens monotonically all the way.
-
-    The parabola leaves the constant thickness with zero slope, as the paper
-    states it, so curvature steps there rather than at the nose.
+    The shape of a radial compressor impeller blade, after :cite:`Brind2024`: a
+    nose approximating an ellipse of the stated axis ratio, then the maximum
+    thickness held constant, then a parabola down to a blunt trailing edge from
+    :attr:`s_taper` of the camber line. The nose has the length and leading
+    edge radius of the ellipse, but joins the constant thickness without a step
+    in curvature.
     """
 
     type: ClassVar[str] = "impeller"
 
     t_max: float
-    """Maximum thickness, normalised by camber line length [--]."""
+    """Maximum thickness, the total due to both sides, as a fraction of the blade's
+    :attr:`~turbigen.blade.ReferenceLength.thickness` [--]."""
 
     ellipse_ratio: float = 4.0
     """Length of the nose over its half thickness, being the axis ratio of

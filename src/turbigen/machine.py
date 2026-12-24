@@ -3,10 +3,8 @@
 A :class:`Machine` collects what the design stages produce. It is deliberately
 not a :class:`~turbigen.node.Node`: it never appears in a config file, has no
 ``type``, and needs no serialisation. Keeping results out of the config objects
-is the point of the architecture --- the package this replaces held its nominal
-and actual mean lines on the config itself, and wrote an annulus designer's
-fitted splines onto the designer, so a config *was* its result and could only
-ever hold one.
+is the point of the architecture: a config that held its own result could
+only ever hold one.
 """
 
 import dataclasses
@@ -37,12 +35,11 @@ reaches, besides its sections'."""
 
 @dataclasses.dataclass(frozen=True)
 class Machine:
-    """Everything the design stages produced.
+    """Everything the design stages produced: what
+    :meth:`turbigen.config.Config.design` returns.
 
-    Named after :class:`turbigen.geometry.Machine`, which collects the same
-    sort of thing for the mesher, but widened: this one holds the mean line
-    too, and will grow blade count, tip gaps and splitters as those stages are
-    ported. The two are not interchangeable while both exist.
+    The mean line always; the annulus, the blade rows and the spanwise flow
+    when the config designs that far.
     """
 
     mean_line: MeanLine
@@ -79,7 +76,7 @@ class Machine:
         """The design's flow at the domain inlet, a scalar mean line: the first
         station carried back along the inlet duct, conserving mass, stagnation
         enthalpy, angular momentum and entropy. See
-        :func:`turbigen.bconds.design_inlet`. Cached, because the boundary
+        :func:`turbigen._run.bconds.design_inlet`. Cached, because the boundary
         conditions ask for it more than once and each answer is a solve."""
         if self.annulus is None:
             return self.mean_line.inlet
@@ -89,7 +86,7 @@ class Machine:
     def design_exit(self):
         """The design's flow at the domain exit, a scalar mean line: the last
         station carried on along the exit duct. See
-        :func:`turbigen.bconds.design_exit`. Cached for the same reason as
+        :func:`turbigen._run.bconds.design_exit`. Cached for the same reason as
         :attr:`design_inlet`."""
         if self.annulus is None:
             return self.mean_line.outlet

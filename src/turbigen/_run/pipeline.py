@@ -22,9 +22,13 @@ import ember.convergence_history
 import numpy as np
 
 import turbigen
-from turbigen import bconds, case, iterate, mixout, post
-from turbigen import _cuts as cuts
-from turbigen._mesh import nozzle
+from turbigen import case
+from turbigen.iterate import _loop
+from turbigen.post import _report
+from turbigen._solution import mixout
+from turbigen._run import bconds
+from turbigen._solution import cuts
+from turbigen._run import nozzle
 from turbigen._run import guess, restart
 from turbigen.result import Result
 
@@ -43,9 +47,7 @@ run_log = logging.getLogger("turbigen.run")
 
 Separated from the session's own messages by name rather than by level, so that
 `iterate` can quieten the console for a hundred runs while the log file still
-records every one of them in full. The package this replaces gets the same
-effect by raising the level and emitting its results as *warnings*, which is
-why a genuine warning there is indistinguishable from a startup banner.
+records every one of them in full, and a genuine warning still reads as one.
 """
 
 
@@ -58,10 +60,8 @@ run would write back over it --- the default, where output lands beside the
 input. With `-o` sending the run to another directory the file is readable,
 because the write goes somewhere else and nothing is lost.
 
-The check earns its keep now that `report` writes here too. While only the
-solving verbs did, the rule held by construction --- nothing read an
-`output.yaml` and wrote one back. `report` reads a config and writes one
-beside it, so without the refusal it would write over its own input.
+`report` reads a config and writes one beside it, so without the refusal it
+would write over its own input.
 """
 
 
@@ -98,10 +98,7 @@ def prepare(config, restart_path=None, warm=None):
     Shared by every verb that needs a grid, so there is one definition of
     "ready to solve" rather than one per verb. `report` stops here and `run`
     carries on, which is what makes the grid a report draws the one `run`
-    actually solves. Written out twice instead, the two would drift -- which is
-    what happened to `turbigen.main`, where the pipeline appears in both
-    branches of one `if` and again in ninety-three unreachable lines that no
-    longer match either.
+    actually solves. Written out twice instead, the two would drift.
 
     The grid is None when the config has no `mesh:` section. Whether that is an
     error belongs to the verb: `run` cannot proceed without one, while a report
@@ -113,7 +110,7 @@ def prepare(config, restart_path=None, warm=None):
     started from. `solve` archives what this returns, which is what makes an
     `output.yaml` record the design that ran.
     """
-    config = iterate.resolve(config)
+    config = _loop.resolve(config)
 
     # Each stage reports as it finishes rather than the verb reporting them all
     # at the end, so what is read on the way past is in the order it happened:
@@ -158,7 +155,7 @@ def prepare_report(config, field, beside):
     `prepare` builds, with `field` in it, cut here. None for the cuts when the
     config has no `mesh:` section.
     """
-    resolved = iterate.resolve(config)
+    resolved = _loop.resolve(config)
     machine = resolved.design()
     saved = cuts.load_beside(beside, resolved, machine)
     if saved is not None:
@@ -288,10 +285,10 @@ def observe(config, result, strict):
     Everything a solved grid is asked before it goes out of scope, shared by a
     run that has just marched and a report of a field a run left behind, so
     the two archive the same `result:`. `strict` is passed to
-    :func:`turbigen.iterate.errors`; failures are the caller's to handle.
+    :func:`turbigen.iterate._loop.errors`; failures are the caller's to handle.
     """
     return dataclasses.replace(
-        result, error=iterate.errors(config, result, strict=strict)
+        result, error=_loop.errors(config, result, strict=strict)
     )
 
 
@@ -350,7 +347,7 @@ def soft_start(solver, grid, n_step=None, workdir=None):
     if n_step is None:
         n_step = solver.n_step_soft
 
-    soft = dataclasses.replace(solver.soft(), n_step=n_step)
+    soft = solver.soft(n_step=n_step)
 
     run_log.info(f"Soft start: {n_step} steps")
     history = soft.solve(grid, workdir)
@@ -398,12 +395,7 @@ def _march(config, restart_path, warm, soft, retry, workdir):
         # A hard start that diverged gets one more go. Only one that had no
         # soft start: a soft pass that ran and still led here is not helped by
         # running it again.
-        if (
-            retry
-            and not soft_ran
-            and config.solver.n_step_retry
-            and getattr(history, "diverged", False)
-        ):
+        if retry and not soft_ran and config.solver.n_step_retry and history.diverged:
             run_log.info(
                 "Diverged without a soft start; retrying from the same field "
                 f"with {config.solver.n_step_retry} soft steps"
@@ -453,7 +445,7 @@ def _save_field(out_dir, config, grid, history, keep_grid=False):
     # needs the geometry most: a divergence reports where it happened in index
     # space, and turning `i[144:144]` into a trailing edge takes coordinates.
     # So the whole grid goes down, coordinates, patches and all; or on --grid.
-    if keep_grid or getattr(history, "diverged", False):
+    if keep_grid or history.diverged:
         save_grid(out_dir / GRID_NAME, grid)
 
 
@@ -620,8 +612,7 @@ def solve(
     """Design, mesh and solve `config`, writing everything into `out_dir`.
 
     The whole of a run, so that `iterate` composes runs rather than writing a
-    second copy of one -- which is how `turbigen.main` came to hold the same
-    pipeline three times over, two of them unreachable and already drifted.
+    second copy of one, which would drift from it.
 
     `trajectory` is what the design loop has been through so far, if anything,
     which the report draws the loop's own convergence from. Passed in rather
@@ -734,7 +725,7 @@ def _write_output(config, result, out_dir, svg=False, trajectory=(), report=True
     case.write(config_path, config, result)
     run_log.info(f"Wrote resolved configuration to {config_path}")
 
-    post.write_report([*trajectory, (config, result)], out_dir, svg=svg, draw=report)
+    _report.write_report([*trajectory, (config, result)], out_dir, svg=svg, draw=report)
 
 
 def grid_string(grid):
@@ -767,10 +758,7 @@ def design_variable_rows(config, result):
 
     Diagnostics get a nominal column for free. `backward` returns reaction,
     pressure ratio and efficiency alongside the design variables, and those are
-    where a mismatch usually shows first. The package this replaces reached
-    them through a second loop over "additional vars not in nominal" and left
-    the nominal column blank, so the one comparison worth making was the one it
-    could not print.
+    where a mismatch usually shows first, so they are compared like the rest.
 
     And it is sound, because there are two states and not three: `solve_for`
     raises if it cannot hit its targets and `_check_round_trip` raises if the

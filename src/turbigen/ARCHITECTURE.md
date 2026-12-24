@@ -488,7 +488,7 @@ variation of the stream tube reaches the smoother. Nodes go back through the
 annulus itself, not an interpolant, so they lie exactly on it.
 
 **The plane topology is its own module and knows nothing about blades.**
-`turbigen._mesh.elliptic` takes blocks, merges coincident and pitch-shifted nodes,
+`turbigen.mesh._elliptic` takes blocks, merges coincident and pitch-shifted nodes,
 and assembles each node's stencil from the four cells round it in whatever
 blocks they are. So block interfaces and periodic lines float with no special
 treatment. The compiled Winslow sweeps in ember's private `_ohmesh` run on those

@@ -223,8 +223,7 @@ class RadialTurbine(MeanLineDesign):
             problems.append(f"htr2={self.htr2} must lie in [0, 1)")
         if not self.DH > 0.0:
             problems.append(f"DH={self.DH} must be positive")
-        for name in ("Alpha1_rel", "Alpha2"):
-            value = getattr(self, name)
+        for name, value in dict(Alpha1_rel=self.Alpha1_rel, Alpha2=self.Alpha2).items():
             if not abs(value) < 90.0:
                 problems.append(f"{name}={value} must lie strictly between -90 and 90")
         if not self.mdot > 0.0:

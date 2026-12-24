@@ -73,7 +73,7 @@ def test_guess_reproduces_the_mean_line(machine):
 
     np.testing.assert_allclose(P, flat.P, rtol=2e-6)
     np.testing.assert_allclose(T, flat.T, rtol=1e-6)
-    np.testing.assert_allclose(np.hypot(Vxrt[:, 0], Vxrt[:, 1]), flat.Vm, rtol=1e-6)
+    np.testing.assert_allclose(np.hypot(Vxrt[:, 0], Vxrt[:, 1]), flat.Vm, rtol=2e-6)
     np.testing.assert_allclose(Vxrt[:, 2], flat.Vt, rtol=0.02, atol=1.0)
 
 

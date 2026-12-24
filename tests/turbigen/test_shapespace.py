@@ -2,14 +2,14 @@
 
 Free functions over arrays, so these are about the maths rather than about a
 design: that the Bernstein basis is the one everybody else means by it, that
-degree elevation is exact and leaves the ends alone, and that the class
-function and its endpoint values invert each other.
+degree elevation is exact and leaves the ends alone, and that the endpoint
+values invert each other.
 """
 
 import numpy as np
 import pytest
 
-from turbigen import _shapespace as shapespace
+from turbigen._curves import shapespace
 
 M = np.linspace(0.0, 1.0, 51)
 """Positions to compare curves at, ends included."""
@@ -188,28 +188,6 @@ def test_thickness_has_a_square_root_nose():
     m = np.array([1e-8, 4e-8, 9e-8])
     t = shapespace.thickness_from_tau(m, tau, t_TE=0.0)
     np.testing.assert_allclose(t / np.sqrt(m), tau, rtol=1e-6)
-
-
-def test_shape_space_inverts_the_class_function():
-    """Round trip, at every position the inverse is defined at."""
-    m = M[1:-1]
-    tau = 0.5 + 0.4 * np.sin(3.0 * m)
-    t = shapespace.thickness_from_tau(m, tau, t_TE=0.02)
-    np.testing.assert_allclose(
-        shapespace.tau_from_thickness(m, t, t_TE=0.02), tau, rtol=1e-12
-    )
-
-
-@pytest.mark.parametrize("m", (0.0, 1.0, np.array([0.5, 1.0])))
-def test_shape_space_is_undefined_at_the_ends(m):
-    """Where the class function vanishes, every curve gives the same thickness."""
-    with pytest.raises(ValueError, match="undefined at the ends"):
-        shapespace.tau_from_thickness(m, 0.01, t_TE=0.02)
-
-
-def test_shape_space_rejects_positions_off_the_chord():
-    with pytest.raises(ValueError, match="range"):
-        shapespace.tau_from_thickness(1.5, 0.01, t_TE=0.02)
 
 
 #

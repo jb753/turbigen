@@ -2,6 +2,7 @@
 
 Test cases:
 - test_the_designed_sections_leave_out_the_endwalls: and explicit ones are held off
+- test_a_section_at_a_blade_tip_is_cut_below_it: where ember can cut a gridded gap
 - test_a_span_fraction_off_the_span_is_refused: as the config loads
 - test_every_cut_is_taken: one per station, per row and per section
 - test_the_cuts_carry_no_patches: so nothing of the grid comes with them
@@ -17,19 +18,20 @@ Test cases:
 - test_a_run_saves_its_cuts_and_a_report_reads_them: with no grid at all
 """
 
+import ember.cut
 import numpy as np
 import pytest
-from test_blade import build
+from test_blade import blade, build
 from test_cli import RUN_CASE
 from test_mesh import MESH, TIP
 
-from turbigen import bconds
-from turbigen._mesh.hmesh import H
+from turbigen._run import bconds
+from turbigen.mesh._hmesh import H
 from turbigen import _cli as cli
-from turbigen import main
-from turbigen import _util as util
+from turbigen._cli import main
+from turbigen._solution import surfaces
 from turbigen._run import guess, pipeline, restart
-from turbigen._cuts import CUTS_NAME, CutSpec, Cuts, load_beside, span_curve
+from turbigen._solution.cuts import CUTS_NAME, CutSpec, Cuts, load_beside, span_curve
 
 
 @pytest.fixture(scope="module")
@@ -55,6 +57,24 @@ def test_the_designed_sections_are_held_off_the_endwalls(case):
     held = [min(max(s, 1e-4), 1.0 - 1e-4) for s in designed]
     assert CutSpec().section_spf(machine) == tuple(held)
     assert CutSpec(spf=(0.0, 0.5, 1.0)).section_spf(machine) == (1e-4, 0.5, 1.0 - 1e-4)
+
+
+@pytest.mark.parametrize("tip", [0.02, 0.1])
+def test_a_section_at_a_blade_tip_is_cut_below_it(tip):
+    """The tip wanders in span fraction, in and out of a gridded gap's blocks,
+    so a section at it is moved; one clear of it is not."""
+    config = build(
+        blades=[blade(), blade(dchi_LE=2.0, tip=tip)], mesh={**MESH, "nk_tip": 9}
+    )
+    machine = config.design()
+    spec = CutSpec(spf=(0.5, 1.0 - tip))
+
+    clear, moved = spec.section_spf(machine)
+
+    assert clear == 0.5
+    assert 1.0 - 1.5 * tip < moved < 1.0 - tip
+    grid = config.mesh.mesh(machine)
+    assert ember.cut.structured_multiblock(grid, span_curve(machine.annulus, moved))
 
 
 def test_a_span_fraction_off_the_span_is_refused():
@@ -168,11 +188,11 @@ def test_an_extruded_section_keeps_the_cut_in_its_middle(case, cuts):
     _, machine, _ = case
     section = cuts.section[0]
     piece = section.pieces[0]
-    B = util.extrude(piece, span_curve(machine.annulus, section.spf))
+    B = surfaces.extrude(piece, span_curve(machine.annulus, section.spf))
 
     ni, nk = piece.shape
-    assert B.shape == (ni, util.N_EXTRUDE, nk)
-    np.testing.assert_allclose(B.xrt[:, util.N_EXTRUDE // 2], piece.xrt, atol=1e-6)
+    assert B.shape == (ni, surfaces.N_EXTRUDE, nk)
+    np.testing.assert_allclose(B.xrt[:, surfaces.N_EXTRUDE // 2], piece.xrt, atol=1e-6)
     # The layers are apart in the meridional plane, not in theta
     np.testing.assert_allclose(B.t[:, 0], B.t[:, -1])
     assert np.all(np.linalg.norm(B.xrt[:, -1, :, :2] - B.xrt[:, 0, :, :2], axis=-1) > 0)
@@ -182,7 +202,7 @@ def test_a_section_wall_is_the_blade_surface(case, cuts):
     _, machine, _ = case
     annulus = machine.annulus
     section = cuts.section[0]
-    walls = util.section_walls(
+    walls = surfaces.section_walls(
         section.pieces, span_curve(annulus, section.spf), annulus, cuts.edges
     )
 
@@ -190,7 +210,7 @@ def test_a_section_wall_is_the_blade_surface(case, cuts):
         if found is None:
             continue
         wall, yplus, H = found
-        surface, _ = util.cut_section(cuts.blade[i_row][0], annulus, i_row, section.spf)
+        surface, _ = surfaces.cut_section(cuts.blade[i_row][0], annulus, i_row, section.spf)
         assert wall.shape == surface.shape
         assert yplus.shape == H.shape == wall.shape[:1]
         np.testing.assert_allclose(wall.P, surface.P, rtol=1e-5)

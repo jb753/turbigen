@@ -23,11 +23,11 @@ import numpy as np
 import pytest
 import yaml
 
-from turbigen import _util as util
-from turbigen import bconds
-from turbigen._cuts import Cuts, span_curve
-from turbigen._mesh import ohpgap
-from turbigen._mesh.ohpplane import _cell_angles
+from turbigen._solution import surfaces
+from turbigen._run import bconds
+from turbigen._solution.cuts import Cuts, span_curve
+from turbigen.mesh._ohp import gap as ohpgap
+from turbigen.mesh._ohp.plane import _cell_angles
 from turbigen._run import guess
 from turbigen.config import Config
 
@@ -52,57 +52,57 @@ LESS = {"corner", "near"}
 WAS = {
     "comp_022_stage": [
         {
-            "main": {"corner": 31.9, "bend": 6.8, "step": 2.44, "step_span": 1.14},
+            "main": {"corner": 35.5, "bend": 5.6, "step": 2.44, "step_span": 1.13},
             "ends": {"corner": 62.0, "bend": 2.1, "step": 1.22, "step_span": 1.14},
             "gap": {"corner": 48.4, "step": 2.00},
-            "wall": {"near": 0.98, "grow": 1.26},
-            "cut": 1.10,
+            "wall": {"near": 0.99, "grow": 1.26},
+            "cut": 1.09,
         },
         {
-            "main": {"corner": 33.8, "bend": 6.7, "step": 2.00, "step_span": 1.13},
-            "ends": {"corner": 61.3, "bend": 2.6, "step": 1.09, "step_span": 1.16},
-            "wall": {"near": 0.98, "grow": 1.28},
-            "cut": 1.14,
+            "main": {"corner": 35.5, "bend": 4.2, "step": 2.15, "step_span": 1.13},
+            "ends": {"corner": 61.3, "bend": 2.0, "step": 1.28, "step_span": 1.14},
+            "wall": {"near": 0.99, "grow": 1.28},
+            "cut": 1.13,
         },
     ],
     "turb_022_stage": [
         {
-            "main": {"corner": 46.6, "bend": 5.2, "step": 1.51, "step_span": 1.11},
+            "main": {"corner": 49.9, "bend": 1.2, "step": 1.46, "step_span": 1.11},
             "ends": {"corner": 64.6, "bend": 1.0, "step": 1.10, "step_span": 1.11},
-            "wall": {"near": 0.97, "grow": 1.38},
-            "cut": 1.60,
+            "wall": {"near": 0.98, "grow": 1.38},
+            "cut": 1.58,
         },
         {
-            "main": {"corner": 32.6, "bend": 11.4, "step": 2.35, "step_span": 1.13},
-            "ends": {"corner": 62.1, "bend": 2.4, "step": 1.25, "step_span": 1.11},
-            "gap": {"corner": 50.1, "step": 1.87},
+            "main": {"corner": 32.9, "bend": 11.4, "step": 2.34, "step_span": 1.13},
+            "ends": {"corner": 62.1, "bend": 2.2, "step": 1.25, "step_span": 1.11},
+            "gap": {"corner": 50.1, "step": 1.76},
             "wall": {"near": 0.95, "grow": 1.38},
             "cut": 1.24,
         },
     ],
     "turb_007_rotor": [
         {
-            "main": {"corner": 42.0, "bend": 1.1, "step": 1.58, "step_span": 1.12},
+            "main": {"corner": 43.5, "bend": 0.8, "step": 1.52, "step_span": 1.12},
             "ends": {"corner": 84.2, "bend": 0.1, "step": 1.08, "step_span": 1.12},
-            "gap": {"corner": 52.9, "step": 2.05},
+            "gap": {"corner": 55.4, "step": 1.77},
             "wall": {"near": 0.99, "grow": 1.24},
             "cut": 1.06,
         },
     ],
     "radial_compressor_ohp": [
         {
-            "main": {"corner": 40.5, "bend": 25.7, "step": 1.91, "step_span": 1.33},
-            "ends": {"corner": 69.5, "bend": 2.4, "step": 1.06, "step_span": 1.24},
-            "gap": {"corner": 46.0, "step": 1.82},
+            "main": {"corner": 46.3, "bend": 14.7, "step": 1.91, "step_span": 1.27},
+            "ends": {"corner": 69.5, "bend": 1.3, "step": 1.06, "step_span": 1.24},
+            "gap": {"corner": 46.7, "step": 1.76},
             "wall": {"near": 1.00, "grow": 1.30},
             "cut": 1.03,
         },
     ],
     "radial_turbine_ohp": [
         {
-            "main": {"corner": 36.9, "bend": 17.6, "step": 2.66, "step_span": 1.28},
+            "main": {"corner": 38.2, "bend": 15.1, "step": 2.37, "step_span": 1.38},
             "ends": {"corner": 72.1, "bend": 3.5, "step": 1.18, "step_span": 1.16},
-            "gap": {"corner": 44.7, "step": 1.90},
+            "gap": {"corner": 44.7, "step": 1.80},
             "wall": {"near": 1.00, "grow": 1.29},
             "cut": 1.10,
         },
@@ -188,8 +188,8 @@ def check_periodic(name, machine, grid, flowed):
     pairs = grid.connectivity.periodic.pair()
     assert len(pairs) == sum(len(block.patches.periodic) for block in grid)
     along = ("up", "Pin", "P", "Pout", "dn")
-    for i_row, surfaces in enumerate(util.cut_periodic(grid)):
-        (surface,) = surfaces
+    for i_row, periodic in enumerate(surfaces.cut_periodic(grid)):
+        (surface,) = periodic
         blocks = blocks_of_row(grid, i_row)
         assert surface.shape == (
             sum(blocks[b].shape[0] for b in along) - (len(along) - 1),
@@ -255,7 +255,7 @@ def check_blade_and_casing(name, machine, grid, flowed):
     """The blade surface of a row with a gap stops at the top of the blade, whose tip is
     both blocks of the gap; and the casing over such a row stands still, in every block
     of it, and over a row without one turns with it."""
-    surfs, tips = util.cut_blade_surfs(grid), util.cut_blade_tips(grid)
+    surfs, tips = surfaces.cut_blade_surfs(grid), surfaces.cut_blade_tips(grid)
     for i_row, row_ in enumerate(machine.rows):
         row = blocks_of_row(grid, i_row)
         casing = [
@@ -344,7 +344,7 @@ def check_section_walls(name, machine, grid, flowed):
     """The traverse planes and a blade-to-blade cut are taken, as a cut needs only the
     grid's coordinates, and on the cut every blade is wrapped all round by a closed O
     block with a node for each of the blade's own; where a flow was guessed, the walls
-    :func:`util.section_walls` reads off those blocks have finite y+."""
+    :func:`surfaces.section_walls` reads off those blocks have finite y+."""
     cut = Cuts.from_grid(grid if flowed is None else flowed, machine, CONFIGS[name].cuts)
     annulus = machine.annulus
     section = cut.section[0]
@@ -353,13 +353,13 @@ def check_section_walls(name, machine, grid, flowed):
     for piece in section.pieces:
         xrt = np.asarray(piece.xrt, dtype=float)
         if np.allclose(xrt[0], xrt[-1]):
-            wrapped[util._piece_row(annulus, xrt[:, 0, :2].mean(axis=0))] = piece
+            wrapped[surfaces._piece_row(annulus, xrt[:, 0, :2].mean(axis=0))] = piece
     for i_row in range(len(machine.rows)):
         (surface,) = cut.blade[i_row]
         assert wrapped[i_row].shape[0] == surface.shape[0], i_row
     if flowed is None:
         return
-    walls = util.section_walls(
+    walls = surfaces.section_walls(
         section.pieces, span_curve(annulus, section.spf), annulus, cut.edges
     )
     for i_row, (wall, yplus, _) in enumerate(walls):

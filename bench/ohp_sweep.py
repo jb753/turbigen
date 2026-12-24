@@ -83,7 +83,7 @@ MACHINES = {
         "thickness": {
             "type": "taylor",
             "R_LE": 0.01,
-            "t_max": 0.08,
+            "t_max": 0.16,
             "s_tmax": 0.4,
             "t_TE": 0.01,
             "tanwedge": 0.05,
@@ -103,7 +103,7 @@ MACHINES = {
         "thickness": {
             "type": "taylor",
             "R_LE": 0.04,
-            "t_max": 0.15,
+            "t_max": 0.30,
             "s_tmax": 0.35,
             "t_TE": 0.02,
             "tanwedge": 0.18,
@@ -116,13 +116,13 @@ EDGES = {
     "comp": {
         "R_LE": (0.005, 0.02),
         "t_TE": (0.004, 0.02),
-        "t_max": (0.05, 0.1),
+        "t_max": (0.1, 0.2),
         "tanwedge": (0.015, 0.1),
     },
     "turb": {
         "R_LE": (0.03, 0.13),
         "t_TE": (0.006, 0.04),
-        "t_max": (0.15, 0.28),
+        "t_max": (0.3, 0.56),
         "tanwedge": (0.04, 0.25),
     },
 }
@@ -287,7 +287,7 @@ def clear_way(machine):
     and casing, over the pitch; none if they touch."""
     from scipy.spatial import KDTree
 
-    from turbigen._mesh.ohpplane import ConformalMap, _closed_wall
+    from turbigen.mesh._ohp.plane import ConformalMap, _closed_wall
 
     least = np.inf
     for i, row in enumerate(machine.rows):
@@ -350,7 +350,7 @@ def edges(n, seed):
         for i, (p, drawn) in enumerate(zip(designs(machine, n, seed), x)):
             shape = dict(zip(bounds, (float(v) for v in drawn)))
             # A nose no thicker than the blade
-            shape["t_max"] = max(shape["t_max"], 2.1 * shape["R_LE"])
+            shape["t_max"] = max(shape["t_max"], 4.2 * shape["R_LE"])
             doc = config(machine, p, True)
             for section in doc["blades"][0]["sections"]:
                 section["thickness"] = dict(section["thickness"], **shape)
@@ -399,7 +399,7 @@ def run_one(folder, plot_all=False):
     sys.path.insert(0, str(HERE))
     from ohp_mesh import measure_grid
 
-    from turbigen._mesh.clusterfunc.exceptions import ClusteringException
+    from turbigen.mesh._clusterfunc.exceptions import ClusteringException
     from turbigen.config import Config
 
     warnings.simplefilter("ignore", RuntimeWarning)

@@ -38,7 +38,7 @@ blades:
         thickness:
           type: taylor
           R_LE: 0.05
-          t_max: 0.12
+          t_max: 0.24
           s_tmax: 0.3
           kappa_max: 0.0
           t_TE: 0.03

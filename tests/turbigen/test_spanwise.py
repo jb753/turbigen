@@ -47,7 +47,11 @@ import numpy as np
 import pytest
 from test_blade import SPF, blade, build
 
-from turbigen import DesignError, Result, iterate, node, post, spanwise
+from turbigen import DesignError, Result, iterate, post, spanwise
+from turbigen._run import paths as config_paths
+from turbigen._solution import profiles as solution_profiles
+from turbigen._curves import spancurve
+from turbigen.iterate import _loop
 from turbigen._run import guess, restart
 
 VM_SHAPE = (0.9, 1.08, 0.95)
@@ -99,7 +103,7 @@ def station_flow(config, k, spf):
 
 
 def fake_profiles(config, ho_tilt=0.0):
-    """Return what :func:`iterate.station_profile` would measure, per station.
+    """Return what :func:`turbigen._solution.profiles.station_profile` would measure, per station.
 
     The design's own spanwise flow on a fine grid of faces, at uniform density.
     Stagnation enthalpy is the mean line's at each row inlet, tilted from hub
@@ -117,7 +121,7 @@ def fake_profiles(config, ho_tilt=0.0):
         U2 = float(mean_line[1, i_row].Omega * mean_line[1, i_row].r) ** 2
         for j in range(2):
             k = 2 * i_row + j
-            r_edge = spanwise.station_radius(mean_line[j, i_row], edges)
+            r_edge = spancurve.station_radius(mean_line[j, i_row], edges)
             area = 0.5 * (r_edge[1:] + r_edge[:-1]) * np.diff(r_edge)
             Vm, rVt = station_flow(config, k, spf)
             mdot = Vm * area
@@ -146,7 +150,7 @@ def measure(monkeypatch):
 
     def result_for(config, **kwargs):
         profiles = fake_profiles(config, **kwargs)
-        monkeypatch.setattr(iterate, "station_profile", lambda result, k: profiles[k])
+        monkeypatch.setattr(solution_profiles, "station_profile", lambda result, k: profiles[k])
         return Result(machine=config.design(), cuts=object())
 
     return result_for
@@ -199,7 +203,7 @@ def test_absolute_and_relative_angles_differ_by_the_blade_speed():
             np.testing.assert_array_equal(Alpha, Alpha_rel)
             continue
 
-        r = np.stack([spanwise.station_radius(ml[j], spf) for j in range(2)], 1)
+        r = np.stack([spancurve.station_radius(ml[j], spf) for j in range(2)], 1)
         Vm = np.stack(
             [machine.spanwise.Vm(ml[j], 2 * i_row + j, SPF, spf) for j in range(2)], 1
         )
@@ -254,7 +258,7 @@ def test_a_velocity_shape_keeps_the_mass_flow():
     for k in (2, 3):
         station = mean_line[k % 2, k // 2]
         Vm, _ = station_flow(config, k, s)
-        r = spanwise.station_radius(station, s)
+        r = spancurve.station_radius(station, s)
         average = np.trapezoid(Vm * r, s) / np.trapezoid(r, s)
         assert average == pytest.approx(float(station.Vm), rel=1e-6)
 
@@ -336,7 +340,7 @@ def test_fit_knots_recovers_a_spline(weighted):
     s = np.linspace(0.2, 0.8, 57)
     weights = 1.0 + s if weighted else None
 
-    fitted = spanwise.fit_knots(SPF, s, spanwise.spline(SPF, DELTA)(s), weights)
+    fitted = spancurve.fit_knots(SPF, s, spancurve.spline(SPF, DELTA)(s), weights)
 
     np.testing.assert_allclose(fitted, DELTA, atol=1e-10)
 
@@ -345,7 +349,7 @@ def test_a_fit_ignores_the_walls_beyond_the_outermost_knots():
     """Fitted to the span between the outermost knots only, so a boundary
     layer outside them, however strong, leaves the knots alone."""
     face = np.linspace(0.0, 1.0, 101)
-    inside = spanwise.spline(SPF, DELTA)(face)
+    inside = spancurve.spline(SPF, DELTA)(face)
     wall = np.where((face < 0.2) | (face > 0.8), 5.0 * (face - 0.5) ** 2, 0.0)
     profile = {"spf": face}
 
@@ -423,9 +427,9 @@ ITERATORS = (
 
 def _probe(iterator, config):
     """Return the config leaves `with_unknowns` actually writes."""
-    before = node.flatten(config)
+    before = config_paths.flatten(config)
     shifted = {name: value + 0.1 for name, value in iterator.unknowns(config).items()}
-    after = node.flatten(iterator.with_unknowns(config, shifted))
+    after = config_paths.flatten(iterator.with_unknowns(config, shifted))
     return {path for path, value in before.items() if after.get(path) != value}
 
 
@@ -438,13 +442,13 @@ def test_paths_match_what_is_moved(iterator):
 
 def test_paths_are_real_leaves():
     config = spline_config(correct=[it.to_dict() for it in ITERATORS])
-    leaves = set(node.flatten(config))
+    leaves = set(config_paths.flatten(config))
 
     for iterator in config.iterate.correct:
         assert iterator.paths(config) <= leaves
 
     # Disjoint, so the three can run together
-    assert len(iterate.unknowns(config)) == sum(
+    assert len(_loop.unknowns(config)) == sum(
         len(it.unknowns(config)) for it in config.iterate.correct
     )
 
@@ -474,12 +478,12 @@ def test_inflow_steps_towards_the_measurement(measure):
     inflow = {"type": "spanwise_inflow", "rows": [1], "gain": 1.0, "clip": 0.0}
     config = spline_config(stations=[{}] * 4, correct=[inflow])
 
-    stepped = iterate.step(config, result)
+    stepped = _loop.step(config, result)
 
     inlet, outlet = stepped.spanwise.stations[2:]
     mean_line = result.machine.mean_line
     for station, profile in ((mean_line[0, 1], inlet), (mean_line[1, 1], outlet)):
-        level = spanwise.area_average(SPF, VM_SHAPE, station)
+        level = spancurve.area_average(SPF, VM_SHAPE, station)
         np.testing.assert_allclose(profile.Vm, np.array(VM_SHAPE) / level, atol=2e-3)
     np.testing.assert_allclose(inlet.rVt, DELTA, atol=2e-3)
     assert outlet.rVt == (0.0,) * 3
@@ -488,7 +492,7 @@ def test_inflow_steps_towards_the_measurement(measure):
 
 def _swirl_mean(result, Delta, Vm_shape=(1.0,) * 3, k=1):
     station = result.machine.mean_line[k % 2, k // 2]
-    return spanwise.mass_average(SPF, Delta, Vm_shape, station)
+    return spancurve.mass_average(SPF, Delta, Vm_shape, station)
 
 
 def test_swirl_error_is_the_mean_the_target_cannot_set(measure):
@@ -526,13 +530,13 @@ def test_the_whole_span_mean_moves_the_target(measure, monkeypatch):
     outlet["rVt"] = outlet["rVt"] + band * 0.2 * float(station.r * station.Vm)
     profiles[1] = outlet
 
-    monkeypatch.setattr(iterate, "station_profile", lambda result, k: profiles[k])
+    monkeypatch.setattr(solution_profiles, "station_profile", lambda result, k: profiles[k])
 
     swirl = iterate.SpanwiseSwirl(i_row=0, rVt=(0.0,) * 3)
     m = swirl.measure(config, result)
     error = np.array(list(swirl.error(config, result).values()))
 
-    inner = slice(iterate.WALL_TRIM, band.size - iterate.WALL_TRIM)
+    inner = slice(solution_profiles.WALL_TRIM, band.size - solution_profiles.WALL_TRIM)
     w = outlet["mdot"][inner]
     whole = np.sum(w * 0.2 * band[inner]) / np.sum(w)
     np.testing.assert_allclose(m["measured"], 0.0, atol=1e-6)
@@ -574,9 +578,9 @@ def test_one_full_work_step_lands_on_the_target(measure):
     work = {"type": "spanwise_work", "i_row": 1, "psi": psi, "gain": 1.0, "clip": 0.0}
     config = spline_config(correct=[work])
 
-    before = iterate.measured_errors(config, measure(config))
-    stepped = iterate.step(config, measure(config))
-    after = iterate.measured_errors(stepped, measure(stepped))
+    before = _loop.measured_errors(config, measure(config))
+    stepped = _loop.step(config, measure(config))
+    after = _loop.measured_errors(stepped, measure(stepped))
 
     assert np.max(np.abs(list(before.values()))) > 0.01
     np.testing.assert_allclose(list(after.values()), 0.0, atol=1e-4)

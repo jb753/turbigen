@@ -20,7 +20,6 @@ import turbigen_ref.annulus
 import turbigen_ref.blade
 
 import turbigen.blade
-import turbigen._util
 from turbigen import Config, ThicknessDesign
 from turbigen.blade import (
     Blade,
@@ -33,7 +32,8 @@ from turbigen.blade import (
 )
 from turbigen.camber import CircularArc, IntrinsicCamber, Quadratic
 from turbigen.thickness import Taylor
-from turbigen.blade import _interpolate, to_xrrt
+from turbigen._util import to_xrrt
+from turbigen.blade import _interpolate
 
 
 def _free_vortex(mean_line_row, spf, n=-1.0):
@@ -68,7 +68,7 @@ CAMBER = {"type": "quadratic", "aft_loading": 0.0}
 THICKNESS = {
     "type": "taylor",
     "R_LE": 0.04,
-    "t_max": 0.12,
+    "t_max": 0.24,
     "s_tmax": 0.35,
     "kappa_max": 0.0,
     "t_TE": 0.02,
@@ -179,8 +179,9 @@ def old_blade(machine, i_row, dchi_LE=-8.0, dchi_TE=0.0):
         camber=np.tile([dchi_LE, dchi_TE, CAMBER["aft_loading"]], (len(SPF), 1)),
         thick=np.tile(
             [
-                THICKNESS[key]
-                # The old package's `m_tmax` is in the place of `s_tmax`
+                # The old package's `t_max` is the thickness of one side, and
+                # its `m_tmax` is in the place of `s_tmax`
+                THICKNESS[key] / (2.0 if key == "t_max" else 1.0)
                 for key in ("R_LE", "t_max", "s_tmax", "kappa_max", "t_TE", "tanwedge")
             ],
             (len(SPF), 1),
@@ -285,7 +286,7 @@ def test_sections_are_stacked_at_the_stacking_point():
     """Every section passes through theta=0 at m_stack, by definition."""
     machine = build(blades=[blade(m_stack=0.25), blade()]).design()
 
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     for spf in (0.0, 0.5, 1.0):
         xrtu, xrtl = machine.rows[0].blade.evaluate_section(spf)
         theta_camber = 0.5 * (xrtu[:, 2] + xrtl[:, 2])
@@ -481,6 +482,12 @@ def test_fixed_count_returns_what_it_was_given():
     assert config.design().rows[0].n_blade == 37
 
 
+@pytest.mark.parametrize("Nb", [0, -3])
+def test_a_row_of_no_blades_is_rejected(Nb):
+    with pytest.raises(ValueError, match="at least one blade"):
+        FixedCount(Nb=Nb)
+
+
 def test_diffusion_factor_count_delivers_the_factor_on_the_true_chord():
     """Lieblein's factor, worked back from the count, is the one asked for.
 
@@ -528,7 +535,7 @@ def test_diffusion_factor_refuses_a_velocity_ratio_it_cannot_meet(machine):
         count.count(mean_line_row, machine.rows[0].blade)
 
 
-@pytest.mark.parametrize("name", ReferenceLength.LENGTHS)
+@pytest.mark.parametrize("name", ReferenceLength._LENGTHS)
 def test_each_tip_reference_gives_the_expected_gap(name):
     row = blade(tip=0.02, reference_length={"tip": name})
     machine = build(blades=[row, blade()]).design()
@@ -558,6 +565,11 @@ def test_an_unknown_reference_length_is_rejected(field):
 def test_a_negative_tip_clearance_is_rejected():
     with pytest.raises(ValueError, match="must not be negative"):
         BladeDesign.from_dict(blade(tip=-0.01))
+
+
+def test_a_tip_clearance_of_the_whole_span_is_rejected():
+    with pytest.raises(ValueError, match="leaves no blade"):
+        build(blades=[blade(), blade(tip=1.0)]).design()
 
 
 #
@@ -683,7 +695,7 @@ def _xrrt(xrt):
 def test_camber_line_lies_between_the_surfaces(machine):
     """Strictly inside the aerofoil, everywhere the aerofoil has thickness."""
     blade = machine.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         xrtu, xrtl = _by_theta(blade.evaluate_section(spf))
@@ -720,7 +732,7 @@ def test_camber_line_is_offset_by_the_thickness(machine):
     about where the thickness goes, not about this distance.
     """
     blade = machine.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         surfaces = blade.evaluate_section(spf)
@@ -740,7 +752,7 @@ def test_camber_line_is_equidistant_from_a_symmetric_section(machine):
     gives.
     """
     blade = machine.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         xrtu, xrtl = blade.evaluate_section(spf)
@@ -799,7 +811,7 @@ def test_camber_line_is_near_the_mean_of_the_surfaces(machine_blended):
     `evaluate_camber` for it rather than take a mean.
     """
     blade = machine_blended.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
         mean = np.mean(blade.evaluate_section(spf), axis=0)
@@ -814,9 +826,9 @@ def test_camber_line_is_where_it_is_whatever_is_asked(machine):
     are asked for at once."""
     blade = machine.rows[0].blade
     xrt = blade.evaluate_camber(0.5)
-    assert xrt.shape == (turbigen.blade.N_CHORD, 3)
+    assert xrt.shape == (turbigen.blade.Blade.M_EVAL.size, 3)
 
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     own = [0, 500, -1]
     np.testing.assert_array_equal(blade.evaluate_camber(0.5, m=m[own]), xrt[own])
     one = blade.evaluate_camber(0.5, m=[0.37])[0]
@@ -924,7 +936,7 @@ def test_each_surface_is_offset_by_its_own_thickness(machine):
     which is why `evaluate_camber` had to exist first.
     """
     blade = _lopsided(machine)
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
 
     for spf in SPF:
         xrt = blade.evaluate_camber(spf, m=m)
@@ -943,7 +955,7 @@ def test_the_thicker_side_stands_further_off(machine):
     sides happened to be measured symmetrically; this cannot pass that way.
     """
     blade = _lopsided(machine)
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
 
     xrt = blade.evaluate_camber(0.5, m=m)
     xrtu, xrtl = blade.evaluate_section(0.5)
@@ -961,7 +973,7 @@ def test_a_lopsided_section_is_not_the_mean_of_its_surfaces(machine):
     off by about half the difference between the two thicknesses.
     """
     blade = _lopsided(machine)
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
 
     xrt = blade.evaluate_camber(0.5, m=m)
     mean = np.mean(blade.evaluate_section(0.5), axis=0)
@@ -999,12 +1011,12 @@ def _plane(blade, spf=0.5):
     return [s / chord for s in surfaces]
 
 
-def _thick_blade(t_max=0.30, blend=False):
+def _thick_blade(t_max=0.60, blend=False):
     """A section thick enough on a camber curved enough to over-curve.
 
     The failure needs `t * kappa` to approach one, which the default section is
     nowhere near; this is the turning and the thickness that get there. At the
-    default the perpendicular offset spikes, and by 0.4 it folds.
+    default the perpendicular offset spikes, and by 0.8 it folds.
     """
     thickness = {**THICKNESS, "t_max": t_max, "s_tmax": 0.35, "blend_circum": blend}
     return (
@@ -1038,17 +1050,17 @@ def _peak_curvature(surface):
 
 
 def test_the_perpendicular_fraction_is_one_at_both_ends():
-    np.testing.assert_allclose(turbigen.blade.normal_fraction([0.0, 1.0]), 1.0)
+    np.testing.assert_allclose(turbigen.blade._normal_fraction([0.0, 1.0]), 1.0)
 
 
 def test_the_perpendicular_fraction_is_a_fraction():
-    f = turbigen.blade.normal_fraction(np.linspace(0.0, 1.0, 1001))
+    f = turbigen.blade._normal_fraction(np.linspace(0.0, 1.0, 1001))
     assert np.all(f >= 0.0) and np.all(f <= 1.0)
 
 
 def test_the_perpendicular_fraction_has_gone_by_mid_chord():
     """Where the camber curvature peaks, which is where the offset folds."""
-    f = turbigen.blade.normal_fraction(np.linspace(0.3, 0.6, 31))
+    f = turbigen.blade._normal_fraction(np.linspace(0.3, 0.6, 31))
     assert np.all(f < 0.15)
 
 
@@ -1073,9 +1085,9 @@ def test_the_blend_unfolds_a_section_the_offset_folds():
     nine tenths of its points, clear of the nose, where it wraps round.
     """
     with pytest.raises(ValueError, match="pressure surface folds at spf=0.5"):
-        _plane(_thick_blade(t_max=0.45))
+        _plane(_thick_blade(t_max=0.90))
 
-    x = _plane(_thick_blade(t_max=0.45, blend=True))[1][:, 0]
+    x = _plane(_thick_blade(t_max=0.90, blend=True))[1][:, 0]
     inner = slice(len(x) // 20, -len(x) // 20)
     assert np.diff(x[inner]).min() > 0.0
 
@@ -1125,7 +1137,7 @@ def test_the_blend_keeps_the_nose_radius():
     plain = _curvature(_plane(_thick_blade())[1])
     # Within a hundred-thousandth of chord of the nose, past the two points
     # whose differences reach the leading edge itself
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     nose = np.flatnonzero(m < 1e-5)[2:]
     np.testing.assert_allclose(blended[nose], plain[nose], rtol=1e-2)
 
@@ -1133,7 +1145,7 @@ def test_the_blend_keeps_the_nose_radius():
 def test_no_blend_is_the_perpendicular_offset(machine):
     """By default, the surfaces are exactly where the plain offset puts them."""
     blade = machine.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
 
     camber = blade.evaluate_camber(0.5, m=m)
     chord = ember.util.arc_length(camber[:, :2])
@@ -1221,7 +1233,7 @@ def _unwrapped(shape, ends, L_m, thickness, old=False):
     normalised arc length by Simpson's rule on its slope, independently of the
     blade's own trapezoid.
     """
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     dydm = shape.dydm(m, *np.tan(np.radians(ends)))
     chi = np.arctan(dydm)
     s, lam = turbigen.blade._arc_fraction(m, dydm)
@@ -1293,7 +1305,7 @@ def _rotation_error(shape, ends, xi, thickness, old=False):
     L_m = 0.2
     _, surfaces, _, length, s = _unwrapped(shape, ends, L_m, thickness, old)
     turned_ends = tuple(e + xi for e in ends)
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     dydm = shape.dydm(m, *np.tan(np.radians(turned_ends)))
     lam_turned = turbigen.blade._arc_fraction(m, dydm)[1]
     _, surfaces_t, _, _, s_t = _unwrapped(
@@ -1495,8 +1507,8 @@ def test_a_flat_blade_keeps_a_stable_surface_order(machine):
 def test_arc_length_is_at_the_sections_own_points(machine):
     """Index-paired with the chordwise positions every section is taken at."""
     m, s = machine.rows[0].blade.evaluate_arc_length(0.5)
-    np.testing.assert_array_equal(m, turbigen.blade.CHORD_FRACTION)
-    assert s.shape == (2, turbigen.blade.N_CHORD)
+    np.testing.assert_array_equal(m, turbigen.blade.Blade.M_EVAL)
+    assert s.shape == (2, turbigen.blade.Blade.M_EVAL.size)
 
 
 def test_arc_length_places_a_point_measured_off_the_surface(machine):
@@ -1514,7 +1526,7 @@ def test_arc_length_places_a_point_measured_off_the_surface(machine):
     m_fine, s_fine = blade.evaluate_arc_length(spf)
     m_coarse = m_fine[::5]
     s_coarse = [
-        ember.util.cum_arc_length(turbigen.blade.to_xrrt(surface[::5]))
+        ember.util.cum_arc_length(to_xrrt(surface[::5]))
         for surface in blade.evaluate_section(spf)
     ]
 
@@ -1639,7 +1651,7 @@ def test_an_overshooting_thickness_is_refused_when_it_is_built():
     # A nose blunter than the blade is thick: the cubic has to bulge above
     # t_max to get from the leading edge radius down to the declared peak.
     with pytest.raises(ValueError, match="peaks at"):
-        Taylor(R_LE=0.02, t_max=0.03, s_tmax=0.35)
+        Taylor(R_LE=0.02, t_max=0.06, s_tmax=0.35)
 
 
 def test_a_valid_thickness_evaluates_without_bound_checks():
@@ -1648,8 +1660,8 @@ def test_a_valid_thickness_evaluates_without_bound_checks():
 
     t = thickness.thick(np.linspace(0.0, 1.0, 501))
 
-    assert t.max() <= thickness.t_max + 1e-10
-    assert thickness.peak() == pytest.approx(t.max(), abs=1e-6)
+    assert t.max() <= thickness.t_max / 2.0 + 1e-10
+    assert thickness._peak() == pytest.approx(t.max(), abs=1e-6)
 
 
 def test_the_peak_is_found_exactly_not_sampled():
@@ -1662,9 +1674,9 @@ def test_the_peak_is_found_exactly_not_sampled():
 
     dense = thickness.thick(np.linspace(0.0, 1.0, 200001)).max()
 
-    assert thickness.peak() == pytest.approx(dense, abs=1e-9)
-    # Built to hit t_max at s_tmax, so the peak is the declared one.
-    assert thickness.peak() == pytest.approx(thickness.t_max, abs=1e-9)
+    assert thickness._peak() == pytest.approx(dense, abs=1e-9)
+    # Built to hit t_max at s_tmax, so the peak is half the declared total.
+    assert thickness._peak() == pytest.approx(thickness.t_max / 2.0, abs=1e-9)
 
 
 def test_an_invalid_interpolated_section_names_the_span_fraction():
@@ -1676,8 +1688,8 @@ def test_an_invalid_interpolated_section_names_the_span_fraction():
     # Both ends are valid; their midpoint is a blunter nose on a thinner
     # blade than either, which is not.
     ends = [
-        Taylor(R_LE=0.002, t_max=0.03, s_tmax=0.35),
-        Taylor(R_LE=0.080, t_max=0.08, s_tmax=0.35),
+        Taylor(R_LE=0.002, t_max=0.06, s_tmax=0.35),
+        Taylor(R_LE=0.080, t_max=0.16, s_tmax=0.35),
     ]
 
     with pytest.raises(ValueError, match=r"spf=0\.5"):
@@ -1717,7 +1729,7 @@ def test_a_round_trailing_edge_closes_the_section(round_machine, spf):
 
 def test_a_round_trailing_edge_is_a_circle_of_half_its_thickness(round_machine):
     b = round_machine.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     chord = b.evaluate_chord(0.5)
     for surf, m_t in zip(_rtheta(b.evaluate_section(0.5)), b.evaluate_TE_cap(0.5)):
         # Radius of curvature over the middle of the arc, clear of its ends.
@@ -1735,7 +1747,7 @@ def test_a_round_trailing_edge_is_a_circle_of_half_its_thickness(round_machine):
 
 def test_a_round_trailing_edge_meets_the_surface_without_a_kink(round_machine):
     b = round_machine.rows[0].blade
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     for surf, m_t in zip(_rtheta(b.evaluate_section(0.5)), b.evaluate_TE_cap(0.5)):
         d = np.diff(surf, axis=0)
         turn = np.abs(np.diff(np.unwrap(np.arctan2(d[:, 1], d[:, 0]))))
@@ -1800,7 +1812,7 @@ def _surfaces_at(machine, spf=0.5, m=0.5):
     each, suction first."""
     row = machine.rows[0]
     # The section's point nearest `m`
-    i = np.argmin(np.abs(turbigen.blade.CHORD_FRACTION - m))
+    i = np.argmin(np.abs(turbigen.blade.Blade.M_EVAL - m))
     out = []
     for surf in row.blade.evaluate_section(spf):
         out.append((surf[i, 3] - row.blade.row_annulus.m_LE, surf[i, 2]))
@@ -1874,7 +1886,7 @@ def test_pitch_fraction_snaps_a_point_inside_the_blade_to_the_nearer_surface(mac
 def test_extrapolate_carries_every_section_parameter_to_the_endwalls(mode):
     """Camber, thickness, recamber and edge positions alike, beyond the
     outermost sections, as the blade's `extrapolate_section` says."""
-    t_max = (0.10, 0.12, 0.16)
+    t_max = (0.20, 0.24, 0.32)
     dchi = (-8.0, -4.0, -3.0)
     dm_LE = (0.0, 0.01, 0.04)
     sections = [
@@ -1923,7 +1935,7 @@ def test_extrapolate_must_be_a_known_mode():
 def test_extrapolate_sweep_carries_the_placement_alone():
     """The edges and rotation along their slopes, and the thickness and
     recamber held at the outermost sections."""
-    t_max = (0.10, 0.12, 0.16)
+    t_max = (0.20, 0.24, 0.32)
     dchi = (-8.0, -4.0, -3.0)
     dm_LE = (0.0, 0.01, 0.04)
     dm_TE = (0.03, 0.01, 0.0)

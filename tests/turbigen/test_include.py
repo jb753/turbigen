@@ -408,3 +408,36 @@ def test_a_restart_written_elsewhere_names_the_same_field(tmp_path):
 def test_a_null_restart_stays_null(tmp_path):
     assert include.anchor({"restart": None}, tmp_path) == {"restart": None}
     assert include.relative({"restart": None}, tmp_path) == {"restart": None}
+
+
+def test_a_database_path_resolves_against_the_file_that_names_it(tmp_path):
+    """As a restart does, and without touching the keys beside it."""
+    (tmp_path / "frag").mkdir()
+    write(
+        tmp_path,
+        top="include: [frag/db.yaml]\n",
+        **{"frag/db.yaml": "database: {path: ../runs/*/output.yaml, power: 3.0}\n"},
+    )
+
+    data = include.read(tmp_path / "top")
+
+    glob = str(tmp_path.resolve() / "runs" / "*" / "output.yaml")
+    assert data["database"] == {"path": glob, "power": 3.0}
+
+
+def test_a_database_written_elsewhere_globs_the_same_runs(tmp_path):
+    before = {"database": {"path": "runs/**/output.yaml"}}
+    data = include.anchor(before, tmp_path)
+
+    written = include.relative(data, tmp_path / "b" / "c")
+
+    assert written["database"]["path"] == "../../runs/**/output.yaml"
+    assert include.anchor(written, tmp_path / "b" / "c") == data
+    assert before == {"database": {"path": "runs/**/output.yaml"}}
+
+
+@pytest.mark.parametrize("database", [None, {"path": ""}, {"power": 3.0}])
+def test_a_database_naming_nothing_is_left_alone(database, tmp_path):
+    data = {"database": database}
+    assert include.anchor(data, tmp_path) == data
+    assert include.relative(data, tmp_path) == data

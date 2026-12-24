@@ -55,12 +55,13 @@ import matplotlib.pyplot as plt
 import ohp_mesh
 from test_cli import RUN_CASE
 
-import turbigen.blade
-import turbigen._cuts
+import turbigen._solution.cuts
+import turbigen._solution.surfaces
 import turbigen._util
-from turbigen import Config, mixout, post
-from turbigen import _loading as loading
-from turbigen._mesh import nozzle
+from turbigen import Config, post
+from turbigen._solution import mixout
+from turbigen._solution import loading
+from turbigen._run import nozzle
 from turbigen._run import guess, pipeline, warm_field
 from turbigen.mesh import _i_at_m
 from turbigen.result import Result
@@ -231,14 +232,14 @@ def record_blade(snap, machine):
             sections = blade.evaluate_section(spf)
             for side, section in enumerate(sections):
                 snap.add(f"{at}/section{side}", section)
-                snap.add(f"{at}/xrrt{side}", turbigen.blade.to_xrrt(section))
+                snap.add(f"{at}/xrrt{side}", turbigen._util.to_xrrt(section))
             snap.add(f"{at}/camber_length", blade.evaluate_camber_length(spf))
             snap.add(f"{at}/surface_length", blade.evaluate_surface_length(spf))
             snap.add(f"{at}/arc_length", blade.evaluate_arc_length(spf))
             snap.add(f"{at}/chord", blade.evaluate_chord(spf))
             # Points just off each surface, placed back onto it
             for side, section in enumerate(sections):
-                point = turbigen.blade.to_xrrt(section)[150] + 1e-4
+                point = turbigen._util.to_xrrt(section)[150] + 1e-4
                 snap.add(
                     f"{at}/locate{side}",
                     loading.locate_arc_length(blade, spf, point),
@@ -279,7 +280,7 @@ def _solve(doc):
     config = Config.from_dict(copy.deepcopy(doc))
     _, machine, grid = pipeline.prepare(config)
     history = config.solver.solve(grid)
-    cut = turbigen._cuts.Cuts.from_grid(grid, machine, config.cuts)
+    cut = turbigen._solution.cuts.Cuts.from_grid(grid, machine, config.cuts)
     mixed_out, Ds_mix = mixout.mean_line(cut.plane, cut.Omega, machine)
     result = Result(
         machine=machine,
@@ -374,9 +375,9 @@ def record_measure(snap, doc, config, result):
     machine, cuts = result.machine, result.cuts
     surfaces = cuts.blade
     walls = {
-        section.spf: turbigen._util.section_walls(
+        section.spf: turbigen._solution.surfaces.section_walls(
             section.pieces,
-            turbigen._cuts.span_curve(machine.annulus, section.spf),
+            turbigen._solution.cuts.span_curve(machine.annulus, section.spf),
             machine.annulus,
             cuts.edges,
         )
@@ -388,7 +389,7 @@ def record_measure(snap, doc, config, result):
             at = f"row{i_row}/spf{spf}"
             if surfaces[i_row] is not None:
                 surface = surfaces[i_row][0]
-                cut, xr = turbigen._util.cut_section(
+                cut, xr = turbigen._solution.surfaces.cut_section(
                     surface, machine.annulus, i_row, spf
                 )
                 snap.add(f"{at}/cut_xr", xr)
@@ -400,7 +401,7 @@ def record_measure(snap, doc, config, result):
                 snap.add(f"{at}/section_yplus", wall[1])
                 snap.attempt(
                     f"{at}/suction_surface",
-                    lambda: turbigen._util.suction_surface(
+                    lambda: turbigen._solution.surfaces.suction_surface(
                         wall[0], wall[2], machine, i_row, spf
                     ),
                 )

@@ -19,8 +19,10 @@ from pathlib import Path
 
 import ember.yaml_util
 
-from turbigen import bconds, case, iterate
-from turbigen._mesh import nozzle
+from turbigen import case, iterate
+from turbigen.iterate import _loop
+from turbigen._run import bconds
+from turbigen._run import nozzle
 from turbigen._run import batch, chic, database, include, pipeline, restart, warm_field
 from turbigen._run.pipeline import (
     CUTS_NAME,
@@ -102,7 +104,7 @@ def settled_design(config_path, config, quiet=False):
         say("Converging the design first: this case has no converged run.")
         return None
 
-    if not iterate.converged(config, result):
+    if not _loop.converged(config, result):
         say(
             "Converging the design first: the stored run finished, but its "
             "design errors, or its throttle's mass flow, are outside their "
@@ -143,12 +145,12 @@ def restarted_design(config, field):
         )
     stored, result = found
     datum = dataclasses.replace(config, operating_point=stored.operating_point)
-    if restart.read_stamp(field) != restart.design_stamp(iterate.resolve(datum)):
+    if restart.read_stamp(field) != restart.design_stamp(_loop.resolve(datum)):
         raise ValueError(
             f"chic.solve_datum is off, but the field {field} is stamped for another "
             "design, so it is not this design's datum."
         )
-    if not result.converged or not iterate.converged(config, result):
+    if not result.converged or not _loop.converged(config, result):
         raise ValueError(
             f"chic.solve_datum is off, but the run in {output} did not converge, or "
             "its design errors, or its throttle's mass flow, are outside their "
@@ -178,7 +180,7 @@ def _stored_beside(config_path, config, say):
     if output.resolve() == config_path.resolve() or not field.is_file():
         return None
 
-    if restart.read_stamp(field) != restart.design_stamp(iterate.resolve(config)):
+    if restart.read_stamp(field) != restart.design_stamp(_loop.resolve(config)):
         say(
             f"The answer in {output} is not this design's, its field being "
             "stamped for another, so it does not count as settled."
@@ -301,8 +303,7 @@ def converge_design(
 
     The whole of an iteration, so that `chic` composes it rather than writing a
     second copy --- the same reason `solve` is one function that `iterate` calls
-    repeatedly. Written out twice, the two would drift, which is what happened
-    to `turbigen.main`.
+    repeatedly. Written out twice, the two would drift.
 
     A config with nothing to correct still gets its design point solved once,
     because the sweep that follows needs a field to start from and an answer to
@@ -350,7 +351,7 @@ def converge_design(
     # Iteration -1: warm start the knobs from the database, excluding this
     # run's own directory, where its iterations will land. Skipped when there
     # are no knobs, as `warm_start` would only warn about nothing to do.
-    if iterate.unknowns(config):
+    if _loop.unknowns(config):
         config = database.warm_start(
             config, out_dir, exclude=(out_dir,), samples=samples
         )
@@ -367,14 +368,14 @@ def converge_design(
     )
 
     if config.iterate.correct:
-        config, result, converged = iterate.converge(
+        config, result, converged = _loop.converge(
             config, runner, config.iterate.max_iter
         )
     else:
         # Nothing to correct, so the loop is one pass of it, settled only if
         # its throttle, if any, is too.
         result = runner(config, 0)
-        converged = result.converged and iterate.converged(config, result)
+        converged = result.converged and _loop.converged(config, result)
 
     field = promote_final(out_dir, runner.previous.parent, converged, promote_input)
 
@@ -471,12 +472,8 @@ def promote_final(out_dir, iter_dir, converged, promote_input=False):
     run keeps every iteration whole, because that is exactly when the history
     is what you came to look at.
 
-    Moved rather than copied, and rather than linked as this once was. A copy
-    of `restart.npz` is megabytes duplicated and two files free to disagree; a
-    symlink avoids both but needs a filesystem that has them, and left the same
-    answer reachable by two paths --- which `database` counted twice, the
-    settled iteration being precisely the one that survives its filters.
-    Moving has neither problem: one answer, in one place, as a real file.
+    Moved rather than copied or linked, so that there is one answer in one
+    place: `database` would count a second path to it as another run.
 
     With `promote_input`, the settled iteration's config goes up too, over the
     root one, so that the config beside the promoted field is the design that
@@ -514,10 +511,10 @@ def promote_final(out_dir, iter_dir, converged, promote_input=False):
         destination = out_dir / name
         source.rename(destination)
 
-        # The record of what it started from was written relative to where it
-        # was, so it is rewritten against where it is now.
+        # The files it names were written relative to where it was, so they are
+        # rewritten against where it is now.
         if name == OUTPUT_NAME:
-            _rebase_restart(destination, iter_dir)
+            _rebase_paths(destination, iter_dir)
 
     if promote_input:
         _promote_input(iter_dir / batch.INPUT_NAME, out_dir / batch.INPUT_NAME)
@@ -542,20 +539,22 @@ def _promote_input(source, destination):
     pruned iteration does, so its directory still reads as one run.
     """
     data = ember.yaml_util.read_yaml(source)
+    data = include.relative(include.anchor(data, source.parent), destination.parent)
     data["restart"] = RESTART_NAME
     ember.yaml_util.write_yaml(data, destination)
     iterate.logger.info(f"Wrote the settled design's config over {destination}")
 
 
-def _rebase_restart(path, was_in):
-    """Rewrite the `restart:` of the case file at `path`, which was written in
-    the directory `was_in`, to name the same field from where it is now."""
+def _rebase_paths(path, was_in):
+    """Rewrite the paths in the case file at `path`, which was written in the
+    directory `was_in`, to name the same files from where it is now."""
     data = ember.yaml_util.read_yaml(path)
-    if not isinstance(data, dict) or data.get("restart") is None:
+    if not isinstance(data, dict):
         return
 
-    data = include.relative(include.anchor(data, was_in), path.parent)
-    ember.yaml_util.write_yaml(data, path)
+    rebased = include.relative(include.anchor(data, was_in), path.parent)
+    if rebased != data:
+        ember.yaml_util.write_yaml(rebased, path)
 
 
 def _forget_pruned_start(path):
@@ -836,9 +835,9 @@ def _outlet_DP_adjust(config, result):
     pressure `result` reached at the machine outlet.
 
     The mixed-out mean line carried down the open duct to the exit plane, as
-    the design's own exit pressure is (:func:`turbigen.bconds.design_exit`),
+    the design's own exit pressure is (:func:`turbigen._run.bconds.design_exit`),
     and measured on the same scale as every other `DP_adjust`
-    (:func:`turbigen.bconds.DP_adjust_at`). Loss-free along the duct, so near
+    (:func:`turbigen._run.bconds.DP_adjust_at`). Loss-free along the duct, so near
     the pressure that passes the same flow on the open duct rather than at it:
     where a choke leg departs from, one step from which is its first point.
     """

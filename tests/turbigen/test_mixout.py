@@ -32,8 +32,8 @@ import ember.cut
 import numpy as np
 import pytest
 
-from turbigen import mixout
-from turbigen import _cuts as cuts
+from turbigen._solution import mixout
+from turbigen._solution import cuts
 from turbigen._run import pipeline
 from turbigen.config import Config
 
@@ -67,7 +67,7 @@ CASCADE = {
                     "thickness": {
                         "type": "taylor",
                         "R_LE": 0.05,
-                        "t_max": 0.12,
+                        "t_max": 0.24,
                         "s_tmax": 0.3,
                         "t_TE": 0.03,
                         "tanwedge": 0.18,

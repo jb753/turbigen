@@ -1,6 +1,6 @@
 """Tests for queue submission.
 
-Nothing here shells out: `job.run_process` is the one place this module leaves
+Nothing here shells out: `job._run_process` is the one place this module leaves
 the process, so it is replaced and the calls it would have made are asserted
 on. What matters is that a submitted invocation says exactly what the local one
 would have said, which is the only way a queued run can silently differ from a
@@ -11,10 +11,11 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from turbigen import job
 from turbigen import _cli as cli
-from turbigen import main
+from turbigen._cli import main
 
 CASE = """
 fluid:
@@ -50,7 +51,7 @@ def calls(monkeypatch):
             return "Submitted batch job 4812291"
         return "17"
 
-    monkeypatch.setattr(job, "run_process", fake)
+    monkeypatch.setattr(job, "_run_process", fake)
     return seen
 
 
@@ -160,7 +161,7 @@ def test_slurm_waits_on_the_jobs_after_names(batch, calls):
 
     ((argv, cwd),) = calls
     assert "--dependency=afterok:4812290:4812291_2" in argv
-    assert "--dependency" not in (Path(cwd) / job.SCRIPT_NAME).read_text()
+    assert "--dependency" not in (Path(cwd) / job._SCRIPT_NAME).read_text()
 
 
 def test_slurm_without_after_has_no_dependency(batch, calls):
@@ -193,7 +194,7 @@ def test_slurm_runs_where_it_was_submitted(tmp_path, monkeypatch):
     """The array runs from the submitting directory, not the tasks' parent,
     so the same matplotlibrc and relative paths apply as on a local run."""
     monkeypatch.chdir(tmp_path)
-    tasks = tmp_path / "runs" / job.TASKS_NAME
+    tasks = tmp_path / "runs" / job._TASKS_NAME
 
     script = job.Slurm().script("b", "run", (), tasks)
 
@@ -216,7 +217,7 @@ def test_slurm_expands_the_config_and_not_the_options():
 
     assert '"$CONFIG"' in script
     assert "-s mean_line.psi=1.8" in script
-    assert f'sed -n "${{SLURM_ARRAY_TASK_ID}}p" {job.TASKS_NAME}' in script
+    assert f'sed -n "${{SLURM_ARRAY_TASK_ID}}p" {job._TASKS_NAME}' in script
 
 
 def test_slurm_submits_one_array_over_a_file_of_tasks(batch, calls):
@@ -233,13 +234,13 @@ def test_slurm_submits_one_array_over_a_file_of_tasks(batch, calls):
     ((argv, cwd),) = calls
     assert argv[0].endswith("sbatch")
     assert argv[1] == "--array=1-3"
-    assert argv[2] == job.SCRIPT_NAME
+    assert argv[2] == job._SCRIPT_NAME
     assert cwd == str(base)
 
-    written = (base / job.TASKS_NAME).read_text().splitlines()
+    written = (base / job._TASKS_NAME).read_text().splitlines()
     assert written == [str(path.resolve()) for path in batch]
 
-    assert (base / job.SCRIPT_NAME).is_file()
+    assert (base / job._SCRIPT_NAME).is_file()
     assert "4812291" in str(ids[0])
 
 
@@ -524,6 +525,32 @@ def test_a_submitted_restart_names_the_same_field(batch, tmp_path, monkeypatch):
     ]
 
 
+@pytest.mark.parametrize(
+    "typed, sent",
+    [
+        ("database.path=runs/*/output.yaml", "database.path={}"),
+        ("database={path: runs/*/output.yaml, k: 3}", "database={{k: 3, path: {}}}"),
+        ("database.k=3", "database.k=3"),
+        ("database=null", "database=null"),
+    ],
+)
+def test_a_submitted_database_globs_the_same_runs(
+    typed, sent, batch, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    args = cli._make_parser().parse_args(["run", str(batch[0]), "-s", typed, "-Q"])
+
+    glob = tmp_path.resolve() / "runs" / "*" / "output.yaml"
+    flag, override = cli.task_options(args)
+    assert flag == "-s"
+
+    # The values as read back, since a Windows path is quoted for its drive.
+    key, value = override.split("=", 1)
+    key_sent, value_sent = sent.format(glob).split("=", 1)
+    assert key == key_sent
+    assert yaml.safe_load(value) == yaml.safe_load(value_sent)
+
+
 def test_a_submitted_copy_still_knows_it_is_one(batch):
     """`-o` is not passed on, but what it implies about the config is.
 
@@ -592,7 +619,7 @@ def test_batch_writes_members_and_submits_them(datum, calls):
     assert argv[0].endswith("sbatch")
     assert argv[1] == "--array=1-2"
 
-    written = (path.parent / "batch_0000" / job.TASKS_NAME).read_text().splitlines()
+    written = (path.parent / "batch_0000" / job._TASKS_NAME).read_text().splitlines()
     assert written == [str(member.resolve()) for member in members]
 
 
@@ -615,7 +642,7 @@ def test_a_batch_is_submitted_as_run_without_an_iterate_section(datum, calls):
 
     main.main(["batch", str(path), "-n", "2", "--queue"])
 
-    assert " run " in (path.parent / "batch_0000" / job.SCRIPT_NAME).read_text()
+    assert " run " in (path.parent / "batch_0000" / job._SCRIPT_NAME).read_text()
 
 
 def test_a_batch_is_submitted_as_iterate_when_the_datum_iterates(datum, calls):
@@ -629,7 +656,7 @@ def test_a_batch_is_submitted_as_iterate_when_the_datum_iterates(datum, calls):
 
     main.main(["batch", str(path), "-n", "2", "--queue"])
 
-    assert " iterate " in (path.parent / "batch_0000" / job.SCRIPT_NAME).read_text()
+    assert " iterate " in (path.parent / "batch_0000" / job._SCRIPT_NAME).read_text()
 
 
 def test_a_submitted_batch_carries_no_options(datum, calls):
@@ -642,7 +669,7 @@ def test_a_submitted_batch_carries_no_options(datum, calls):
 
     main.main(["batch", str(path), "-n", "2", "-s", "mean_line.mdot=17.0", "--queue"])
 
-    script = (path.parent / "batch_0000" / job.SCRIPT_NAME).read_text()
+    script = (path.parent / "batch_0000" / job._SCRIPT_NAME).read_text()
     assert "-s" not in script
 
     member = next((path.parent / "batch_0000").glob("*/input.yaml"))

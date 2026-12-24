@@ -9,19 +9,19 @@ The two point opposite ways, which is why they are separate modules and
 separate verbs. Reading *deduces* --- the design variables are whatever the
 runs differ in, the ranges whatever they cover. Writing must be *told*, because
 an empty archive differs in nothing. So `batch:` declares what varies, and that
-is not a relapse into the old `IndependentConfig`: a design of experiments is a
-statement of intent, not an observation.
+is no contradiction: a design of experiments is a statement of intent, not
+an observation.
 
 There are two ways to say what varies, and they are the two questions anyone
 asks of a design. `bounds:` gives a box to fill quasi-randomly, which is what
 builds an archive worth interpolating in. `values:` names the points outright,
-which is the parameter study you run to see a trend --- and which used to be a
-shell loop over ``-s``, writing every design into one directory and clobbering
-the last, because output goes beside the config it was given and a loop varies
-the value without varying the path.
+which is the parameter study you run to see a trend. A shell loop over ``-s``
+would write every design into one directory, each clobbering the last,
+because output goes beside the config it was given and a loop varies the
+value without varying the path.
 
 Nothing here runs anything. A verb that both chose designs and executed them
-would be a scheduler, and the package this replaces already has two of those.
+would be a scheduler; running them is what ``--queue`` and ``job:`` are for.
 """
 
 import dataclasses
@@ -33,7 +33,7 @@ import warnings
 import numpy as np
 import yaml
 
-from turbigen import node
+from turbigen._run import paths as config_paths
 from turbigen.design import DesignError
 from turbigen.node import FrozenDict, Node
 
@@ -68,44 +68,23 @@ class Batch(Node):
     bounds: dict = dataclasses.field(default_factory=FrozenDict)
     """Range of each design variable, keyed by path: ``{path: [lo, hi]}``.
 
-    Points are drawn from the box quasi-randomly, in an order whose every
-    prefix fills it, so a batch can be extended without being regenerated.
+    Points are drawn from the box quasi-randomly, in an order that fills it
+    evenly however many are taken, so a batch can be extended later.
 
-    Paths are spelled as :func:`~turbigen.node.flatten` writes them, the same
-    as `database.variables`, so a design variable is named identically wherever
-    it appears.
-
-    A key may join several paths with commas, which ties them: one value is
-    drawn and written to every one of them. That is how a quantity spread
-    over several leaves --- the suction peak of each section of a row --- moves
-    as one variable, without a dimension of the box per leaf. See `members`.
-
-    A mapping rather than a list of triples because this is the one section a
-    user writes by hand and ``mean_line.psi: [1.2, 2.0]`` is the shortest
-    honest spelling of it. Held as a :class:`~turbigen.node.FrozenDict`, so a
-    `Config` holding one stays hashable.
+    Paths are spelled as ``--set`` takes them, such as
+    ``blades[0].sections[1].dchi_TE``. Several joined with commas are given the
+    same value, so vary together.
     """
 
     values: dict = dataclasses.field(default_factory=FrozenDict)
     """Values of each design variable to run at: ``{path: [v0, v1, ...]}``.
 
-    The members are the full factorial over these lists: every combination,
-    once. A mapping says that each variable takes each of its values, and the
-    product is the only reading of that which does not silently require the
-    lists to be the same length.
-
-    Named rather than drawn, so the batch is the same every time it is written
-    and no seed enters into it. This is the parameter study --- three values of
-    one variable, and a trend to plot --- as against ``bounds:``, which fills a
-    space to be interpolated in later.
+    The batch is every combination of the values listed. For a parameter study,
+    where ``bounds:`` fills a space to be interpolated in.
     """
 
     seed: int = 0
-    """Seed for the scrambled sequence. The space, so it lives in the file.
-
-    Read only when ``bounds:`` is what varies: a grid of named values is already
-    the same every time.
-    """
+    """Seed for the random sequence. Read only with ``bounds:``."""
 
     def is_grid(self):
         """Return whether this batch names its points rather than drawing them."""
@@ -156,7 +135,7 @@ class Batch(Node):
                 "bounds: to fill a box, or values: to run named points."
             )
 
-        leaves = node.flatten(config)
+        leaves = config_paths.flatten(config)
         seen = set()
 
         for path in self.paths():
@@ -547,7 +526,9 @@ def taken_points(directories, spec):
                 continue
 
             flat = {}
-            node._leaves(yaml.safe_load(member.read_text()) or {}, "", flat)
+            config_paths.collect_leaves(
+                yaml.safe_load(member.read_text()) or {}, "", flat
+            )
             missing = [leaf for leaf in leaves if leaf not in flat]
             if missing:
                 logger.warning(
@@ -617,7 +598,7 @@ def _build(config, datum, paths, values):
         # serialises. A named whole number is left as it was typed: `values:`
         # allows integers, and a blade count must stay one.
         for leaf in members(path):
-            node.set_by_path(
+            config_paths.set_by_path(
                 data, leaf, value if isinstance(value, int) else float(value)
             )
 

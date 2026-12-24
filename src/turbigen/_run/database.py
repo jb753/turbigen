@@ -1,6 +1,6 @@
 """Starting an iteration from designs already run.
 
-:func:`~turbigen.iterate.converge` begins wherever the file left its knobs,
+:func:`~turbigen.iterate._loop.converge` begins wherever the file left its knobs,
 then spends CFD on walking them to the answer. When similar machines have
 already been solved, that first guess is needlessly bad: a design close to one
 already run should start near its neighbour's converged recambers, not at
@@ -11,17 +11,14 @@ So a run is a *sample*: its config records the knobs it ended on, and its
 scattered map of converged designs, and a new design is warm-started by
 blending the nearest.
 
-Nothing is declared. The package this replaces asks for the independent
-variables in the file, as `IndependentConfig`, with limits for each; here the
-design variables are whatever the finished runs *differ in*, and the range to
+Nothing is declared: the design variables are whatever the finished runs *differ in*, and the range to
 normalise them by is whatever range they cover. What is not a design variable
 is told rather than guessed: an :class:`~turbigen.iterate.Iterator` declares
 which config leaves it moves, and those are outputs of the iteration rather
 than inputs to it.
 
 The prediction is a linear trend plus inverse distance weighting of what the
-trend misses --- see :func:`_predict` for why that, and not the polynomial
-surrogate it replaces.
+trend misses --- see :func:`_predict` for why that.
 """
 
 import logging
@@ -29,7 +26,9 @@ from pathlib import Path
 
 import numpy as np
 
-from turbigen import iterate, node
+from turbigen import iterate
+from turbigen._run import paths as config_paths
+from turbigen.iterate import _loop
 from turbigen.node import Node
 
 logger = logging.getLogger("turbigen.iterate")
@@ -60,51 +59,34 @@ class Database(Node):
     """Finished runs to start an iteration from."""
 
     path: str = ""
-    """Glob matching the case files to read, relative to the config file.
+    """Glob matching the case files to read.
 
-    Recursive patterns are the point: ``../runs/**/output.yaml``. Matching the
-    per-iteration subdirectories of an earlier iterate as well as its final
-    answer is harmless, because what makes a match a sample is read from its
-    ``result:`` rather than from where it sits.
+    A path relative to the file that names it, or to the working directory when
+    set on the command line with ``-s database.path=GLOB``.
 
-    ``output.yaml`` is written by any command with something to record, `report`
-    included, so matching one is not by itself evidence that a run happened
-    there. What makes a match a sample is its ``result:``, and a report that
-    reached no answer writes the config alone --- which has no status but
-    :attr:`~turbigen.runs.Status.NONE`, and only a settled run is a sample.
-
-    The matches are found by :func:`turbigen.runs.find`, as any list of runs
-    is: one per directory, none under a hidden directory. An ``input.yaml``
-    matched is answered by the ``output.yaml`` beside it.
+    May be recursive, as in ``../runs/**/output.yaml``. Only runs whose design
+    settled are used, so matching the iterations of an earlier `iterate`, or
+    runs that failed, does no harm.
     """
 
     power: float = 2.0
     """Exponent on inverse distance. Higher weights the nearest sample more."""
 
     max_distance: float = 0.8
-    """Farthest normalised distance a sample's field is seeded from.
+    """Farthest normalised distance a sample's field is used from; beyond it
+    the march starts from the meridional guess.
 
-    Beyond it the march starts from the meridional guess instead. Distance is
-    measured in the unit cube the samples span, where a design inside a Sobol
-    sweep of 32 in seven variables is typically 0.5 from its nearest sample and
-    one of only six is 0.8, so this is past ordinary spacing once a sweep has
-    a few tens of runs finished, and early in one keeps only the closer half
-    of the seeds. A design that far
-    out lies outside the samples on some axis, and a neighbour's field corrected
-    onto it can carry flow the guess would not: reversed endwall flow at a
-    mixing plane, which diverges a soft start the guess survives.
-
-    Only the field. The knobs are still predicted by :func:`warm_start`,
-    whose clip to the range the samples span keeps it meshable at any
-    distance.
+    Each design variable is scaled to run from zero to one over the samples,
+    and distance measured in that space. The field of a design too different
+    from this one can diverge where the guess would not. The starting design
+    variables are predicted from the samples at any distance.
     """
 
     variables: tuple[str, ...] = ()
-    """Design variables to use, as `node.flatten` spells them.
+    """Design variables to measure distance in, spelled as `-s` takes them.
 
-    Empty, and normally left so: the point of this module is that they are
-    deduced. An escape hatch for a database whose runs happen to differ in
-    something that is not a design variable.
+    Normally left empty, for every design variable the runs differ in. Set it
+    if they differ in something that should not count.
     """
 
     def load(self, config, anchor, exclude=()):
@@ -140,7 +122,7 @@ class Database(Node):
         # `Database`: at module scope this closes a cycle through `case`.
         from turbigen import runs
 
-        wanted = set(iterate.unknowns(config))
+        wanted = set(_loop.unknowns(config))
         identity = _profile_identity(config)
         excluded = tuple(Path(directory).resolve() for directory in exclude)
 
@@ -185,11 +167,13 @@ class Database(Node):
 
         # A query cannot be placed on an axis its own config does not have; a
         # sample missing one is already left out by `varying`.
-        query = set(node.flatten(config))
+        query = set(config_paths.flatten(config))
 
         return tuple(
             path
-            for path in node.varying(node.flatten(sample) for sample in samples)
+            for path in config_paths.varying(
+                config_paths.flatten(sample) for sample in samples
+            )
             if path in query
             and path not in owned
             and (_root(path) in SUBTREE or path in targets)
@@ -222,7 +206,7 @@ def warm_start(config, anchor, exclude=(), samples=None):
     if config.database is None:
         return config
 
-    names = tuple(sorted(iterate.unknowns(config)))
+    names = tuple(sorted(_loop.unknowns(config)))
     if not names:
         logger.warning("Nothing is being iterated, so there is nothing to start.")
         return config
@@ -244,9 +228,7 @@ def warm_start(config, anchor, exclude=(), samples=None):
     variables = config.database.candidates(config, samples)
 
     X = gather(samples, variables)
-    U = np.array(
-        [[iterate.unknowns(s)[name] for name in names] for s in samples], float
-    )
+    U = np.array([[_loop.unknowns(s)[name] for name in names] for s in samples], float)
     xq = gather([config], variables)[0]
 
     lo, span = _scale(X)
@@ -259,10 +241,10 @@ def warm_start(config, anchor, exclude=(), samples=None):
     logger.info(
         f"Starting from {len(samples)} finished run(s), over "
         f"{len(variables)} design variable(s):\n"
-        + _format_table(iterate.unknowns(config), predicted)
+        + _format_table(_loop.unknowns(config), predicted)
     )
 
-    for iterator in iterate.iterators(config):
+    for iterator in _loop.iterators(config):
         mine = {
             name: predicted[name]
             for name in iterator.unknowns(config)
@@ -343,7 +325,7 @@ def gather(configs, paths):
     :mod:`~turbigen._surrogate`, so that a design variable is read off a sample
     the same way whichever of them is reading it.
     """
-    flat = [node.flatten(config) for config in configs]
+    flat = [config_paths.flatten(config) for config in configs]
     return np.array([[leaves[path] for path in paths] for leaves in flat], float)
 
 
@@ -370,13 +352,14 @@ def _compatible(path, config, wanted, identity=None):
     the same names: ``inlet_profile.DPo[0]`` is a Legendre coefficient in one
     and a POD coefficient in the other, and blending the two is meaningless.
     """
-    if set(iterate.unknowns(config)) != wanted:
+    if set(_loop.unknowns(config)) != wanted:
         # A different row count, or a different set of iterators. There is no
         # correspondence between its knobs and this design's.
         return False
 
     if identity is not None:
-        theirs = getattr(config.inlet_profile, "identity", None)
+        profile = config.inlet_profile
+        theirs = None if profile is None else profile.identity
         if theirs != identity:
             logger.warning(
                 f"Skipping {path}, whose inlet profile is written in different "

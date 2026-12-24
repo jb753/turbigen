@@ -14,10 +14,9 @@ import pytest
 from test_blade import SPF, blade, build
 
 import turbigen.blade
-import turbigen._util
 from turbigen import ThicknessDesign
 from turbigen.thickness import ClarkThickness, Impeller
-from turbigen import _shapespace as shapespace
+from turbigen._curves import shapespace
 
 CLARK = {
     "type": "clark",
@@ -163,7 +162,7 @@ def test_coefficients_move_only_the_interior():
     )
 
     for coeff in (((), ()), ((2.0, -1.5), (-1.0, 3.0)), ((0.0, 9.0), (9.0, 0.0))):
-        for side in design(coeff=coeff).tau(ends):
+        for side in design(coeff=coeff)._tau(ends):
             np.testing.assert_allclose(side, expected, atol=1e-15)
 
 
@@ -290,7 +289,7 @@ def test_a_clark_blade_is_shaped_and_counted():
     lopsidedness below a statement about the thickness. The pressure-side
     blend, `blend_circum`, puts most of that side's thickness on
     circumferentially and so lengthens its `theta` departure without changing
-    how thick that side is --- see `turbigen.blade.normal_fraction`.
+    how thick that side is --- see `turbigen.blade._normal_fraction`.
     """
     machine = build(blades=blades()).design()
     row = machine.rows[0]
@@ -341,7 +340,7 @@ def test_each_coefficient_acts_where_it_is_sampled(i_surface):
     leading-to-trailing edge rescaling are all in it.
     """
     order = design().order
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
 
     def surface(coeff):
         thickness = {**CLARK, "coeff": coeff}
@@ -433,7 +432,7 @@ def test_coefficients_evaluate_the_same_curve():
     would be shaping a different aerofoil from the one that gets meshed.
     """
     thickness = design()
-    for row, side in zip(thickness.tau_coeff, thickness.tau(M)):
+    for row, side in zip(thickness.tau_coeff, thickness._tau(M)):
         np.testing.assert_allclose(
             shapespace.evaluate_bernstein(row, M), side, atol=1e-14
         )

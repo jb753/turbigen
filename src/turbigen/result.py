@@ -6,6 +6,7 @@ import numpy as np
 
 from turbigen.machine import Machine
 from turbigen.meanline import MeanLine
+from turbigen._util import lock_fields
 
 
 @dataclasses.dataclass(frozen=True)
@@ -61,7 +62,7 @@ class Result:
     """
 
     cuts: object | None = None
-    """The :class:`~turbigen._cuts.Cuts` of the solved grid, once there is one.
+    """The :class:`~turbigen._solution.cuts.Cuts` of the solved grid, once there is one.
 
     Everything downstream of a solve reads the flow here rather than off the
     grid, so the grid is cut once and need not outlive the run. In memory
@@ -125,6 +126,10 @@ class Result:
     was then and not as it ran, so a record that must name an exact commit
     belongs in the config's `notes`, written by whatever knows the checkout.
     """
+
+    def __post_init__(self):
+        # Frozen stops a field being reassigned; this stops one being written
+        lock_fields(self)
 
     @property
     def nominal(self) -> MeanLine:

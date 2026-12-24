@@ -20,13 +20,13 @@ classifiers = [
   "Operating System :: OS Independent",
 ]
 dependencies = [
-    'matplotlib~=3.10.0',
-    "numpy~=2.5.0",
-    # As ember pins it, which brings it in anyway; named here because the
+    'matplotlib>=3.10.9,<4',
+    "numpy>=2.3,<3",
+    # As ember asks for it, which brings it in anyway; named here because the
     # annulus's inverse map uses it directly, for its single precision.
-    'pykdtree~=1.4.3',
-    'PyYAML~=6.0.0',
-    'scipy~=1.18.0',
+    'pykdtree>=1.4.3',
+    'PyYAML>=6.0.3,<7',
+    'scipy>=1.16,<2',
     # Compatible-release pin on the minor version: ember follows semver from
     # 0.1.0, and until 1.0.0 a minor release may break the public API without
     # deprecating first, so each minor release is adopted deliberately, while
@@ -51,15 +51,17 @@ dependencies = [
     # 0.8.0 removes `ember.elliptic`, keeping in the private `ember._ohmesh`
     # the settling sweeps and cost the passage mesher calls, and changes the
     # solver's defaults; 0.8.1 fixes the structured cut of a hole whose sides
-    # lean, which the comp_022_stage inlet plane of the mesher's hard cases is.
+    # lean, which the comp_022_stage inlet plane of the mesher's hard cases is;
+    # 0.9.0 makes fluids immutable and takes numpy from 2.3; 0.9.1 logs every 50
+    # steps by default and describes `Solver.n_step`, neither of which turbigen
+    # restates, and stops refusing some sound cuts and matching mixing planes.
     # It ships wheels for every platform CI runs on -- which is what lets CI
     # install with --only-binary ember-cfd on runners that have no Fortran
-    # toolchain. ember requires numpy 2.5, which is why the numpy and scipy
-    # pins above are what they are.
+    # toolchain.
     #
     # Keep in sync with the "ember" intersphinx URL in doc/conf.py, which must
     # point at the docs for the minor release pinned here.
-    'ember-cfd~=0.8.1',
+    'ember-cfd~=0.9.1',
 ]
 description = "Framework for turbomachinery design and computational fluid dynamics simulation"
 readme = "README.md"
@@ -71,12 +73,12 @@ Documentation = "https://turbigen.org"
 Source = "https://github.com/jb753/turbigen"
 
 [project.scripts]
-turbigen = "turbigen.main:main"
+turbigen = "turbigen._cli.main:main"
 
 [tool.setuptools.package-data]
 # The plotting style turbigen.post.styled applies to its figures, and the run
-# browser's page, which turbigen.serve serves and exports.
-turbigen = ["*.mplstyle", "serve/static/*"]
+# browser's page, which turbigen._cli.serve serves and exports.
+turbigen = ["*.mplstyle", "_cli/serve/static/*"]
 
 [tool.ruff.lint]
 # E741/E743: allow ambiguous variable and function names (e.g. I, l, O).
@@ -95,14 +97,13 @@ version_file = "src/turbigen/_version.py"
 
 [dependency-groups]
 dev = [
-    'sphinx~=8.0.0',
+    # Below 10, which may drop the legacy autodoc that doc/conf.py asks for.
+    'sphinx>=8.2,<10',
     'sphinx-autobuild',
     'sphinx-argparse',
     'sphinxcontrib-programoutput',
     'sphinxcontrib-bibtex',
     'pydata-sphinx-theme',
-    'setuptools<81',  # sphinxcontrib-bibtex needs pkg_resources, removed in setuptools 81+
-    'snowballstemmer==2.2.0',
     'autodocsumm',
     'pytest',
     'pytest-xdist',
@@ -123,4 +124,4 @@ dev = [
 ]
 
 [tool.uv]
-managed = false
+managed = true

@@ -16,8 +16,10 @@ import pytest
 import yaml
 
 from turbigen import iterate
+from turbigen.iterate import _loop
+from turbigen.post import _report
 from turbigen import _cli as cli
-from turbigen import main
+from turbigen._cli import main
 from turbigen._run import loop, pipeline, plugins, restart
 
 CASE = """
@@ -439,7 +441,7 @@ blades:
         thickness:
           type: taylor
           R_LE: 0.05
-          t_max: 0.12
+          t_max: 0.24
           s_tmax: 0.3
           t_TE: 0.03
           tanwedge: 0.18
@@ -896,11 +898,12 @@ def test_a_raising_measurement_still_leaves_the_field_and_the_log(
     transcript are what someone needs.
     """
     from turbigen import iterate
+    from turbigen.iterate import _loop
 
     def refuse(config, result, strict=True):
         raise iterate.MeasurementError("nothing could be measured, on purpose")
 
-    monkeypatch.setattr(cli.iterate, "errors", refuse)
+    monkeypatch.setattr(cli._loop, "errors", refuse)
 
     assert main.main(["run", str(run_case), "--no-report"]) == 1
 
@@ -928,7 +931,7 @@ def test_a_raising_measurement_leaves_the_whole_grid(run_case, monkeypatch):
     def refuse(config, result, strict=True):
         raise iterate.MeasurementError("nothing could be measured, on purpose")
 
-    monkeypatch.setattr(cli.iterate, "errors", refuse)
+    monkeypatch.setattr(cli._loop, "errors", refuse)
 
     assert main.main(["run", str(run_case)]) == 1
 
@@ -1037,7 +1040,6 @@ def test_no_report_draws_nothing_but_saves_what_it_would_plot(ran_case):
     """--no-report is for a run whose figures nobody will open: no post.pdf, the
     one left by the run before removed, and the data still there for a report
     drawn later."""
-    from turbigen import post
 
     out = ran_case.parent
     assert (out / "post.pdf").is_file()
@@ -1045,7 +1047,7 @@ def test_no_report_draws_nothing_but_saves_what_it_would_plot(ran_case):
     assert main.main(["run", str(ran_case), "-f", "--no-report"]) == 0
 
     assert not (out / "post.pdf").exists()
-    assert post.read_report_data(out / post.POST_DATA_NAME)
+    assert _report.read_report_data(out / _report.POST_DATA_NAME)
 
     assert main.main(["report", str(ran_case)]) == 0
     assert (out / "post.pdf").is_file()
@@ -1827,6 +1829,23 @@ def test_out_dir_needs_no_force(ran_case, tmp_path):
     ) == 0
 
 
+def test_report_does_not_advise_a_force_it_lacks(run_case, tmp_path, capsys):
+    """Refused over another config, it says what report itself can do."""
+    from turbigen._run import batch
+
+    workdir = tmp_path / "drawn"
+    command = ["report", str(run_case), "-o", str(workdir)]
+    assert main.main(command) == 0
+    recorded = (workdir / batch.INPUT_NAME).read_text()
+
+    assert main.main(command + ["-s", "mesh.yplus=25.0"]) == 1
+
+    printed = capsys.readouterr().err
+    assert "is not the config about to be solved" in printed
+    assert "-f" not in printed and "-o" in printed
+    assert (workdir / batch.INPUT_NAME).read_text() == recorded
+
+
 @pytest.mark.parametrize("verb", ["design", "report"])
 def test_a_verb_with_no_answer_to_lose_never_refuses(run_case, tmp_path, verb):
     """Scoped by capability, so neither needs naming.
@@ -1949,7 +1968,7 @@ def test_a_report_hands_the_chain_the_whole_trajectory(tmp_path, monkeypatch):
     # not merely about the shape of it.
     trajectory = [(config, Result(error={"k": float(i)})) for i in range(3)]
 
-    post.write_report(trajectory, tmp_path)
+    _report.write_report(trajectory, tmp_path)
 
     assert seen["chain"] == trajectory
     assert seen["post"][1] is trajectory[-1][1]
@@ -1959,8 +1978,8 @@ def _iterations_drawn(directory):
     """The iteration plot's data in the report saved in `directory`, or None."""
     from turbigen import post
 
-    entries = post.read_report_data(directory / post.POST_DATA_NAME)
-    found = entries.get(post.data_key(post.IterationPlot()))
+    entries = _report.read_report_data(directory / _report.POST_DATA_NAME)
+    found = entries.get(_report.data_key(post.IterationPlot()))
     return None if found is None else found[1]
 
 
@@ -2250,6 +2269,23 @@ def test_a_copied_config_is_replaced_by_the_settled_design(tmp_path):
         assert kept["design"] == "settled"
 
 
+def test_promoted_files_glob_the_same_database(tmp_path):
+    """Both were written one directory further down."""
+    from turbigen._run import batch
+
+    iter_dir = tmp_path / "iter_0000"
+    iter_dir.mkdir()
+    for name in (batch.INPUT_NAME, cli.OUTPUT_NAME):
+        data = {"restart": None, "database": {"path": "../../runs/*/output.yaml"}}
+        (iter_dir / name).write_text(yaml.safe_dump(data))
+
+    loop.promote_final(tmp_path, iter_dir, converged=True, promote_input=True)
+
+    for name in (batch.INPUT_NAME, cli.OUTPUT_NAME):
+        promoted = yaml.safe_load((tmp_path / name).read_text())
+        assert promoted["database"]["path"] == "../runs/*/output.yaml"
+
+
 def test_a_settled_copy_re_runs_from_its_own_field(settled_case, tmp_path, caplog):
     """The whole point: the promoted config and its field go together."""
     from turbigen._run import batch
@@ -2488,18 +2524,20 @@ def test_iterate_moves_the_design_and_records_why(iterate_case):
     assert after == pytest.approx(before - gain * error)
 
 
-def test_iterate_starts_from_the_database(iterate_case, tmp_path):
+@pytest.mark.parametrize("elsewhere", [False, True])
+def test_iterate_starts_from_the_database(elsewhere, iterate_case, tmp_path):
     """A design near one already solved starts where that one finished.
 
     The archive is fabricated rather than solved: what is under test is that
     the verb reads the key, anchors the glob on the config file and applies the
     prediction before the first run, none of which needs a march to prove. One
-    sample, so every query sits on top of it and the answer is exact.
+    sample, so every query sits on top of it and the answer is exact. The glob
+    is the config file's wherever `-o` puts the run.
     """
     from turbigen import Config, Result, case
 
     archived = Config.from_file(iterate_case)
-    archived = iterate.Deviation().with_unknowns(archived, {"dchi_TE[0]": 7.5})
+    archived = iterate.Deviation().with_unknowns(archived, {"dchi_TE[0]": 4.5})
     archived = iterate.Incidence().with_unknowns(archived, {"dchi_LE[0][0]": -3.25})
 
     directory = tmp_path / "archive" / "000"
@@ -2524,13 +2562,16 @@ def test_iterate_starts_from_the_database(iterate_case, tmp_path):
             "-s",
             "iterate.max_iter=1",
             "--no-report",
+            *(["-o", str(tmp_path / "some" / "where")] if elsewhere else []),
         ]
     )
+    if elsewhere:
+        out = tmp_path / "some" / "where"
 
     started, _ = case.read(out / "iter_0000" / cli.OUTPUT_NAME, design=False)
 
-    assert iterate.unknowns(started)["dchi_TE[0]"] == pytest.approx(7.5)
-    assert iterate.unknowns(started)["dchi_LE[0][0]"] == pytest.approx(-3.25)
+    assert _loop.unknowns(started)["dchi_TE[0]"] == pytest.approx(4.5)
+    assert _loop.unknowns(started)["dchi_LE[0][0]"] == pytest.approx(-3.25)
 
 
 #
@@ -3475,21 +3516,18 @@ def test_report_out_dir_numbers_a_new_directory_each_time(ran_case, tmp_path):
 
 def test_a_run_saves_its_plot_data_stamped_as_its_cuts(ran_case):
     """The extracts beside the cuts they came from, of the same design."""
-    from turbigen import post
-    from turbigen import _cuts as cuts
+    from turbigen._solution import cuts
 
     out = ran_case.parent
-    path = out / post.POST_DATA_NAME
-    stamp = post.read_report_stamp(path)
+    path = out / _report.POST_DATA_NAME
+    stamp = _report.read_report_stamp(path)
     assert stamp == cuts.Cuts.read_stamp(out / pipeline.CUTS_NAME)
-    assert post.read_report_data(path)
+    assert _report.read_report_data(path)
 
 
 def test_a_settled_design_promotes_its_plot_data(settled_case):
-    from turbigen import post
-
     out = settled_case.parent
 
     assert main.main(["iterate", str(settled_case), "-s", "iterate.max_iter=3"]) == 0
 
-    assert post.read_report_data(out / post.POST_DATA_NAME)
+    assert _report.read_report_data(out / _report.POST_DATA_NAME)

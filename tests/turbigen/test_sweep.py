@@ -42,6 +42,11 @@ Test cases:
 - test_the_blend_is_confined_to_the_swept_blade
 - test_the_guess_of_a_swept_machine_is_finite
 - test_the_h_mesh_puts_the_blade_between_its_swept_edges
+- test_the_h_mesh_walls_are_on_a_blade_past_its_stations: any gap length
+- test_the_h_mesh_is_periodic_up_to_a_swept_leading_edge
+- test_the_h_mesh_walls_are_on_a_blade_in_a_curved_annulus: unswept too
+- test_the_arc_fraction_is_distance_along_the_section: and its inverse
+- test_a_cusp_closes_a_blade_swept_past_its_stations
 - test_the_passage_mesh_puts_the_blade_between_its_swept_edges
 - test_swept_meshes_have_no_folded_cells
 - test_the_guess_lays_on_a_swept_passage_mesh
@@ -49,20 +54,21 @@ Test cases:
 - test_the_passage_mesh_refuses_an_edge_past_its_mixing_plane
 """
 
+import dataclasses
 import pickle
 
 import ember.util
 import numpy as np
 import pytest
-from test_blade import blade, build
-from test_mesh import MESH
+from test_blade import ANNULUS, blade, build
+from test_mesh import MESH, RADIAL_OUTLET
 from test_ohpmesh import MESH as MESH_OHP
 
 import turbigen.blade
 import turbigen._run.guess
-import turbigen._util
-from turbigen._mesh.ohpmesh import OHPassage
+from turbigen.mesh._ohp.passage import OHPassage
 from turbigen._run import guess
+from turbigen.config import Config
 from turbigen.mesh import Mesher
 
 SWEEP = {"dm_LE": 0.1, "dm_TE": -0.05}
@@ -473,7 +479,7 @@ def test_the_guess_turns_between_the_swept_edges(pinched, machine):
 
 def test_a_swept_surface_is_at_the_edge_of_its_passage(pinched):
     row = pinched.rows[0]
-    m = turbigen.blade.CHORD_FRACTION
+    m = turbigen.blade.Blade.M_EVAL
     mid = (m > 0.2) & (m < 0.8)
     for expected, surf in zip((0.0, 1.0), row.blade.evaluate_section(0.5)):
         m_row = surf[mid, 3] - row.blade.row_annulus.m_LE
@@ -581,6 +587,98 @@ def test_the_h_mesh_puts_the_blade_between_its_swept_edges(swept_h):
             )
             edges = machine.rows[i_row].blade.evaluate_swept_m([0.0, 1.0], spf)
             np.testing.assert_allclose([m[on].min(), m[on].max()], edges, atol=5e-3)
+
+
+@pytest.mark.parametrize("cx_gap", [[0.06, 0.03, 0.06], [0.2, 0.3, 0.2]])
+@pytest.mark.parametrize("dm", [-0.1, 0.1])
+def test_the_h_mesh_walls_are_on_a_blade_past_its_stations(dm, cx_gap):
+    """The scale of `m` jumps at a station, by the ratio of gap to chord, so
+    both gaps shorter and longer than the chords are tried."""
+    offset = {"dm_LE": dm, "dm_TE": dm}
+    config = build(
+        blades=[blade(section=offset), blade(dchi_LE=2.0, section=offset)],
+        annulus={**ANNULUS, "cx_gap": cx_gap},
+        mesh=MESH,
+    )
+    machine = config.design()
+    grid = config.mesh.mesh(machine)
+    for i_row, (block,) in enumerate(grid.rows):
+        j = block.shape[1] // 2
+        spf = float(machine.annulus.evaluate_mspf(block.xrt[0, j, 0, :2])[1])
+        edges = machine.rows[i_row].blade.evaluate_swept_m([0.0, 1.0], spf)
+        for k in (0, -1):
+            on, m = _on_blade(
+                machine, i_row, *(v[:, j, k] for v in (block.x, block.r, block.t)), spf
+            )
+            # Short of the trailing edge, which a square one is cut across
+            inside = (m > edges[0] + 1e-3) & (m < edges[0] + 0.9 * np.ptp(edges))
+            assert inside.sum() > 10
+            assert on[inside].all()
+
+
+def test_the_h_mesh_is_periodic_up_to_a_swept_leading_edge(monkeypatch):
+    """Though the leading edge is out by single-precision rounding along `m`,
+    which a nose blunt in `m` turns into a much larger angle."""
+    cls = turbigen.blade.Blade
+    fraction = cls.evaluate_arc_fraction
+    monkeypatch.setattr(
+        cls, "evaluate_arc_fraction", lambda self, m, spf: fraction(self, m, spf) + 1e-8
+    )
+    offset = {"dm_LE": 0.1, "dm_TE": 0.1}
+    config = build(blades=[blade(section=offset), blade(section=offset)], mesh=MESH)
+    for block in config.mesh.mesh(config.design()):
+        i_LE = next(
+            p.ien for p in block.patches if type(p).__name__ == "PeriodicPatch"
+        )
+        t = block.t[: i_LE + 1].astype(float)
+        pitch = t[:, :, -1] - t[:, :, 0]
+        np.testing.assert_allclose(pitch, 2.0 * np.pi / block.Nb, rtol=0, atol=1e-7)
+
+
+def _radial():
+    """An impeller with no tip gap, so its grid lines keep to one span."""
+    config = Config.from_file(RADIAL_OUTLET)
+    blades = tuple(dataclasses.replace(b, tip=0.0) for b in config.blades)
+    mesh = dataclasses.replace(config.mesh, cusp=False)
+    return dataclasses.replace(config, blades=blades, mesh=mesh)
+
+
+def test_the_h_mesh_walls_are_on_a_blade_in_a_curved_annulus():
+    """Where equal steps in the row's `m` are not equal distances."""
+    config = _radial()
+    machine = config.design()
+    block = config.mesh.mesh(machine)[0]
+    for j in (block.shape[1] // 4, block.shape[1] // 2, 3 * block.shape[1] // 4):
+        spf = float(machine.annulus.evaluate_mspf(block.xrt[0, j, 0, :2])[1])
+        for k in (0, -1):
+            on, m = _on_blade(
+                machine, 0, *(v[:, j, k] for v in (block.x, block.r, block.t)), spf
+            )
+            inside = (m > 1e-3) & (m < 0.9)
+            assert inside.sum() > 10
+            assert on[inside].all()
+
+
+@pytest.mark.parametrize("spf", [0.0, 0.5, 1.0])
+def test_the_arc_fraction_is_distance_along_the_section(spf):
+    blade = _radial().design().rows[0].blade
+    m = np.linspace(-0.2, 1.2, 141)
+    frac = blade.evaluate_arc_fraction(m, spf)
+
+    row_annulus = blade.row_annulus
+    expected = _arc(row_annulus, spf, m) / _chord(row_annulus, spf)
+    np.testing.assert_allclose(frac, expected, atol=1e-5)
+    np.testing.assert_allclose(blade.evaluate_m_at_fraction(frac, spf), m, atol=1e-9)
+
+
+def test_a_cusp_closes_a_blade_swept_past_its_stations():
+    offset = {"dm_LE": 0.05, "dm_TE": 0.05}
+    config = build(
+        blades=[blade(section=offset), blade(dchi_LE=2.0, section=offset)],
+        mesh={**MESH, "cusp": True},
+    )
+    for block in config.mesh.mesh(config.design()):
+        assert (block.vol > 0.0).all(), block.label
 
 
 def test_the_passage_mesh_puts_the_blade_between_its_swept_edges(swept_ohp):

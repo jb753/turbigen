@@ -59,9 +59,9 @@ from turbigen.camber import (
     IntrinsicCamber,
     Quadratic,
 )
-from turbigen import _shapespace as shapespace
-from turbigen.blade import CHORD_FRACTION
-from turbigen.camber import N_SIGMA, BernsteinShape, CamberDesign, CamberLine
+from turbigen._curves import shapespace
+from turbigen.blade import Blade
+from turbigen.camber import _N_SIGMA, BernsteinShape, CamberDesign, CamberLine
 
 M = np.linspace(0.0, 1.0, 51)
 
@@ -302,9 +302,9 @@ def _rotation_error(shape, ends, delta):
 @pytest.mark.parametrize("ends", ENDS)
 def test_intrinsic_zero_coefficients_match_arc(ends):
     """Unperturbed, the angle runs linearly with arc length: the arc."""
-    arc = _chi(CircularArc().dydm(CHORD_FRACTION, *_tan(ends)))
+    arc = _chi(CircularArc().dydm(Blade.M_EVAL, *_tan(ends)))
     for shape in (IntrinsicCamber(order=2), IntrinsicCamber(order=5, coeff=(0.0,) * 4)):
-        chi = _chi(shape.dydm(CHORD_FRACTION, *_tan(ends)))
+        chi = _chi(shape.dydm(Blade.M_EVAL, *_tan(ends)))
         assert np.max(np.abs(chi - arc)) < 1e-10
 
 
@@ -369,8 +369,8 @@ def test_intrinsic_table_is_converged(ends):
     """The default table is within 1e-8 degrees of one 64 times finer."""
     shape = IntrinsicCamber(order=8, coeff=_coeff(8))
     tanchi = _tan(ends)
-    coarse = _chi(shape.dydm(CHORD_FRACTION, *tanchi))
-    fine = _chi(shape.dydm(CHORD_FRACTION, *tanchi, n_sigma=64 * N_SIGMA))
+    coarse = _chi(shape.dydm(Blade.M_EVAL, *tanchi))
+    fine = _chi(shape.dydm(Blade.M_EVAL, *tanchi, n_sigma=64 * _N_SIGMA))
     assert np.max(np.abs(coarse - fine)) < 1e-8
 
 

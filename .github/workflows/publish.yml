@@ -5,6 +5,9 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     # Runs the whole CI workflow -- test, lint, docs, and the package and
@@ -21,13 +24,13 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist
 
       - name: Publish to TestPyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
           packages-dir: dist/
@@ -35,15 +38,23 @@ jobs:
           # holds that version; publish-pypi is gated on this job succeeding.
           skip-existing: true
 
+  verify-testpypi:
+    # Apart from the upload, so that nothing installed here shares a job with
+    # the id-token that PyPI trusts.
+    needs: publish-testpypi
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
       - name: Install from TestPyPI
         run: |
+          version="${GITHUB_REF_NAME#v}"
           python -m venv testpypi-venv
-          # turbigen's dependencies (numpy, scipy, ember-cfd, ...) are on the
-          # real index, not TestPyPI, so fall back to it for anything missing.
-          testpypi-venv/bin/pip install \
+          # Only turbigen itself comes from TestPyPI, where anyone can register
+          # the name of a dependency. Those come from the real index after it.
+          testpypi-venv/bin/pip install --no-deps \
             --index-url https://test.pypi.org/simple/ \
-            --extra-index-url https://pypi.org/simple/ \
-            turbigen
+            "turbigen==$version"
+          testpypi-venv/bin/pip install "turbigen==$version"
 
       - name: Smoke test the installed package
         run: |
@@ -51,18 +62,18 @@ jobs:
           testpypi-venv/bin/turbigen --help > /dev/null
 
   publish-pypi:
-    needs: publish-testpypi
+    needs: verify-testpypi
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist
 
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/

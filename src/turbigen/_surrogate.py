@@ -31,15 +31,13 @@ from numpy.polynomial import legendre
 from scipy.linalg import solve_triangular
 from scipy.optimize import linprog, nnls
 
-from turbigen import iterate, node
+from turbigen._run import paths as config_paths
+from turbigen.iterate import _loop
 from turbigen._run import batch
 from turbigen._run.database import Database, gather
 
 logger = logging.getLogger("turbigen.surrogate")
 """Which runs were read, and which term set each output was fitted with."""
-
-EFFICIENCIES = ("eta_tt", "eta_ts")
-"""Efficiencies of the mixed-out mean line, inlet to outlet, added as outputs."""
 
 LADDER = ((1, 1), (2, 1), (3, 1), (2, 2), (4, 1), (3, 2))
 """Term sets tried, as ``(order, interaction)``, in increasing size.
@@ -58,7 +56,7 @@ class Table:
     """Inputs and outputs of the finished runs of a batch, one row per run."""
 
     paths: tuple
-    """Design variables, as `batch.paths` orders and `node.flatten` spells them."""
+    """Design variables, as `batch.paths` orders and `paths.flatten` spells them."""
 
     lo: np.ndarray
     """Lower bound of each design variable, shape ``(n_var,)``."""
@@ -149,7 +147,7 @@ def collect(config, path, anchor="."):
       them: ``dchi_LE[1]``, ``mean_line.Ys[0]``;
     - every number under ``result: error:``, prefixed ``error.``:
       ``error.dchi_LE[1][0]``;
-    - :data:`EFFICIENCIES`, from the mixed-out mean line.
+    - ``eta_tt`` and ``eta_ts``, inlet to outlet of the mixed-out mean line.
 
     """
     if config.batch is None or not config.batch.bounds:
@@ -191,15 +189,15 @@ def collect(config, path, anchor="."):
 
 def _outputs(config, result):
     """Return the numeric outputs of one run, by name."""
-    out = dict(iterate.unknowns(config))
+    out = dict(_loop.unknowns(config))
 
     leaves = {}
-    node._leaves({"error": result.error}, "", leaves)
+    config_paths.collect_leaves({"error": result.error}, "", leaves)
     out.update(leaves)
 
     if result.mixed_out is not None:
-        for name in EFFICIENCIES:
-            out[name] = getattr(result.mixed_out, name)
+        out["eta_tt"] = result.mixed_out.eta_tt
+        out["eta_ts"] = result.mixed_out.eta_ts
 
     return {
         name: float(value)

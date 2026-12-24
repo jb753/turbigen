@@ -28,7 +28,7 @@ blades:
       round_TE: true
       s_tmax: 0.4
       t_TE: 0.01
-      t_max: 0.08
+      t_max: 0.16
       tanwedge: 0.05
       type: taylor
   - camber: *id001

@@ -10,6 +10,12 @@ on:
   # the push/pull_request triggers above.
   workflow_dispatch:
 
+# Everything here runs code from a pull request or from PyPI, so no job has a
+# token that can write. Actions are pinned by commit, a tag being movable;
+# dependabot.yml keeps the pins current.
+permissions:
+  contents: read
+
 jobs:
   test:
     # Cross-shaped rather than the full product: every OS on one Python, and
@@ -32,14 +38,19 @@ jobs:
           - {os: ubuntu-latest, python: "3.14"}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # No compiler toolchain is installed here. ember carries the Fortran
       # solver and was once built from source as a dependency, which needed
       # gfortran and ninja and confined this job to Linux; it now ships wheels
       # for all three platforms, which is what lets this be a matrix at all.
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
 
       - name: Install turbigen
         # --only-binary ember-cfd: no compiler is installed on any of these
@@ -65,9 +76,8 @@ jobs:
           uv pip install --only-binary ember-cfd . pytest pytest-xdist sphinx filelock
 
       - name: Test
-        # Not --no-sync, which is for a uv-managed project: this one sets
-        # tool.uv.managed = false, so there is no environment for uv to sync
-        # and the flag is not accepted.
+        # --no-project, or uv would sync the environment made above to uv.lock,
+        # with the whole dev group.
         run: uv run --no-project pytest
 
   docs:
@@ -79,14 +89,18 @@ jobs:
     # every commit; this catches the sphinx-only half.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # setuptools-scm needs the tags to label the build; conf.py shows the
           # version on every page.
           fetch-depth: 0
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
 
       - name: Install turbigen and the docs toolchain
         # The sphinx pieces by name rather than the whole dev group, which also
@@ -102,7 +116,7 @@ jobs:
         run: uv run --no-project sphinx-build -W -d doc/_doctrees doc doc/_build
 
       - name: Keep the built site
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docs
           path: doc/_build/
@@ -111,11 +125,20 @@ jobs:
     # Once, not once per matrix leg: what the hooks make of the source does
     # not depend on the platform reading it.
     runs-on: ubuntu-latest
+    env:
+      # The hooks call plain `uv run`, which would otherwise sync the whole dev
+      # group from uv.lock before the first one ran.
+      UV_NO_SYNC: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
 
       - name: Install the tools the hooks shell out to
         # `check-dead-code` runs bin/check_dead_code.sh, which calls `uv run
@@ -138,14 +161,18 @@ jobs:
     needs: [test, lint, docs]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # setuptools-scm derives the version from the git tag, so the build
           # needs the full history and tags, not a shallow checkout.
           fetch-depth: 0
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
 
       - name: Build sdist and wheel
         # One wheel covers every platform, this being pure Python, so there is
@@ -153,7 +180,7 @@ jobs:
         # that the wheel installs and imports, which verify-install does.
         run: uv build
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: |
@@ -170,13 +197,16 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
 
       - name: Install the wheel into a clean environment
         # Explicitly bash: PowerShell is the default shell on the Windows

@@ -25,7 +25,11 @@ from test_blade import build
 from test_cli import ITERATE_CASE, RUN_CASE
 from test_mesh import MESH, TIP
 
-from turbigen import Config, Post, Result, iterate, mixout, post
+from turbigen import Config, Post, Result, iterate, post
+from turbigen.iterate import _loop
+from turbigen.post import _data
+from turbigen.post import _report
+from turbigen._solution import mixout
 from turbigen.post import (
     AnnulusPlot,
     CamberPlot,
@@ -40,10 +44,10 @@ from turbigen.post import (
     VelocityTrianglePlot,
     YplusPlot,
 )
-from turbigen import main
+from turbigen._cli import main
 from turbigen._run import pipeline
-from turbigen._cuts import Cuts, CutSpec, span_curve
-from turbigen._plotdata import PlotData, from_plain, to_plain
+from turbigen._solution.cuts import Cuts, CutSpec, span_curve
+from turbigen.post._plotdata import PlotData, from_plain, to_plain
 from turbigen.post import IterationPlot, ShapeFactorPlot
 
 FLUID = {"type": "perfect", "cp": 1005.0, "gamma": 1.4, "mu": 1.8e-5}
@@ -744,6 +748,29 @@ def test_spanwise_yaw_angle_is_taken_in_the_frame_it_is_asked_for(gapped):
     )
 
 
+def test_spanwise_stagnation_pressure_is_in_the_frame_of_its_row(gapped):
+    """A rotor's is its relative stagnation pressure, inlet and profile both.
+
+    An absolute profile against the relative inlet would be offset by the work
+    the rotor does, which is far more than what it loses.
+    """
+    config, result = gapped
+
+    (figure,) = SpanwisePlot(station=(3,), variable="CPo").report(config, result)
+    CPo, _ = figure.axes[0].lines[0].get_data()
+
+    row = result.mixed_out[:, 1]
+    is_compressor = float(row.P[1]) > float(row.P[0])
+    end = 0 if is_compressor else 1
+    dP = float(row.Po_rel[end] - row.P[end])
+    expected = float(row.Po_rel[1] - row.Po_rel[0]) / dP
+    absolute = float(row.Po[1] - row.Po_rel[0]) / dP
+
+    # The two frames are far enough apart here to tell which was plotted
+    assert abs(absolute - expected) > 0.3
+    assert np.mean(CPo) == pytest.approx(expected, abs=0.1)
+
+
 def test_spanwise_plot_rejects_a_variable_it_cannot_build(bladed, solved):
     with pytest.raises(ValueError, match="no spanwise variable 'Wobble'"):
         SpanwisePlot(station=(1,), variable="Wobble").report(bladed, solved)
@@ -933,7 +960,7 @@ def test_camber_plot_without_blades_is_empty(config, result):
 def iterating():
     """A config with two iterators, and the knobs they own."""
     config = Config.from_dict(yaml.safe_load(ITERATE_CASE))
-    return config, list(iterate.unknowns(config))
+    return config, list(_loop.unknowns(config))
 
 
 def trajectory_of(config, names, n, drop=()):
@@ -981,7 +1008,7 @@ def test_an_iterator_closed_on_the_design_alone_is_left_out(iterating):
     config = dataclasses.replace(
         config, iterate=dataclasses.replace(config.iterate, correct=correct)
     )
-    names = list(iterate.unknowns(config))
+    names = list(_loop.unknowns(config))
 
     data = IterationPlot().extract(trajectory_of(config, names, 3))
 
@@ -1107,24 +1134,15 @@ def test_station_contour_plot_without_a_grid_is_empty(config, result):
     assert TraverseContourPlot().report(config, result) == []
 
 
-def test_shape_factor_on_an_h_mesh_matches_the_blade_surface(solved_grid):
-    """One value per node of the surface the distributions are drawn on."""
-    import turbigen._util
-
-    _, grid, _ = solved_grid
-    (H,) = turbigen._util.blade_shape_factor(grid)
-    (surface,) = turbigen._util.cut_blade_surfs(grid)
-    assert H[0].shape == surface[0].shape
-    # Mostly measurable, however briefly the march ran
-    assert np.isfinite(H[0]).mean() > 0.5
-    assert np.nanmin(H[0]) >= 1.0
-
-
 def test_shape_factor_plot_draws_an_h_mesh(bladed, solved):
     (figure,) = ShapeFactorPlot().report(bladed, solved)
     # The section's curve, and the H_TE = 2.2 reference line under it
     curve, reference = figure.axes[0].lines
     assert list(reference.get_ydata()) == [2.2, 2.2]
+    # Mostly measurable, however briefly the march ran
+    H = np.asarray(curve.get_ydata(), dtype=float)
+    assert np.isfinite(H).mean() > 0.5
+    assert np.nanmin(H) >= 1.0
 
 
 def test_shape_factor_plot_without_a_grid_is_empty(config, result):
@@ -1140,6 +1158,14 @@ def test_shape_factor_plot_draws_the_line_it_is_asked_for(bladed, solved):
     assert "Delta A_{sb}" in curve.get_label()
 
 
+def _grid_lines(fig):
+    """The grid lines a MeshPlot figure draws, each an (n, 2) array."""
+    from matplotlib.collections import LineCollection
+
+    (lines,) = [c for c in fig.axes[0].collections if isinstance(c, LineCollection)]
+    return lines.get_segments()
+
+
 def test_mesh_plot_draws_every_grid_line_of_both_slices(bladed, meshed):
     meridional, blade_to_blade, *_ = MeshPlot().report(bladed, meshed)
 
@@ -1148,9 +1174,9 @@ def test_mesh_plot_draws_every_grid_line_of_both_slices(bladed, meshed):
     # the gap; one line per index in each of the two directions of each
     surfaces = [s for row in cuts.periodic for s in row]
     surfaces += [s for row in cuts.blade for s in row]
-    assert len(meridional.axes[0].lines) == sum(sum(s.shape) for s in surfaces)
+    assert len(_grid_lines(meridional)) == sum(sum(s.shape) for s in surfaces)
     pieces = cuts.section[0].pieces
-    assert len(blade_to_blade.axes[0].lines) == sum(sum(p.shape) for p in pieces)
+    assert len(_grid_lines(blade_to_blade)) == sum(sum(p.shape) for p in pieces)
     # Both to scale
     assert meridional.axes[0].get_aspect() == 1.0
     assert blade_to_blade.axes[0].get_aspect() == 1.0
@@ -1166,12 +1192,12 @@ def test_mesh_plot_draws_the_cut_surfaces(bladed, meshed):
     cuts = meshed.cuts
     # The first line of each is the first column of the first surface drawn
     periodic = cuts.periodic[0][0]
-    x, r = meridional.axes[0].lines[0].get_data()
+    x, r = _grid_lines(meridional)[0].T
     np.testing.assert_allclose(r, periodic.r[:, 0], rtol=0, atol=half_meridional)
     # The blade-to-blade view in conformal coordinates, as the contour maps:
     # theta as it is, and m' increasing downstream along the first column
     piece = cuts.section[0].pieces[0]
-    mp, t = blade_to_blade.axes[0].lines[0].get_data()
+    mp, t = _grid_lines(blade_to_blade)[0].T
     np.testing.assert_allclose(t, piece.t[:, 0], rtol=0, atol=half_section)
     assert np.all(np.diff(mp) > 0.0)
     # dm' = dm / r: a step along the column is its meridional length over r
@@ -1205,7 +1231,7 @@ def test_mesh_plot_data_keeps_the_smallest_cells_through_a_file(bladed, meshed):
     a step of where it was, however far into the machine the piece is."""
     plot = MeshPlot()
     data = plot.extract(bladed, meshed)
-    back = from_plain(post.MeshData, json.loads(json.dumps(to_plain(data))))
+    back = from_plain(_data.MeshData, json.loads(json.dumps(to_plain(data))))
 
     for section, cut in zip(back.sections, meshed.cuts.section):
         xr_curve = span_curve(meshed.machine.annulus, section.spf)
@@ -1263,13 +1289,13 @@ def test_thickness_plot_draws_the_total_thickness_of_each_row(bladed, meshed):
     _, thickness = meshed.machine.rows[0].blade._get_cam_thick(0.5)
     t_s, t_p = thickness.thick_both(line.get_xdata())
     assert line.get_ydata() == pytest.approx(t_s + t_p)
-    assert line.get_ydata().max() == pytest.approx(2.0 * thickness.t_max, rel=0.01)
+    assert line.get_ydata().max() == pytest.approx(thickness.t_max, rel=0.01)
 
 
 def test_a_two_sided_thickness_draws_each_half_and_no_total():
     """Each surface's half, doubled to the total's scale, in the span's one
     style; the sum between them is left out."""
-    from turbigen.post import ThicknessData, ThicknessSpan
+    from turbigen.post._data import ThicknessData, ThicknessSpan
 
     s = np.linspace(0.0, 1.0, 11)
     t_s, t_p = 0.06 * np.sin(np.pi * s), 0.04 * np.sin(np.pi * s)
@@ -1517,14 +1543,14 @@ def test_a_report_saves_what_it_plotted(bladed, solved, tmp_path):
     plots = (SurfacePlot(), SpanContourPlot(cmap="magma"), MeshPlot())
     config = dataclasses.replace(bladed, post_process=plots)
 
-    post.write_report([(config, solved)], tmp_path)
-    entries = post.read_report_data(tmp_path / post.POST_DATA_NAME)
+    _report.write_report([(config, solved)], tmp_path)
+    entries = _report.read_report_data(tmp_path / _report.POST_DATA_NAME)
 
     # Every plot that extracted something, in the order drawn
     running = post.processors(config)
     extracted = [(p, p.extract(config, solved)) for p in running]
     extracted = [(p, data) for p, data in extracted if data is not None]
-    assert list(entries) == [post.data_key(p) for p, _ in extracted]
+    assert list(entries) == [_report.data_key(p) for p, _ in extracted]
 
     n_figure = 0
     for (processor, data), (p, fresh) in zip(entries.values(), extracted):
@@ -1539,19 +1565,19 @@ def test_a_report_saves_what_it_plotted(bladed, solved, tmp_path):
 def test_saved_plot_data_is_stamped_with_the_design(bladed, solved, tmp_path):
     from turbigen._run import restart
 
-    post.write_report([(bladed, solved)], tmp_path)
+    _report.write_report([(bladed, solved)], tmp_path)
 
-    path = tmp_path / post.POST_DATA_NAME
-    assert post.read_report_stamp(path) == restart.design_stamp(bladed)
+    path = tmp_path / _report.POST_DATA_NAME
+    assert _report.read_report_stamp(path) == restart.design_stamp(bladed)
 
 
 def test_plots_on_one_grid_share_its_nodes_in_the_file(bladed, solved, tmp_path):
     """The contours between the blades are on the nodes the mesh plot draws, so
     a file of both has those once, and reads back whole."""
     plots = (MeshPlot(), SpanContourPlot(), TraverseContourPlot())
-    entries = {post.data_key(p): (p, p.extract(bladed, solved)) for p in plots}
-    path = tmp_path / post.POST_DATA_NAME
-    post._save_report_data(path, entries, "stamp")
+    entries = {_report.data_key(p): (p, p.extract(bladed, solved)) for p in plots}
+    path = tmp_path / _report.POST_DATA_NAME
+    _report._save_report_data(path, entries, "stamp")
 
     with gzip.open(path, "rt") as stream:
         lines = {line["type"]: line["data"] for line in map(json.loads, list(stream)[1:])}
@@ -1559,8 +1585,8 @@ def test_plots_on_one_grid_share_its_nodes_in_the_file(bladed, solved, tmp_path)
         for block in section["blocks"]:
             assert "same" in block["piece"] and "x" not in block["piece"]
 
-    back = post.read_report_data(path)
-    (_, saved), (_, read) = (d[post.data_key(SpanContourPlot())] for d in (entries, back))
+    back = _report.read_report_data(path)
+    (_, saved), (_, read) = (d[_report.data_key(SpanContourPlot())] for d in (entries, back))
     for a, b in zip(saved.sections, read.sections, strict=True):
         for p, q in zip(a.blocks, b.blocks, strict=True):
             np.testing.assert_array_equal(p.piece.x, q.piece.x)
@@ -1607,54 +1633,54 @@ def test_a_blade_is_shaded_along_the_walls_it_stands_between():
 def test_contoured_values_keep_to_a_fraction_of_a_band(solved):
     """Stored in steps of the field's range, far finer than it is drawn in."""
     values = np.asarray(solved.cuts.section[0].pieces[0].Ma_rel, dtype=float)
-    field = post.NodeField.of(values)
+    field = _data.NodeField.of(values)
 
     error = np.abs(field.absolute() - values).max()
-    assert error <= np.ptp(values) / post.FIELD_STEPS
+    assert error <= np.ptp(values) / _data.FIELD_STEPS
 
 
 def test_cosmetic_settings_share_a_key_and_others_do_not():
-    key = post.data_key(SpanContourPlot())
+    key = _report.data_key(SpanContourPlot())
 
-    assert post.data_key(SpanContourPlot(cmap="magma", n_passage=3)) == key
-    assert post.data_key(SpanContourPlot(variable="P")) != key
-    assert post.data_key(SurfacePlot()) != key
+    assert _report.data_key(SpanContourPlot(cmap="magma", n_passage=3)) == key
+    assert _report.data_key(SpanContourPlot(variable="P")) != key
+    assert _report.data_key(SurfacePlot()) != key
     assert key.startswith("span_contour@")
-    assert post.data_key(IterationPlot()) == "chain@iterationplot"
+    assert _report.data_key(IterationPlot()) == "chain@iterationplot"
 
 
 def test_plot_data_of_another_format_is_refused(tmp_path):
-    path = tmp_path / post.POST_DATA_NAME
-    header = {"format": post.POST_DATA_FORMAT + 1, "design_stamp": "x"}
+    path = tmp_path / _report.POST_DATA_NAME
+    header = {"format": _report.POST_DATA_FORMAT + 1, "design_stamp": "x"}
     with gzip.open(path, "wt") as stream:
         stream.write(json.dumps(header) + "\n")
 
     with pytest.raises(ValueError, match="post data format"):
-        post.read_report_data(path)
-    assert post.read_report_stamp(path) is None
+        _report.read_report_data(path)
+    assert _report.read_report_stamp(path) is None
 
 
 def test_saved_plot_data_is_one_line_a_plot_after_a_header(bladed, solved, tmp_path):
     """Read as it is by the browser: each line JSON, no NaN, with the type
     the page draws it by."""
-    post.write_report([(bladed, solved)], tmp_path)
+    _report.write_report([(bladed, solved)], tmp_path)
 
-    with gzip.open(tmp_path / post.POST_DATA_NAME, "rt") as stream:
+    with gzip.open(tmp_path / _report.POST_DATA_NAME, "rt") as stream:
         header, *plots = [json.loads(line) for line in stream]
-    assert header["format"] == post.POST_DATA_FORMAT
+    assert header["format"] == _report.POST_DATA_FORMAT
     assert plots
-    entries = post.read_report_data(tmp_path / post.POST_DATA_NAME)
+    entries = _report.read_report_data(tmp_path / _report.POST_DATA_NAME)
     assert [plot["key"] for plot in plots] == list(entries)
     for plot, (processor, _) in zip(plots, entries.values()):
-        assert plot["type"] == post.plot_type(processor)
+        assert plot["type"] == _report.plot_type(processor)
         assert set(plot) == {"key", "type", "settings", "data"}
 
 
 def test_a_plot_drawn_at_another_turbigen_fails_naming_the_field(
     bladed, solved, tmp_path
 ):
-    post.write_report([(bladed, solved)], tmp_path)
-    path = tmp_path / post.POST_DATA_NAME
+    _report.write_report([(bladed, solved)], tmp_path)
+    path = tmp_path / _report.POST_DATA_NAME
     with gzip.open(path, "rt") as stream:
         lines = [json.loads(line) for line in stream]
     lines[1]["data"]["renamed"] = lines[1]["data"].popitem()[1]
@@ -1662,7 +1688,7 @@ def test_a_plot_drawn_at_another_turbigen_fails_naming_the_field(
         stream.writelines(json.dumps(line) + "\n" for line in lines)
 
     with pytest.raises(TypeError, match="renamed"):
-        post.read_report_data(path)
+        _report.read_report_data(path)
 
 
 def test_a_report_with_nothing_extracted_saves_no_data(tmp_path, monkeypatch):
@@ -1672,7 +1698,7 @@ def test_a_report_with_nothing_extracted_saves_no_data(tmp_path, monkeypatch):
 
     assert main.main(["report", str(case)]) == 0
 
-    assert not (tmp_path / post.POST_DATA_NAME).exists()
+    assert not (tmp_path / _report.POST_DATA_NAME).exists()
 
 
 def test_the_iteration_history_is_saved_as_a_chain(iterating, tmp_path, monkeypatch):
@@ -1682,8 +1708,8 @@ def test_the_iteration_history_is_saved_as_a_chain(iterating, tmp_path, monkeypa
     config, names = iterating
     trajectory = trajectory_of(config, names, 4)
 
-    post.write_report(trajectory, tmp_path)
-    entries = post.read_report_data(tmp_path / post.POST_DATA_NAME)
+    _report.write_report(trajectory, tmp_path)
+    entries = _report.read_report_data(tmp_path / _report.POST_DATA_NAME)
 
     processor, data = entries["chain@iterationplot"]
     assert isinstance(processor, IterationPlot)

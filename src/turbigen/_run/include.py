@@ -15,11 +15,9 @@ from another, which would fail validation somewhere unrelated to the mistake.
 Lists replace wholesale, since merging ``blades:`` by index is a trap and the
 row you meant is never the row you would get.
 
-The package this replaces has two rules under one word: its includes merge into
-each other by plain ``dict.update``, so a second one defining ``solver:`` wins
-wholesale, while the including file merges a level deep. The asymmetry is the
-loop being written twice rather than a decision, and there is no spelling that
-tells you which you are getting.
+The same rule holds at every level, between two included files as between
+an including file and what it includes, so there is never a question of which
+one you are getting.
 
 Ambiguity is refused rather than resolved, in the two places it can arise. A
 key written twice in one file raises, at any depth. And two files in the *same*
@@ -67,8 +65,8 @@ imported here without a cycle; `test_include.py` asserts the two agree.
 """
 
 
-PATH_KEYS = ("restart",)
-"""Top-level keys naming a file, which resolve exactly as an include does.
+PATH_KEYS = (("restart",), ("database", "path"))
+"""Keys naming a file, or a glob of them, which resolve exactly as an include does.
 
 Relative to the file that wrote them, never to the working directory, and for
 the same reason: a case and the field it starts from can then be copied
@@ -79,17 +77,37 @@ again by :func:`relative` against wherever the document lands.
 """
 
 
+def _with_paths(data, rewrite):
+    """Return `data` with `rewrite` applied to each :data:`PATH_KEYS` value that
+    is set. Neither it nor the mappings within it are modified."""
+    rewritten = dict(data)
+
+    for *parents, key in PATH_KEYS:
+        held = data
+        for parent in parents:
+            held = held.get(parent) if isinstance(held, dict) else None
+        if not isinstance(held, dict) or held.get(key) in (None, ""):
+            continue
+
+        copied = rewritten
+        for parent in parents:
+            copied[parent] = dict(copied[parent])
+            copied = copied[parent]
+        copied[key] = rewrite(held[key])
+
+    return rewritten
+
+
 def anchor(data, base):
     """Return `data` with each relative :data:`PATH_KEYS` value made absolute
     against the directory `base`. Absolute values, and None, are left alone."""
-    anchored = dict(data)
 
-    for key in PATH_KEYS:
-        value = anchored.get(key)
-        if value is not None and not Path(value).is_absolute():
-            anchored[key] = str((Path(base) / value).resolve())
+    def rewrite(value):
+        if Path(value).is_absolute():
+            return value
+        return str((Path(base) / value).resolve())
 
-    return anchored
+    return _with_paths(data, rewrite)
 
 
 def relative(data, base):
@@ -104,19 +122,16 @@ def relative(data, base):
     on Windows reads anywhere. A file on another drive has no relative path and
     cannot move with the case, so it is written absolute.
     """
-    written = dict(data)
 
-    for key in PATH_KEYS:
-        value = written.get(key)
-        if value is not None:
-            target = (Path(base) / value).resolve()
-            try:
-                path = Path(os.path.relpath(target, Path(base).resolve()))
-            except ValueError:
-                path = target
-            written[key] = path.as_posix()
+    def rewrite(value):
+        target = (Path(base) / value).resolve()
+        try:
+            path = Path(os.path.relpath(target, Path(base).resolve()))
+        except ValueError:
+            path = target
+        return path.as_posix()
 
-    return written
+    return _with_paths(data, rewrite)
 
 
 def merge(base, overlay):
@@ -223,9 +238,7 @@ def _load(path):
 
     Checked before the document is built, because building it is what loses
     the evidence: every YAML loader keeps the last of a repeated key and says
-    nothing, so ``n_step`` set twice is a setting silently ignored. The old
-    package wrote this check and then wired it to `read_yaml_list` only, so no
-    config has ever been checked by it.
+    nothing, so ``n_step`` set twice is a setting silently ignored.
     """
     # Explicit encoding, because Python's default is the locale's: a config
     # with a degree sign in a comment reads differently on a machine that is

@@ -49,11 +49,11 @@ blades:
         camber:
           type: quadratic
         thickness:
-          # Close to a NACA 65 of 10% thickness, t_max being half of that, with
-          # its trailing edge thickened to 1%
+          # Close to a NACA 65 of 10% thickness, with its
+          # trailing edge thickened to 1%
           type: taylor
           R_LE: 0.0055
-          t_max: 0.05
+          t_max: 0.10
           s_tmax: 0.4
           kappa_max: -0.4
           t_TE: 0.01
@@ -90,4 +90,3 @@ solver:
   type: ember
   n_step: 500
   n_step_avg: 100
-  n_step_log: 50

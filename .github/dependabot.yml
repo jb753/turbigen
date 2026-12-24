@@ -1,0 +1,14 @@
+version: 2
+updates:
+  # Moves the commit each action is pinned to, and the version named beside it.
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    # A compromised release is usually found within days of being published.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

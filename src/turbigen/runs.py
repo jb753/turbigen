@@ -24,7 +24,8 @@ import enum
 import logging
 from pathlib import Path
 
-from turbigen import iterate, node
+from turbigen._run import paths as config_paths
+from turbigen.iterate import _loop
 from turbigen._run import batch
 
 logger = logging.getLogger("turbigen")
@@ -90,7 +91,7 @@ class Run:
     """Whether a `post.json.gz` beside it is stamped as this design's."""
 
 
-def classify(path):
+def _classify(path):
     """Read the case file at `path` and return ``(status, config, result)``.
 
     A file that will not read is a run with no answer, not an error: a list
@@ -112,7 +113,7 @@ def classify(path):
         return Status.NONE, config, None
     if not result.converged:
         return Status.DIVERGED, config, result
-    if not iterate.converged(config, result):
+    if not _loop.converged(config, result):
         return Status.UNSETTLED, config, result
     return Status.SETTLED, config, result
 
@@ -133,11 +134,11 @@ def read(path):
     output = directory / OUTPUT_NAME
 
     if path.name == batch.INPUT_NAME and not output.is_file():
-        _, config, _ = classify(path)
+        _, config, _ = _classify(path)
         status, result, answered_by = Status.NONE, None, None
     else:
         source = output if path.name == batch.INPUT_NAME else path
-        status, config, result = classify(source)
+        status, config, result = _classify(source)
         answered_by = directory if result is not None else None
 
     cuts, post = _stamped(directory, config)
@@ -161,21 +162,21 @@ def _stamped(directory, config):
     The design is resolved, and so the machine designed, only if one of the
     files is there to compare it with.
     """
-    from turbigen import post
-    from turbigen import _cuts as cuts
+    from turbigen.post import _report
+    from turbigen._solution import cuts
     from turbigen._run import restart
 
-    files = (directory / cuts.CUTS_NAME, directory / post.POST_DATA_NAME)
+    files = (directory / cuts.CUTS_NAME, directory / _report.POST_DATA_NAME)
     if config is None or not any(file.is_file() for file in files):
         return False, False
 
     try:
-        stamp = restart.design_stamp(iterate.resolve(config))
+        stamp = restart.design_stamp(_loop.resolve(config))
     except Exception as err:
         logger.warning(f"{directory} did not design, so its files are unstamped: {err}")
         return False, False
 
-    readers = (cuts.Cuts.read_stamp, post.read_report_stamp)
+    readers = (cuts.Cuts.read_stamp, _report.read_report_stamp)
     return tuple(
         file.is_file() and reader(file) == stamp for file, reader in zip(files, readers)
     )
@@ -198,6 +199,8 @@ def find(pattern=f"**/{batch.INPUT_NAME}", anchor="."):
     design it started from, and `answered_by` names the child.
     """
     anchor = Path(anchor)
+    if Path(pattern).is_absolute():
+        anchor, pattern = _split_glob(pattern)
 
     chosen = {}
     for match in sorted(anchor.glob(pattern)):
@@ -245,12 +248,23 @@ def find(pattern=f"**/{batch.INPUT_NAME}", anchor="."):
 def varying(runs):
     """Return the config paths the runs that have a config differ in, sorted.
 
-    See :func:`turbigen.node.varying`. A run not yet solved counts, its
+    See :func:`turbigen._run.paths.varying`. A run not yet solved counts, its
     config being what it will solve; one that would not read has none.
     """
-    return node.varying(
-        node.flatten(run.config) for run in runs if run.config is not None
+    return config_paths.varying(
+        config_paths.flatten(run.config) for run in runs if run.config is not None
     )
+
+
+def _split_glob(pattern):
+    """Return the deepest directory an absolute `pattern` names, and the rest of
+    it, as a glob has to be relative. By what exists, so that a directory with
+    a bracket in its name is not read as part of the glob."""
+    first, *parts, last = Path(pattern).parts
+    anchor = Path(first)
+    while parts and (anchor / parts[0]).is_dir():
+        anchor /= parts.pop(0)
+    return anchor, str(Path(*parts, last))
 
 
 def _hidden(part):

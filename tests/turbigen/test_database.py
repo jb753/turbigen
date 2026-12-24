@@ -54,6 +54,7 @@ import pytest
 from test_blade import build
 
 from turbigen import Config, Result, bconds, case, iterate
+from turbigen.iterate import _loop
 from turbigen._run.database import Database
 from turbigen._run import database
 
@@ -81,7 +82,7 @@ def make(psi, dchi_TE, **kwargs):
 def finished(config, converged=True, error=None):
     """Return the result of a run that converged, and settled, at `config`."""
     if error is None:
-        error = {name: 0.0 for name in iterate.unknowns(config)}
+        error = {name: 0.0 for name in _loop.unknowns(config)}
     return Result(converged=converged, error=error)
 
 
@@ -108,7 +109,7 @@ def query(psi, **kwargs):
 
 def recamber(config, i_row=0):
     """Return the mean trailing-edge recamber of a row."""
-    return iterate.unknowns(config)[f"dchi_TE[{i_row}]"]
+    return _loop.unknowns(config)[f"dchi_TE[{i_row}]"]
 
 
 #
@@ -423,7 +424,7 @@ def solved(directory, config, actual=True, field=True):
     machine = config.design()
     result = Result(
         converged=True,
-        error={name: 0.0 for name in iterate.unknowns(config)},
+        error={name: 0.0 for name in _loop.unknowns(config)},
         mixed_out=machine.mean_line if actual else None,
     )
     case.write(directory / "config.yaml", config, result)

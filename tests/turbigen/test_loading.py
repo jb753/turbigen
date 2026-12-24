@@ -1,6 +1,6 @@
 """Tests for placing a measured point back onto a blade.
 
-`turbigen._loading` mostly needs a solved grid to say anything, and the tests
+`turbigen._solution.loading` mostly needs a solved grid to say anything, and the tests
 that exercise that live with the iterators that consume it. This is
 the part that does not: `locate_arc_length` takes coordinates and a blade, so
 what it promises can be checked against a point whose arc length is known by
@@ -15,12 +15,12 @@ import yaml
 from test_blade import SPF, build
 from test_cli import RUN_CASE
 
-import turbigen._util
+import turbigen._solution.surfaces
 from turbigen import Config, Result
 from turbigen._run import pipeline
-from turbigen._cuts import Cuts
-from turbigen.blade import to_xrrt
-from turbigen._loading import locate_arc_length, measure_clark_profile
+from turbigen._solution.cuts import Cuts
+from turbigen._util import to_xrrt
+from turbigen._solution.loading import locate_arc_length, measure_clark_profile
 
 """Coarse enough to be quick, fine enough for a nearest node to land close."""
 
@@ -225,7 +225,7 @@ def test_an_unsolved_run_is_unmeasured(solved, missing):
 
 def test_a_blade_section_loops_round_the_blade(solved):
     config, result = solved
-    cut = turbigen._util.blade_section(result, 0, 0.5)
+    cut = turbigen._solution.surfaces.blade_section(result, 0, 0.5)
 
     assert cut.shape[1] == 1
     # From one trailing edge round to the other, so both ends at the back
@@ -239,19 +239,19 @@ def test_no_blade_section_without_a_solution(solved, missing):
     config, result = solved
     stripped = dataclasses.replace(result, **{missing: None})
 
-    assert turbigen._util.blade_section(stripped, 0, 0.5) is None
+    assert turbigen._solution.surfaces.blade_section(stripped, 0, 0.5) is None
 
 
 def test_no_blade_section_of_a_row_that_is_not_there(solved):
     config, result = solved
-    assert turbigen._util.blade_section(result, 5, 0.5) is None
+    assert turbigen._solution.surfaces.blade_section(result, 5, 0.5) is None
 
 
 def test_a_surface_distribution_runs_from_stagnation_to_each_trailing_edge(solved):
     config, result = solved
-    cut = turbigen._util.blade_section(result, 0, 0.5)
+    cut = turbigen._solution.surfaces.blade_section(result, 0, 0.5)
 
-    zeta, mas = turbigen._util.surface_distribution(cut, result.machine, 0, 0.5)
+    zeta, mas = turbigen._solution.surfaces.surface_distribution(cut, result.machine, 0, 0.5)
 
     assert zeta.shape == mas.shape == (cut.shape[0],)
     # Signed by surface, each normalised by its own length

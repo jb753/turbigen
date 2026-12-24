@@ -3,7 +3,7 @@
 Not a test: timings on a shared node are too noisy to assert on. Reports the
 best of many repeats of
 
-* ``dydm`` at :data:`turbigen.blade.CHORD_FRACTION`, for ``bernstein`` and
+* ``dydm`` at :data:`turbigen.blade.Blade.M_EVAL`, for ``bernstein`` and
   ``intrinsic`` at orders 4 and 8, the intrinsic one both with its table
   cached and with the cache cleared before every call;
 * ``Blade.evaluate_section`` on a blade whose sections take each camber type,
@@ -21,7 +21,7 @@ import numpy as np
 
 from turbigen import Config, camber
 from turbigen.camber import BernsteinCamber, IntrinsicCamber
-from turbigen.blade import CHORD_FRACTION
+from turbigen.blade import Blade
 
 N_REPEAT = 200
 TANCHI = tuple(np.tan(np.radians((-30.0, 70.0))))
@@ -40,15 +40,15 @@ def best(f, n=N_REPEAT, setup=None):
 
 
 def bench_dydm():
-    print("dydm at CHORD_FRACTION [ms]")
+    print("dydm at Blade.M_EVAL [ms]")
     for order in (4, 8):
         c = np.linspace(-3.0, 3.0, order - 1)
         bern = BernsteinCamber(order=order, coeff=tuple(0.05 * c))
         intr = IntrinsicCamber(order=order, coeff=tuple(c))
-        t_bern = best(lambda bern=bern: bern.dydm(CHORD_FRACTION, *TANCHI))
-        t_hot = best(lambda intr=intr: intr.dydm(CHORD_FRACTION, *TANCHI))
+        t_bern = best(lambda bern=bern: bern.dydm(Blade.M_EVAL, *TANCHI))
+        t_hot = best(lambda intr=intr: intr.dydm(Blade.M_EVAL, *TANCHI))
         t_cold = best(
-            lambda intr=intr: intr.dydm(CHORD_FRACTION, *TANCHI),
+            lambda intr=intr: intr.dydm(Blade.M_EVAL, *TANCHI),
             setup=camber._intrinsic_table.cache_clear,
         )
         print(

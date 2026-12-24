@@ -5,9 +5,9 @@ import itertools
 import numpy as np
 import pytest
 
-from turbigen._mesh.clusterfunc import double, plateau, single, symmetric
-from turbigen._mesh.clusterfunc.exceptions import ClusteringException
-from turbigen._mesh.clusterfunc.util import ER
+from turbigen.mesh._clusterfunc import double, plateau, single, symmetric
+from turbigen.mesh._clusterfunc.exceptions import ClusteringException
+from turbigen.mesh._clusterfunc.util import ER
 
 RTOL = 1e-9
 
@@ -91,7 +91,7 @@ HMESH_CASES = [
 @pytest.mark.parametrize("dmin, dmax", HMESH_CASES)
 def test_symmetric_free_no_more_points_than_vinokur(dmin, dmax):
     x = symmetric.plateau_free(dmin, dmax, 1.2)
-    x_vinokur = symmetric.free(dmin, dmax, 1.2)
+    x_vinokur = double.free(dmin, dmin, dmax, 1.2)
     assert len(x) <= len(x_vinokur)
 
 
@@ -340,7 +340,7 @@ def test_single_free_minimal(dmin, dmax, ERmax, mult):
     if (N - 1) * dmin >= 1.0 or N - mult < 2:
         return
     with pytest.raises(ClusteringException):
-        single.plateau_fixed(dmin, dmax, ERmax, N - mult)
+        plateau.unit_fixed(dmin, None, dmax, ERmax, N - mult)
 
 
 def test_single_free_plateau_runs_to_end():
@@ -374,25 +374,25 @@ def test_single_fixed_short_of_plateau():
     Unlike the double-sided case, nothing is asked of the far end, so the
     ramp is free to stop short of the plateau.
     """
-    x = single.plateau_fixed(1e-4, 0.2, 1.05, 131)
+    x = plateau.unit_fixed(1e-4, None, 0.2, 1.05, 131)
     assert len(x) == 131
     check_unit_single(x, 1e-4, 0.2, 1.05)
     assert np.diff(x).max() < 0.2
 
 
 def test_single_fixed_more_points_lowers_ratio():
-    x1 = single.plateau_fixed(1e-3, 0.05, 1.2, 65)
-    x2 = single.plateau_fixed(1e-3, 0.05, 1.2, 97)
+    x1 = plateau.unit_fixed(1e-3, None, 0.05, 1.2, 65)
+    x2 = plateau.unit_fixed(1e-3, None, 0.05, 1.2, 97)
     assert ER(x2).max() < ER(x1).max()
 
 
 def test_single_fixed_too_few_points():
     with pytest.raises(ClusteringException):
-        single.plateau_fixed(1e-4, 0.05, 1.2, 9)
+        plateau.unit_fixed(1e-4, None, 0.05, 1.2, 9)
 
 
 def test_single_fixed_too_many_points_is_uniform():
-    x = single.plateau_fixed(0.02, 0.05, 1.2, 101)
+    x = plateau.unit_fixed(0.02, None, 0.05, 1.2, 101)
     assert np.allclose(np.diff(x), 0.01, rtol=RTOL)
 
 

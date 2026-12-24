@@ -13,8 +13,8 @@ import pytest
 from ohp_cases import MESH
 from test_blade import build
 
-from turbigen._mesh.ohpmesh import OHPassage
-from turbigen._mesh.ohpplane import ConformalMap, _wall_arc
+from turbigen.mesh._ohp.passage import OHPassage
+from turbigen.mesh._ohp.plane import ConformalMap, _wall_arc
 
 
 @pytest.fixture(scope="module")
@@ -72,7 +72,7 @@ def test_the_radial_turbine_example_meshes_with_slip_inlet_walls(monkeypatch):
 
     import yaml
 
-    from turbigen._mesh import ohpsmooth
+    from turbigen.mesh._ohp import smooth as ohpsmooth
     from turbigen.config import Config
 
     smooth, shortest = ohpsmooth.smooth, []

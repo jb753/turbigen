@@ -184,25 +184,12 @@ mean line design, to give optimal numerical conditioning for a CFD solve.
 import logging
 
 import ember.block
+import ember.set_iterative
 import numpy as np
 
 import turbigen._util
 
 logger = logging.getLogger("turbigen")
-
-GOLDEN = (np.sqrt(5.0) - 1.0) / 2.0
-"""Fraction of a golden-section bracket to its far interior point."""
-
-N_PEAK = 40
-"""Golden-section steps to the choking peak of the mass flux curve, each one
-shrinking the bracket by :data:`GOLDEN`: to a ten-millionth of it."""
-
-N_ROOT = 40
-"""Most regula falsi steps to the subsonic root; it stops when within
-:data:`TOL_FLUX`, typically after a dozen."""
-
-TOL_FLUX = 1e-12
-"""Mass flux error, relative to that asked for, at which the root is taken."""
 
 
 class MeanLine(ember.block.Block):
@@ -323,83 +310,49 @@ class MeanLine(ember.block.Block):
 
         Mass flux ``rho(h, s) Vm`` with ``h = H - c Vm^2 / 2`` rises from
         zero, peaks where the flow chokes, and falls again; the root wanted is
-        on the rising side. The peak is found by a golden-section search, and
-        the root between zero and it by regula falsi with the Illinois
-        modification, every point at once. Each step is a state evaluation on
-        the whole array, so the count of them is what this costs: about
-        :data:`N_PEAK` plus a dozen, where sampling the curve to bracket the
-        peak and bisecting took hundreds.
+        on the rising side. With ``V = sqrt(c) Vm`` this is ``h = H - V^2 / 2``
+        carrying ``sqrt(c)`` times the mass flux along ``V``, which is the
+        problem :func:`ember.set_iterative.set_ho_s_rhoVm_Vt_Beta` solves at
+        zero swirl. It evaluates no state beyond the root, so the equation of
+        state need hold no more than the flow reaches.
 
         Where the flux asked for is beyond the peak the point is choked, and
         is put at the peak with a warning rather than failing, since what is
         asked of a mean line along a duct is a sane state, not a proof the
         duct passes the flow.
         """
+        root_c = np.sqrt(c)
         probe = type(self)(shape=H.shape)
         probe.set_fluid(self.fluid)
+        try:
+            ember.set_iterative.set_ho_s_rhoVm_Vt_Beta(
+                probe, H, s, mass_flux * root_c, 0.0
+            )
+            return np.asarray(probe.Vm, dtype=float) / root_c
+        except ember.set_iterative.ChokedError:
+            pass
 
-        def flux(Vm):
-            probe.set_h_s(H - 0.5 * c * Vm**2, s)
-            return np.asarray(probe.rho, dtype=float) * Vm
-
-        # The fastest the flow could go, with the static temperature at a
-        # twentieth of its stagnation value: far past choking in any gas.
-        probe.set_h_s(H, s)
-        probe.set_T_s(0.05 * np.asarray(probe.T, dtype=float), s)
-        Vm_top = np.sqrt(
-            np.maximum(2.0 * (H - np.asarray(probe.h, dtype=float)) / c, 0.0)
+        # Choked somewhere. The flux peaks at sonic, a state the flow reaches,
+        # so one the fluid must hold.
+        ember.set_iterative.set_ho_s_Ma_Alpha_Beta(probe, H, s, 1.0)
+        V_peak = np.asarray(probe.V, dtype=float)
+        peak = np.asarray(probe.rho, dtype=float) * V_peak / root_c
+        choked = mass_flux >= peak
+        logger.warning(
+            f"{int(choked.sum())} point(s) along the mean line cannot pass "
+            f"the mass flow subsonically, and are put at the choking point."
         )
 
-        # Golden-section search for the choking peak on [0, Vm_top], where the
-        # flux has one maximum. Each step keeps one interior point and its
-        # flux, so costs one evaluation.
-        a, b = np.zeros_like(Vm_top), Vm_top.copy()
-        x1, x2 = b - GOLDEN * (b - a), a + GOLDEN * (b - a)
-        f1, f2 = flux(x1), flux(x2)
-        for _ in range(N_PEAK):
-            left = f1 > f2
-            a, b = np.where(left, a, x1), np.where(left, x2, b)
-            new = np.where(left, b - GOLDEN * (b - a), a + GOLDEN * (b - a))
-            f_new = flux(new)
-            x1, x2, f1, f2 = (
-                np.where(left, new, x2),
-                np.where(left, x1, new),
-                np.where(left, f_new, f2),
-                np.where(left, f1, f_new),
+        Vm = V_peak / root_c
+        free = ~choked
+        if free.any():
+            sub = type(self)(shape=(int(free.sum()),))
+            sub.set_fluid(self.fluid)
+            ember.set_iterative.set_ho_s_rhoVm_Vt_Beta(
+                sub, H[free], s[free], (mass_flux * root_c)[free], 0.0
             )
-        Vm_peak = np.where(f1 > f2, x1, x2)
-        peak = np.maximum(f1, f2)
-
-        choked = mass_flux > peak
-        if choked.any():
-            logger.warning(
-                f"{int(choked.sum())} point(s) along the mean line cannot pass "
-                f"the mass flow subsonically, and are put at the choking point."
-            )
-
-        # Regula falsi between zero, where the flux is zero, and the peak,
-        # halving the weight of an end that has stayed put (Illinois), so that
-        # it closes from both sides rather than creeping in from one.
-        target = np.minimum(mass_flux, peak)
-        lo, g_lo = np.zeros_like(H), -target
-        hi, g_hi = Vm_peak, peak - target
-        tol = TOL_FLUX * np.maximum(np.abs(target), np.finfo(float).tiny)
-        for _ in range(N_ROOT):
-            # The ends swap sides as the bracket closes, so the difference can
-            # take either sign; it is zero only once both are at the root.
-            span = g_hi - g_lo
-            moving = span != 0.0
-            x = np.where(
-                moving, hi - g_hi * (hi - lo) / np.where(moving, span, 1.0), hi
-            )
-            g = flux(x) - target
-            cross = g * g_hi < 0.0
-            lo, g_lo = np.where(cross, hi, lo), np.where(cross, g_hi, 0.5 * g_lo)
-            hi, g_hi = x, g
-            if np.all(np.abs(g) <= tol):
-                break
-
-        return np.where(choked, Vm_peak, hi)
+            Vm[free] = np.asarray(sub.Vm, dtype=float) / root_c[free]
+        return Vm
 
     #
     # CLASSMETHODS
@@ -607,9 +560,11 @@ class MeanLine(ember.block.Block):
         """Return an equation of state scaled and datumed to this mean line.
 
         The scales come from the design itself: mean density, velocity and gas
-        constant, with the datum placed near the mean thermodynamic state so
-        that internal energy and kinetic energy are comparable rather than one
-        being lost in the rounding of the other.
+        constant. The datum is the mean static state, with its internal energy
+        set so that the stagnation enthalpy there is zero. The energy fluxes
+        in the solver are then near zero rather than one large value less
+        another, and the datum state is one any equation of state holds, a
+        real gas's fit box included.
 
         This *returns* rather than applies, which is what lets it work on a
         frozen mean line, and it takes no reference length, which is what frees
@@ -630,7 +585,8 @@ class MeanLine(ember.block.Block):
             Rgas_ref=self.Rgas.mean(),
         ).change_datum(
             P_dtm=self.P.mean(),
-            T_dtm=(self.T + (self.P / self.rho + self.halfVsq) / self.cv).mean(),
+            T_dtm=self.T.mean(),
+            u_dtm=-(self.P / self.rho + self.halfVsq).mean(),
         )
 
     def get_unit_Reynolds(self, i_row):
@@ -797,7 +753,7 @@ class MeanLine(ember.block.Block):
         -------
         str
             Stagnation pressure and temperature, Mach number, and flow angle
-            in both frames, formatted via ``turbigen._util.format_table``.
+            in both frames, as a table with a column for each station.
 
         """
         ml = self.flat

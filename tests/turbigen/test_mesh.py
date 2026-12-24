@@ -19,9 +19,9 @@ import turbigen_ref.geometry
 import turbigen_ref.hmesh
 from test_blade import ANNULUS, blade, build
 
-import turbigen._mesh.clusterfunc
+import turbigen.mesh._clusterfunc
 from turbigen import Mesher
-from turbigen._mesh.hmesh import H
+from turbigen.mesh._hmesh import H, _Surfaces, _theta_limits
 from turbigen.mesh import WallSpacing
 from turbigen.config import Config
 from turbigen.mesh import InviscidStretch, StationaryStretch
@@ -375,7 +375,7 @@ def vinokur(monkeypatch):
     patches --- compared exactly, which is what these tests are for. The
     clustering itself is pinned in `test_clusterfunc_plateau.py`.
     """
-    cf = turbigen._mesh.clusterfunc
+    cf = turbigen.mesh._clusterfunc
 
     def single_free(dmin, dmax, ERmax, x0=0.0, x1=1.0, mult=8, width=None):
         return cf.single.free(dmin, dmax, ERmax, x0, x1, mult)
@@ -384,7 +384,7 @@ def vinokur(monkeypatch):
         return cf.double.free(dx0, dx1, dmax, ERmax, x0, x1, mult)
 
     def symmetric_free(dmin, dmax, ERmax, x0=0.0, x1=1.0, mult=8, width=None):
-        return cf.symmetric.free(dmin, dmax, ERmax, x0, x1, mult)
+        return cf.double.free(dmin, dmin, dmax, ERmax, x0, x1, mult)
 
     def symmetric_fixed(dmin, dmax, ERmax, N, x0=0.0, x1=1.0, width=None):
         return cf.symmetric.fixed(dmin, N, x0, x1)
@@ -814,44 +814,65 @@ def test_a_narrow_trailing_edge_wedge_cusps_without_crossing():
         assert 1.0 / ER <= step <= ER
 
 
+def test_a_cusp_changes_sides_up_a_blade_twisted_through_axial():
+    """The corner of a square trailing edge is on the side the flow turns
+    away from, so moves to the other where the exit angle changes sign."""
+    twisted = blade(count={"type": "Nb", "Nb": 40})
+    for section, dchi_TE in zip(twisted["sections"], (-38.0, -62.0, -86.0)):
+        section["dchi_TE"] = dchi_TE
+    config = build(blades=[twisted, blade(dchi_LE=2.0)], mesh=CUSP)
+    machine = config.design()
+    chi_TE = [machine.rows[0].blade.evaluate_chi(spf)[1] for spf in (0.0, 1.0)]
+    assert chi_TE[0] > 20.0 and chi_TE[1] < -20.0
+
+    block = config.mesh.mesh(machine)[0]
+    assert (block.vol > 0.0).all()
+
+    # One side's cusp shrinks to nothing on the wrong side of the crossing, so
+    # nor is there a step in the length
+    cusp = next(p for p in block.patches if isinstance(p, ember.patch.CuspPatch))
+    x, r = (v[cusp.ist : cusp.ien + 1, :, 0] for v in (block.x, block.r))
+    length = np.hypot(np.diff(x, axis=0), np.diff(r, axis=0)).sum(axis=0)
+    ratio = length[1:] / length[:-1]
+    assert np.all((ratio > 0.9) & (ratio < 1.1))
+
+
 RADIAL_OUTLET = Path(__file__).parents[1] / "data" / "cusp_radial_outlet.yaml"
 
 
-def _cusp_aspect_ratios(block, config, machine):
-    """Return the length of the cusp over the width of the trailing edge at
-    each span of `block` where the blade has its full thickness.
+def _cusp_aspect_ratios(block, row, config, machine):
+    """Return the length of the cusp of `row` over the thickness of its
+    trailing edge at each span of `block` where the blade is full size.
 
     Worked in the conformal plane, `m'` against theta, where the cusp's
-    shape is what it is on the blade-to-blade surface. The length is the chord
-    from the middle of the trailing edge to the tip, and the width is the
-    trailing edge's pitchwise width there, turned normal to that chord.
+    shape is what it is on the blade-to-blade surface. The trailing edge is
+    the blade's own, between the last points of its two surfaces, and the
+    length is the chord from the middle of that to the mesh's tip.
 
     Spans the tip gap's pinch reaches are left out: the blade thins to nothing
     over the top `pinch_ramp` gap-heights, narrowing the trailing edge under a
-    cusp sized for the full section, so the ratio there grows without bound.
-    Span fraction is arc length at the trailing edge, which is where the
-    mesher's own spanwise grid puts it.
+    cusp sized for the full section. Span fraction is arc length at the
+    trailing edge, which is where the mesher's own spanwise grid puts it.
     """
     cusp = next(p for p in block.patches if isinstance(p, ember.patch.CuspPatch))
     ite, itip = cusp.ist, cusp.ien
     pitch = 2.0 * np.pi / block.Nb
-    x, r, t = block.x[..., 0], block.r[..., 0], block.t
+    x, r, t = (v.astype(float) for v in (block.x[..., 0], block.r[..., 0], block.t))
     dmp = np.hypot(np.diff(x, axis=0), np.diff(r, axis=0)) / (0.5 * (r[1:] + r[:-1]))
     dm_cusp = dmp[ite:itip].sum(axis=0)
-
-    def centre(i):
-        return 0.5 * (t[i, :, 0] + t[i, :, -1] - pitch)
-
-    width = np.abs(pitch - (t[ite, :, -1] - t[ite, :, 0]))
-    length = np.hypot(dm_cusp, centre(itip) - centre(ite))
 
     ds = np.hypot(np.diff(x[ite]), np.diff(r[ite]))
     spf = np.concatenate(((0.0,), np.cumsum(ds))) / ds.sum()
     tip = config.mesh._uniform_tip_fraction(machine)
-    solid = spf <= 1.0 - tip * config.mesh.pinch_ramp
 
-    with np.errstate(divide="ignore"):
-        return (length**2 / (width * dm_cusp))[solid]
+    AR = []
+    for j in np.flatnonzero(spf <= 1.0 - tip * config.mesh.pinch_ramp):
+        a, b = (surf[-1, :3] for surf in row.blade.evaluate_section(spf[j]))
+        dm_TE = np.hypot(*(a - b)[:2]) / (0.5 * (a[1] + b[1]))
+        dt = t[itip, j, 0] - 0.5 * (a[2] + b[2])
+        dt -= pitch * np.round(dt / pitch)
+        AR.append(np.hypot(dm_cusp[j] + 0.5 * dm_TE, dt) / np.hypot(dm_TE, a[2] - b[2]))
+    return np.array(AR)
 
 
 def test_ar_cusp_max_defaults_to_three():
@@ -866,22 +887,58 @@ def test_ar_cusp_max_must_be_positive(AR_cusp_max):
 
 def test_the_cusp_is_at_most_ar_cusp_max_trailing_edges_long():
     """Where the tangents of the two surfaces meet further away than that,
-    the cusp is closed short of it.
-
-    Run on to where the tangents meet, these blades' cusps are 2.5 to 2.8
-    trailing edges long on the first row and 2.2 to 2.3 on the second.
-    Brought in, a cusp shortens only so far, and the first row's hub section
-    no shorter than 2.2: the mesher refuses a cap below that. So the cap sits
-    between the two, acting on every span of the first row, whose uncapped
-    cusps would fail the check, and on none of the second.
-    """
-    AR_cusp_max = 2.4
+    the cusp is closed short of it."""
+    AR_cusp_max = 1.7
     config = build(mesh={**CUSP, "AR_cusp_max": AR_cusp_max})
     machine = config.design()
-    grid = config.mesh.mesh(machine)
+    uncapped = build(mesh={**CUSP, "AR_cusp_max": 10.0}).mesh.mesh(machine)
 
-    for block in grid:
-        assert _cusp_aspect_ratios(block, config, machine).max() <= 1.1 * AR_cusp_max
+    for row, block, free in zip(machine.rows, config.mesh.mesh(machine), uncapped):
+        # The cap acts on every span
+        assert _cusp_aspect_ratios(free, row, config, machine).min() > 1.1 * AR_cusp_max
+        AR = _cusp_aspect_ratios(block, row, config, machine)
+        np.testing.assert_allclose(AR, AR_cusp_max, rtol=0.02)
+
+
+@pytest.mark.parametrize("dchi_TE", [-10.0, 0.0, 10.0])
+def test_a_steep_trailing_edge_is_closed_where_its_tangents_meet(dchi_TE):
+    """The cap is on the thickness of the trailing edge, not the narrower
+    width its sides have closed to by its last axial station, which would cut
+    short or refuse the same cusp on a steeper blade."""
+    blades = [blade(dchi_TE=dchi_TE), blade(dchi_LE=2.0)]
+    machine = build(blades=blades).design()
+    default = build(mesh=CUSP).mesh.mesh(machine)
+    uncapped = build(mesh={**CUSP, "AR_cusp_max": 10.0}).mesh.mesh(machine)
+
+    np.testing.assert_array_equal(default[0].xrt, uncapped[0].xrt)
+    assert (default[0].vol > 0.0).all()
+
+
+@pytest.mark.parametrize("sign", [1.0, -1.0])
+def test_the_corner_is_on_the_surface_that_ends_first(sign):
+    """Even where the other, near the pitchwise direction at its end, turns
+    faster in `m` than the corner does."""
+    x = np.linspace(0.0, 1.0, 401)
+    r = np.ones_like(x)
+    # Turned towards increasing theta, the upper side stops short, and the
+    # lower steepens to its end at the trailing edge's other corner
+    long = np.stack((x, r, 2.0 * x + 0.002 * (1.0 / (1.004 - x) - 1.0)), axis=-1)
+    short = np.stack((0.97 * x, r, 2.6 * x), axis=-1)
+    long[0] = short[0]
+    short, long = (s * (1.0, 1.0, sign) for s in (short, long))
+    upper, lower = (short, long) if sign > 0.0 else (long, short)
+
+    tq = np.linspace(0.8, 1.0, 500)
+    _, _, tte = _theta_limits(tq, upper, lower, (0, 1))
+
+    assert _Surfaces.of(upper, lower).k_corner == (0 if sign > 0.0 else 1)
+    assert tte == pytest.approx(0.97, abs=2e-3)
+
+
+def test_a_cap_the_cusp_cannot_be_closed_within_is_refused():
+    config = build(mesh={**CUSP, "AR_cusp_max": 0.5})
+    with pytest.raises(ValueError, match="cannot be closed within AR_cusp_max"):
+        config.mesh.mesh(config.design())
 
 
 def test_a_cusp_short_of_the_cap_is_left_where_the_tangents_meet():
@@ -902,9 +959,9 @@ def test_a_narrow_radial_trailing_edge_wedge_is_capped_by_default():
     machine = config.design()
     grid = config.mesh.mesh(machine)
 
-    for block in grid:
-        AR = _cusp_aspect_ratios(block, config, machine)
-        assert AR.max() <= 1.1 * config.mesh.AR_cusp_max
+    for row, block in zip(machine.rows, grid):
+        AR = _cusp_aspect_ratios(block, row, config, machine)
+        assert AR.max() <= 1.02 * config.mesh.AR_cusp_max
 
 
 def test_a_radial_outlet_behind_a_cusp_is_not_sheared():
@@ -1038,7 +1095,7 @@ def test_a_stationary_stretch_stands_still_where_its_row_turns():
     """A stationary stretch of the outlet duct's hub is a wall that `bconds`
     sets still, from the grid line nearest its `m` to the outlet, beside an
     inviscid stretch of the casing on the same duct."""
-    from turbigen import bconds
+    from turbigen._run import bconds
 
     machine = build(blades=TIP, mesh=MESH).design()
     endwalls = {

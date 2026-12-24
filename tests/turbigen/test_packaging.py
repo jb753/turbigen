@@ -43,6 +43,7 @@ ALLOWED_ROOT_FILES = {
     "README.md",
     "pyproject.toml",
     "pytest.ini",
+    "uv.lock",
     "Makefile",
     ".gitignore",
     ".pre-commit-config.yaml",

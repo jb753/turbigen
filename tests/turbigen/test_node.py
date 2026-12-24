@@ -13,6 +13,7 @@ from typing import ClassVar
 import pytest
 
 from turbigen import Config, Fluid, MeanLineDesign, Mesher, PerfectFluid, node
+from turbigen._run import paths as config_paths
 from turbigen.node import Node
 
 CASE = {
@@ -355,14 +356,14 @@ def test_config_round_trips_through_a_file(tmp_path):
 
 
 def test_flatten_spells_a_nested_leaf():
-    leaves = node.flatten(Config.from_dict(CASE))
+    leaves = config_paths.flatten(Config.from_dict(CASE))
 
     assert leaves["fluid.cp"] == 1005.0
     assert leaves["mean_line.psi"] == 1.6
 
 
 def test_flatten_indexes_a_sequence():
-    leaves = node.flatten(Config.from_dict(CASE))
+    leaves = config_paths.flatten(Config.from_dict(CASE))
 
     assert leaves["mean_line.Ys[0]"] == 0.05
     assert leaves["mean_line.Ys[1]"] == 0.05
@@ -370,7 +371,7 @@ def test_flatten_indexes_a_sequence():
 
 def test_flatten_keeps_no_branches():
     """Only leaves, so a path never names something with children."""
-    leaves = node.flatten(Config.from_dict(CASE))
+    leaves = config_paths.flatten(Config.from_dict(CASE))
 
     assert "mean_line" not in leaves
     assert "mean_line.Ys" not in leaves
@@ -381,7 +382,7 @@ def test_flatten_reaches_every_leaf_of_a_file():
     """A round trip through a file changes nothing about what is in the tree."""
     config = Config.from_dict(CASE)
 
-    assert node.flatten(Config.from_dict(config.to_dict())) == node.flatten(config)
+    assert config_paths.flatten(Config.from_dict(config.to_dict())) == config_paths.flatten(config)
 
 
 def test_parse_path_inverts_flatten():
@@ -389,30 +390,30 @@ def test_parse_path_inverts_flatten():
     config = Config.from_dict(CASE)
     data = config.to_dict()
 
-    for path, value in node.flatten(config).items():
+    for path, value in config_paths.flatten(config).items():
         walked = data
-        for segment in node.parse_path(path):
+        for segment in config_paths.parse_path(path):
             walked = walked[segment]
         assert walked == value
 
 
 def test_parse_path_takes_both_spellings():
     """Brackets from `flatten`, dotted integers from `--set`."""
-    assert node.parse_path("mean_line.Ys[0]") == ("mean_line", "Ys", 0)
-    assert node.parse_path("mean_line.Ys.0") == ("mean_line", "Ys", 0)
+    assert config_paths.parse_path("mean_line.Ys[0]") == ("mean_line", "Ys", 0)
+    assert config_paths.parse_path("mean_line.Ys.0") == ("mean_line", "Ys", 0)
 
 
 @pytest.mark.parametrize("path", ["", "a..b", "a[0", "a[x]", "a[0]x", "a[]"])
 def test_a_malformed_path_is_refused(path):
     with pytest.raises(ValueError):
-        node.parse_path(path)
+        config_paths.parse_path(path)
 
 
 def test_set_by_path_builds_what_a_path_implies():
     """So a value can be set in a section the file leaves out."""
     data = {}
 
-    node.set_by_path(data, "mean_line.Ys[1]", 0.06)
+    config_paths.set_by_path(data, "mean_line.Ys[1]", 0.06)
 
     assert data == {"mean_line": {"Ys": [None, 0.06]}}
 

@@ -55,11 +55,7 @@ class AxialTurbine(MeanLineDesign):
     """Axial velocity change through the stage, relative to rotor inlet [--].
 
     Applied symmetrically about the rotor inlet: ``Vx1 = (1 - dzeta) Vx2`` and
-    ``Vx3 = (1 + dzeta) Vx2``, so positive accelerates the flow. One knob
-    rather than an inlet and an outlet ratio, because a box over two
-    independent ratios is mostly lopsided stages. Relative to `Vx2` rather
-    than the blade speed so that the same `dzeta` is the same shape of stage
-    at any `phi2`.
+    ``Vx3 = (1 + dzeta) Vx2``, so positive accelerates the flow.
     """
 
     Po1: float = 1e5
@@ -69,21 +65,12 @@ class AxialTurbine(MeanLineDesign):
     """Inlet stagnation temperature [K]."""
 
     Ma1_max: float = 1.0
-    """Largest acceptable stage inlet Mach number [--].
-
-    The inlet Mach number is an outcome of the design rather than something
-    asked for, so this is the limit it is checked against once the stage has
-    converged, not a target solved for.
-    """
+    """Largest acceptable stage inlet Mach number [--]. A limit checked once
+    the stage is designed, not a target."""
 
     Ma3_rel_max: float = 1.0
-    """Largest acceptable rotor exit relative Mach number [--].
-
-    Read the same way :attr:`Ma1_max` is: `fac_Ma3_rel` sets the *ratio*
-    ``Ma3_rel / Ma2`` as a target the solve hits, but nothing declares what the
-    resulting absolute `Ma3_rel` is allowed to reach, so this checks the
-    outcome once the stage has converged rather than asking for it directly.
-    """
+    """Largest acceptable rotor exit relative Mach number [--]. A limit checked
+    once the stage is designed, not a target."""
 
     #
     # SHARED DEFINITIONS
@@ -140,6 +127,12 @@ class AxialTurbine(MeanLineDesign):
                 f"Mean-line type {self.type!r}: dzeta={self.dzeta} leaves no "
                 "axial velocity at the stage inlet or outlet; it must lie "
                 "strictly between -1 and 1."
+            )
+
+        if len(self.Ys) != self.n_row:
+            raise DesignError(
+                f"Mean-line type {self.type!r}: Ys={self.Ys} must have one value "
+                "for each row."
             )
 
         ml = self.allocate(fluid)

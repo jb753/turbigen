@@ -44,9 +44,9 @@ import pytest
 from test_bconds import meshed
 from test_blade import build
 
-from turbigen import bconds
+from turbigen._run import bconds
 from turbigen._run.chic import Chic
-from turbigen._mesh import nozzle
+from turbigen._run import nozzle
 from turbigen._run import chic, loop
 from turbigen.bconds import OperatingPoint
 from turbigen.solver import Ember
@@ -329,7 +329,9 @@ def test_a_nozzle_choke_leg_is_a_back_pressure():
 
     def run(config_now, _):
         seen.append(config_now.operating_point)
-        return SimpleNamespace(converged=config_now.operating_point.DP_adjust > 0.08)
+        return SimpleNamespace(
+            converged=config_now.operating_point.DP_adjust > 0.08, mixed_out=None
+        )
 
     points, bracket = chic.sweep(config, run, direction=-1)
 
@@ -450,7 +452,7 @@ def test_the_choke_leg_runs_the_open_duct(tmp_path, monkeypatch, stall, speed):
             return result
         # The open duct refuses its second step towards choke
         n_open = len([c for c in calls if c[0].nozzle_area is None])
-        return SimpleNamespace(converged=n_open < 2)
+        return SimpleNamespace(converged=n_open < 2, mixed_out=None)
 
     monkeypatch.setattr(loop.pipeline, "solve", solve)
 
@@ -538,7 +540,7 @@ def beside(monkeypatch):
     def read_stamp(path):
         if state["stamp"] is not None:
             return state["stamp"]
-        return restart.design_stamp(loop.iterate.resolve(stored))
+        return restart.design_stamp(loop._loop.resolve(stored))
 
     monkeypatch.setattr(loop, "_stored", stored_at)
     monkeypatch.setattr(loop.restart, "read_stamp", read_stamp)

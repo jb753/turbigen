@@ -29,6 +29,8 @@ Test cases:
 - test_a_design_transcript_exits_as_the_page_says: every :returncode: still holds
 - test_the_report_produces_the_figures_the_page_depends_on: and they are drawn
 - test_the_plotting_section_embeds_the_figures_the_build_generates: names agree
+- test_the_page_embeds_the_figures_of_the_recorded_runs: and they are committed
+- test_a_recorded_run_is_of_its_step: its transcript begins with today's design
 - test_tutorial_literalincludes_resolve: every quotation still has a source
 - test_tutorial_program_outputs_resolve: every transcript is run somewhere
 """
@@ -47,9 +49,9 @@ from turbigen._run import plugins
 RUN_TURBIGEN = [
     sys.executable,
     "-c",
-    "from turbigen.main import main; raise SystemExit(main())",
+    "from turbigen._cli.main import main; raise SystemExit(main())",
 ]
-"""Invoke the CLI in a fresh interpreter; there is no ``turbigen.__main__``."""
+"""Invoke the CLI in a fresh interpreter."""
 
 ROOT = Path(__file__).resolve().parents[2]
 STEP1 = ROOT / "tutorial" / "step1"
@@ -124,6 +126,39 @@ def test_the_skeleton_stops_at_forward():
 
     with pytest.raises(NotImplementedError, match="Implement the forward method"):
         config.design()
+
+
+RECORDED = ("step6", "step7")
+"""The steps that run CFD, recorded by ``bin/tutorial_runs.py``."""
+
+
+def test_the_page_embeds_the_figures_of_the_recorded_runs():
+    text = TUTORIAL_RST.read_text()
+    embedded = set(re.findall(r"/_static/(tut_step[67]_\w+\.svg)", text))
+    static = ROOT / "doc" / "_static"
+
+    assert embedded == {svg.name for svg in static.glob("tut_step[67]_*.svg")}
+
+
+@pytest.mark.parametrize("step", RECORDED)
+def test_a_recorded_run_is_of_its_step(step):
+    """The CFD is too long to run as the docs build, so the page quotes a
+    transcript, which goes stale if the case is changed and not run again. A
+    run prints the design first, so that much of it is checked here."""
+    directory = ROOT / "tutorial" / step
+    result = subprocess.run(
+        [*RUN_TURBIGEN, "design", str(directory / "case.yaml")],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+    # Without trailing spaces, as it is recorded
+    printed = re.sub(" +$", "", result.stdout + result.stderr, flags=re.MULTILINE)
+    design = printed[printed.index("Mean line:") : printed.index("Re_s/")]
+    assert design in (directory / "run.txt").read_text(), (
+        "run bin/tutorial_runs.py again"
+    )
 
 
 LITERALINCLUDE = re.compile(

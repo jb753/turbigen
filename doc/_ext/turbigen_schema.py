@@ -24,6 +24,7 @@ import inspect
 import re
 import types
 import typing
+from collections.abc import Mapping
 from typing import get_args, get_origin
 
 from docutils import nodes
@@ -144,6 +145,10 @@ def mapping_in(annotation):
     return mapping_in(member) if member is not None else None
 
 
+class Plain(str):
+    """Text a file writes without quotes, as a ``type:`` is."""
+
+
 def yaml_value(value):
     """Return `value` written the way a config file would write it."""
     if value is None:
@@ -152,8 +157,20 @@ def yaml_value(value):
         return "true" if value else "false"
     if isinstance(value, (tuple, list)):
         return "[" + ", ".join(yaml_value(item) for item in value) + "]"
-    if isinstance(value, dict):
-        return "{}" if not value else str(value)
+    if isinstance(value, Node):
+        # A private class is all its defaults, and the page leaves its keys out
+        cls = type(value)
+        if cls.__name__.startswith("_"):
+            return "{}"
+        held = {"type": Plain(cls.type)} if getattr(cls, "type", None) else {}
+        for field in dataclasses.fields(value):
+            held[field.name] = getattr(value, field.name)
+        return yaml_value(held)
+    if isinstance(value, Mapping):
+        items = (f"{key}: {yaml_value(item)}" for key, item in value.items())
+        return "{" + ", ".join(items) + "}"
+    if isinstance(value, Plain):
+        return str(value)
     if isinstance(value, str):
         return repr(value)
     return str(value)
@@ -224,6 +241,10 @@ def value_text(annotation, many=False):
         counted = f"{COUNTS[length]} " if length in COUNTS else ""
         word = "lists" if many else "list"
         return f"{word} of {counted}{value_text(member, True)}"
+
+    # One number for all, or a list of one each
+    if get_origin(annotation) in (typing.Union, types.UnionType):
+        return " or ".join(value_text(arg, many) for arg in get_args(annotation))
 
     if annotation is dict:
         return "mappings of your own keys" if many else OWN_KEYS
@@ -430,7 +451,10 @@ class Schema:
             # Claim the label before the Key cell asks for it, so that the
             # name links to the section this key opens -- or, for a mapping
             # already written under another key, to where it was written.
+            # One of a private class is internal, and its keys are left out.
             held = mapping_in(annotation)
+            if held is not None and held.__name__.startswith("_"):
+                held = None
             if held is not None:
                 self.label_for(held, here)
 

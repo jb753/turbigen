@@ -15,7 +15,10 @@ import numpy as np
 import pytest
 from test_blade import build
 
-from turbigen import Result, case, iterate, node, post, runs
+from turbigen import Result, case, iterate, runs
+from turbigen._run import paths as config_paths
+from turbigen.iterate import _loop
+from turbigen.post import _report
 from turbigen._run import restart
 from turbigen.runs import Status
 
@@ -36,7 +39,7 @@ def answer(config, converged=True, error=0.0):
     """Return a result whose every iterator error is `error`."""
     return Result(
         converged=converged,
-        error={name: error for name in iterate.unknowns(config)},
+        error={name: error for name in _loop.unknowns(config)},
     )
 
 
@@ -160,6 +163,21 @@ def test_an_output_matched_directly_is_read(tmp_path):
     (run,) = runs.find("**/output.yaml", tmp_path)
 
     assert run.status is Status.UNSETTLED
+
+
+def test_an_absolute_glob_needs_no_anchor(tmp_path):
+    """As `database.path` is once read, under a directory that looks like one."""
+    root = tmp_path / "odd[1]"
+    solved(root / "a")
+    solved(root / "b")
+
+    found = runs.find(str(root / "*" / "output.yaml"))
+    assert [run.directory.name for run in found] == ["a", "b"]
+
+    (run,) = runs.find(str(root / "a" / "output.yaml"))
+    assert run.directory == (root / "a").resolve()
+
+    assert not runs.find(str(tmp_path / "missing" / "*" / "output.yaml"))
 
 
 def test_one_run_per_directory_however_many_files_match(tmp_path):
@@ -311,14 +329,14 @@ def test_a_run_with_no_answered_children_has_none(tmp_path):
 
 
 def stamp(config):
-    return restart.design_stamp(iterate.resolve(config))
+    return restart.design_stamp(_loop.resolve(config))
 
 
 def write_stamped(path, design_stamp):
     """Write a file holding nothing but `design_stamp`, as the cuts or the
     post data file would hold it."""
-    if path.name == post.POST_DATA_NAME:
-        header = {"format": post.POST_DATA_FORMAT, "design_stamp": design_stamp}
+    if path.name == _report.POST_DATA_NAME:
+        header = {"format": _report.POST_DATA_FORMAT, "design_stamp": design_stamp}
         with gzip.open(path, "wt") as stream:
             stream.write(json.dumps(header) + "\n")
     else:
@@ -382,5 +400,5 @@ def test_node_varying_rules():
         {"same": 1.0, "differs": 2.0, "switch": False, "text": "b"},
     ]
 
-    assert node.varying(flats) == ("differs",)
-    assert node.varying([]) == ()
+    assert config_paths.varying(flats) == ("differs",)
+    assert config_paths.varying([]) == ()
