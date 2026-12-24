@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Command-line interface &#8212; turbigen 3.0.1.dev435+g4f86da8d8 documentation</title>
+    <title>Command-line interface &#8212; turbigen 3.0.1.dev485+gcb42bc595 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=d589b622"></script>
+    <script src="_static/documentation_options.js?v=85cebd3f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'usage';</script>
@@ -523,10 +523,11 @@ each implies the stages before it:</p>
 <li><p><cite>iterate</cite> updates the geometry and repeats a run until the CFD-predicted flow field matches the nominal design intent;</p></li>
 <li><p><cite>chic</cite> sweeps a geometry along its mass flow characteristic.</p></li>
 </ul>
-<p>There are two more commands:</p>
+<p>There are three more commands:</p>
 <ul class="simple">
 <li><p><cite>report</cite> recreates plots from a finished run;</p></li>
-<li><p><cite>batch</cite> writes a set of configuration files over a design space.</p></li>
+<li><p><cite>batch</cite> writes a set of configuration files over a design space;</p></li>
+<li><p><cite>serve</cite> browses finished runs in a web browser.</p></li>
 </ul>
 <section id="examples">
 <h2>Examples<a class="headerlink" href="#examples" title="Link to this heading">#</a></h2>
@@ -550,6 +551,9 @@ each implies the stages before it:</p>
 
 <span class="gp"># </span>Write<span class="w"> </span>configurations<span class="w"> </span>over<span class="w"> </span>a<span class="w"> </span>design<span class="w"> </span>space
 <span class="gp">$ </span>turbigen<span class="w"> </span>batch<span class="w"> </span><span class="k">case</span>.yaml
+
+<span class="gp"># </span>Browse<span class="w"> </span>the<span class="w"> </span>runs<span class="w"> </span>under<span class="w"> </span>a<span class="w"> </span>directory
+<span class="gp">$ </span>turbigen<span class="w"> </span>serve<span class="w"> </span>runs
 </pre></div>
 </div>
 <p>A command only asks of a configuration what its own stage needs, and says so
@@ -561,7 +565,7 @@ configuration describing only a mean line still has two commands that work on
 it. The whole file is described in <a class="reference internal" href="config.html#config"><span class="std std-ref">Input file format</span></a>.</p>
 </section>
 <section id="output-files">
-<h2>Output files<a class="headerlink" href="#output-files" title="Link to this heading">#</a></h2>
+<span id="usage-files"></span><h2>Output files<a class="headerlink" href="#output-files" title="Link to this heading">#</a></h2>
 <p>The <cite>design</cite> command only prints to console, but all other commands write files
 and require a working directory. By default, all output is written in the same
 directory as the input file; with the <cite>-o DIR</cite> switch specified
@@ -609,7 +613,12 @@ everything a report draws, so that it needs no grid</p></td>
 <tr class="row-even"><td><p><cite>conv.cnv</cite></p></td>
 <td><p>the CFD convergence history</p></td>
 </tr>
-<tr class="row-odd"><td><p><cite>log_turbigen.txt</cite></p></td>
+<tr class="row-odd"><td><p><cite>grid.emb</cite></p></td>
+<td><p>the whole three-dimensional grid with its flow field, gzipped. Written
+only with <cite>–grid</cite>, or when a run diverges or its solution cannot be
+processed</p></td>
+</tr>
+<tr class="row-even"><td><p><cite>log_turbigen.txt</cite></p></td>
 <td><p>a transcript, same as the console output</p></td>
 </tr>
 </tbody>
@@ -623,15 +632,18 @@ or use as an input for a new run.</p>
 <ul class="simple">
 <li><p><cite>output.yaml</cite> is refused as an input file name, to prevent results being
 overwritten.</p></li>
-<li><p>After <cite>iterate</cite> or <cite>chic</cite>, the final run’s <cite>output.yaml</cite>, <cite>restart.npz</cite>,
-<cite>cuts.npz</cite>, <cite>conv.cnv</cite>, <cite>post.pdf</cite> and <cite>post.json.gz</cite> are promoted to the top level working
-directory, whereas the intermediate iterations stay in their own directories.</p></li>
-<li><p>The full three-dimensional mesh is never written, only stored in memory.</p></li>
+<li><p>When <cite>iterate</cite> settles, the last iteration’s results move to the top level
+working directory, and the earlier iterations keep only <cite>input.yaml</cite>,
+<cite>output.yaml</cite> and <cite>conv.cnv</cite>. If the design does not settle, nothing moves
+and every iteration is kept whole.</p></li>
+<li><p><cite>chic</cite> settles the design first in the same way, unless it has settled
+already, so the results at the top level are the design point’s. Every point
+of the sweep stays in its own <cite>chic_NNNN</cite>.</p></li>
 </ul>
 </section>
 <section id="turbigen">
 <h2>turbigen<a class="headerlink" href="#turbigen" title="Link to this heading">#</a></h2>
-<p><p>turbigen is an experimental rebuild of the turbigen design system. Each command carries the design one stage further through the pipeline.</p>
+<p><p>A design system for compressors and turbines, based on computational fluid dynamics. Each command carries the design one stage further through the pipeline.</p>
 </p>
 <div class="highlight-default notranslate" id="id0"><div class="highlight"><pre><span></span><span class="n">usage</span><span class="p">:</span> <span class="n">turbigen</span> <span class="p">[</span><span class="o">-</span><span class="n">h</span><span class="p">]</span> <span class="p">[</span><span class="o">-</span><span class="n">V</span><span class="p">]</span> <span class="n">COMMAND</span> <span class="o">...</span>
 </pre></div>
@@ -640,7 +652,7 @@ directory, whereas the intermediate iterations stay in their own directories.</p
 <span id="turbigen._cli-_make_parser-positional-arguments"></span><h3>Positional Arguments<a class="headerlink" href="#turbigen-positional-arguments" title="Link to this heading">#</a></h3>
 <dl class="option-list">
 <dt><kbd>COMMAND</kbd></dt>
-<dd><p>Possible choices: design, report, run, iterate, chic, batch</p>
+<dd><p>Possible choices: design, report, run, iterate, chic, batch, serve</p>
 </dd>
 </dl>
 </section>
@@ -652,8 +664,8 @@ directory, whereas the intermediate iterations stay in their own directories.</p
 </dd>
 </dl>
 </section>
-<p>Every command below takes one or more configuration files, and accepts <cite>–set</cite>
-and <cite>–verbose</cite>.</p>
+<p>Every command below but <cite>serve</cite> takes one or more configuration files, and
+accepts <cite>–set</cite> and <cite>–verbose</cite>.</p>
 </section>
 <section id="design">
 <span id="usage-design"></span><h2>design<a class="headerlink" href="#design" title="Link to this heading">#</a></h2>
@@ -666,7 +678,7 @@ and <cite>–verbose</cite>.</p>
 <span id="turbigen._cli-_make_parser-positional-arguments"></span><h3>Positional Arguments<a class="headerlink" href="#turbigen-design-positional-arguments" title="Link to this heading">#</a></h3>
 <dl class="option-list">
 <dt><kbd>CONFIG_YAML</kbd></dt>
-<dd><p>one or more configuration files in yaml format; several are run one after another, or submitted together with –queue</p>
+<dd><p>one or more configuration files in yaml format; several are run one after another</p>
 </dd>
 </dl>
 </section>
@@ -696,7 +708,7 @@ and <cite>–verbose</cite>.</p>
 <span id="turbigen._cli-_make_parser-positional-arguments"></span><h3>Positional Arguments<a class="headerlink" href="#turbigen-report-positional-arguments" title="Link to this heading">#</a></h3>
 <dl class="option-list">
 <dt><kbd>CONFIG_YAML</kbd></dt>
-<dd><p>one or more configuration files in yaml format; several are run one after another, or submitted together with –queue</p>
+<dd><p>one or more configuration files in yaml format; several are run one after another</p>
 </dd>
 </dl>
 </section>
@@ -734,7 +746,7 @@ and <cite>–verbose</cite>.</p>
 <span id="turbigen._cli-_make_parser-positional-arguments"></span><h3>Positional Arguments<a class="headerlink" href="#turbigen-run-positional-arguments" title="Link to this heading">#</a></h3>
 <dl class="option-list">
 <dt><kbd>CONFIG_YAML</kbd></dt>
-<dd><p>one or more configuration files in yaml format; several are run one after another, or submitted together with –queue</p>
+<dd><p>one or more configuration files in yaml format; several are run one after another</p>
 </dd>
 </dl>
 </section>
@@ -784,7 +796,7 @@ and <cite>–verbose</cite>.</p>
 </section>
 <section id="iterate">
 <span id="usage-iterate"></span><h2>iterate<a class="headerlink" href="#iterate" title="Link to this heading">#</a></h2>
-<p><p>Solve the machine, measure how far its design is from what the flow actually did, correct the design, and solve again. Each iteration is an ordinary run in a directory of its own beside the config, with ‘final’ linked to the last and every iteration kept. Needs an iterate: key naming what to correct. Exits 2 if the design had not converged by iterate.max_iter.</p>
+<p><p>Solve the machine, measure how far its design is from what the flow actually did, correct the design, and solve again. Each iteration is an ordinary run in a directory of its own beside the config. Once the design settles, the last iteration’s results move up beside the config and the others keep only their configs, answers and convergence histories; if it does not settle, every iteration is kept whole. Needs an iterate: key naming what to correct. Exits 2 if the design had not converged by iterate.max_iter.</p>
 </p>
 <div class="highlight-default notranslate" id="turbigen-iterate"><div class="highlight"><pre><span></span><span class="n">usage</span><span class="p">:</span> <span class="n">turbigen</span> <span class="n">iterate</span> <span class="p">[</span><span class="o">-</span><span class="n">h</span><span class="p">]</span> <span class="p">[</span><span class="o">-</span><span class="n">s</span> <span class="n">KEY</span><span class="o">=</span><span class="n">VALUE</span><span class="p">]</span> <span class="p">[</span><span class="o">-</span><span class="n">v</span><span class="p">]</span> <span class="p">[</span><span class="o">-</span><span class="n">f</span><span class="p">]</span> <span class="p">[</span><span class="o">-</span><span class="n">o</span> <span class="n">DIR</span><span class="p">]</span> <span class="p">[</span><span class="o">-</span><span class="n">Q</span><span class="p">]</span>
                         <span class="p">[</span><span class="o">--</span><span class="n">parsable</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">after</span> <span class="n">JOBID</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">grid</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">no</span><span class="o">-</span><span class="n">report</span><span class="p">]</span>
@@ -795,7 +807,7 @@ and <cite>–verbose</cite>.</p>
 <span id="turbigen._cli-_make_parser-positional-arguments"></span><h3>Positional Arguments<a class="headerlink" href="#turbigen-iterate-positional-arguments" title="Link to this heading">#</a></h3>
 <dl class="option-list">
 <dt><kbd>CONFIG_YAML</kbd></dt>
-<dd><p>one or more configuration files in yaml format; several are run one after another, or submitted together with –queue</p>
+<dd><p>one or more configuration files in yaml format; several are run one after another</p>
 </dd>
 </dl>
 </section>
@@ -852,7 +864,7 @@ and <cite>–verbose</cite>.</p>
 <span id="turbigen._cli-_make_parser-positional-arguments"></span><h3>Positional Arguments<a class="headerlink" href="#turbigen-chic-positional-arguments" title="Link to this heading">#</a></h3>
 <dl class="option-list">
 <dt><kbd>CONFIG_YAML</kbd></dt>
-<dd><p>one or more configuration files in yaml format; several are run one after another, or submitted together with –queue</p>
+<dd><p>one or more configuration files in yaml format; several are run one after another</p>
 </dd>
 </dl>
 </section>
@@ -909,7 +921,7 @@ and <cite>–verbose</cite>.</p>
 <span id="turbigen._cli-_make_parser-positional-arguments"></span><h3>Positional Arguments<a class="headerlink" href="#turbigen-batch-positional-arguments" title="Link to this heading">#</a></h3>
 <dl class="option-list">
 <dt><kbd>CONFIG_YAML</kbd></dt>
-<dd><p>one or more configuration files in yaml format; several are run one after another, or submitted together with –queue</p>
+<dd><p>one or more configuration files in yaml format; several are run one after another</p>
 </dd>
 </dl>
 </section>
@@ -947,6 +959,52 @@ and <cite>–verbose</cite>.</p>
 </dd>
 <dt><kbd>--continue</kbd></dt>
 <dd><p>extend the batches already beside the datum config, starting after the highest member index they hold; bounds: only</p>
+<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code></p>
+</dd>
+</dl>
+</section>
+</section>
+<section id="serve">
+<span id="usage-serve"></span><h2>serve<a class="headerlink" href="#serve" title="Link to this heading">#</a></h2>
+<p><p>Serve a page listing every run under DIR, with each run’s plots, output and log, to open in a web browser. With –export, copy the page and the runs’ files into a directory a static web host serves instead, and exit.</p>
+</p>
+<div class="highlight-default notranslate" id="turbigen-serve"><div class="highlight"><pre><span></span><span class="n">usage</span><span class="p">:</span> <span class="n">turbigen</span> <span class="n">serve</span> <span class="p">[</span><span class="o">-</span><span class="n">h</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">port</span> <span class="n">PORT</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">host</span> <span class="n">HOST</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">export</span> <span class="n">OUT</span><span class="p">]</span>
+                      <span class="p">[</span><span class="o">--</span><span class="n">embed</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">rst</span><span class="p">]</span> <span class="p">[</span><span class="o">-</span><span class="n">v</span><span class="p">]</span>
+                      <span class="p">[</span><span class="n">directory</span><span class="p">]</span>
+</pre></div>
+</div>
+<section id="turbigen-serve-positional-arguments">
+<span id="turbigen._cli-_make_parser-positional-arguments"></span><h3>Positional Arguments<a class="headerlink" href="#turbigen-serve-positional-arguments" title="Link to this heading">#</a></h3>
+<dl class="option-list">
+<dt><kbd>directory</kbd></dt>
+<dd><p>where to look</p>
+<p>Default: <code class="docutils literal notranslate"><span class="pre">'.'</span></code></p>
+</dd>
+</dl>
+</section>
+<section id="turbigen-serve-named-arguments">
+<span id="turbigen._cli-_make_parser-named-arguments"></span><h3>Named Arguments<a class="headerlink" href="#turbigen-serve-named-arguments" title="Link to this heading">#</a></h3>
+<dl class="option-list">
+<dt><kbd>--port</kbd></dt>
+<dd><p>Default: <code class="docutils literal notranslate"><span class="pre">8000</span></code></p>
+</dd>
+<dt><kbd>--host</kbd></dt>
+<dd><p>address to bind; the default is reached through an ssh tunnel</p>
+<p>Default: <code class="docutils literal notranslate"><span class="pre">'127.0.0.1'</span></code></p>
+</dd>
+<dt><kbd>--export</kbd></dt>
+<dd><p>write the page and each run’s report, output.yaml and log into OUT, laid out as under DIR, for a static web host, then exit; exporting again copies only what changed</p>
+</dd>
+<dt><kbd>--embed</kbd></dt>
+<dd><p>with –export, put the runs’ files inside index.html rather than beside it, so the page opens from disk with no web host; for a few runs, as it is all read at once</p>
+<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code></p>
+</dd>
+<dt><kbd>--rst</kbd></dt>
+<dd><p>with –export, write for each run a snippet of reStructuredText to include in a page of Sphinx documentation, and the script and styles that draw its plots, instead of the browser</p>
+<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code></p>
+</dd>
+<dt><kbd>-v, --verbose</kbd></dt>
+<dd><p>output more diagnostic information on stderr</p>
 <p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code></p>
 </dd>
 </dl>
@@ -1036,6 +1094,11 @@ and <cite>–verbose</cite>.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#batch">batch</a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen-batch-positional-arguments">Positional Arguments</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen-batch-named-arguments">Named Arguments</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#serve">serve</a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen-serve-positional-arguments">Positional Arguments</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen-serve-named-arguments">Named Arguments</a></li>
 </ul>
 </li>
 </ul>

@@ -17,4 +17,4 @@ million. Each page has the input file and the results.
    examples/radial_turbine
 
 `All six together <runs/index.html>`__ are in the run browser, which
-``python -m turbigen.serve`` opens on any directory of runs.
+``turbigen serve`` opens on any directory of runs.

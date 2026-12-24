@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Methods &#8212; turbigen 3.0.1.dev435+g4f86da8d8 documentation</title>
+    <title>Methods &#8212; turbigen 3.0.1.dev485+gcb42bc595 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=d589b622"></script>
+    <script src="_static/documentation_options.js?v=85cebd3f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'methods';</script>
@@ -523,33 +523,12 @@ flow varies up the span. Each page documents the classes behind its stage.</p>
 <li class="toctree-l2"><a class="reference internal" href="fluid.html#reference-scales-and-datum">Reference scales and datum</a></li>
 <li class="toctree-l2"><a class="reference internal" href="fluid.html#writing-a-new-equation-of-state">Writing a new equation of state</a></li>
 <li class="toctree-l2"><a class="reference internal" href="fluid.html#turbigen.fluid.Fluid"><code class="docutils literal notranslate"><span class="pre">Fluid</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.Fluid.viscosity_field"><code class="docutils literal notranslate"><span class="pre">viscosity_field</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.Fluid.eos"><code class="docutils literal notranslate"><span class="pre">eos()</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="fluid.html#turbigen.fluid.PerfectFluid"><code class="docutils literal notranslate"><span class="pre">PerfectFluid</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.PerfectFluid.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.PerfectFluid.cp"><code class="docutils literal notranslate"><span class="pre">cp</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.PerfectFluid.gamma"><code class="docutils literal notranslate"><span class="pre">gamma</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.PerfectFluid.mu"><code class="docutils literal notranslate"><span class="pre">mu</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.PerfectFluid.Pr"><code class="docutils literal notranslate"><span class="pre">Pr</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.PerfectFluid.eos"><code class="docutils literal notranslate"><span class="pre">eos()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid"><code class="docutils literal notranslate"><span class="pre">RealFluid</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid.alpha"><code class="docutils literal notranslate"><span class="pre">alpha</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid.beta"><code class="docutils literal notranslate"><span class="pre">beta</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid.delta"><code class="docutils literal notranslate"><span class="pre">delta</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid.gamma"><code class="docutils literal notranslate"><span class="pre">gamma</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid.rho_lim"><code class="docutils literal notranslate"><span class="pre">rho_lim</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid.u_lim"><code class="docutils literal notranslate"><span class="pre">u_lim</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid.Rgas"><code class="docutils literal notranslate"><span class="pre">Rgas</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid.mu_c"><code class="docutils literal notranslate"><span class="pre">mu_c</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid.kappa_c"><code class="docutils literal notranslate"><span class="pre">kappa_c</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid.scale_visc"><code class="docutils literal notranslate"><span class="pre">scale_visc</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid.eos"><code class="docutils literal notranslate"><span class="pre">eos()</span></code></a></li>
-</ul>
-</li>
+<li class="toctree-l2"><a class="reference internal" href="fluid.html#turbigen.fluid.PerfectFluid"><code class="docutils literal notranslate"><span class="pre">PerfectFluid</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="fluid.html#turbigen.fluid.RealFluid"><code class="docutils literal notranslate"><span class="pre">RealFluid</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="meanline.html">Mean-line flow field</a><ul>
@@ -557,10 +536,6 @@ flow varies up the span. Each page documents the classes behind its stage.</p>
 <li class="toctree-l2"><a class="reference internal" href="meanline.html#building-a-mean-line">Building a mean line</a></li>
 <li class="toctree-l2"><a class="reference internal" href="meanline.html#derived-properties">Derived properties</a></li>
 <li class="toctree-l2"><a class="reference internal" href="meanline.html#reference-scales-and-thermodynamic-datum">Reference scales and thermodynamic datum</a></li>
-<li class="toctree-l2"><a class="reference internal" href="meanline.html#turbigen.meanline.GOLDEN"><code class="docutils literal notranslate"><span class="pre">GOLDEN</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="meanline.html#turbigen.meanline.N_PEAK"><code class="docutils literal notranslate"><span class="pre">N_PEAK</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="meanline.html#turbigen.meanline.N_ROOT"><code class="docutils literal notranslate"><span class="pre">N_ROOT</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="meanline.html#turbigen.meanline.TOL_FLUX"><code class="docutils literal notranslate"><span class="pre">TOL_FLUX</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="meanline.html#turbigen.meanline.MeanLine"><code class="docutils literal notranslate"><span class="pre">MeanLine</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="meanline.html#turbigen.meanline.MeanLine.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="meanline.html#turbigen.meanline.MeanLine.set_Am"><code class="docutils literal notranslate"><span class="pre">set_Am()</span></code></a></li>
@@ -606,8 +581,6 @@ flow varies up the span. Each page documents the classes behind its stage.</p>
 <li class="toctree-l2"><a class="reference internal" href="design.html#design-process">Design process</a></li>
 <li class="toctree-l2"><a class="reference internal" href="design.html#implicit-design-problems">Implicit design problems</a></li>
 <li class="toctree-l2"><a class="reference internal" href="design.html#thermodynamic-datum">Thermodynamic datum</a></li>
-<li class="toctree-l2"><a class="reference internal" href="design.html#turbigen.design.N_RESTART"><code class="docutils literal notranslate"><span class="pre">N_RESTART</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="design.html#turbigen.design.RESTART_SPREAD"><code class="docutils literal notranslate"><span class="pre">RESTART_SPREAD</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="design.html#turbigen.design.DesignError"><code class="docutils literal notranslate"><span class="pre">DesignError</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="design.html#turbigen.design.MeanLineDesign"><code class="docutils literal notranslate"><span class="pre">MeanLineDesign</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="design.html#turbigen.design.MeanLineDesign.n_row"><code class="docutils literal notranslate"><span class="pre">n_row</span></code></a></li>
@@ -624,23 +597,12 @@ flow varies up the span. Each page documents the classes behind its stage.</p>
 <li class="toctree-l2"><a class="reference internal" href="annulus.html#built-in-annulus-shapes">Built-in annulus shapes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="annulus.html#design-process">Design process</a></li>
 <li class="toctree-l2"><a class="reference internal" href="annulus.html#annulus-coordinate-system">Annulus coordinate system</a></li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.N_SWEPT_PTS"><code class="docutils literal notranslate"><span class="pre">N_SWEPT_PTS</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.N_SEED_M"><code class="docutils literal notranslate"><span class="pre">N_SEED_M</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.N_SEED_SPF"><code class="docutils literal notranslate"><span class="pre">N_SEED_SPF</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.N_NEWTON"><code class="docutils literal notranslate"><span class="pre">N_NEWTON</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.N_DUCT"><code class="docutils literal notranslate"><span class="pre">N_DUCT</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.N_ARC"><code class="docutils literal notranslate"><span class="pre">N_ARC</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.TOL_ENDS"><code class="docutils literal notranslate"><span class="pre">TOL_ENDS</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.ULP_ENDS"><code class="docutils literal notranslate"><span class="pre">ULP_ENDS</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.N_ROW_AREA"><code class="docutils literal notranslate"><span class="pre">N_ROW_AREA</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.BETA_RADIAL"><code class="docutils literal notranslate"><span class="pre">BETA_RADIAL</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus"><code class="docutils literal notranslate"><span class="pre">RowAnnulus</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus.evaluate_xr_annulus"><code class="docutils literal notranslate"><span class="pre">evaluate_xr_annulus</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus.m_LE"><code class="docutils literal notranslate"><span class="pre">m_LE</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus.chord"><code class="docutils literal notranslate"><span class="pre">chord</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus.evaluate_mspf_annulus"><code class="docutils literal notranslate"><span class="pre">evaluate_mspf_annulus</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus.evaluate_xr"><code class="docutils literal notranslate"><span class="pre">evaluate_xr()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus.section_line"><code class="docutils literal notranslate"><span class="pre">section_line()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus.evaluate_swept_m"><code class="docutils literal notranslate"><span class="pre">evaluate_swept_m()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus.evaluate_unswept_m"><code class="docutils literal notranslate"><span class="pre">evaluate_unswept_m()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus.evaluate_mspf"><code class="docutils literal notranslate"><span class="pre">evaluate_mspf()</span></code></a></li>
@@ -673,111 +635,33 @@ flow varies up the span. Each page documents the classes behind its stage.</p>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.PchipAnnulus"><code class="docutils literal notranslate"><span class="pre">PchipAnnulus</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.PchipAnnulus.nozzle_ratio"><code class="docutils literal notranslate"><span class="pre">nozzle_ratio</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.PchipAnnulus.nozzle_start"><code class="docutils literal notranslate"><span class="pre">nozzle_start</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.PchipAnnulus.merge_weight"><code class="docutils literal notranslate"><span class="pre">merge_weight</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.PchipAnnulus.segment_lengths"><code class="docutils literal notranslate"><span class="pre">segment_lengths()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.PchipAnnulus.design"><code class="docutils literal notranslate"><span class="pre">design()</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.FixedAxialChord"><code class="docutils literal notranslate"><span class="pre">FixedAxialChord</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.FixedAxialChord.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.FixedAxialChord.cx_row"><code class="docutils literal notranslate"><span class="pre">cx_row</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.FixedAxialChord.cx_gap"><code class="docutils literal notranslate"><span class="pre">cx_gap</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.FixedAxialChord.segment_lengths"><code class="docutils literal notranslate"><span class="pre">segment_lengths()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.AspectRatio"><code class="docutils literal notranslate"><span class="pre">AspectRatio</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.AspectRatio.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.AspectRatio.AR_row"><code class="docutils literal notranslate"><span class="pre">AR_row</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.AspectRatio.AR_gap"><code class="docutils literal notranslate"><span class="pre">AR_gap</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.AspectRatio.segment_lengths"><code class="docutils literal notranslate"><span class="pre">segment_lengths()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.ImpellerAnnulus"><code class="docutils literal notranslate"><span class="pre">ImpellerAnnulus</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.ImpellerAnnulus.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.ImpellerAnnulus.nozzle_start"><code class="docutils literal notranslate"><span class="pre">nozzle_start</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="annulus.html#turbigen.annulus.ImpellerAnnulus.merge_weight"><code class="docutils literal notranslate"><span class="pre">merge_weight</span></code></a></li>
-</ul>
-</li>
+<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.FixedAxialChord"><code class="docutils literal notranslate"><span class="pre">FixedAxialChord</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.AspectRatio"><code class="docutils literal notranslate"><span class="pre">AspectRatio</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="annulus.html#turbigen.annulus.ImpellerAnnulus"><code class="docutils literal notranslate"><span class="pre">ImpellerAnnulus</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="blade.html">Blade shapes</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#built-in-shapes">Built-in shapes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#design-process">Design process</a></li>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#evaluating-a-blade">Evaluating a blade</a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.FLAT_TURNING"><code class="docutils literal notranslate"><span class="pre">FLAT_TURNING</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.NORMAL_EXPONENT_LE"><code class="docutils literal notranslate"><span class="pre">NORMAL_EXPONENT_LE</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.NORMAL_EXPONENT_TE"><code class="docutils literal notranslate"><span class="pre">NORMAL_EXPONENT_TE</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.normal_fraction"><code class="docutils literal notranslate"><span class="pre">normal_fraction()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.N_CAP"><code class="docutils literal notranslate"><span class="pre">N_CAP</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.N_CAP_FINE"><code class="docutils literal notranslate"><span class="pre">N_CAP_FINE</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.N_FIT"><code class="docutils literal notranslate"><span class="pre">N_FIT</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.FIT_STRIDE"><code class="docutils literal notranslate"><span class="pre">FIT_STRIDE</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.FIT_TOL"><code class="docutils literal notranslate"><span class="pre">FIT_TOL</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.FIT_WINDOW"><code class="docutils literal notranslate"><span class="pre">FIT_WINDOW</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.N_SPF_KEPT"><code class="docutils literal notranslate"><span class="pre">N_SPF_KEPT</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.N_SPF_TABLE"><code class="docutils literal notranslate"><span class="pre">N_SPF_TABLE</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.N_M_TABLE"><code class="docutils literal notranslate"><span class="pre">N_M_TABLE</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.N_CHORD"><code class="docutils literal notranslate"><span class="pre">N_CHORD</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.CHORD_FRACTION"><code class="docutils literal notranslate"><span class="pre">CHORD_FRACTION</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.N_SWEPT_SPF_TABLE"><code class="docutils literal notranslate"><span class="pre">N_SWEPT_SPF_TABLE</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.N_SWEPT_M_TABLE"><code class="docutils literal notranslate"><span class="pre">N_SWEPT_M_TABLE</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.to_xrrt"><code class="docutils literal notranslate"><span class="pre">to_xrrt()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.SectionDesign"><code class="docutils literal notranslate"><span class="pre">SectionDesign</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.SectionDesign.spf"><code class="docutils literal notranslate"><span class="pre">spf</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.SectionDesign.dchi_LE"><code class="docutils literal notranslate"><span class="pre">dchi_LE</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.SectionDesign.dchi_TE"><code class="docutils literal notranslate"><span class="pre">dchi_TE</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.SectionDesign.camber"><code class="docutils literal notranslate"><span class="pre">camber</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.SectionDesign.thickness"><code class="docutils literal notranslate"><span class="pre">thickness</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.SectionDesign.dm_LE"><code class="docutils literal notranslate"><span class="pre">dm_LE</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.SectionDesign.dm_TE"><code class="docutils literal notranslate"><span class="pre">dm_TE</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.SectionDesign.dtheta"><code class="docutils literal notranslate"><span class="pre">dtheta</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.ReferenceLength"><code class="docutils literal notranslate"><span class="pre">ReferenceLength</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.ReferenceLength.LENGTHS"><code class="docutils literal notranslate"><span class="pre">LENGTHS</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.ReferenceLength.thickness"><code class="docutils literal notranslate"><span class="pre">thickness</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.ReferenceLength.tip"><code class="docutils literal notranslate"><span class="pre">tip</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.ReferenceLength.metres"><code class="docutils literal notranslate"><span class="pre">metres()</span></code></a></li>
-</ul>
-</li>
+<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.SectionDesign"><code class="docutils literal notranslate"><span class="pre">SectionDesign</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.ReferenceLength"><code class="docutils literal notranslate"><span class="pre">ReferenceLength</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.BladeCount"><code class="docutils literal notranslate"><span class="pre">BladeCount</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.BladeCount.count"><code class="docutils literal notranslate"><span class="pre">count()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.BladeDesign"><code class="docutils literal notranslate"><span class="pre">BladeDesign</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.BladeDesign.sections"><code class="docutils literal notranslate"><span class="pre">sections</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.BladeDesign.count"><code class="docutils literal notranslate"><span class="pre">count</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.BladeDesign.tip"><code class="docutils literal notranslate"><span class="pre">tip</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.BladeDesign.reference_length"><code class="docutils literal notranslate"><span class="pre">reference_length</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.BladeDesign.m_stack"><code class="docutils literal notranslate"><span class="pre">m_stack</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.BladeDesign.extrapolate_section"><code class="docutils literal notranslate"><span class="pre">extrapolate_section</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.BladeDesign.extrapolate_sweep"><code class="docutils literal notranslate"><span class="pre">extrapolate_sweep</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.BladeDesign.design"><code class="docutils literal notranslate"><span class="pre">design()</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.FixedCount"><code class="docutils literal notranslate"><span class="pre">FixedCount</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.FixedCount.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.FixedCount.Nb"><code class="docutils literal notranslate"><span class="pre">Nb</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.FixedCount.count"><code class="docutils literal notranslate"><span class="pre">count()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.Circulation"><code class="docutils literal notranslate"><span class="pre">Circulation</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Circulation.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Circulation.Co"><code class="docutils literal notranslate"><span class="pre">Co</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Circulation.spf"><code class="docutils literal notranslate"><span class="pre">spf</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Circulation.count"><code class="docutils literal notranslate"><span class="pre">count()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.DiffusionFactor"><code class="docutils literal notranslate"><span class="pre">DiffusionFactor</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.DiffusionFactor.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.DiffusionFactor.DFL"><code class="docutils literal notranslate"><span class="pre">DFL</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.DiffusionFactor.spf"><code class="docutils literal notranslate"><span class="pre">spf</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.DiffusionFactor.count"><code class="docutils literal notranslate"><span class="pre">count()</span></code></a></li>
-</ul>
-</li>
+<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.FixedCount"><code class="docutils literal notranslate"><span class="pre">FixedCount</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.Circulation"><code class="docutils literal notranslate"><span class="pre">Circulation</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.DiffusionFactor"><code class="docutils literal notranslate"><span class="pre">DiffusionFactor</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.blade.Blade"><code class="docutils literal notranslate"><span class="pre">Blade</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.M_EVAL"><code class="docutils literal notranslate"><span class="pre">M_EVAL</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.row_annulus"><code class="docutils literal notranslate"><span class="pre">row_annulus</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.spf"><code class="docutils literal notranslate"><span class="pre">spf</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.dchi"><code class="docutils literal notranslate"><span class="pre">dchi</span></code></a></li>
@@ -800,8 +684,8 @@ flow varies up the span. Each page documents the classes behind its stage.</p>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.evaluate_m_of_s"><code class="docutils literal notranslate"><span class="pre">evaluate_m_of_s()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.evaluate_swept_m"><code class="docutils literal notranslate"><span class="pre">evaluate_swept_m()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.evaluate_unswept_m"><code class="docutils literal notranslate"><span class="pre">evaluate_unswept_m()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.interpolate_swept_m"><code class="docutils literal notranslate"><span class="pre">interpolate_swept_m()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.interpolate_unswept_m"><code class="docutils literal notranslate"><span class="pre">interpolate_unswept_m()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.evaluate_arc_fraction"><code class="docutils literal notranslate"><span class="pre">evaluate_arc_fraction()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.evaluate_m_at_fraction"><code class="docutils literal notranslate"><span class="pre">evaluate_m_at_fraction()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.evaluate_chi"><code class="docutils literal notranslate"><span class="pre">evaluate_chi()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.suction_is_upper"><code class="docutils literal notranslate"><span class="pre">suction_is_upper</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Blade.evaluate_camber"><code class="docutils literal notranslate"><span class="pre">evaluate_camber()</span></code></a></li>
@@ -817,48 +701,21 @@ flow varies up the span. Each page documents the classes behind its stage.</p>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Row.n_blade"><code class="docutils literal notranslate"><span class="pre">n_blade</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Row.tip_gap"><code class="docutils literal notranslate"><span class="pre">tip_gap</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Row.pitch"><code class="docutils literal notranslate"><span class="pre">pitch</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.blade.Row.pitch_fraction_between"><code class="docutils literal notranslate"><span class="pre">pitch_fraction_between()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#camber-lines">Camber lines</a></li>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.CamberDesign"><code class="docutils literal notranslate"><span class="pre">CamberDesign</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.CamberDesign.bounded_fields"><code class="docutils literal notranslate"><span class="pre">bounded_fields()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.CamberDesign.dydm"><code class="docutils literal notranslate"><span class="pre">dydm()</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.Quadratic"><code class="docutils literal notranslate"><span class="pre">Quadratic</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.Quadratic.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.Quadratic.aft_loading"><code class="docutils literal notranslate"><span class="pre">aft_loading</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.Quadratic.dydm"><code class="docutils literal notranslate"><span class="pre">dydm()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.BernsteinShape"><code class="docutils literal notranslate"><span class="pre">BernsteinShape</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.BernsteinShape.order"><code class="docutils literal notranslate"><span class="pre">order</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.BernsteinShape.coeff"><code class="docutils literal notranslate"><span class="pre">coeff</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.BernsteinCamber"><code class="docutils literal notranslate"><span class="pre">BernsteinCamber</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.BernsteinCamber.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.BernsteinCamber.coeff"><code class="docutils literal notranslate"><span class="pre">coeff</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.BernsteinCamber.dydm"><code class="docutils literal notranslate"><span class="pre">dydm()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.CircularArc"><code class="docutils literal notranslate"><span class="pre">CircularArc</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.CircularArc.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.CircularArc.dydm"><code class="docutils literal notranslate"><span class="pre">dydm()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.N_SIGMA"><code class="docutils literal notranslate"><span class="pre">N_SIGMA</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.IntrinsicCamber"><code class="docutils literal notranslate"><span class="pre">IntrinsicCamber</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.IntrinsicCamber.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.IntrinsicCamber.coeff"><code class="docutils literal notranslate"><span class="pre">coeff</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.IntrinsicCamber.dydm"><code class="docutils literal notranslate"><span class="pre">dydm()</span></code></a></li>
-</ul>
-</li>
+<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.Quadratic"><code class="docutils literal notranslate"><span class="pre">Quadratic</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.BernsteinShape"><code class="docutils literal notranslate"><span class="pre">BernsteinShape</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.BernsteinCamber"><code class="docutils literal notranslate"><span class="pre">BernsteinCamber</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.CircularArc"><code class="docutils literal notranslate"><span class="pre">CircularArc</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.IntrinsicCamber"><code class="docutils literal notranslate"><span class="pre">IntrinsicCamber</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.ClarkCamber"><code class="docutils literal notranslate"><span class="pre">ClarkCamber</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.ClarkCamber.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.ClarkCamber.exponent"><code class="docutils literal notranslate"><span class="pre">exponent</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.ClarkCamber.stagger"><code class="docutils literal notranslate"><span class="pre">stagger()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.camber.ClarkCamber.dydm"><code class="docutils literal notranslate"><span class="pre">dydm()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.camber.CamberLine"><code class="docutils literal notranslate"><span class="pre">CamberLine</span></code></a><ul>
@@ -871,101 +728,34 @@ flow varies up the span. Each page documents the classes behind its stage.</p>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#thickness-distributions">Thickness distributions</a></li>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.thickness.ThicknessDesign"><code class="docutils literal notranslate"><span class="pre">ThicknessDesign</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ThicknessDesign.round_TE"><code class="docutils literal notranslate"><span class="pre">round_TE</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ThicknessDesign.blend_circum"><code class="docutils literal notranslate"><span class="pre">blend_circum</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ThicknessDesign.bounded_fields"><code class="docutils literal notranslate"><span class="pre">bounded_fields()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ThicknessDesign.thick"><code class="docutils literal notranslate"><span class="pre">thick()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ThicknessDesign.thick_both"><code class="docutils literal notranslate"><span class="pre">thick_both()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ThicknessDesign.ramp_TE"><code class="docutils literal notranslate"><span class="pre">ramp_TE()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ThicknessDesign.scaled"><code class="docutils literal notranslate"><span class="pre">scaled()</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor"><code class="docutils literal notranslate"><span class="pre">Taylor</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.R_LE"><code class="docutils literal notranslate"><span class="pre">R_LE</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.t_max"><code class="docutils literal notranslate"><span class="pre">t_max</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.s_tmax"><code class="docutils literal notranslate"><span class="pre">s_tmax</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.kappa_max"><code class="docutils literal notranslate"><span class="pre">kappa_max</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.t_TE"><code class="docutils literal notranslate"><span class="pre">t_TE</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.tanwedge"><code class="docutils literal notranslate"><span class="pre">tanwedge</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.fac_nose"><code class="docutils literal notranslate"><span class="pre">fac_nose</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.squash"><code class="docutils literal notranslate"><span class="pre">squash()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.peak"><code class="docutils literal notranslate"><span class="pre">peak()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.tau"><code class="docutils literal notranslate"><span class="pre">tau()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.thick"><code class="docutils literal notranslate"><span class="pre">thick()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.ramp_TE"><code class="docutils literal notranslate"><span class="pre">ramp_TE()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor.scaled"><code class="docutils literal notranslate"><span class="pre">scaled()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness"><code class="docutils literal notranslate"><span class="pre">ClarkThickness</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.R_LE"><code class="docutils literal notranslate"><span class="pre">R_LE</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.coeff"><code class="docutils literal notranslate"><span class="pre">coeff</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.tanwedge"><code class="docutils literal notranslate"><span class="pre">tanwedge</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.t_TE"><code class="docutils literal notranslate"><span class="pre">t_TE</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.R_LE_lim"><code class="docutils literal notranslate"><span class="pre">R_LE_lim</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.bounded_fields"><code class="docutils literal notranslate"><span class="pre">bounded_fields()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.order"><code class="docutils literal notranslate"><span class="pre">order</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.s_ctl"><code class="docutils literal notranslate"><span class="pre">s_ctl</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.tau_coeff"><code class="docutils literal notranslate"><span class="pre">tau_coeff</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.with_tau_coeff"><code class="docutils literal notranslate"><span class="pre">with_tau_coeff()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.tau"><code class="docutils literal notranslate"><span class="pre">tau()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.thick_both"><code class="docutils literal notranslate"><span class="pre">thick_both()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.ramp_TE"><code class="docutils literal notranslate"><span class="pre">ramp_TE()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness.scaled"><code class="docutils literal notranslate"><span class="pre">scaled()</span></code></a></li>
-</ul>
-</li>
+<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.thickness.Taylor"><code class="docutils literal notranslate"><span class="pre">Taylor</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.thickness.ClarkThickness"><code class="docutils literal notranslate"><span class="pre">ClarkThickness</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="blade.html#turbigen.thickness.Impeller"><code class="docutils literal notranslate"><span class="pre">Impeller</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Impeller.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Impeller.t_max"><code class="docutils literal notranslate"><span class="pre">t_max</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Impeller.ellipse_ratio"><code class="docutils literal notranslate"><span class="pre">ellipse_ratio</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Impeller.s_taper"><code class="docutils literal notranslate"><span class="pre">s_taper</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Impeller.TE_ratio"><code class="docutils literal notranslate"><span class="pre">TE_ratio</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Impeller.t_TE"><code class="docutils literal notranslate"><span class="pre">t_TE</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Impeller.s_nose"><code class="docutils literal notranslate"><span class="pre">s_nose</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Impeller.R_LE"><code class="docutils literal notranslate"><span class="pre">R_LE</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Impeller.thick"><code class="docutils literal notranslate"><span class="pre">thick()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Impeller.ramp_TE"><code class="docutils literal notranslate"><span class="pre">ramp_TE()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="blade.html#turbigen.thickness.Impeller.scaled"><code class="docutils literal notranslate"><span class="pre">scaled()</span></code></a></li>
 </ul>
 </li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="spanwise.html">Spanwise flow</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.N_QUAD"><code class="docutils literal notranslate"><span class="pre">N_QUAD</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.spline"><code class="docutils literal notranslate"><span class="pre">spline()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.fit_knots"><code class="docutils literal notranslate"><span class="pre">fit_knots()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.station_radius"><code class="docutils literal notranslate"><span class="pre">station_radius()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.area_average"><code class="docutils literal notranslate"><span class="pre">area_average()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.mass_average"><code class="docutils literal notranslate"><span class="pre">mass_average()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.SpanwiseDesign"><code class="docutils literal notranslate"><span class="pre">SpanwiseDesign</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.SpanwiseDesign.Vm"><code class="docutils literal notranslate"><span class="pre">Vm()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.SpanwiseDesign.rVt"><code class="docutils literal notranslate"><span class="pre">rVt()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.SpanwiseDesign.filled"><code class="docutils literal notranslate"><span class="pre">filled()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.SpanwiseDesign.Alpha_rel"><code class="docutils literal notranslate"><span class="pre">Alpha_rel()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.SpanwiseDesign.Alpha"><code class="docutils literal notranslate"><span class="pre">Alpha()</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VortexExpon"><code class="docutils literal notranslate"><span class="pre">VortexExpon</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VortexExpon.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VortexExpon.n"><code class="docutils literal notranslate"><span class="pre">n</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VortexExpon.filled"><code class="docutils literal notranslate"><span class="pre">filled()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VortexExpon.Vm"><code class="docutils literal notranslate"><span class="pre">Vm()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VortexExpon.rVt"><code class="docutils literal notranslate"><span class="pre">rVt()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.StationProfile"><code class="docutils literal notranslate"><span class="pre">StationProfile</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.StationProfile.Vm"><code class="docutils literal notranslate"><span class="pre">Vm</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.StationProfile.rVt"><code class="docutils literal notranslate"><span class="pre">rVt</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VelocitySpline"><code class="docutils literal notranslate"><span class="pre">VelocitySpline</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VelocitySpline.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VelocitySpline.stations"><code class="docutils literal notranslate"><span class="pre">stations</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VelocitySpline.filled"><code class="docutils literal notranslate"><span class="pre">filled()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VelocitySpline.Vm"><code class="docutils literal notranslate"><span class="pre">Vm()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VelocitySpline.rVt"><code class="docutils literal notranslate"><span class="pre">rVt()</span></code></a></li>
-</ul>
-</li>
+<li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VortexExpon"><code class="docutils literal notranslate"><span class="pre">VortexExpon</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.StationProfile"><code class="docutils literal notranslate"><span class="pre">StationProfile</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="spanwise.html#turbigen.spanwise.VelocitySpline"><code class="docutils literal notranslate"><span class="pre">VelocitySpline</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="spanwise.html#iterating-a-spanwise-design">Iterating a spanwise design</a></li>
 </ul>
 </li>

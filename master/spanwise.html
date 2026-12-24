@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Spanwise flow &#8212; turbigen 3.0.1.dev435+g4f86da8d8 documentation</title>
+    <title>Spanwise flow &#8212; turbigen 3.0.1.dev485+gcb42bc595 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=d589b622"></script>
+    <script src="_static/documentation_options.js?v=85cebd3f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -562,63 +562,6 @@ from the flow that leaves by the deviation. It is moved by
 targets.</p>
 <p>Span fractions are mapped to radius linearly between the mean-line hub and
 casing radii of each station.</p>
-<dl class="py data">
-<dt class="sig sig-object py" id="turbigen.spanwise.N_QUAD">
-<span class="sig-prename descclassname"><span class="pre">turbigen.spanwise.</span></span><span class="sig-name descname"><span class="pre">N_QUAD</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1001</span></span><a class="headerlink" href="#turbigen.spanwise.N_QUAD" title="Link to this definition">#</a></dt>
-<dd><p>Points in the spanwise quadrature that normalises a shape.</p>
-</dd></dl>
-
-<dl class="py function">
-<dt class="sig sig-object py" id="turbigen.spanwise.spline">
-<span class="sig-prename descclassname"><span class="pre">turbigen.spanwise.</span></span><span class="sig-name descname"><span class="pre">spline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">knots</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.spline" title="Link to this definition">#</a></dt>
-<dd><p>Return the spanwise curve through knot <cite>values</cite> at span fractions <cite>knots</cite>.</p>
-<p>A natural cubic inside the knots and straight beyond them; a constant for
-one knot, a line for two. Linear in the knot values, which is what lets
-<a class="reference internal" href="#turbigen.spanwise.fit_knots" title="turbigen.spanwise.fit_knots"><code class="xref py py-func docutils literal notranslate"><span class="pre">fit_knots()</span></code></a> fit a measured profile onto exactly the representation
-the design evaluates.</p>
-</dd></dl>
-
-<dl class="py function">
-<dt class="sig sig-object py" id="turbigen.spanwise.fit_knots">
-<span class="sig-prename descclassname"><span class="pre">turbigen.spanwise.</span></span><span class="sig-name descname"><span class="pre">fit_knots</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">knots</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf_meas</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y_meas</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.fit_knots" title="Link to this definition">#</a></dt>
-<dd><p>Return the knot values whose curve best fits a measured profile.</p>
-<p>Weighted linear least squares, with the curve through each unit knot
-vector as a basis function. A profile sampled from a curve on the same
-knots is recovered exactly.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>knots</strong> (<em>array_like</em><em>, </em><a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape"><em>shape</em></a><em> (</em><em>n_knot</em><em>,</em><em>)</em>) – Knot span fractions.</p></li>
-<li><p><strong>spf_meas</strong> (<em>array_like</em><em>, </em><a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape"><em>shape</em></a><em> (</em><em>n_meas</em><em>,</em><em>)</em>) – Where the profile was measured, and its values there.</p></li>
-<li><p><strong>y_meas</strong> (<em>array_like</em><em>, </em><a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape"><em>shape</em></a><em> (</em><em>n_meas</em><em>,</em><em>)</em>) – Where the profile was measured, and its values there.</p></li>
-<li><p><strong>weights</strong> (<em>array_like</em><em>, </em><a class="reference internal" href="blade.html#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape"><em>shape</em></a><em> (</em><em>n_meas</em><em>,</em><em>)</em><em>, </em><em>optional</em>) – Relative weight of each measurement, uniform by default.</p></li>
-</ul>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py function">
-<dt class="sig sig-object py" id="turbigen.spanwise.station_radius">
-<span class="sig-prename descclassname"><span class="pre">turbigen.spanwise.</span></span><span class="sig-name descname"><span class="pre">station_radius</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">station</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.station_radius" title="Link to this definition">#</a></dt>
-<dd><p>Return radius at span fractions on one mean-line station [m].</p>
-</dd></dl>
-
-<dl class="py function">
-<dt class="sig sig-object py" id="turbigen.spanwise.area_average">
-<span class="sig-prename descclassname"><span class="pre">turbigen.spanwise.</span></span><span class="sig-name descname"><span class="pre">area_average</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">knots</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">station</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.area_average" title="Link to this definition">#</a></dt>
-<dd><p>Return the area average of the curve through knot <cite>values</cite> over the
-span of <cite>station</cite>.</p>
-</dd></dl>
-
-<dl class="py function">
-<dt class="sig sig-object py" id="turbigen.spanwise.mass_average">
-<span class="sig-prename descclassname"><span class="pre">turbigen.spanwise.</span></span><span class="sig-name descname"><span class="pre">mass_average</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">knots</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">Vm_shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">station</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.mass_average" title="Link to this definition">#</a></dt>
-<dd><p>Return the mass average of the curve through knot <cite>values</cite> over the
-span of <cite>station</cite>.</p>
-<p>Weighted by the meridional velocity shape times radius, the mass flux of
-an annulus whose density is uniform, which is what a design assumes.</p>
-</dd></dl>
-
 <dl class="py class">
 <dt class="sig sig-object py" id="turbigen.spanwise.SpanwiseDesign">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.spanwise.</span></span><span class="sig-name descname"><span class="pre">SpanwiseDesign</span></span><a class="headerlink" href="#turbigen.spanwise.SpanwiseDesign" title="Link to this definition">#</a></dt>
@@ -641,13 +584,6 @@ are, <code class="docutils literal notranslate"><span class="pre">k</span> <span
 <dt class="sig sig-object py" id="turbigen.spanwise.SpanwiseDesign.rVt">
 <span class="sig-name descname"><span class="pre">rVt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">station</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">knots</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.SpanwiseDesign.rVt" title="Link to this definition">#</a></dt>
 <dd><p>Return angular momentum at span fractions <cite>spf</cite> [m^2/s].</p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="turbigen.spanwise.SpanwiseDesign.filled">
-<span class="sig-name descname"><span class="pre">filled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n_sections</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.SpanwiseDesign.filled" title="Link to this definition">#</a></dt>
-<dd><p>Return this design checked against blades with <cite>n_sections</cite> per
-row, and with whatever it defaults written out. Itself by default.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -693,39 +629,6 @@ equal on a stationary row.</p>
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.spanwise.</span></span><span class="sig-name descname"><span class="pre">VortexExpon</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">-1.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.VortexExpon" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#turbigen.spanwise.SpanwiseDesign" title="turbigen.spanwise.SpanwiseDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">SpanwiseDesign</span></code></a></p>
 <p>Swirl varying as a power of radius, with uniform meridional velocity.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="turbigen.spanwise.VortexExpon.type">
-<span class="sig-name descname"><span class="pre">type</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'vortex_expon'</span></span><a class="headerlink" href="#turbigen.spanwise.VortexExpon.type" title="Link to this definition">#</a></dt>
-<dd><p>Name this class is selected by.</p>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="turbigen.spanwise.VortexExpon.n">
-<span class="sig-name descname"><span class="pre">n</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">-1.0</span></span><a class="headerlink" href="#turbigen.spanwise.VortexExpon.n" title="Link to this definition">#</a></dt>
-<dd><p>Exponent of radius that tangential velocity varies with, one for every
-row or one per row [–]. The default is a free vortex.</p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="turbigen.spanwise.VortexExpon.filled">
-<span class="sig-name descname"><span class="pre">filled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n_sections</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.VortexExpon.filled" title="Link to this definition">#</a></dt>
-<dd><p>Return this design checked against blades with <cite>n_sections</cite> per
-row, and with whatever it defaults written out. Itself by default.</p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="turbigen.spanwise.VortexExpon.Vm">
-<span class="sig-name descname"><span class="pre">Vm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">station</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">knots</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.VortexExpon.Vm" title="Link to this definition">#</a></dt>
-<dd><p>Return meridional velocity at span fractions <cite>spf</cite> [m/s].</p>
-<p><cite>station</cite> is the mean-line station <cite>k</cite> the profile is on.</p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="turbigen.spanwise.VortexExpon.rVt">
-<span class="sig-name descname"><span class="pre">rVt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">station</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">knots</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.VortexExpon.rVt" title="Link to this definition">#</a></dt>
-<dd><p>Return angular momentum at span fractions <cite>spf</cite> [m^2/s].</p>
-</dd></dl>
-
 </dd></dl>
 
 <dl class="py class">
@@ -734,21 +637,6 @@ row, and with whatever it defaults written out. Itself by default.</p>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Node</span></code></p>
 <p>Spanwise meridional velocity and angular momentum at one station, one
 value per blade section of its row.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="turbigen.spanwise.StationProfile.Vm">
-<span class="sig-name descname"><span class="pre">Vm</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">()</span></span><a class="headerlink" href="#turbigen.spanwise.StationProfile.Vm" title="Link to this definition">#</a></dt>
-<dd><p>Shape of the meridional velocity at each section, rescaled to an area
-average of one [–]. Uniform if omitted.</p>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="turbigen.spanwise.StationProfile.rVt">
-<span class="sig-name descname"><span class="pre">rVt</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">()</span></span><a class="headerlink" href="#turbigen.spanwise.StationProfile.rVt" title="Link to this definition">#</a></dt>
-<dd><p>Offset of angular momentum from the mean line at each section, in units
-of mean-line rms radius times meridional velocity [–]. Zero, a free vortex,
-if omitted.</p>
-</dd></dl>
-
 </dd></dl>
 
 <dl class="py class">
@@ -757,48 +645,6 @@ if omitted.</p>
 <dd><p>Bases: <a class="reference internal" href="#turbigen.spanwise.SpanwiseDesign" title="turbigen.spanwise.SpanwiseDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">SpanwiseDesign</span></code></a></p>
 <p>Meridional velocity and angular momentum at every station, given at the
 blade sections.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="turbigen.spanwise.VelocitySpline.type">
-<span class="sig-name descname"><span class="pre">type</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'velocity_spline'</span></span><a class="headerlink" href="#turbigen.spanwise.VelocitySpline.type" title="Link to this definition">#</a></dt>
-<dd><p>Name this class is selected by.</p>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="turbigen.spanwise.VelocitySpline.stations">
-<span class="sig-name descname"><span class="pre">stations</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#turbigen.spanwise.StationProfile" title="turbigen.spanwise.StationProfile"><span class="pre">StationProfile</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">()</span></span><a class="headerlink" href="#turbigen.spanwise.VelocitySpline.stations" title="Link to this definition">#</a></dt>
-<dd><p>first row inlet, first
-row outlet, second row inlet, and so on. Every station a free vortex at
-uniform meridional velocity if omitted.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Profile at every station, in streamwise order</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="turbigen.spanwise.VelocitySpline.filled">
-<span class="sig-name descname"><span class="pre">filled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n_sections</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.VelocitySpline.filled" title="Link to this definition">#</a></dt>
-<dd><p>Return this design with every station’s defaults written out, so
-every knot is a leaf of the config that an iterator can name and a
-batch can set.</p>
-<p>Raises unless there is a profile per station, each with a value per
-section of its row.</p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="turbigen.spanwise.VelocitySpline.Vm">
-<span class="sig-name descname"><span class="pre">Vm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">station</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">knots</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.VelocitySpline.Vm" title="Link to this definition">#</a></dt>
-<dd><p>Return meridional velocity at span fractions <cite>spf</cite> [m/s].</p>
-<p><cite>station</cite> is the mean-line station <cite>k</cite> the profile is on.</p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="turbigen.spanwise.VelocitySpline.rVt">
-<span class="sig-name descname"><span class="pre">rVt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">station</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">knots</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.spanwise.VelocitySpline.rVt" title="Link to this definition">#</a></dt>
-<dd><p>Return angular momentum at span fractions <cite>spf</cite> [m^2/s].</p>
-</dd></dl>
-
 </dd></dl>
 
 <p>A spline design gives a profile at all four stations of a two-row machine,
@@ -924,41 +770,16 @@ post-processor draws each measured profile against the target it is driven to.</
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.N_QUAD"><code class="docutils literal notranslate"><span class="pre">N_QUAD</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.spline"><code class="docutils literal notranslate"><span class="pre">spline()</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.fit_knots"><code class="docutils literal notranslate"><span class="pre">fit_knots()</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.station_radius"><code class="docutils literal notranslate"><span class="pre">station_radius()</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.area_average"><code class="docutils literal notranslate"><span class="pre">area_average()</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.mass_average"><code class="docutils literal notranslate"><span class="pre">mass_average()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.SpanwiseDesign"><code class="docutils literal notranslate"><span class="pre">SpanwiseDesign</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.SpanwiseDesign.Vm"><code class="docutils literal notranslate"><span class="pre">Vm()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.SpanwiseDesign.rVt"><code class="docutils literal notranslate"><span class="pre">rVt()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.SpanwiseDesign.filled"><code class="docutils literal notranslate"><span class="pre">filled()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.SpanwiseDesign.Alpha_rel"><code class="docutils literal notranslate"><span class="pre">Alpha_rel()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.SpanwiseDesign.Alpha"><code class="docutils literal notranslate"><span class="pre">Alpha()</span></code></a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VortexExpon"><code class="docutils literal notranslate"><span class="pre">VortexExpon</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VortexExpon.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VortexExpon.n"><code class="docutils literal notranslate"><span class="pre">n</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VortexExpon.filled"><code class="docutils literal notranslate"><span class="pre">filled()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VortexExpon.Vm"><code class="docutils literal notranslate"><span class="pre">Vm()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VortexExpon.rVt"><code class="docutils literal notranslate"><span class="pre">rVt()</span></code></a></li>
-</ul>
-</li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.StationProfile"><code class="docutils literal notranslate"><span class="pre">StationProfile</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.StationProfile.Vm"><code class="docutils literal notranslate"><span class="pre">Vm</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.StationProfile.rVt"><code class="docutils literal notranslate"><span class="pre">rVt</span></code></a></li>
-</ul>
-</li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VelocitySpline"><code class="docutils literal notranslate"><span class="pre">VelocitySpline</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VelocitySpline.type"><code class="docutils literal notranslate"><span class="pre">type</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VelocitySpline.stations"><code class="docutils literal notranslate"><span class="pre">stations</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VelocitySpline.filled"><code class="docutils literal notranslate"><span class="pre">filled()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VelocitySpline.Vm"><code class="docutils literal notranslate"><span class="pre">Vm()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VelocitySpline.rVt"><code class="docutils literal notranslate"><span class="pre">rVt()</span></code></a></li>
-</ul>
-</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VortexExpon"><code class="docutils literal notranslate"><span class="pre">VortexExpon</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.StationProfile"><code class="docutils literal notranslate"><span class="pre">StationProfile</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.spanwise.VelocitySpline"><code class="docutils literal notranslate"><span class="pre">VelocitySpline</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iterating-a-spanwise-design">Iterating a spanwise design</a></li>
 </ul>
   </nav></div>

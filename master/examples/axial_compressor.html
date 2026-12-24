@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Axial compressor &#8212; turbigen 3.0.1.dev435+g4f86da8d8 documentation</title>
+    <title>Axial compressor &#8212; turbigen 3.0.1.dev485+gcb42bc595 documentation</title>
   
   
   
@@ -40,11 +40,11 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=d589b622"></script>
+    <script src="../_static/documentation_options.js?v=85cebd3f"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script defer="defer" src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-    <script defer="defer" src="../_static/plots.js?v=1151234c"></script>
+    <script defer="defer" src="../_static/plots.js?v=da67c2ed"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'examples/axial_compressor';</script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="icon" href="../_static/turbigen-logo.svg"/>
@@ -573,7 +573,7 @@ throttled to its design mass flow.</p>
 <span class="w">  </span><span class="nt">AR_gap</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3.0</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.7</span><span class="p p-Indicator">]</span>
 
 <span class="c1"># Thicknesses are fractions of the mid-span axial chord, while a C4 is laid out on</span>
-<span class="c1"># true chord, longer by the stagger. t_max is half the maximum thickness.</span>
+<span class="c1"># true chord, longer by the stagger.</span>
 <span class="c1">#</span>
 <span class="c1"># Each taylor distribution below is within 0.03% of chord of the C4's ordinates:</span>
 <span class="c1"># thickest at 30% chord, round at both ends.</span>
@@ -596,7 +596,7 @@ throttled to its design mass flow.</p>
 <span class="w">        </span><span class="nt">thickness</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">taylor</span>
 <span class="w">          </span><span class="nt">R_LE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0121</span>
-<span class="w">          </span><span class="nt">t_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0548</span>
+<span class="w">          </span><span class="nt">t_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.1096</span>
 <span class="w">          </span><span class="nt">s_tmax</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3</span>
 <span class="w">          </span><span class="nt">kappa_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.286</span>
 <span class="w">          </span><span class="nt">t_TE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0132</span>
@@ -609,7 +609,7 @@ throttled to its design mass flow.</p>
 <span class="w">        </span><span class="nt">thickness</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">taylor</span>
 <span class="w">          </span><span class="nt">R_LE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0084</span>
-<span class="w">          </span><span class="nt">t_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0478</span>
+<span class="w">          </span><span class="nt">t_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0956</span>
 <span class="w">          </span><span class="nt">s_tmax</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3</span>
 <span class="w">          </span><span class="nt">kappa_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.249</span>
 <span class="w">          </span><span class="nt">t_TE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0119</span>
@@ -622,7 +622,7 @@ throttled to its design mass flow.</p>
 <span class="w">        </span><span class="nt">thickness</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">taylor</span>
 <span class="w">          </span><span class="nt">R_LE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0053</span>
-<span class="w">          </span><span class="nt">t_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0396</span>
+<span class="w">          </span><span class="nt">t_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0792</span>
 <span class="w">          </span><span class="nt">s_tmax</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3</span>
 <span class="w">          </span><span class="nt">kappa_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.207</span>
 <span class="w">          </span><span class="c1"># Thicker than a C4's, 1% of chord, for the mesh round it</span>
@@ -642,7 +642,7 @@ throttled to its design mass flow.</p>
 <span class="w">        </span><span class="nt">thickness</span><span class="p">:</span><span class="w"> </span><span class="nl">&amp;stator</span>
 <span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">taylor</span>
 <span class="w">          </span><span class="nt">R_LE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0133</span>
-<span class="w">          </span><span class="nt">t_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0600</span>
+<span class="w">          </span><span class="nt">t_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.1200</span>
 <span class="w">          </span><span class="nt">s_tmax</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3</span>
 <span class="w">          </span><span class="nt">kappa_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.313</span>
 <span class="w">          </span><span class="nt">t_TE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0144</span>

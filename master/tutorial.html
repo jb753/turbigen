@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Tutorial &#8212; turbigen 3.0.1.dev435+g4f86da8d8 documentation</title>
+    <title>Tutorial &#8212; turbigen 3.0.1.dev485+gcb42bc595 documentation</title>
   
   
   
@@ -40,7 +40,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=d589b622"></script>
+    <script src="_static/documentation_options.js?v=85cebd3f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -522,7 +522,8 @@
                   
   <section id="tutorial">
 <h1>Tutorial<a class="headerlink" href="#tutorial" title="Link to this heading">#</a></h1>
-<p>This tutorial walks through writing a new mean-line class in order to design a compressor. Running actual CFD is out of scope for now.</p>
+<p>This tutorial walks through writing a new mean-line class in order to design a compressor, then giving it an annulus and blades, and
+finally running CFD on it to see how close it comes to the design.</p>
 <p>We first need to install <strong class="program">turbigen</strong>, which can be achieved on Linux or
 macOS with something like these shell commands:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>curl<span class="w"> </span>-LsSf<span class="w"> </span>https://astral.sh/uv/install.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>sh
@@ -669,7 +670,7 @@ properties needed to specify that type.</p>
 </div>
 <p>If we ask <strong class="program">turbigen</strong> to run the design for <cite>case.yaml</cite> at this point, it will load the input data but stop because <cite>forward</cite> is not implemented.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ turbigen design case.yaml
-*** TURBIGEN v3.0.1.dev435+g4f86da8d8 ***
+*** TURBIGEN v3.0.1.dev485+gcb42bc595 ***
 ...
 NotImplementedError: Implement the forward method
 Total time: 0.0 s
@@ -719,7 +720,7 @@ by adding them as fields to the class.</p>
 </div>
 <p>Optionally, a default can be set for a field, which will be used if the input file does not specify a value; the input file must include all fields without defaults. Hence, running the design now will produce a different error:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ turbigen design case.yaml
-*** TURBIGEN v3.0.1.dev435+g4f86da8d8 ***
+*** TURBIGEN v3.0.1.dev485+gcb42bc595 ***
 ...
 TypeError: Fan.__init__() missing 6 required keyword-only arguments: 'DPo', 'mdot', 'phi', 'psi', 'htr', and 'eta_tt'
 Total time: 0.0 s
@@ -748,18 +749,18 @@ object as an argument, and can access the design variables as attributes of
 <cite>self</cite>. The method must return a <a class="reference internal" href="meanline.html#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a> object
 with the flow field filled in.</p>
 <p>The <cite>fluid</cite> object is the equation of state named by <a class="reference internal" href="config.html#config-fluid"><span class="std std-ref">fluid:</span></a>
-in the input file, whose interface is documented in <a class="reference external" href="https://ember-cfd.org/0.8.0/api/fluid.html#module-ember.fluid" title="(in ember v0.8.0)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ember.fluid</span></code></a>. That
+in the input file, whose interface is documented in <a class="reference external" href="https://ember-cfd.org/0.9.1/api/fluid.html#module-ember.fluid" title="(in ember v0.9.1)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ember.fluid</span></code></a>. That
 interface is a pair of method families: a <cite>set_X_Y</cite> takes the two properties
 named and returns the density and internal energy pair that fixes the state,
 and a <cite>get_Z</cite> evaluates one property from that pair. The full list of both is
 in that reference; the ones used below are all this design needs.</p>
 <p>The <cite>Fan</cite> class specifies inlet stagnation pressure and
 temperature, but enthalpy and entropy are more
-convinient to work with. <a class="reference external" href="https://ember-cfd.org/0.8.0/api/fluid.html#ember.fluid.Fluid.set_P_T" title="(in ember v0.8.0)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.set_P_T()</span></code></a>
+convinient to work with. <a class="reference external" href="https://ember-cfd.org/0.9.1/api/fluid.html#ember.fluid.Fluid.set_P_T" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.set_P_T()</span></code></a>
 returns the density and internal energy
 pair for a pressure and a temperature, which are then passed
-to <a class="reference external" href="https://ember-cfd.org/0.8.0/api/fluid.html#ember.fluid.Fluid.get_h" title="(in ember v0.8.0)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.get_h()</span></code></a> and
-<a class="reference external" href="https://ember-cfd.org/0.8.0/api/fluid.html#ember.fluid.Fluid.get_s" title="(in ember v0.8.0)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.get_s()</span></code></a> to evaluate stagnation enthalpy and
+to <a class="reference external" href="https://ember-cfd.org/0.9.1/api/fluid.html#ember.fluid.Fluid.get_h" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.get_h()</span></code></a> and
+<a class="reference external" href="https://ember-cfd.org/0.9.1/api/fluid.html#ember.fluid.Fluid.get_s" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.get_s()</span></code></a> to evaluate stagnation enthalpy and
 entropy (noting that entropy does not depend on the frame of reference):</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fluid</span><span class="p">):</span>
     <span class="c1"># Inlet stagnation enthalpy and entropy</span>
@@ -770,7 +771,7 @@ entropy (noting that entropy does not depend on the frame of reference):</p>
 </div>
 <p>At no point have we used perfect gas relations — a design class should make no
 assumptions about the equation of state.</p>
-<p>To evaluate Eqn. <a class="reference internal" href="#equation-eqn-eta">(1)</a> we straightforwardly calculate exit stagnation pressure from the specified pressure rise, and pass it together with inlet entropy through <a class="reference external" href="https://ember-cfd.org/0.8.0/api/fluid.html#ember.fluid.Fluid.set_P_s" title="(in ember v0.8.0)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.set_P_s()</span></code></a> and  <a class="reference external" href="https://ember-cfd.org/0.8.0/api/fluid.html#ember.fluid.Fluid.get_h" title="(in ember v0.8.0)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.get_h()</span></code></a> to evaluate the ideal exit enthalpy. Then rearrange and use the definition of efficiency to find the work done:</p>
+<p>To evaluate Eqn. <a class="reference internal" href="#equation-eqn-eta">(1)</a> we straightforwardly calculate exit stagnation pressure from the specified pressure rise, and pass it together with inlet entropy through <a class="reference external" href="https://ember-cfd.org/0.9.1/api/fluid.html#ember.fluid.Fluid.set_P_s" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.set_P_s()</span></code></a> and  <a class="reference external" href="https://ember-cfd.org/0.9.1/api/fluid.html#ember.fluid.Fluid.get_h" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.get_h()</span></code></a> to evaluate the ideal exit enthalpy. Then rearrange and use the definition of efficiency to find the work done:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span>    <span class="c1"># Ideal exit stagnation enthalpy</span>
     <span class="n">Po2</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">Po1</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">DPo</span>
     <span class="n">ho2s</span> <span class="o">=</span> <span class="n">fluid</span><span class="o">.</span><span class="n">get_h</span><span class="p">(</span><span class="o">*</span><span class="n">fluid</span><span class="o">.</span><span class="n">set_P_s</span><span class="p">(</span><span class="n">Po2</span><span class="p">,</span> <span class="n">s1</span><span class="p">))</span>
@@ -792,8 +793,8 @@ Eqns. <a class="reference internal" href="#equation-eqn-psi">(2)</a> to <a class
 </pre></div>
 </div>
 <p>The exit entropy is set by the actual work and pressure rise, evaluated with
-<a class="reference external" href="https://ember-cfd.org/0.8.0/api/fluid.html#ember.fluid.Fluid.set_P_h" title="(in ember v0.8.0)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.set_P_h()</span></code></a> and
-<a class="reference external" href="https://ember-cfd.org/0.8.0/api/fluid.html#ember.fluid.Fluid.get_s" title="(in ember v0.8.0)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.get_s()</span></code></a>. Then
+<a class="reference external" href="https://ember-cfd.org/0.9.1/api/fluid.html#ember.fluid.Fluid.set_P_h" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.set_P_h()</span></code></a> and
+<a class="reference external" href="https://ember-cfd.org/0.9.1/api/fluid.html#ember.fluid.Fluid.get_s" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fluid.get_s()</span></code></a>. Then
 with entropy, stagnation enthalpy, and velocity known at both stations, the
 static states come from subtracting kinetic energy.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span>    <span class="c1"># Exit entropy from actual work and pressure rise</span>
@@ -897,7 +898,7 @@ Eqn. <a class="reference internal" href="#equation-eqn-rrms">(6)</a>, from which
 </div>
 <p>If we now run <strong class="program">turbigen</strong> on <cite>case.yaml</cite>, it will load the input data, build the mean line, and then fall over because <cite>backward</cite> is not implemented:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ turbigen design case.yaml
-*** TURBIGEN v3.0.1.dev435+g4f86da8d8 ***
+*** TURBIGEN v3.0.1.dev485+gcb42bc595 ***
 ...
 NotImplementedError: Implement the backward method
 Total time: 0.0 s
@@ -941,7 +942,7 @@ calls <cite>forward</cite> to build the mean line, passes it back through <cite>
 check that the design variables it asked for are the ones it got, and prints
 the result — the <a class="reference internal" href="design.html#design-process"><span class="std std-ref">Design process</span></a> in full:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ turbigen design case.yaml
-*** TURBIGEN v3.0.1.dev435+g4f86da8d8 ***
+*** TURBIGEN v3.0.1.dev485+gcb42bc595 ***
 ...
 Mean line:          Row 0     
                  Inlet  Outlet
@@ -1014,7 +1015,7 @@ smoothly interpolated across the span.</p>
 <span class="w">          </span><span class="c1"># Piecewise cubic thickness distribution</span>
 <span class="w">          </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">taylor</span><span class="w">  </span><span class="c1"># After Taylor and Miller (2017)</span>
 <span class="w">          </span><span class="nt">R_LE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.02</span><span class="w">  </span><span class="c1"># Leading edge radius/chord</span>
-<span class="w">          </span><span class="nt">t_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.06</span><span class="w">  </span><span class="c1"># Maximum thickness/chord</span>
+<span class="w">          </span><span class="nt">t_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.12</span><span class="w">  </span><span class="c1"># Maximum thickness/chord</span>
 <span class="w">          </span><span class="nt">s_tmax</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.35</span><span class="w">  </span><span class="c1"># Camber line fraction at maximum thickness</span>
 <span class="w">          </span><span class="nt">kappa_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0</span><span class="w">  </span><span class="c1"># Curvature at maximum thickness</span>
 <span class="w">          </span><span class="nt">t_TE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01</span><span class="w">  </span><span class="c1"># Trailing edge thickness/chord</span>
@@ -1025,7 +1026,7 @@ smoothly interpolated across the span.</p>
 <p>Now passing the input file to <strong class="program">turbigen</strong> will now build the mean line
 and the annulus and blade shapes to give us some more printout, including the calculated meridional chord, number of blades, tip gap, and pitch-to-chord ratio:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ turbigen design case.yaml
-*** TURBIGEN v3.0.1.dev435+g4f86da8d8 ***
+*** TURBIGEN v3.0.1.dev485+gcb42bc595 ***
 ...
 Mean line:          Row 0     
                  Inlet  Outlet
@@ -1086,14 +1087,14 @@ them by name:</p>
 </div>
 <p>Report mode also saves an <cite>output.yaml</cite> file which is the same as the input file but with any defaults filled in, and a transcript of the console output in <cite>log_turbigen.txt</cite>. So if we run:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ turbigen report case.yaml
-*** TURBIGEN v3.0.1.dev435+g4f86da8d8 ***
+*** TURBIGEN v3.0.1.dev485+gcb42bc595 ***
 ...
 No cuts of a solved grid, skipping the surface distribution plot.
 Fewer than two iterations, so there is no history to draw.
 Wrote what the report plotted to /home/you/tutorial/post.json.gz
 Wrote report to /home/you/tutorial/post.pdf
 Wrote resolved configuration to /home/you/tutorial/output.yaml
-Total time: 0.9 s
+Total time: 0.6 s
 Output directory was: /home/you/tutorial
 </pre></div>
 </div>
@@ -1124,13 +1125,209 @@ sections of each row:</p>
 </a>
 </figure>
 </section>
+<section id="running-cfd">
+<h2>Running CFD<a class="headerlink" href="#running-cfd" title="Link to this heading">#</a></h2>
+<p>Everything so far describes the fan we asked for. To find out what the blades
+really do, we solve the flow through them. That takes three more sections in
+the input file. <a class="reference internal" href="config.html#config-mesh"><span class="std std-ref">mesh:</span></a> chooses how to grid the blade
+passage, and <a class="reference internal" href="config.html#config-solver"><span class="std std-ref">solver:</span></a> how to march the solution, and for
+how many time steps. By default the exit pressure is held at its design value
+and the mass flow left to find its own level;
+<a class="reference internal" href="config.html#config-operating-point"><span class="std std-ref">operating_point:</span></a> instead asks for a throttle,
+which moves the exit pressure until the mass flow is the design one, with a
+gain raised from its default so that it gets there sooner. We also
+ask for a contour plot of the flow between the blades:</p>
+<div class="literal-block-wrapper docutils container" id="id11">
+<div class="code-block-caption"><span class="caption-text">case.yaml</span><a class="headerlink" href="#id11" title="Link to this code">#</a></div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># ...</span>
+<span class="nt">mesh</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">h</span><span class="w">  </span><span class="c1"># Structured H-mesh, one block to a row</span>
+
+<span class="nt">operating_point</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">mdot_adjust</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0</span><span class="w">   </span><span class="c1"># Throttle to the design mass flow, plus this fraction</span>
+<span class="w">  </span><span class="nt">throttle_Ki</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01</span><span class="w">  </span><span class="c1"># Integral gain, raised to settle in fewer steps</span>
+
+<span class="nt">solver</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ember</span>
+<span class="w">  </span><span class="nt">n_step</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1500</span><span class="w">     </span><span class="c1"># Time steps to march</span>
+<span class="w">  </span><span class="nt">n_step_avg</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">250</span><span class="w">  </span><span class="c1"># Average the solution over this many at the end</span>
+
+<span class="c1"># Neither of these is drawn by default, so ask for them</span>
+<span class="nt">post_process</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">triangle</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">span_contour</span>
+</pre></div>
+</div>
+</div>
+<p>The <a class="reference internal" href="usage.html#usage-run"><span class="std std-ref">run</span></a> mode designs the machine, meshes it, solves the
+flow and writes a report. It takes a few minutes; the solver uses as many
+threads as the environment variable <cite>OMP_NUM_THREADS</cite> allows:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="nv">OMP_NUM_THREADS</span><span class="o">=</span><span class="m">4</span><span class="w"> </span>turbigen<span class="w"> </span>run<span class="w"> </span><span class="k">case</span>.yaml
+</pre></div>
+</div>
+<p>After the same printout of the design as before come the size of the mesh and
+the progress of the solver, a block of lines every 50 steps unless
+<cite>n_step_log</cite> says otherwise:</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>Mesh: n_block=1, n_cell/1e6=0.36
+Operating point: throttling to mdot=5 kg/s against a design 5 kg/s.
+Step    0:
+  Timing: insufficient data
+  In/Out:  To=300.0/301.9 K  Po=100.000/102.013 kPa
+  Throt :  mdot=0.0893/0.0893 kg/s  err=-0.000  dP=-0.0/-0.0/+0.0
+  m ho s:  ε=-0.0004  ψ=1.2374  ζ=0.0022
+  Rows  :  row0 ε=-0.0004
+  Resid :  4.61e-06  1.54e-05  1.79e-06  1.06e-05  1.66e-05
+Step   50:
+  Timing:  tpnps=0.307 µs  Elapsed/Remaining=0.1/2.6 min
+  In/Out:  To=299.9/301.9 K  Po=99.861/102.047 kPa
+  Throt :  mdot=0.0852/0.0893 kg/s  err=-0.045  dP=-40.8/-147.2/+0.0
+  m ho s:  ε=0.0200  ψ=1.3392  ζ=0.0023
+  Rows  :  row0 ε=+0.0200
+  Resid :  3.76e-06  2.64e-05  6.51e-06  2.32e-05  2.83e-05
+</pre></div>
+</div>
+<p>The most useful lines to watch are:</p>
+<ul class="simple">
+<li><p><cite>Throt</cite>: the mass flow through one blade passage and its target, and how far
+apart they are as a fraction</p></li>
+<li><p><cite>m ho s</cite>: the fractional difference between the mass flows out and in,
+<span class="math notranslate nohighlight">\(\varepsilon\)</span>, which should fall towards zero; and the
+nondimensional rises in stagnation enthalpy, <span class="math notranslate nohighlight">\(\psi\)</span>, and entropy,
+<span class="math notranslate nohighlight">\(\zeta\)</span>, which should level off. This <span class="math notranslate nohighlight">\(\psi\)</span> is not the loading
+coefficient, being made nondimensional by a different scale</p></li>
+<li><p><cite>Resid</cite>: the average change in each conserved variable, which should fall</p></li>
+</ul>
+<p>When the solver has finished, <strong class="program">turbigen</strong> mixes out the flow at the
+inlet and outlet of the row to a mean line, and passes that through the same
+<cite>backward</cite> method that checked the design. The <cite>actual</cite> column is what the CFD
+achieved:</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   1.009
+To/K            300.04  301.08
+Ma               0.100   0.110
+Ma_rel           0.220   0.182
+Alpha/deg          1.2    24.8
+Alpha_rel/deg    -63.1   -56.7
+Design variables:
+name       nominal      actual         err     err/%
+----------------------------------------------------
+DPo           2000       951.7    1.05e+03     52.41
+mdot             5       5.022     -0.0222     -0.44
+phi            0.5      0.5025    -0.00246     -0.49
+psi            0.4      0.2193       0.181     45.16
+htr            0.8         0.8           0      0.00
+eta_tt         0.9      0.7842       0.116     12.87
+Po1          1e+05   9.997e+04        29.9      0.03
+To1            300         300     -0.0416     -0.01
+----------------------------------------------------
+PR_tt       0.9804      0.9906     -0.0102     -1.04
+eta_ts      0.3878     0.08388       0.304     78.37
+</pre></div>
+</div>
+<p><cite>Solver: converged</cite> says only that the solution did not blow up. Whether it
+has settled is for us to judge, from the convergence history in <cite>post.pdf</cite>:</p>
+<figure class="align-default">
+<a class="reference internal image-reference" href="_images/tut_step6_convergence_0.svg"><img alt="_images/tut_step6_convergence_0.svg" src="_images/tut_step6_convergence_0.svg" style="width: 90%;" />
+</a>
+</figure>
+<p>The report now includes the plots that were skipped before, and the contours of
+relative Mach number at mid-span:</p>
+<figure class="align-default">
+<a class="reference internal image-reference" href="_images/tut_step6_span_contour_0.svg"><img alt="_images/tut_step6_span_contour_0.svg" src="_images/tut_step6_span_contour_0.svg" style="width: 90%;" />
+</a>
+</figure>
+<p>The flow field is saved in <cite>restart.npz</cite>, and everything the report draws in
+<cite>cuts.npz</cite>, so <a class="reference internal" href="usage.html#usage-report"><span class="std std-ref">report</span></a> can draw it again without solving
+it again. <a class="reference internal" href="usage.html#usage-files"><span class="std std-ref">Output files</span></a> lists the rest.</p>
+</section>
+<section id="correcting-the-blades">
+<h2>Correcting the blades<a class="headerlink" href="#correcting-the-blades" title="Link to this heading">#</a></h2>
+<p>The fan passes the right mass flow, but makes only about half the pressure rise
+we asked for. The relative flow angles in the printout above show why. The
+design wants the flow to leave the rotor at <span class="math notranslate nohighlight">\(-50.2^\circ\)</span>, and that is the
+angle the blades were given at their trailing edge; but the flow leaves at
+<span class="math notranslate nohighlight">\(-56.7^\circ\)</span>. This <span class="math notranslate nohighlight">\(6.5^\circ\)</span> of <em>deviation</em> means less turning, a
+lower <span class="math notranslate nohighlight">\(V_{\theta 2}\)</span>, and by the Euler work equation less work.</p>
+<p>The cure is to turn the metal further than the flow has to go. The angle
+<cite>dchi_TE</cite> is added to the trailing edge angle of the blade. The flow follows
+only part of any change in the metal, as a more cambered blade has more
+deviation, so <span class="math notranslate nohighlight">\(6.5^\circ\)</span> is not enough; a few trials arrive at
+<span class="math notranslate nohighlight">\(14^\circ\)</span>:</p>
+<div class="literal-block-wrapper docutils container" id="id12">
+<div class="code-block-caption"><span class="caption-text">case.yaml</span><a class="headerlink" href="#id12" title="Link to this code">#</a></div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># ...</span>
+<span class="nt">dchi_LE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0</span><span class="w">  </span><span class="c1"># Leading edge recamber [deg]</span>
+<span class="nt">dchi_TE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">14.0</span><span class="w">  </span><span class="c1"># Trailing edge recamber, for the deviation [deg]</span>
+<span class="c1"># ...</span>
+</pre></div>
+</div>
+</div>
+<p>The design also guessed an efficiency of 0.9, a little more than the
+CFD gives a fan working as intended, so we lower that too:</p>
+<div class="literal-block-wrapper docutils container" id="id13">
+<div class="code-block-caption"><span class="caption-text">case.yaml</span><a class="headerlink" href="#id13" title="Link to this code">#</a></div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># ...</span>
+<span class="nt">psi</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.4</span><span class="w">     </span><span class="c1"># Loading coefficient</span>
+<span class="nt">htr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.8</span><span class="w">     </span><span class="c1"># Inlet hub-to-tip ratio</span>
+<span class="nt">eta_tt</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.87</span><span class="w">  </span><span class="c1"># Efficiency guess, close to the CFD</span>
+<span class="c1"># ...</span>
+</pre></div>
+</div>
+</div>
+<p>A directory that already holds a solution is not run again, in case the answer
+there is wanted, unless forced with <cite>-f</cite>. Better, <cite>-o</cite> puts the new run in a
+directory of its own, and keeps both:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="nv">OMP_NUM_THREADS</span><span class="o">=</span><span class="m">4</span><span class="w"> </span>turbigen<span class="w"> </span>run<span class="w"> </span><span class="k">case</span>.yaml<span class="w"> </span>-o<span class="w"> </span>recambered
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>Solver: converged
+Mean line:          Row 0
+                 Inlet  Outlet
+Po/bar           1.000   1.019
+To/K            300.05  301.96
+Ma               0.101   0.129
+Ma_rel           0.224   0.157
+Alpha/deg          1.1    38.8
+Alpha_rel/deg    -63.2   -50.2
+Design variables:
+name       nominal      actual         err     err/%
+----------------------------------------------------
+DPo           2000        1967        32.8      1.64
+mdot             5       5.002    -0.00159     -0.03
+phi            0.5      0.5003    -0.00034     -0.07
+psi            0.4      0.3905     0.00945      2.36
+htr            0.8         0.8           0      0.00
+eta_tt        0.87      0.8769    -0.00684     -0.79
+Po1          1e+05   9.998e+04        17.4      0.02
+To1            300       300.1     -0.0537     -0.02
+----------------------------------------------------
+PR_tt       0.9804      0.9807   -0.000312     -0.03
+eta_ts      0.3579      0.3527     0.00521      1.45
+</pre></div>
+</div>
+<p>Now the flow leaves within a fraction of a degree of the design angle, and all
+the design variables are within a few percent of what we asked for. The blades
+turn the flow visibly further:</p>
+<figure class="align-default">
+<a class="reference internal image-reference" href="_images/tut_step7_span_contour_0.svg"><img alt="_images/tut_step7_span_contour_0.svg" src="_images/tut_step7_span_contour_0.svg" style="width: 90%;" />
+</a>
+</figure>
+</section>
 <section id="extensions">
 <h2>Extensions<a class="headerlink" href="#extensions" title="Link to this heading">#</a></h2>
 <p>This tutorial has demonstrated some of the functionality of
-<strong class="program">turbigen</strong>. We have now designed a new turbomachine and had a look at the resulting geometry.</p>
+<strong class="program">turbigen</strong>. We have now designed a new turbomachine, looked at the
+resulting geometry, and used CFD to bring it close to its design intent.</p>
+<p>We corrected the blades by hand, one run at a time. The
+<a class="reference internal" href="usage.html#usage-iterate"><span class="std std-ref">iterate</span></a> mode automates this, running CFD and
+adjusting the design until the two agree.</p>
 <p>Within the current choice of mean-line parameterisation,
 any change to the design is just an edit to <cite>case.yaml</cite>:</p>
 <ul class="simple">
+<li><p>Change the operating point with <cite>mdot_adjust</cite>: <code class="docutils literal notranslate"><span class="pre">-0.05</span></code> is 5% less than the
+design mass flow</p></li>
 <li><p>Change the number of blades by changing the diffusion factor
 <a class="reference internal" href="config.html#config-blades-count-dfl"><span class="std std-ref">DFL</span></a>, or fix a
 <a class="reference internal" href="config.html#config-blades-count"><span class="std std-ref">count</span></a> directly with <code class="docutils literal notranslate"><span class="pre">count:</span> <span class="pre">{type:</span> <span class="pre">Nb,</span> <span class="pre">Nb:</span> <span class="pre">55}</span></code></p></li>
@@ -1213,6 +1410,8 @@ shape <cite>(4,)</cite>, indexed from machine inlet to machine outlet.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#backward-method">Backward method</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#annulus-and-blade-shapes">Annulus and blade shapes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#plotting">Plotting</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#running-cfd">Running CFD</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correcting-the-blades">Correcting the blades</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#extensions">Extensions</a></li>
 </ul>
   </nav></div>

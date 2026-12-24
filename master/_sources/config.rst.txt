@@ -10,7 +10,7 @@ Every :program:`turbigen` command takes an input YAML file describing a
 turbomachine. The file holds one top-level key for each phase of the design
 pipeline. Only ``fluid:`` and ``mean_line:`` are required; every other key is
 optional and :program:`turbigen` will simply halt if it does not have the data
-to proceed any further. Every key and subkey is described in full the
+to proceed any further. Every key and subkey is described in full in the
 :ref:`config-reference` below. The following table lists which key is read by
 which command.
 
@@ -27,20 +27,23 @@ which command.
      - every command, listed in :ref:`usage`
    * - :ref:`mesh: <config-mesh>`, :ref:`solver: <config-solver>`,
        :ref:`operating_point: <config-operating_point>`,
-       :ref:`inlet_profile: <config-inlet_profile>`
+       :ref:`inlet_profile: <config-inlet_profile>`, ``restart:``
      - commands that run CFD: :ref:`run <usage-run>`,
        :ref:`iterate <usage-iterate>` and :ref:`chic <usage-chic>`
    * - :ref:`iterate: <config-iterate>`, :ref:`database: <config-database>`
-     - iterative geometry updates in :ref:`iterate <usage-iterate>`
+     - iterative geometry updates in :ref:`iterate <usage-iterate>`, and in
+       :ref:`chic <usage-chic>`, which settles the design before its sweep
    * - :ref:`chic: <config-chic>`
      - running a characteristic in :ref:`chic <usage-chic>`
    * - :ref:`batch: <config-batch>`
      - configuration sweeping in :ref:`batch <usage-batch>`
-   * - :ref:`post_process: <config-post_process>`
+   * - :ref:`cuts: <config-cuts>`, :ref:`post_process: <config-post_process>`
      - all commands excluding :ref:`design <usage-design>` and
        :ref:`batch <usage-batch>`
    * - :ref:`job: <config-job>`
-     - any command given ``--queue``, described in :ref:`usage`
+     - :ref:`run <usage-run>`, :ref:`iterate <usage-iterate>`,
+       :ref:`chic <usage-chic>` and :ref:`batch <usage-batch>`, when given
+       ``--queue``
 
 A key of the file is written with the trailing colon it carries there; a
 command typed at the shell is not. That tells apart the three names that are
@@ -62,10 +65,61 @@ Duplicate keys or subkeys are refused.
 The whole file is checked early before anything is designed, so a typo will
 show up at the earliest opportunity.
 
-A typical configuration file looks something like this:
+A complete file, for a turbine cascade, is below. The :doc:`/tutorial` builds
+one up a key at a time, and :doc:`/examples` has one for each kind of machine.
 
 .. literalinclude:: ../examples/turbine_cascade.yaml
    :language: yaml
+
+.. _config-conventions:
+
+Conventions
+^^^^^^^^^^^
+
+These hold throughout the file, except where the description of a key says
+otherwise.
+
+Choosing a type
+   Where there is more than one way to do something, the mapping has a
+   ``type:`` that names one, and the other keys it takes depend on that. So
+   under ``mesh:``, ``type: h`` and ``type: ohp`` each have a list of keys of
+   their own.
+
+Units
+   Values are in SI units, and angles in degrees; ``dtheta:`` of a blade
+   section, in radians, is the exception. Lengths of a blade section, such as
+   its thickness, are fractions of its
+   :ref:`reference_length: <config-blades-reference_length>`.
+
+Rows and gaps
+   Rows are listed from inlet to outlet, and are counted from zero. A list
+   with an entry for each row, such as ``blades:`` or ``AR_row:``, has `n_row`
+   of them. A list with an entry for each gap, such as ``AR_gap:``, has
+   `n_row + 1`, because the inlet and outlet ducts count as gaps.
+
+Angles and swirl
+   Flow and blade angles are measured from the meridional direction, and are
+   positive when the flow has a component in the direction of increasing
+   :math:`\theta`. The rotors of the designs that come with
+   :program:`turbigen` turn in that direction. The flow relative to a
+   compressor rotor therefore has a negative angle, and a positive
+   ``dchi_TE:`` there makes the rotor turn the flow further.
+
+Position across the span
+   ``spf:`` is a span fraction, 0 at the hub and 1 at the casing.
+
+Position through the machine
+   There are two ways of counting. A ``station:`` is an integer that counts the
+   inlet and outlet of each row from zero: 0 and 1 for the first row, 2 and 3
+   for the second. The meridional coordinate ``m`` is zero at the inlet of the
+   whole machine, so is 1 at the leading edge of the first row and 2 at its
+   trailing edge; see :ref:`annulus-coordinate`.
+
+File names
+   The files named by ``include:``, ``restart:`` and the ``path:`` of
+   ``database:`` are found relative to the file that names them, not to the
+   directory the command is run from. One given on the command line with `-s`
+   is relative to that directory.
 
 
 Includes
@@ -88,10 +142,9 @@ it includes, and mappings merge exactly one level deep. So the ``solver:`` above
 keeps everything `common.yaml` set and changes ``n_step:`` alone. Lists replace
 whole, since merging ``blades:`` by index is never the row you meant.
 
-File names are resolved relative to the file that names them, never to the
-directory you ran from, so a case directory and its fragments can be copied
-anywhere together. Two files in one ``include:`` list that both set the same
-top-level key is an error.
+Because file names are relative to the file that names them, a case directory
+and its fragments can be copied anywhere together. Two files in one
+``include:`` list that both set the same top-level key is an error.
 
 Overriding values from the command line
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
