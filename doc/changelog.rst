@@ -4,128 +4,153 @@ Changelog
 v4.0.0
 ^^^^^^
 
+Configs written for v3.0.0 need editing. Most of the keys below are refused
+under their old names; those listed first are still accepted, and mean something
+else.
+
+**Same config, different blade or run**
+
 * ``t_max`` of a ``taylor`` thickness is the full thickness of the blade, as
-  ``t_TE`` and an ``impeller``'s ``t_max`` already were, where it was the
-  thickness of each side. Double it in existing configs to keep the same blade:
-  an old value is still accepted, and gives a blade half as thick
-* A relative ``path`` of ``database:`` is relative to the file that names it, as
-  ``restart:`` is, where it was relative to the directory of the run: with ``-o``
-  it looked for runs in the wrong place
-* The run browser is a verb, ``turbigen serve``, was ``python -m turbigen.serve``
-* The chordwise points a blade is evaluated at are ``Blade.M_EVAL``, was
-  ``turbigen.blade.CHORD_FRACTION``
+  ``t_TE`` already was, where it was the thickness of each side. Double it to keep
+  the same blade: an old value is accepted, and gives a blade half as thick
+* Every section's thickness is a fraction of one length, the mid-span meridional
+  chord by default, where it was of the section's own chord
+* Thickness is laid out along the camber line in arc length, not meridional chord,
+  so a restaggered section changes only through its camber line's length
+* Blades hold their outermost sections beyond them, where they extrapolated
+  linearly: ``extrapolate_section: linear`` restores it
 * ``merge_weight`` of the ``fixed_axial_chord`` and ``aspect_ratio`` annuli is 1 by
-  default now, so the hub and casing run smoothly in the inter-row gap
+  default, was 0, so the hub and casing run smoothly in the inter-row gap
+* The ``ember`` solver takes ember's own defaults for ``cfl``, ``n_stage``,
+  ``n_levels``, ``fac_mgrid`` and ``sf_resid``, where turbigen set its own
+* The H mesh has a trailing edge cusp by default, ``cusp: false`` for none
+* The default gains, clips and tolerances of the ``deviation``, ``incidence``,
+  ``mean_line`` and ``repeat`` iterators have changed
+* A relative ``path`` of ``database:`` is relative to the file that names it, where
+  it was relative to the directory of the run: with ``-o`` it looked for runs in
+  the wrong place
+
+**Renamed or removed**
+
+* The ``turbine_cascade`` mean line is replaced by ``axial_row``, one rotor or
+  stator row of a repeating stage, which takes stage design variables
+* ``zeta`` of the ``axial_turbine`` mean line is replaced by ``dzeta``, the change
+  of axial velocity through the stage
+* ``m_tmax`` of a ``taylor`` thickness is ``s_tmax``, a fraction of camber line length
+* ``tip_span``, ``tip_chord`` and ``tip_metre`` of a blade are one ``tip``, a
+  fraction of the length named by ``reference_length.tip``
+* ``vortex_exponent`` of a blade is ``n`` of the new ``spanwise:`` section
+* ``theta_offset`` of a blade is dropped for ``dtheta`` on each of its sections
+* ``ni_TE``, ``dm_TE`` and ``AR_cusp`` of the ``h`` mesher are dropped for a single
+  ``cusp`` flag, ``ni_cusp`` cells along it, and ``frac_TE`` for the spacing
+  without a cusp
+* The ``--restart`` flag is replaced by a ``restart:`` key in the config, to keep a
+  run reproducible
+* ``step`` and ``step_min`` of ``chic:`` are ``step_coarse`` and ``step_fine``
+* ``spf`` and ``upstream`` of the ``incidence`` iterator, and ``offset`` of the
+  ``repeat`` iterator, are dropped
+* The ``contour`` plot is ``span_contour``
+* ``spf`` of the ``sections`` and ``surface`` plots is dropped for ``cuts.spf``, the
+  one choice of span fractions for every plot of a row. ``offset`` of the
+  ``surface`` plot is dropped too
+* ``P_dtm`` and ``T_dtm`` of a ``real`` fluid are dropped, the design setting its datum
+* ``slots`` of a ``tsp`` job is dropped
+* ``actual`` in the ``result:`` of an ``output.yaml`` is now what the run achieved in
+  the design's own terms, under the names ``mean_line:`` uses. The mixed-out mean
+  line it used to be is ``mixed_out``. An old ``output.yaml`` is refused
+
+**Design**
+
+* Add mean lines for an axial compressor stage, a radial compressor and a radial
+  turbine
+* Add an ``impeller`` annulus, area linear in radius through the row, and an
+  ``impeller`` thickness distribution
+* Set the outlet duct area along its length
+* Add ``spanwise:``, the variation of the flow over the span as an object of its
+  own, by vortex exponent or by velocities that can be iterated
+* Add ``bernstein``, ``circular_arc``, ``intrinsic`` and ``clark`` camber lines, and a
+  ``clark`` thickness distribution. The ``intrinsic`` camber angle is linear in arc
+  length plus a Bernstein perturbation, so the same coefficients give a rotation
+  when restaggered
+* Add ``dm_LE``, ``dm_TE`` and ``dtheta`` on each section, to sweep and lean a blade
+* Choose how blades extrapolate beyond their outermost sections, held, linear or
+  cubic, by ``extrapolate_section``, and their sweep and lean separately by
+  ``extrapolate_sweep``
+* Add ``round_TE`` for a rounded trailing edge, only compatible with the ``ohp`` mesher
+* Add ``blend_circum`` to share pressure-side thickness between the camber normal
+  and circumferential directions, off by default
+* A row's surface Reynolds number is taken at whichever end it is higher
+
+**Meshing**
+
+* Add ``ohp``, a smoothed mesher with an O mesh round each blade, which smooths
+  ``OMP_NUM_THREADS`` sections at a time, one if it is unset
+* Add ``mesh.endwalls``, inviscid or stationary stretches of the inlet and outlet
+  duct walls
+* H mesh cusps work at any pitch angle, with non-uniform cells along them
+* H mesh tip gaps are uniform in metres along the chord, pinch better, and can be
+  gridded
+* H mesh wall cells are sized normal to the surface rather than circumferentially
+* Add ``AR_mix`` to control the aspect ratio of an H mesh at mixing planes
 * Fix a blade section at a span fraction with a mesh line on it being lost to
   rounding
-* Add a mean line for an axial compressor stage and radial turbine
-* Add smoothed OH mesher
-* The H mesher's cells over cusp are non-uniform
-* Isentropic Mach number is referred to one rothalpy, the row's inlet on the
-  mean line, as ember's ``get_Mas_rel`` means it to be
-* Rename contour plots to ``span_contour`` for blade-to-blade view,
-  was ``contour``, and ``traverse_contour`` across a station traverse plane
-* A row's surface Reynolds number is taken at whichever end it is higher
+
+**Solving**
+
+* Add the TS3 solver back again
+* Allow for soft starts, and retrying a diverged run with soft settings
+* Initial guesses are faster and more robust near walls and leading edges, turn
+  the flow between a blade's swept edges at each span, and can use the annulus to
+  conserve mass better
 * The inlet boundary's swirl angle is the design flow's at the domain inlet,
   accounting for radius change
+* Inlet profiles can be given on a proper orthogonal basis, as ``pod``, which
+  ``repeat`` can use
+* Throttled runs start from the exit pressure the last iteration settled at, or
+  that the run beside ``restart:`` reached
+* Fix restart file paths on Windows
+
+**Iteration and characteristics**
+
+* Add iterators for ``clark`` profiles by inverse design, for the throttle, and for
+  spanwise inflow, work and swirl
+* The ``incidence`` iterator recambers every section, each to its own incidence
+* Drop Broyden updates, for a diagonal Jacobian with an assumed gain
+* Run characteristics into stall using a choked exit nozzle
+* Sweep one speedline per ``chic`` run at ``chic.speed``, solving only points on the
+  characteristic
+* ``chic.solve_datum: false`` takes the design point from a converged ``restart:``
+  field instead of solving it again
+
+**Results and post-processing**
+
+* Add plots of y-plus, shape factor, mesh, camber, blade thickness, pitch-averaged
+  spanwise profiles and traverse contours
+* Isentropic Mach number is referred to one rothalpy, the row's inlet on the mean
+  line
+* Cut planes belong to the machine and clear a swept leading or trailing edge
 * A radial row's mixed-out mean line is moved to the design stations' radii,
   conserving angular momentum
-* ``turbigen report`` draws a finished design loop's iteration pages again,
-  from the ``output.yaml`` each ``iter_NNNN`` recorded, where before a
-  report drawn after the run left them out
-* The convergence plot draws the size of each integral error as a fraction,
-  from 1e-4 to 1, on its default log scale, rather than in percent
-* ``cuts.spf`` is the one choice of span fractions for a run: the sections,
-  camber, thickness and surface plots lose their own ``spf`` and draw at the
-  cuts' like every other plot of a row, so all of a report's plots show the
-  same sections.
-* A run's ``result:`` says what it achieved in the design's own terms, as
-  ``actual``: the mean-line design's ``backward`` of the mixed-out mean line,
-  its design variables and diagnostics under the names ``mean_line:`` uses,
-  written as plain numbers. The mixed-out mean line it comes from, which was
-  ``actual``, is now ``mixed_out``, in the file and as ``Result.mixed_out``,
-  and an ``output.yaml`` that still has it under the old name is refused
-* Every ``input.yaml`` turbigen writes has every default spelled out, so it
-  repeats its run after a default changes. The copy ``-o`` makes used to be
-  only what was asked for. ``run``, ``iterate`` and ``chic`` in place now
-  write one beside the config too, and refuse to replace a different one
-  without ``-f``.
-* Remove the ``metrics:`` key and every metric
-* Thickness is laid out along the camber line in arc length, not meridonal chord,
-  so a restaggered section changes only through its camber line's length.
-* ``util.resample`` keeps at least the two ends of what it resamples
-* Pressure-side circumferential thickness blend is opt-in,
-  ``blend_circum: true`` on a thickness distribution, and off by default, so
-  both surfaces are perpendicular offsets of the camber line
-* Add an ``intrinsic`` camber line: the camber angle linear in arc length
-  between the end angles plus a Bernstein perturbation in degrees, so the
-  same coefficients give a rotation when restaggered.
-  All-zero coefficients are a circular arc
-* Replace ``annulus.m_inviscid`` with ``mesh.endwalls``, inviscid or
-  stationary stretches of the inlet and outlet duct walls
-* Add a radial compressor mean-line design and example, with an impeller
-  thickness distribution
-* One-dimensional initial guesses can use annulus data to make them
-  conserve mass better
-* Set the outlet duct area along its length, and add an ``impeller`` annulus
-  for a radial impeller: area linear in radius through the row, and a
-  straight, stationary diffuser hub
-* Unify blade tip clearance and thickness scaling
-* Simplify the cusp to work at any pitch angle, switched by a single ``cusp``
-  flag, replacing the ``dm_TE`` and ``ni_TE`` options: ``ni_cusp`` cells
-  along it, eight by default and more for a long one, set the trailing edge
-  spacing, and ``frac_TE`` sets it without a cusp; every stretch of an H
-  row between its patches is a multiple of eight cells
-* H mesh tip gap uniform in metres along the chord, and blade wall cell sized
-  normal to the surface rather than circumferentially
-* Faster and more robust initial guess near walls and leading edges
-* Replace the ``--restart`` flag with a ``restart:`` key in the config file, to
-  keep reproducible
-* Add TS3 solver back again
-* Run characteristics into stall using a choked exit nozzle
-* Sweep one speedline per ``chic`` run at ``chic.speed``, solving only points
-  on the characteristic
-* ``chic.solve_datum: false`` takes the design point from a converged
-  ``restart:`` field instead of solving it again
-* Throttled runs start from the exit pressure the last iteration settled at,
-  or that the run beside ``restart:`` reached
-* Chain queued jobs with ``--after``, and print each submitted job's id and
-  run directory with ``--parsable``
-* Free-text ``notes:`` on a case, carried into every config written from it
+* Record the mixing loss with the mixed-out mean line
+* The convergence plot draws the size of each integral error as a fraction, on a
+  log scale by default, rather than in percent
+* ``turbigen report`` draws a finished design loop's iteration pages again, from the
+  ``output.yaml`` each ``iter_NNNN`` recorded
 * Each result records the versions, host and timings of the solve
-* Optionally keep the whole grid of every solve with ``--grid``, not only one
-  that diverged
-* Plotters for yplus, shape factor, mesh, blade thickness, pitch-averaged
-  profiles, traverse contours
-* Add rounded trailing edge option, only compatible with OH meshes
-* Factor out spanwise flow as a separate object, defaulting to old vortex
-  exponent but also allowing iteration of spanwise work and swirl
-* Add per-section ``dm_LE``, ``dm_TE`` and ``dtheta`` to sweep and lean blades,
-  dropping ``theta_offset``
-* Blades extrapolate beyond their outermost sections held, linear or cubic,
-  by ``extrapolate_section``, and their sweep and lean separately by
-  ``extrapolate_sweep``
-* Cut planes belong to the machine and clear swept LE or TE
-* Initial guess turns the flow between a blade's swept edges at each span
-* Evaluate every blade section at one fixed set of chordwise points, so caller
-  cannot specify different ones
-* Share pressure-side thickness between the camber normal and the
-  circumferential directions to prevent folding
-* Drop Broyden updates and keep Jacobian diagonal with assumed gain
-* Improve H-meshing in pinched tips, and add gridded tip
-* Add H-mesh setting to control aspect ratio at mixing planes
-* Add Bernstein and circular-arc camber lines
-* Add Clark camber and thickness distributions with inverse design iterator
-* Repeating inlet profiles now support a proper orthogonal basis
-* Add ``metrics:`` key for extra measurements of the 3D flow field
-* Record mixing loss with the mixed-out mean line data
-* Allow for soft starts, and retrying a diverged run with soft settings
-* Fix incidence iterator to recamber all sections
-* Fix bug with restart file paths on Windows
-* Skip drawing the report with ``--no-report`` on ``run``, ``iterate`` and
-  ``chic``; what it would plot is still saved, for ``report`` to draw later
-* The OH passage mesher smooths ``OMP_NUM_THREADS`` sections at a time, one
-  if it is unset, in place of the removed ``tune.n_thread``
+
+**Command line**
+
+* Add ``turbigen serve``, to browse the runs under a directory in a web browser
+* Every ``input.yaml`` turbigen writes has every default spelled out, so it repeats
+  its run after a default changes. ``run``, ``iterate`` and ``chic`` in place now
+  write one beside the config too, and refuse to replace a different one without
+  ``-f``
+* Add free-text ``notes:`` on a case, carried into every config written from it
+* Add ``--no-report`` to skip drawing the report; what it would plot is still saved,
+  for ``report`` to draw later
+* Add ``--grid`` to keep the whole grid of every solve, not only one that diverged
+* Add ``--after`` to chain queued jobs, and ``--parsable`` to print each submitted
+  job's id and run directory
 
 v3.0.0
 ^^^^^^

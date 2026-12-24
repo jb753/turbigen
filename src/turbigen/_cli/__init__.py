@@ -1564,9 +1564,9 @@ def _make_parser():
     parser = argparse.ArgumentParser(
         prog="turbigen",
         description=(
-            "turbigen is an experimental rebuild of the turbigen design "
-            "system. Each command carries the design one stage further through "
-            "the pipeline."
+            "A design system for compressors and turbines, based on "
+            "computational fluid dynamics. Each command carries the design one "
+            "stage further through the pipeline."
         ),
     )
     # Every option some verb lacks, at the value it takes when not given, so
