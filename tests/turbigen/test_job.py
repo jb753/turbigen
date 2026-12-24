@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from turbigen import job
 from turbigen import _cli as cli
@@ -540,7 +541,14 @@ def test_a_submitted_database_globs_the_same_runs(
     args = cli._make_parser().parse_args(["run", str(batch[0]), "-s", typed, "-Q"])
 
     glob = tmp_path.resolve() / "runs" / "*" / "output.yaml"
-    assert cli.task_options(args) == ["-s", sent.format(glob)]
+    flag, override = cli.task_options(args)
+    assert flag == "-s"
+
+    # The values as read back, since a Windows path is quoted for its drive.
+    key, value = override.split("=", 1)
+    key_sent, value_sent = sent.format(glob).split("=", 1)
+    assert key == key_sent
+    assert yaml.safe_load(value) == yaml.safe_load(value_sent)
 
 
 def test_a_submitted_copy_still_knows_it_is_one(batch):
