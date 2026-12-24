@@ -1,0 +1,19 @@
+/* What plots.js puts on a page, in Bootstrap's variables, which the run browser
+ * and the documentation's theme both have. */
+.filters { display: flex; flex-wrap: wrap; gap: 1.2em; align-items: center;
+           margin: 1em 0; padding: 0.6em 0.9em; background: var(--bs-light);
+           border-radius: var(--bs-border-radius); }
+.filters label { white-space: nowrap; }
+.filters .form-control, .filters .form-select { display: inline-block; width: auto; }
+.filters input[type=number] { width: 6em; }
+.filters input[type=search] { width: 14em; }
+
+.panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(560px, 100%), 1fr));
+          gap: 1em; }
+.panels + .panels { margin-top: 1em; }
+.panel { height: 460px; }
+.panel.wide { grid-column: 1 / -1; height: 340px; }
+.panels.hero { grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); }
+.panels.hero .panel { height: 380px; }
+.plotbar { position: sticky; top: var(--pinned-height, 0px); z-index: 10; }
+.error { color: var(--bs-danger); }

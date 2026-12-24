@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" data-theme="light">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Blade shapes &#8212; turbigen 4.0.0 documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "light";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "light";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="_static/turbigen-brand.css?v=16266917" />
+    <link rel="stylesheet" type="text/css" href="_static/plots.css?v=3a6fbc0b" />
+    <link rel="stylesheet" type="text/css" href="_static/custom.css?v=e0ffd291" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="_static/documentation_options.js?v=3304f9e4"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'blade';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="icon" href="_static/turbigen-logo.svg"/>
+    <link rel="author" title="About these documents" href="about.html" />
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Spanwise flow" href="spanwise.html" />
+    <link rel="prev" title="Annulus lines" href="annulus.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="light">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+    
+    
+    
+    <img src="_static/turbigen-logo.svg" class="logo__image only-light" alt="turbigen"/>
+    <img src="_static/turbigen-logo-dark.svg" class="logo__image only-dark pst-js-only" alt="turbigen"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting started
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="user_manual.html">
+    User manual
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="methods.html">
+    Methods
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="about.html">
+    About
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="turbigen-versions navbar-item">
+    <span class="turbigen-version" title="4.0.0">4.0.0</span>
+    <select class="form-select form-select-sm" aria-label="Documentation version" hidden></select>
+</div>
+<script>
+(function () {
+    // The theme draws a top-bar item twice, in the bar and in the sidebar of a
+    // narrow window, so each copy finds its own elements rather than by id.
+    var box = document.currentScript.previousElementSibling;
+    var label = box.querySelector(".turbigen-version");
+    var select = box.querySelector("select");
+    // pathto('', 1) is the relative path to this version's root, so one more
+    // level up is the site root holding versions.json and the version dirs.
+    var root = "./" + "../";
+    var current = "4.0.0";
+    var page = "blade.html";
+
+    function go() {
+        var base = root + select.value;
+        // Prefer the same page in the target version, but fall back to its
+        // index: pages come and go between releases.
+        fetch(base + page, {method: "HEAD"}).then(function (response) {
+            window.location.href = response.ok ? base + page : base;
+        }).catch(function () {
+            window.location.href = base;
+        });
+    }
+
+    fetch(root + "versions.json").then(function (response) {
+        if (!response.ok) {
+            throw new Error("versions.json: " + response.status);
+        }
+        return response.json();
+    }).then(function (data) {
+        data.versions.forEach(function (version) {
+            var option = document.createElement("option");
+            option.value = version.url;
+            option.textContent = version.name;
+            option.selected = version.name === current;
+            select.appendChild(option);
+        });
+        select.addEventListener("change", go);
+        select.hidden = false;
+        label.hidden = true;
+    }).catch(function () {
+        // Single-version or local build: the version stays as plain text.
+    });
+})();
+</script></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/jb753/turbigen" title="Source code on GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">Source code on GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting started
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="user_manual.html">
+    User manual
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="methods.html">
+    Methods
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="about.html">
+    About
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="turbigen-versions navbar-item">
+    <span class="turbigen-version" title="4.0.0">4.0.0</span>
+    <select class="form-select form-select-sm" aria-label="Documentation version" hidden></select>
+</div>
+<script>
+(function () {
+    // The theme draws a top-bar item twice, in the bar and in the sidebar of a
+    // narrow window, so each copy finds its own elements rather than by id.
+    var box = document.currentScript.previousElementSibling;
+    var label = box.querySelector(".turbigen-version");
+    var select = box.querySelector("select");
+    // pathto('', 1) is the relative path to this version's root, so one more
+    // level up is the site root holding versions.json and the version dirs.
+    var root = "./" + "../";
+    var current = "4.0.0";
+    var page = "blade.html";
+
+    function go() {
+        var base = root + select.value;
+        // Prefer the same page in the target version, but fall back to its
+        // index: pages come and go between releases.
+        fetch(base + page, {method: "HEAD"}).then(function (response) {
+            window.location.href = response.ok ? base + page : base;
+        }).catch(function () {
+            window.location.href = base;
+        });
+    }
+
+    fetch(root + "versions.json").then(function (response) {
+        if (!response.ok) {
+            throw new Error("versions.json: " + response.status);
+        }
+        return response.json();
+    }).then(function (data) {
+        data.versions.forEach(function (version) {
+            var option = document.createElement("option");
+            option.value = version.url;
+            option.textContent = version.name;
+            option.selected = version.name === current;
+            select.appendChild(option);
+        });
+        select.addEventListener("change", go);
+        select.hidden = false;
+        label.hidden = true;
+    }).catch(function () {
+        // Single-version or local build: the version stays as plain text.
+    });
+})();
+</script></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/jb753/turbigen" title="Source code on GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">Source code on GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="fluid.html">Working fluids</a></li>
+<li class="toctree-l1"><a class="reference internal" href="meanline.html">Mean-line flow field</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design.html">Mean-line design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="annulus.html">Annulus lines</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Blade shapes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="spanwise.html">Spanwise flow</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="methods.html" class="nav-link">Methods</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Blade shapes</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="module-turbigen.blade">
+<span id="blade-shapes"></span><span id="blade"></span><h1>Blade shapes<a class="headerlink" href="#module-turbigen.blade" title="Link to this heading">#</a></h1>
+<p>Camber, thickness, and how blade sections stack into a row.</p>
+<p>A <a class="reference internal" href="#turbigen.blade.BladeDesign" title="turbigen.blade.BladeDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">BladeDesign</span></code></a> is the blade row specification as it appears in the
+input file under <a class="reference internal" href="config.html#config-blades"><span class="std std-ref">blades:</span></a>, but is not in itself a shape:
+it defines recamber angles measured from a flow that is not known until the
+mean line is built. Combining a <a class="reference internal" href="#turbigen.blade.BladeDesign" title="turbigen.blade.BladeDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">BladeDesign</span></code></a> with a
+<a class="reference internal" href="meanline.html#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a> and a <a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus" title="turbigen.annulus.RowAnnulus"><code class="xref py py-class docutils literal notranslate"><span class="pre">RowAnnulus</span></code></a>
+produces a <a class="reference internal" href="#turbigen.blade.Row" title="turbigen.blade.Row"><code class="xref py py-class docutils literal notranslate"><span class="pre">Row</span></code></a> with a full blade shape, a blade count, and a tip gap.</p>
+<p>The <a class="reference internal" href="tutorial.html"><span class="doc">Tutorial</span></a> builds a blade in a complete design; this page documents
+the classes in more detail. The mean line a blade turns against is documented
+at <a class="reference internal" href="meanline.html"><span class="doc">Mean-line flow field</span></a> and the annulus it sits in at <a class="reference internal" href="annulus.html"><span class="doc">Annulus lines</span></a>.</p>
+<section id="built-in-shapes">
+<span id="id1"></span><h2>Built-in shapes<a class="headerlink" href="#built-in-shapes" title="Link to this heading">#</a></h2>
+<p>A <a class="reference internal" href="#turbigen.blade.SectionDesign" title="turbigen.blade.SectionDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">SectionDesign</span></code></a> names a span fraction, a recamber at each end, and a
+camber and a thickness design. A <a class="reference internal" href="#turbigen.blade.BladeDesign" title="turbigen.blade.BladeDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">BladeDesign</span></code></a> holds one or more sections
+in increasing span fraction, together with a blade count, a tip clearance and a
+stacking position. Each of these is again a design paired
+with a result, the same split the rest of <strong class="program">turbigen</strong> makes at machine
+level:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 34.0%" />
+<col style="width: 33.0%" />
+<col style="width: 33.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Design (config)</p></th>
+<th class="head"><p>Combined with</p></th>
+<th class="head"><p>Result</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.camber.CamberDesign" title="turbigen.camber.CamberDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">CamberDesign</span></code></a></p></td>
+<td><p>leading and trailing metal angles</p></td>
+<td><p><a class="reference internal" href="#turbigen.camber.CamberLine" title="turbigen.camber.CamberLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">CamberLine</span></code></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.thickness.ThicknessDesign" title="turbigen.thickness.ThicknessDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">ThicknessDesign</span></code></a></p></td>
+<td><p>nothing; normalised by chord</p></td>
+<td><p>evaluated directly, no result type</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.blade.SectionDesign" title="turbigen.blade.SectionDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">SectionDesign</span></code></a>, <a class="reference internal" href="#turbigen.blade.BladeDesign" title="turbigen.blade.BladeDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">BladeDesign</span></code></a></p></td>
+<td><p>a mean-line row, a <a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus" title="turbigen.annulus.RowAnnulus"><code class="xref py py-class docutils literal notranslate"><span class="pre">RowAnnulus</span></code></a></p></td>
+<td><p><a class="reference internal" href="#turbigen.blade.Row" title="turbigen.blade.Row"><code class="xref py py-class docutils literal notranslate"><span class="pre">Row</span></code></a> — a <a class="reference internal" href="#turbigen.blade.Blade" title="turbigen.blade.Blade"><code class="xref py py-class docutils literal notranslate"><span class="pre">Blade</span></code></a>, <code class="docutils literal notranslate"><span class="pre">n_blade</span></code>, <code class="docutils literal notranslate"><span class="pre">tip_gap</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><a class="reference internal" href="#turbigen.camber.Quadratic" title="turbigen.camber.Quadratic"><code class="xref py py-class docutils literal notranslate"><span class="pre">Quadratic</span></code></a>, <a class="reference internal" href="#turbigen.camber.BernsteinCamber" title="turbigen.camber.BernsteinCamber"><code class="xref py py-class docutils literal notranslate"><span class="pre">BernsteinCamber</span></code></a>,
+<a class="reference internal" href="#turbigen.camber.ClarkCamber" title="turbigen.camber.ClarkCamber"><code class="xref py py-class docutils literal notranslate"><span class="pre">ClarkCamber</span></code></a>, <a class="reference internal" href="#turbigen.camber.CircularArc" title="turbigen.camber.CircularArc"><code class="xref py py-class docutils literal notranslate"><span class="pre">CircularArc</span></code></a>
+and <a class="reference internal" href="#turbigen.camber.IntrinsicCamber" title="turbigen.camber.IntrinsicCamber"><code class="xref py py-class docutils literal notranslate"><span class="pre">IntrinsicCamber</span></code></a> are the built-in camber shapes. <a class="reference internal" href="#turbigen.thickness.Taylor" title="turbigen.thickness.Taylor"><code class="xref py py-class docutils literal notranslate"><span class="pre">Taylor</span></code></a> is the built-in
+thickness distribution and <a class="reference internal" href="#turbigen.thickness.ClarkThickness" title="turbigen.thickness.ClarkThickness"><code class="xref py py-class docutils literal notranslate"><span class="pre">ClarkThickness</span></code></a> the
+two-sided alternative, which gives each surface its own thickness about the
+same camber line. All are documented in the sections below.</p>
+<p>The number of blades comes from a <a class="reference internal" href="#turbigen.blade.BladeCount" title="turbigen.blade.BladeCount"><code class="xref py py-class docutils literal notranslate"><span class="pre">BladeCount</span></code></a> rule on the design:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#turbigen.blade.FixedCount" title="turbigen.blade.FixedCount"><code class="xref py py-class docutils literal notranslate"><span class="pre">FixedCount</span></code></a> (<code class="docutils literal notranslate"><span class="pre">Nb</span></code>) states it directly;</p></li>
+<li><p><a class="reference internal" href="#turbigen.blade.Circulation" title="turbigen.blade.Circulation"><code class="xref py py-class docutils literal notranslate"><span class="pre">Circulation</span></code></a> (<code class="docutils literal notranslate"><span class="pre">Co</span></code>) sets it from a circulation coefficient and the
+surface length;</p></li>
+<li><p><a class="reference internal" href="#turbigen.blade.DiffusionFactor" title="turbigen.blade.DiffusionFactor"><code class="xref py py-class docutils literal notranslate"><span class="pre">DiffusionFactor</span></code></a> (<code class="docutils literal notranslate"><span class="pre">DFL</span></code>) sets it from the Lieblein diffusion factor
+and the chord.</p></li>
+</ul>
+<p>A blade’s sizes are fractions of reference lengths, named in its
+<a class="reference internal" href="#turbigen.blade.ReferenceLength" title="turbigen.blade.ReferenceLength"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReferenceLength</span></code></a>: the thickness of every section against one, and the
+tip clearance (<code class="xref py py-attr docutils literal notranslate"><span class="pre">tip</span></code>) against another. Each is the mid-span
+meridional chord, the mean, inlet or outlet span of the row, or a metre.</p>
+<p>Every section is stacked so that its camber line passes through the same
+angular position at the fraction <code class="xref py py-attr docutils literal notranslate"><span class="pre">m_stack</span></code> of its chord,
+whatever the recambers do to it. On top of that, each section may be placed:</p>
+<ul class="simple">
+<li><p><code class="xref py py-attr docutils literal notranslate"><span class="pre">dtheta</span></code> turns the section about the machine axis.
+Differing values lean the blade circumferentially, and the same value on
+every section turns the whole blade.</p></li>
+<li><p><code class="xref py py-attr docutils literal notranslate"><span class="pre">dm_LE</span></code> and <code class="xref py py-attr docutils literal notranslate"><span class="pre">dm_TE</span></code> move its
+leading and trailing edges off the row’s stations, in meridional chords at
+that span, positive downstream. Differing values sweep the edges. Points
+between move by an amount varying linearly from one edge’s offset to the
+other’s, measured along the span line, and the aerofoil stretches with the
+section; see <a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus.evaluate_swept_m" title="turbigen.annulus.RowAnnulus.evaluate_swept_m"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_swept_m()</span></code></a>. Both
+the H and the passage meshers place swept edges, and the initial guess and
+the cut planes follow them.</p></li>
+</ul>
+</section>
+<section id="design-process">
+<span id="blade-process"></span><h2>Design process<a class="headerlink" href="#design-process" title="Link to this heading">#</a></h2>
+<p><strong class="program">turbigen</strong> converts each entry of <a class="reference internal" href="config.html#config-blades"><span class="std std-ref">blades:</span></a> into
+a row <a class="reference internal" href="#turbigen.blade.BladeDesign" title="turbigen.blade.BladeDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">BladeDesign</span></code></a> and, once the mean line and annulus are built, passes
+them <a class="reference internal" href="#turbigen.blade.BladeDesign.design" title="turbigen.blade.BladeDesign.design"><code class="xref py py-meth docutils literal notranslate"><span class="pre">design()</span></code></a> which:</p>
+<ol class="arabic simple">
+<li><p>Collects the recambers <code class="xref py py-attr docutils literal notranslate"><span class="pre">dchi_LE</span></code> and
+<code class="xref py py-attr docutils literal notranslate"><span class="pre">dchi_TE</span></code> of each section, together with the mean-line
+row and the <a class="reference internal" href="spanwise.html#module-turbigen.spanwise" title="turbigen.spanwise"><code class="xref py py-mod docutils literal notranslate"><span class="pre">spanwise</span> <span class="pre">design</span></code></a> the local flow angle
+they are measured off is evaluated with. The two are added when a metal
+angle is asked for rather than here, so a blade defined by one section still
+varies over the span with the spanwise flow;</p></li>
+<li><p>Camber and thickness designs, the recambers, the stacking
+position and each section’s placement are collected across all sections into a
+<a class="reference internal" href="#turbigen.blade.Blade" title="turbigen.blade.Blade"><code class="xref py py-class docutils literal notranslate"><span class="pre">Blade</span></code></a> for each row;</p></li>
+<li><p>The <a class="reference internal" href="#turbigen.blade.BladeCount" title="turbigen.blade.BladeCount"><code class="xref py py-class docutils literal notranslate"><span class="pre">BladeCount</span></code></a> rule reads the finished <a class="reference internal" href="#turbigen.blade.Blade" title="turbigen.blade.Blade"><code class="xref py py-class docutils literal notranslate"><span class="pre">Blade</span></code></a> to fix the
+number of blades.</p></li>
+</ol>
+</section>
+<section id="evaluating-a-blade">
+<span id="blade-evaluate"></span><h2>Evaluating a blade<a class="headerlink" href="#evaluating-a-blade" title="Link to this heading">#</a></h2>
+<p>A <a class="reference internal" href="#turbigen.blade.Blade" title="turbigen.blade.Blade"><code class="xref py py-class docutils literal notranslate"><span class="pre">Blade</span></code></a> is addressed by span fraction, and every geometric quantity is
+read off it with an <code class="docutils literal notranslate"><span class="pre">evaluate_</span></code> method that interpolates the section designs
+field by field, and beyond the outermost sections holds their values, continues
+their slopes or continues their end cubics, as
+<code class="xref py py-attr docutils literal notranslate"><span class="pre">BladeDesign.extrapolate_section</span></code> says, or for the placement
+<code class="xref py py-attr docutils literal notranslate"><span class="pre">BladeDesign.extrapolate_sweep</span></code>. The metal angles are the exception: only
+the recamber is interpolated, and the flow angle it is added to is evaluated at
+the span fraction asked for.
+<a class="reference internal" href="#turbigen.blade.Blade.evaluate_section" title="turbigen.blade.Blade.evaluate_section"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_section()</span></code></a> gives the axial, radial and angular coordinates
+of the two surfaces and <a class="reference internal" href="#turbigen.blade.Blade.evaluate_camber" title="turbigen.blade.Blade.evaluate_camber"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_camber()</span></code></a> those of the camber line
+they are hung off; <a class="reference internal" href="#turbigen.blade.Blade.evaluate_chi" title="turbigen.blade.Blade.evaluate_chi"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_chi()</span></code></a> the leading and trailing metal
+angles; and <a class="reference internal" href="#turbigen.blade.Blade.evaluate_chord" title="turbigen.blade.Blade.evaluate_chord"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_chord()</span></code></a> and
+<a class="reference internal" href="#turbigen.blade.Blade.evaluate_surface_length" title="turbigen.blade.Blade.evaluate_surface_length"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_surface_length()</span></code></a> the meridional chord and the surface
+lengths the count rules read.</p>
+<p><strong>Thickness is laid out along the camber line.</strong> A distribution is evaluated
+against the camber line’s own normalised arc length, not meridional distance,
+and its lengths are re-expressed from the blade’s reference length as fractions
+of the camber line’s length, the section included as it is fitted onto its row.
+So the leading edge radius is the true radius of the nose and the wedge the true
+angle between the surfaces, in metres, at any stagger; restaggering a section
+changes it only through its camber line’s length, its nose radius, maximum
+thickness and trailing edge thickness staying the metres they were written as
+while the camber line between them lengthens. <a class="reference internal" href="#turbigen.blade.Blade.evaluate_s" title="turbigen.blade.Blade.evaluate_s"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_s()</span></code></a> and
+<a class="reference internal" href="#turbigen.blade.Blade.evaluate_m_of_s" title="turbigen.blade.Blade.evaluate_m_of_s"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_m_of_s()</span></code></a> convert between that arc length and meridional
+distance, and <a class="reference internal" href="#turbigen.blade.Blade.evaluate_camber_length" title="turbigen.blade.Blade.evaluate_camber_length"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_camber_length()</span></code></a> gives the camber line’s
+length, which turns a distribution’s lengths into metres.</p>
+<p><strong>Each surface is the camber line offset perpendicular to itself</strong>, by default,
+so the whole aerofoil turns with its camber line when a section is
+restaggered. A perpendicular offset hands back the camber’s own curvature
+amplified by <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">/</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">t</span> <span class="pre">kappa)</span></code> on the concave side, so a thick section on a
+tightly curved camber line over-curves that surface — a spike in surface
+curvature, and a kink in the Mach distribution over it — and folds it
+outright once <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">kappa</span></code> reaches one, which is refused with a
+<a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a>. Setting
+<code class="xref py py-attr docutils literal notranslate"><span class="pre">blend_circum</span></code> instead splits the
+pressure surface’s thickness, and only that one’s, between the camber normal
+and the circumferential direction, after <span class="bibtex-citation" id="id2">[<a class="reference internal" href="references.html#id3" title="A Step Towards an Intelligent Aerodynamic Design Process, volume Volume 2C: Turbomachinery of Turbo Expo: Power for Land, Sea, and Air, 2019. V02CT41A033. doi:10.1115/GT2019-91637.">Clark, 2019</a>]</span>: a fraction
+<span class="math notranslate nohighlight">\((1 - m)^6 + m^4\)</span> of it goes on perpendicular, one at both ends and near
+zero over mid-chord, and the rest goes on circumferentially, which cannot fold
+because it moves no point along the chord. The nose and the trailing edge are
+then still exactly the perpendicular offset’s, but the circumferential
+direction is fixed to the machine, so the pressure side thins against the
+suction side as a section is restaggered.</p>
+<p><strong>A round trailing edge</strong> is the blunt one closed off by the blade, not by
+the thickness distribution, which still arrives at the thickness and wedge it
+declares: <code class="xref py py-attr docutils literal notranslate"><span class="pre">round_TE</span></code> asks for it.
+Over the last per cent or so of chord each surface is scaled down onto the arc
+of a circle centred on the camber line, tangent to the surface and closing
+where the camber line ends — a circle in the camber line’s own frame, drawn
+against its arc length, so the blade is where it can be drawn. The two arcs
+meet square to the camber line, and the section is rescaled onto the row with
+them as for a blunt one, so the aerofoil, cap included, spans the meridional
+chord.</p>
+<p><strong>Every pair of surfaces is ordered suction first</strong>, and this is the only place
+that is said: <a class="reference internal" href="#turbigen.blade.Blade.evaluate_section" title="turbigen.blade.Blade.evaluate_section"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_section()</span></code></a>,
+<a class="reference internal" href="#turbigen.blade.Blade.evaluate_arc_length" title="turbigen.blade.Blade.evaluate_arc_length"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_arc_length()</span></code></a>, <a class="reference internal" href="#turbigen.blade.Blade.evaluate_surface_length" title="turbigen.blade.Blade.evaluate_surface_length"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_surface_length()</span></code></a> and
+<a class="reference internal" href="#turbigen.thickness.ThicknessDesign.thick_both" title="turbigen.thickness.ThicknessDesign.thick_both"><code class="xref py py-meth docutils literal notranslate"><span class="pre">thick_both()</span></code></a> all index the same way,
+so a thickness coefficient and the surface it shapes line up without a
+permutation anywhere between them. Which side that is comes from the camber
+alone — the suction surface is the convex one, so it is the upper surface when
+the metal angle falls from leading to trailing edge — and is decided once per
+blade rather than per span fraction; see <a class="reference internal" href="#turbigen.blade.Blade.suction_is_upper" title="turbigen.blade.Blade.suction_is_upper"><code class="xref py py-attr docutils literal notranslate"><span class="pre">suction_is_upper</span></code></a>. The
+angular ordering still exists and the mesher wants it, but it is a fact a
+consumer reads off <cite>theta</cite> itself rather than one this module promises.</p>
+</section>
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.blade.SectionDesign">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.blade.</span></span><span class="sig-name descname"><span class="pre">SectionDesign</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">dchi_LE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">dchi_TE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">camber</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#turbigen.camber.CamberDesign" title="turbigen.camber.CamberDesign"><span class="pre">CamberDesign</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">thickness</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#turbigen.thickness.ThicknessDesign" title="turbigen.thickness.ThicknessDesign"><span class="pre">ThicknessDesign</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_LE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dm_TE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtheta</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.SectionDesign" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Node</span></code></p>
+<p>One spanwise section of a blade.</p>
+<p>The <a class="reference internal" href="#"><span class="doc">Blade shapes</span></a> page covers how the sections stack into a shape.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.blade.ReferenceLength">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.blade.</span></span><span class="sig-name descname"><span class="pre">ReferenceLength</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">thickness</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'chord_mid'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tip</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'span_avg'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.ReferenceLength" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Node</span></code></p>
+<p>The lengths a blade’s sizes are fractions of.</p>
+<p>Each field names one of <code class="docutils literal notranslate"><span class="pre">chord_mid</span></code>, the mid-span meridional chord of
+the row, <code class="docutils literal notranslate"><span class="pre">span_avg</span></code>, the mean of its inlet and outlet spans, <code class="docutils literal notranslate"><span class="pre">span_in</span></code>
+or <code class="docutils literal notranslate"><span class="pre">span_out</span></code>, either one alone, or <code class="docutils literal notranslate"><span class="pre">metre</span></code>. A thickness is one length at
+every section, so the same number means the same thickness at hub and
+tip; the shape it is put into is laid out on each section’s own length.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.blade.BladeCount">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.blade.</span></span><span class="sig-name descname"><span class="pre">BladeCount</span></span><a class="headerlink" href="#turbigen.blade.BladeCount" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Node</span></code></p>
+<p>Base for rules setting the number of blades in a row.</p>
+<p>The implementations sit after <a class="reference internal" href="#turbigen.blade.BladeDesign" title="turbigen.blade.BladeDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">BladeDesign</span></code></a>, since each reads a
+finished <a class="reference internal" href="#turbigen.blade.Blade" title="turbigen.blade.Blade"><code class="xref py py-class docutils literal notranslate"><span class="pre">Blade</span></code></a> to work.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.BladeCount.count">
+<span class="sig-name descname"><span class="pre">count</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mean_line_row</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blade</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></span><a class="headerlink" href="#turbigen.blade.BladeCount.count" title="Link to this definition">#</a></dt>
+<dd><p>Return the number of blades for <cite>blade</cite> in <cite>mean_line_row</cite>.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.blade.BladeDesign">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.blade.</span></span><span class="sig-name descname"><span class="pre">BladeDesign</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="pre">*,</span> <span class="pre">sections:</span> <span class="pre">tuple[~turbigen.blade.SectionDesign,</span> <span class="pre">...],</span> <span class="pre">count:</span> <span class="pre">~turbigen.blade.BladeCount,</span> <span class="pre">tip:</span> <span class="pre">float</span> <span class="pre">=</span> <span class="pre">0.0,</span> <span class="pre">reference_length:</span> <span class="pre">~turbigen.blade.ReferenceLength</span> <span class="pre">=</span> <span class="pre">&lt;factory&gt;,</span> <span class="pre">m_stack:</span> <span class="pre">float</span> <span class="pre">=</span> <span class="pre">0.5,</span> <span class="pre">extrapolate_section:</span> <span class="pre">str</span> <span class="pre">=</span> <span class="pre">'const',</span> <span class="pre">extrapolate_sweep:</span> <span class="pre">str</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None</span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.BladeDesign" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Node</span></code></p>
+<p>Design variables for one blade row.</p>
+<p>The <a class="reference internal" href="#"><span class="doc">Blade shapes</span></a> page covers how the sections, count and clearance become
+a shape.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.BladeDesign.design">
+<span class="sig-name descname"><span class="pre">design</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mean_line_row</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row_annulus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spanwise</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">i_row</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.BladeDesign.design" title="Link to this definition">#</a></dt>
+<dd><p>Return the blade this design describes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>mean_line_row</strong> (<a class="reference internal" href="meanline.html#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><em>MeanLine</em></a>) – Inlet and outlet stations of this row, shape (2,).</p></li>
+<li><p><strong>row_annulus</strong> (<a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus" title="turbigen.annulus.RowAnnulus"><em>RowAnnulus</em></a>) – The annulus within this row, from <code class="xref py py-meth docutils literal notranslate"><span class="pre">Annulus.extract_row()</span></code>.</p></li>
+<li><p><strong>spanwise</strong> (<a class="reference internal" href="spanwise.html#turbigen.spanwise.SpanwiseDesign" title="turbigen.spanwise.SpanwiseDesign"><em>SpanwiseDesign</em></a><em>, </em><em>optional</em>) – How the flow varies over the span; a free vortex if omitted.</p></li>
+<li><p><strong>i_row</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Index of this row, which says which of <cite>spanwise</cite>’s stations are
+its own.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.blade.FixedCount">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.blade.</span></span><span class="sig-name descname"><span class="pre">FixedCount</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">Nb</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.FixedCount" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#turbigen.blade.BladeCount" title="turbigen.blade.BladeCount"><code class="xref py py-class docutils literal notranslate"><span class="pre">BladeCount</span></code></a></p>
+<p>Directly specify the number of blades.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.blade.Circulation">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.blade.</span></span><span class="sig-name descname"><span class="pre">Circulation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">Co</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.5</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Circulation" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#turbigen.blade.BladeCount" title="turbigen.blade.BladeCount"><code class="xref py py-class docutils literal notranslate"><span class="pre">BladeCount</span></code></a></p>
+<p>Set the number of blades using a circulation coefficient.</p>
+<p>The circulation coefficient is the blade circulation over an ideal one
+that carries the exit velocity along the whole suction surface and
+stagnated flow along the pressure surface, Coull and Hodson (2013) eqn.
+(21). A typical value is 0.7; the loss correlations it was fitted against
+begin to extrapolate above about 0.8.</p>
+<p>Coull and Hodson write it for an axial row. What is evaluated here is the
+generalisation to a changing radius, Kaufmann (2020) eqn. (F.6).</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.blade.DiffusionFactor">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.blade.</span></span><span class="sig-name descname"><span class="pre">DiffusionFactor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">DFL</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.5</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.DiffusionFactor" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#turbigen.blade.BladeCount" title="turbigen.blade.BladeCount"><code class="xref py py-class docutils literal notranslate"><span class="pre">BladeCount</span></code></a></p>
+<p>Set the number of blades using the Lieblein diffusion factor.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.blade.Blade">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.blade.</span></span><span class="sig-name descname"><span class="pre">Blade</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row_annulus</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus" title="turbigen.annulus.RowAnnulus"><span class="pre">RowAnnulus</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">dchi</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">mean_line_row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="meanline.html#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><span class="pre">MeanLine</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">spanwise</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="spanwise.html#turbigen.spanwise.SpanwiseDesign" title="turbigen.spanwise.SpanwiseDesign"><span class="pre">SpanwiseDesign</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">i_row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">cambers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">thicknesses</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">m_stack</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">placement</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">thickness_ref</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">extrapolate_section</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">extrapolate_sweep</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>The shape of one blade.</p>
+<p>Frozen, like every other result: it is what the design produced against a
+mean line, and nothing downstream has any business changing it.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.M_EVAL">
+<span class="sig-name descname"><span class="pre">M_EVAL</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">array([0.00000000e+00,</span> <span class="pre">6.16850148e-07,</span> <span class="pre">2.46739907e-06,</span> <span class="pre">...,</span>&#160;&#160;&#160;&#160;&#160;&#160;&#160; <span class="pre">9.99997533e-01,</span> <span class="pre">9.99999383e-01,</span> <span class="pre">1.00000000e+00],</span> <span class="pre">shape=(2001,))</span></span><a class="headerlink" href="#turbigen.blade.Blade.M_EVAL" title="Link to this definition">#</a></dt>
+<dd><p>Chordwise positions every section is evaluated at, 0 at the leading edge
+and 1 at the trailing edge, along the camber line [–].</p>
+<p>The same for every blade and every span fraction: the points
+<a class="reference internal" href="#turbigen.blade.Blade.evaluate_section" title="turbigen.blade.Blade.evaluate_section"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_section()</span></code></a> and <a class="reference internal" href="#turbigen.blade.Blade.evaluate_camber" title="turbigen.blade.Blade.evaluate_camber"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_camber()</span></code></a> return, and the <cite>m</cite>
+that the other <code class="docutils literal notranslate"><span class="pre">evaluate_*</span></code> methods return values at. Clustered towards
+both edges, with 2001 points, so the surfaces are within two millionths
+of chord of a section evaluated five times as finely. Read-only.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.row_annulus">
+<span class="sig-name descname"><span class="pre">row_annulus</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus" title="turbigen.annulus.RowAnnulus"><span class="pre">RowAnnulus</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.row_annulus" title="Link to this definition">#</a></dt>
+<dd><p>The annulus within this row.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.spf">
+<span class="sig-name descname"><span class="pre">spf</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.spf" title="Link to this definition">#</a></dt>
+<dd><p>Span fraction of each section, shape (n_section,).</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.dchi">
+<span class="sig-name descname"><span class="pre">dchi</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.dchi" title="Link to this definition">#</a></dt>
+<dd><p>Recamber of each section off the local flow angle, shape (n_section, 2) [deg].</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.mean_line_row">
+<span class="sig-name descname"><span class="pre">mean_line_row</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="meanline.html#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><span class="pre">MeanLine</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.mean_line_row" title="Link to this definition">#</a></dt>
+<dd><p>Inlet and outlet stations of this row, shape (2,).</p>
+<p>Held so that the metal angle can be resolved wherever the blade is asked
+for one. A metal angle is a function of the design and the mean line
+together, and the flow angle half of that sum varies over the span — on a
+rotor by tens of degrees — so it cannot be reduced to a per-section
+number without losing the variation between the sections and beyond them.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.spanwise">
+<span class="sig-name descname"><span class="pre">spanwise</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="spanwise.html#turbigen.spanwise.SpanwiseDesign" title="turbigen.spanwise.SpanwiseDesign"><span class="pre">SpanwiseDesign</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.spanwise" title="Link to this definition">#</a></dt>
+<dd><p>Spanwise flow the flow angle is evaluated with, whose knots for this row
+are <a class="reference internal" href="#turbigen.blade.Blade.spf" title="turbigen.blade.Blade.spf"><code class="xref py py-attr docutils literal notranslate"><span class="pre">spf</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.i_row">
+<span class="sig-name descname"><span class="pre">i_row</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.i_row" title="Link to this definition">#</a></dt>
+<dd><p>Index of this row in the machine, for its stations of <a class="reference internal" href="#turbigen.blade.Blade.spanwise" title="turbigen.blade.Blade.spanwise"><code class="xref py py-attr docutils literal notranslate"><span class="pre">spanwise</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.cambers">
+<span class="sig-name descname"><span class="pre">cambers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.cambers" title="Link to this definition">#</a></dt>
+<dd><p>Camber shape of each section.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.thicknesses">
+<span class="sig-name descname"><span class="pre">thicknesses</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.thicknesses" title="Link to this definition">#</a></dt>
+<dd><p>Thickness distribution of each section.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.m_stack">
+<span class="sig-name descname"><span class="pre">m_stack</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.m_stack" title="Link to this definition">#</a></dt>
+<dd><p>Normalised meridional position the sections are stacked at [–].</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.placement">
+<span class="sig-name descname"><span class="pre">placement</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.placement" title="Link to this definition">#</a></dt>
+<dd><p>Edge offsets and rotation of each section, <code class="docutils literal notranslate"><span class="pre">(dm_LE,</span> <span class="pre">dm_TE,</span> <span class="pre">dtheta)</span></code>,
+shape (n_section, 3); see <a class="reference internal" href="#turbigen.blade.SectionDesign" title="turbigen.blade.SectionDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">SectionDesign</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.thickness_ref">
+<span class="sig-name descname"><span class="pre">thickness_ref</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.thickness_ref" title="Link to this definition">#</a></dt>
+<dd><p>Length the thickness distributions are written as fractions of [m].</p>
+<p>One for the whole blade, so a thickness means the same length at every
+section; see <a class="reference internal" href="#turbigen.blade.ReferenceLength" title="turbigen.blade.ReferenceLength"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReferenceLength</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.extrapolate_section">
+<span class="sig-name descname"><span class="pre">extrapolate_section</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.extrapolate_section" title="Link to this definition">#</a></dt>
+<dd><p>How the sections’ parameters carry beyond the outermost sections; see
+<code class="xref py py-attr docutils literal notranslate"><span class="pre">BladeDesign.extrapolate_section</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.extrapolate_sweep">
+<span class="sig-name descname"><span class="pre">extrapolate_sweep</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#turbigen.blade.Blade.extrapolate_sweep" title="Link to this definition">#</a></dt>
+<dd><p>How the edge offsets and rotation carry beyond them, null for as
+<a class="reference internal" href="#turbigen.blade.Blade.extrapolate_section" title="turbigen.blade.Blade.extrapolate_section"><code class="xref py py-attr docutils literal notranslate"><span class="pre">extrapolate_section</span></code></a> says; see <code class="xref py py-attr docutils literal notranslate"><span class="pre">BladeDesign.extrapolate_sweep</span></code>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.n_section">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_section</span></span><a class="headerlink" href="#turbigen.blade.Blade.n_section" title="Link to this definition">#</a></dt>
+<dd><p>Number of sections this blade was defined by.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.swept">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">swept</span></span><a class="headerlink" href="#turbigen.blade.Blade.swept" title="Link to this definition">#</a></dt>
+<dd><p>Whether any section’s edges are off the row’s stations.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.round_TE">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">round_TE</span></span><a class="headerlink" href="#turbigen.blade.Blade.round_TE" title="Link to this definition">#</a></dt>
+<dd><p>Whether the trailing edge is rounded off rather than blunt.</p>
+<p>One answer for the whole blade: sections that disagree cannot be
+interpolated between.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_TE_cap">
+<span class="sig-name descname"><span class="pre">evaluate_TE_cap</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_TE_cap" title="Link to this definition">#</a></dt>
+<dd><p>Return where each surface’s round trailing edge begins, suction first.</p>
+<p>As normalised chordwise positions along the camber line, on the scale
+of <a class="reference internal" href="#turbigen.blade.Blade.M_EVAL" title="turbigen.blade.Blade.M_EVAL"><code class="xref py py-attr docutils literal notranslate"><span class="pre">M_EVAL</span></code></a> that <a class="reference internal" href="#turbigen.blade.Blade.evaluate_section" title="turbigen.blade.Blade.evaluate_section"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_section()</span></code></a> is evaluated
+at, so a caller can split the surfaces there. None if the trailing
+edge is blunt.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_camber_length">
+<span class="sig-name descname"><span class="pre">evaluate_camber_length</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_camber_length" title="Link to this definition">#</a></dt>
+<dd><p>Return the length of the camber line at <cite>spf</cite> [m].</p>
+<p>What the thickness distribution’s lengths are fractions of once the
+blade has re-expressed them from its reference length, so the length to
+multiply by to turn one of them into metres: the true nose radius is
+<cite>R_LE</cite> times this, for example, where the section’s meridional length
+would give the wrong answer on a staggered section.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_s">
+<span class="sig-name descname"><span class="pre">evaluate_s</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">m</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_s" title="Link to this definition">#</a></dt>
+<dd><p>Return normalised arc length along the camber line at <cite>m</cite>, at <cite>spf</cite>.</p>
+<p>The coordinate a thickness distribution is laid out against, zero at
+the leading edge and one at the trailing edge of the camber line, from
+normalised meridional distance <cite>m</cite> along it. Interpolated between
+<a class="reference internal" href="#turbigen.blade.Blade.M_EVAL" title="turbigen.blade.Blade.M_EVAL"><code class="xref py py-attr docutils literal notranslate"><span class="pre">M_EVAL</span></code></a>. <a class="reference internal" href="#turbigen.blade.Blade.evaluate_m_of_s" title="turbigen.blade.Blade.evaluate_m_of_s"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_m_of_s()</span></code></a> is the inverse.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_m_of_s">
+<span class="sig-name descname"><span class="pre">evaluate_m_of_s</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">s</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_m_of_s" title="Link to this definition">#</a></dt>
+<dd><p>Return normalised meridional distance at arc length fraction <cite>s</cite>.</p>
+<p>The inverse of <a class="reference internal" href="#turbigen.blade.Blade.evaluate_s" title="turbigen.blade.Blade.evaluate_s"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_s()</span></code></a>: where along the camber line, in
+the chordwise coordinate <a class="reference internal" href="#turbigen.blade.Blade.evaluate_section" title="turbigen.blade.Blade.evaluate_section"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_section()</span></code></a> is evaluated against,
+a position in a thickness distribution lies. What turns
+<code class="xref py py-attr docutils literal notranslate"><span class="pre">s_ctl</span></code> into somewhere to
+measure the flow.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_swept_m">
+<span class="sig-name descname"><span class="pre">evaluate_swept_m</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_swept_m" title="Link to this definition">#</a></dt>
+<dd><p>Return the row meridional coordinate of chordwise positions <cite>m</cite> on
+the section at <cite>spf</cite>, 0 at its leading edge and 1 at its trailing edge.</p>
+<p><cite>m</cite> itself where the section is not swept; see
+<a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus.evaluate_swept_m" title="turbigen.annulus.RowAnnulus.evaluate_swept_m"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_swept_m()</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_unswept_m">
+<span class="sig-name descname"><span class="pre">evaluate_unswept_m</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_unswept_m" title="Link to this definition">#</a></dt>
+<dd><p>Return where row meridional coordinates <cite>m</cite> lie along the section
+at <cite>spf</cite>, 0 at its leading edge and 1 at its trailing edge.</p>
+<p>The inverse of <a class="reference internal" href="#turbigen.blade.Blade.evaluate_swept_m" title="turbigen.blade.Blade.evaluate_swept_m"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_swept_m()</span></code></a>, below 0 upstream of the
+section and above 1 downstream of it; <cite>m</cite> itself where the section is
+not swept. See
+<a class="reference internal" href="annulus.html#turbigen.annulus.RowAnnulus.evaluate_unswept_m" title="turbigen.annulus.RowAnnulus.evaluate_unswept_m"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_unswept_m()</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_arc_fraction">
+<span class="sig-name descname"><span class="pre">evaluate_arc_fraction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_arc_fraction" title="Link to this definition">#</a></dt>
+<dd><p>Return how far along the section at <cite>spf</cite> row meridional coordinates
+<cite>m</cite> lie, as a fraction of its meridional length.</p>
+<p>0 at the section’s leading edge and 1 at its trailing edge, below and
+above those off its ends. What a section is laid out in, and not its
+chordwise coordinate <a class="reference internal" href="#turbigen.blade.Blade.evaluate_unswept_m" title="turbigen.blade.Blade.evaluate_unswept_m"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_unswept_m()</span></code></a> even where it is not
+swept: equal steps in <code class="docutils literal notranslate"><span class="pre">m</span></code> are not equal distances along an annulus
+whose lines are curved.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_m_at_fraction">
+<span class="sig-name descname"><span class="pre">evaluate_m_at_fraction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">frac</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_m_at_fraction" title="Link to this definition">#</a></dt>
+<dd><p>Return the row meridional coordinate <cite>frac</cite> of the way along the
+section at <cite>spf</cite>: the inverse of <a class="reference internal" href="#turbigen.blade.Blade.evaluate_arc_fraction" title="turbigen.blade.Blade.evaluate_arc_fraction"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_arc_fraction()</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_chi">
+<span class="sig-name descname"><span class="pre">evaluate_chi</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_chi" title="Link to this definition">#</a></dt>
+<dd><p>Return the metal angles at the leading and trailing edges [deg].</p>
+<p>The recamber the sections declare, applied to the flow angle <em>here</em>:
+the spanwise flow is evaluated at <cite>spf</cite> rather than at the
+sections, so a blade defined by one section still turns with the span
+it stands in.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.suction_is_upper">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">suction_is_upper</span></span><a class="headerlink" href="#turbigen.blade.Blade.suction_is_upper" title="Link to this definition">#</a></dt>
+<dd><p>Whether the higher-angle surface is the suction one.</p>
+<p>The suction surface is the convex side of the camber line — it wraps
+a larger radius than the concave side for the same turning, and so
+sweeps a longer path — and a camber line whose metal angle <em>falls</em>
+from leading to trailing edge is convex on the upper side. Read off the
+angles rather than by comparing the two surface lengths, because the
+assignment is needed while the section is laid out, <em>before</em> either
+surface exists: it is what tells the thickness distribution’s two answers which
+side of the camber line to sit on. Checked against the length
+comparison on both rows of the example machine, which turn opposite
+ways, at three span fractions apiece; the two agree everywhere.</p>
+<p>Decided once for the whole blade rather than at each span fraction,
+from mid-span. The metal angles vary over the span, so a lightly loaded
+blade with enough twist could have the sign differ between its hub and
+its tip, and a per-section answer would then put the same thickness
+coefficient on physically opposite surfaces at different heights. That
+is a mis-shaped blade rather than a mis-read measurement, which is a
+much worse thing to be uncertain about than the one span the answer is
+taken from.</p>
+<p>Cached because it is read for every section of every evaluation, and
+safe to cache because a blade is frozen — see
+<cite>RowAnnulus._xr_stations</cite>, which caches for the same reason and by the
+same mechanism.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_camber">
+<span class="sig-name descname"><span class="pre">evaluate_camber</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">m</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_camber" title="Link to this definition">#</a></dt>
+<dd><p>Return coordinates of the camber line at <cite>spf</cite>.</p>
+<p>The curve the surfaces are hung off, not a curve fitted back out of
+them: it is shorter than the aerofoil, because the thickness
+overhangs it at both ends, and it is only the mean of the two
+surfaces while they carry the same thickness as each other. Taking
+the mean is therefore an approximation that a thickness free to
+differ side to side would make a worse one; asking the blade is
+exact either way.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>spf</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Span fraction to take the camber line at.</p></li>
+<li><p><strong>m</strong> (<em>array_like</em><em>, </em><em>optional</em>) – Chordwise positions along the camber line, 0 at its start and 1 at
+its end, interpolated between <a class="reference internal" href="#turbigen.blade.Blade.M_EVAL" title="turbigen.blade.Blade.M_EVAL"><code class="xref py py-attr docutils literal notranslate"><span class="pre">M_EVAL</span></code></a>, at which it
+is evaluated if not given. The line is built over all of those
+whatever is asked for, so a point is where it is whatever else is.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>xrt</strong> – Axial, radial and angular coordinates of the camber line, the
+leading axes the shape of <cite>m</cite>.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>ndarray, <a class="reference internal" href="#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape">shape</a> (…, 3)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_section">
+<span class="sig-name descname"><span class="pre">evaluate_section</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_section" title="Link to this definition">#</a></dt>
+<dd><p>Return coordinates of the two surfaces at <cite>spf</cite>, suction first.</p>
+<p>Evaluated at the chordwise positions <a class="reference internal" href="#turbigen.blade.Blade.M_EVAL" title="turbigen.blade.Blade.M_EVAL"><code class="xref py py-attr docutils literal notranslate"><span class="pre">M_EVAL</span></code></a> along the
+camber line the surfaces are hung off, the same for every caller.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>spf</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Span fraction to take the section at.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>xrtm_suction, xrtm_pressure</strong> – Axial, radial and angular coordinates of each surface, then the
+annulus meridional coordinate each point was placed at, which
+locates it exactly where a search for it in <cite>x, r</cite> only nearly
+would. Suction first, as every pair in this module is — see the
+module docstring, and <a class="reference internal" href="#turbigen.blade.Blade.suction_is_upper" title="turbigen.blade.Blade.suction_is_upper"><code class="xref py py-attr docutils literal notranslate"><span class="pre">suction_is_upper</span></code></a> for how that is
+decided. Which of them carries the higher angular coordinate is a
+question for whoever needs it, answered by looking at the third
+component.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>ndarray, <a class="reference internal" href="#turbigen.camber.CamberLine.shape" title="turbigen.camber.CamberLine.shape">shape</a> (len(<a class="reference internal" href="#turbigen.blade.Blade.M_EVAL" title="turbigen.blade.Blade.M_EVAL">M_EVAL</a>), 4)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_surface_length">
+<span class="sig-name descname"><span class="pre">evaluate_surface_length</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_surface_length" title="Link to this definition">#</a></dt>
+<dd><p>Return the length of each surface at <cite>spf</cite>, suction first [m], shape (2,).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_chord">
+<span class="sig-name descname"><span class="pre">evaluate_chord</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_chord" title="Link to this definition">#</a></dt>
+<dd><p>Return the meridional length of the camber line at <cite>spf</cite> [m].</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_true_chord">
+<span class="sig-name descname"><span class="pre">evaluate_true_chord</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_true_chord" title="Link to this definition">#</a></dt>
+<dd><p>Return the straight distance from leading to trailing edge at <cite>spf</cite> [m].</p>
+<p>Measured in the blade-to-blade surface, meridional distance against
+tangential, between the ends of the camber line: the chord a cascade
+is drawn with, and so the one its solidity is written against. The
+tangential distance is integrated as <cite>r dtheta</cite> along the camber, so
+it stays a length when the radius changes through the row.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.blade.Blade.evaluate_arc_length">
+<span class="sig-name descname"><span class="pre">evaluate_arc_length</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Blade.evaluate_arc_length" title="Link to this definition">#</a></dt>
+<dd><p>Return arc length along each surface, as a function of <cite>m</cite>, at <cite>spf</cite>.</p>
+<p>Zero at the leading edge, where the two surfaces meet, and suction
+first as everything in this module is. The suction surface is the
+longer of the two — it is the convex side of the camber, which wraps
+a larger radius than the concave one for the same turning and so
+sweeps a longer path — but that is a consequence of the ordering
+rather than what sets it; see <a class="reference internal" href="#turbigen.blade.Blade.suction_is_upper" title="turbigen.blade.Blade.suction_is_upper"><code class="xref py py-attr docutils literal notranslate"><span class="pre">suction_is_upper</span></code></a>, which reads
+the camber angles because the assignment is needed before either
+surface exists.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>spf</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Span fraction to evaluate at.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><ul class="simple">
+<li><p><strong>m</strong> (<em>ndarray, shape (len(M_EVAL),)</em>) – The chordwise positions evaluated at, <a class="reference internal" href="#turbigen.blade.Blade.M_EVAL" title="turbigen.blade.Blade.M_EVAL"><code class="xref py py-attr docutils literal notranslate"><span class="pre">M_EVAL</span></code></a>,
+dense enough that inverting the curve back from a measured arc
+length lands within microns of the true <cite>m</cite>.</p></li>
+<li><p><strong>s</strong> (<em>ndarray, shape (2, len(M_EVAL))</em>) – Cumulative arc length along each surface to every one of them,
+suction first [m].</p></li>
+</ul>
+</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.blade.Row">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.blade.</span></span><span class="sig-name descname"><span class="pre">Row</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">blade</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#turbigen.blade.Blade" title="turbigen.blade.Blade"><span class="pre">Blade</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_blade</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">tip_gap</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.blade.Row" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>A number of blades installed in an annulus.</p>
+<p>Separate from the shape it holds, because the two are independent: how a
+blade is shaped says nothing about how many of them there are, and every
+consumer wants one or the other, never both. That separation is also what
+makes the shape constructible in one go, since counting reads a shape but a
+shape never reads a count. Paired rather than parallel, though, so a row and
+its count cannot get out of step.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Row.blade">
+<span class="sig-name descname"><span class="pre">blade</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#turbigen.blade.Blade" title="turbigen.blade.Blade"><span class="pre">Blade</span></a></span><a class="headerlink" href="#turbigen.blade.Row.blade" title="Link to this definition">#</a></dt>
+<dd><p>Shape of one blade.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Row.n_blade">
+<span class="sig-name descname"><span class="pre">n_blade</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#turbigen.blade.Row.n_blade" title="Link to this definition">#</a></dt>
+<dd><p>Number of blades in this row [–].</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.blade.Row.tip_gap">
+<span class="sig-name descname"><span class="pre">tip_gap</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><a class="headerlink" href="#turbigen.blade.Row.tip_gap" title="Link to this definition">#</a></dt>
+<dd><p>Tip clearance [m]. A property of how the blade sits in its annulus,
+rather than of its shape.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.blade.Row.pitch">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pitch</span></span><a class="headerlink" href="#turbigen.blade.Row.pitch" title="Link to this definition">#</a></dt>
+<dd><p>Angular pitch between blades [rad].</p>
+</dd></dl>
+
+</dd></dl>
+
+<section id="camber-lines">
+<span id="camber"></span><span id="module-turbigen.camber"></span><h2>Camber lines<a class="headerlink" href="#camber-lines" title="Link to this heading">#</a></h2>
+<p>A <a class="reference internal" href="#turbigen.camber.CamberDesign" title="turbigen.camber.CamberDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">CamberDesign</span></code></a> describes the <em>shape</em> of a camber line between its end
+angles; pairing it with those angles gives a <a class="reference internal" href="#turbigen.camber.CamberLine" title="turbigen.camber.CamberLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">CamberLine</span></code></a>, which can be
+evaluated. The end angles are not design variables but a result — the local
+flow angle plus the recamber asked for by a
+<a class="reference internal" href="#turbigen.blade.SectionDesign" title="turbigen.blade.SectionDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">SectionDesign</span></code></a> — so the split here is the same one made
+everywhere else, one level down.</p>
+<p>A shape states one thing: the camber line slope, between the end tangents it is
+handed. Everything else about a shape is a statement about <em>which function of
+the camber angle</em> runs smoothly along the chord, and the built-in shapes do not
+agree on that, which is why the slope itself is the protocol:</p>
+<p><a class="reference internal" href="#turbigen.camber.Quadratic" title="turbigen.camber.Quadratic"><code class="xref py py-class docutils literal notranslate"><span class="pre">Quadratic</span></code></a> (<code class="docutils literal notranslate"><span class="pre">quadratic</span></code>) is the built-in shape: the camber line slope
+varies quadratically along the chord, with <code class="xref py py-attr docutils literal notranslate"><span class="pre">aft_loading</span></code>
+shifting the turning towards the trailing edge.</p>
+<p><a class="reference internal" href="#turbigen.camber.BernsteinCamber" title="turbigen.camber.BernsteinCamber"><code class="xref py py-class docutils literal notranslate"><span class="pre">BernsteinCamber</span></code></a> (<code class="docutils literal notranslate"><span class="pre">bernstein</span></code>) is the flexible alternative: a linear
+angle-tangent ramp plus <code class="xref py py-attr docutils literal notranslate"><span class="pre">order</span></code> <code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">1</span></code> interior
+Bernstein coefficients that perturb it. The endpoint coefficients are pinned
+at zero so the ends stay put, and all-zero coefficients recover
+<a class="reference internal" href="#turbigen.camber.Quadratic" title="turbigen.camber.Quadratic"><code class="xref py py-class docutils literal notranslate"><span class="pre">Quadratic</span></code></a> with zero aft loading.</p>
+<p><a class="reference internal" href="#turbigen.camber.ClarkCamber" title="turbigen.camber.ClarkCamber"><code class="xref py py-class docutils literal notranslate"><span class="pre">ClarkCamber</span></code></a> (<code class="docutils literal notranslate"><span class="pre">clark</span></code>) is the shape after <span class="bibtex-citation" id="id3">[<a class="reference internal" href="references.html#id3" title="A Step Towards an Intelligent Aerodynamic Design Process, volume Volume 2C: Turbomachinery of Turbo Expo: Power for Land, Sea, and Air, 2019. V02CT41A033. doi:10.1115/GT2019-91637.">Clark, 2019</a>]</span>, the
+companion of the thickness distribution of the same name: the end tangents
+faded along the chord by a common power, whose <code class="xref py py-attr docutils literal notranslate"><span class="pre">exponent</span></code>
+is the one parameter. An exponent of two is <a class="reference internal" href="#turbigen.camber.Quadratic" title="turbigen.camber.Quadratic"><code class="xref py py-class docutils literal notranslate"><span class="pre">Quadratic</span></code></a> with no aft
+loading; above that the chord flattens and the turning moves towards the more
+turned end. The stagger it lands on is a <em>result</em>, which
+<a class="reference internal" href="#turbigen.camber.ClarkCamber.stagger" title="turbigen.camber.ClarkCamber.stagger"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stagger()</span></code></a> reports.</p>
+<p><a class="reference internal" href="#turbigen.camber.CircularArc" title="turbigen.camber.CircularArc"><code class="xref py py-class docutils literal notranslate"><span class="pre">CircularArc</span></code></a> (<code class="docutils literal notranslate"><span class="pre">circular_arc</span></code>) is the shape with no parameters at all:
+constant curvature, which the end angles alone fix. The polynomial shapes
+above distribute <code class="docutils literal notranslate"><span class="pre">tan</span> <span class="pre">chi</span></code> along the chord, and so normalise into a curve
+that is the same whatever the end angles are; an arc distributes <code class="docutils literal notranslate"><span class="pre">sin</span> <span class="pre">chi</span></code>,
+and does not.</p>
+<p><a class="reference internal" href="#turbigen.camber.IntrinsicCamber" title="turbigen.camber.IntrinsicCamber"><code class="xref py py-class docutils literal notranslate"><span class="pre">IntrinsicCamber</span></code></a> (<code class="docutils literal notranslate"><span class="pre">intrinsic</span></code>) is the arc perturbed: the camber
+angle runs linearly with <em>arc length</em> from one end angle to the other, plus
+<code class="xref py py-attr docutils literal notranslate"><span class="pre">order</span></code> <code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">1</span></code> interior Bernstein coefficients in
+degrees. Written against arc length rather than meridional distance, it is
+the one shape with a perturbation that survives a rotation: adding the same
+angle to both ends turns the same curve, rescaled to unit meridional chord,
+by that angle. Like the arc, it has no normalised form in meridional
+distance either. Those two are the whole reason a shape is asked for a slope
+between two known tangents rather than for a normalised camber it could
+state on its own.</p>
+<p><a class="reference internal" href="#turbigen.camber.BernsteinShape" title="turbigen.camber.BernsteinShape"><code class="xref py py-class docutils literal notranslate"><span class="pre">BernsteinShape</span></code></a> is the base the two Bernstein-perturbed shapes share,
+holding the order and coefficients and their checks but not what the
+coefficients mean; a further shape of that kind subclasses it. It has no
+<code class="docutils literal notranslate"><span class="pre">type</span></code> of its own, so a config cannot select it.</p>
+</section>
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.camber.CamberDesign">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.camber.</span></span><span class="sig-name descname"><span class="pre">CamberDesign</span></span><a class="headerlink" href="#turbigen.camber.CamberDesign" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Node</span></code></p>
+<p>Base for camber line shapes.</p>
+<p>The <a class="reference internal" href="#"><span class="doc">Blade shapes</span></a> page covers where the end angles come from.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.camber.CamberDesign.bounded_fields">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">bounded_fields</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fields</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.camber.CamberDesign.bounded_fields" title="Link to this definition">#</a></dt>
+<dd><p>Return constructor <cite>fields</cite>, blended between sections, pulled back
+inside whatever bounds this design keeps; unchanged by default.</p>
+<p>For <code class="xref py py-func docutils literal notranslate"><span class="pre">turbigen.blade._interpolate()</span></code>, which hands every section it
+builds through this first: a spline between valid sections can
+overshoot to one that is not.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.camber.CamberDesign.dydm">
+<span class="sig-name descname"><span class="pre">dydm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tanchi_LE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tanchi_TE</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.camber.CamberDesign.dydm" title="Link to this definition">#</a></dt>
+<dd><p>Return camber line slope at normalised meridional distance <cite>m</cite>.</p>
+<p>Running between <cite>tanchi_LE</cite> at the leading edge and <cite>tanchi_TE</cite> at the
+trailing edge, which a shape is handed rather than choosing: they are
+the mean line’s business, and only the path between them is the
+shape’s.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.camber.Quadratic">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.camber.</span></span><span class="sig-name descname"><span class="pre">Quadratic</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">aft_loading</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.camber.Quadratic" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#turbigen.camber.CamberDesign" title="turbigen.camber.CamberDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">CamberDesign</span></code></a></p>
+<p>Quadratic variation of camber line slope.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.camber.BernsteinShape">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.camber.</span></span><span class="sig-name descname"><span class="pre">BernsteinShape</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coeff</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.camber.BernsteinShape" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#turbigen.camber.CamberDesign" title="turbigen.camber.CamberDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">CamberDesign</span></code></a></p>
+<p>Base for camber shapes perturbed by an interior Bernstein polynomial.</p>
+<p>Holds the <code class="xref py py-attr docutils literal notranslate"><span class="pre">order</span></code> and <code class="xref py py-attr docutils literal notranslate"><span class="pre">coeff</span></code> and checks they agree. What the
+coefficients perturb, and so their units, is each subclass’s to say.</p>
+<p>A lower-order design can be read as a higher-order one by degree
+elevation of its Bernstein coefficients, which leaves the curve unchanged.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.camber.BernsteinCamber">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.camber.</span></span><span class="sig-name descname"><span class="pre">BernsteinCamber</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coeff</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.camber.BernsteinCamber" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#turbigen.camber.BernsteinShape" title="turbigen.camber.BernsteinShape"><code class="xref py py-class docutils literal notranslate"><span class="pre">BernsteinShape</span></code></a></p>
+<p>Bernstein-polynomial perturbation of a quadratic camber line.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.camber.CircularArc">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.camber.</span></span><span class="sig-name descname"><span class="pre">CircularArc</span></span><a class="headerlink" href="#turbigen.camber.CircularArc" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#turbigen.camber.CamberDesign" title="turbigen.camber.CamberDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">CamberDesign</span></code></a></p>
+<p>Camber line of constant curvature between the end angles.</p>
+<p>The end angles alone fix the arc, so it has no parameters. The curvature is
+constant in the unwrapped meridional-tangential plane, which is a true
+circle on a constant-radius annulus.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.camber.IntrinsicCamber">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.camber.</span></span><span class="sig-name descname"><span class="pre">IntrinsicCamber</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coeff</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.camber.IntrinsicCamber" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#turbigen.camber.BernsteinShape" title="turbigen.camber.BernsteinShape"><code class="xref py py-class docutils literal notranslate"><span class="pre">BernsteinShape</span></code></a></p>
+<p>Bernstein perturbation of a circular arc, written against arc length.</p>
+<p>The camber angle runs linearly in normalised arc length between the end
+angles, plus a Bernstein polynomial in degrees that is zero at both ends.
+All-zero coefficients are a <a class="reference internal" href="#turbigen.camber.CircularArc" title="turbigen.camber.CircularArc"><code class="xref py py-class docutils literal notranslate"><span class="pre">CircularArc</span></code></a>.</p>
+<p>Adding the same angle to both ends rotates the same curve, which no shape
+written against meridional distance does. The angle must stay below 90
+degrees all along.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.camber.ClarkCamber">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.camber.</span></span><span class="sig-name descname"><span class="pre">ClarkCamber</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">exponent</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">2.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.camber.ClarkCamber" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#turbigen.camber.CamberDesign" title="turbigen.camber.CamberDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">CamberDesign</span></code></a></p>
+<p>Power-law camber line after <span class="bibtex-citation" id="id4">[<a class="reference internal" href="references.html#id3" title="A Step Towards an Intelligent Aerodynamic Design Process, volume Volume 2C: Turbomachinery of Turbo Expo: Power for Land, Sea, and Air, 2019. V02CT41A033. doi:10.1115/GT2019-91637.">Clark, 2019</a>]</span>.</p>
+<p>The camber line paired with <a class="reference internal" href="#turbigen.thickness.ClarkThickness" title="turbigen.thickness.ClarkThickness"><code class="xref py py-class docutils literal notranslate"><span class="pre">ClarkThickness</span></code></a>.
+Its slope is <code class="docutils literal notranslate"><span class="pre">tanchi_TE</span> <span class="pre">m^(n-1)</span> <span class="pre">+</span> <span class="pre">tanchi_LE</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">m)^(n-1)</span></code>, the two end
+tangents each faded along the chord by the same <code class="xref py py-attr docutils literal notranslate"><span class="pre">exponent</span></code> <code class="docutils literal notranslate"><span class="pre">n</span></code>. The
+end angles are exact, and the stagger is a result, reported by
+<a class="reference internal" href="#turbigen.camber.ClarkCamber.stagger" title="turbigen.camber.ClarkCamber.stagger"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stagger()</span></code></a>, where Clark specifies it.</p>
+<p>An exponent of two is <a class="reference internal" href="#turbigen.camber.Quadratic" title="turbigen.camber.Quadratic"><code class="xref py py-class docutils literal notranslate"><span class="pre">Quadratic</span></code></a> with zero aft loading. Raising it
+concentrates the turning at the ends, and above two a section whose end
+angles have the same sign overshoots its exit angle and comes back. The
+paper’s converged designs have exponents of about 1.9 to 3.2.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.camber.ClarkCamber.stagger">
+<span class="sig-name descname"><span class="pre">stagger</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tanchi_LE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tanchi_TE</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.camber.ClarkCamber.stagger" title="Link to this definition">#</a></dt>
+<dd><p>Return the stagger angle between these end tangents [deg].</p>
+<p>The rise of the camber line over its chord, which is what
+<span class="bibtex-citation" id="id5">[<a class="reference internal" href="references.html#id3" title="A Step Towards an Intelligent Aerodynamic Design Process, volume Volume 2C: Turbomachinery of Turbo Expo: Power for Land, Sea, and Air, 2019. V02CT41A033. doi:10.1115/GT2019-91637.">Clark, 2019</a>]</span> states and solves the exponent from. Here it is the
+other way round and this is a result, so it is a method taking the end
+angles rather than a field: a shape is not handed them until it is
+evaluated.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.camber.CamberLine">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.camber.</span></span><span class="sig-name descname"><span class="pre">CamberLine</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#turbigen.camber.CamberDesign" title="turbigen.camber.CamberDesign"><span class="pre">CamberDesign</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">tanchi_LE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">tanchi_TE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.camber.CamberLine" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>A camber shape placed between known metal angles.</p>
+<p>Not a <code class="xref py py-class docutils literal notranslate"><span class="pre">Node</span></code>: the end angles come from the mean line
+handed to a blade design, so a camber line is a result and never appears in
+a config file. Frozen for the same reason every result is.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.camber.CamberLine.shape">
+<span class="sig-name descname"><span class="pre">shape</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#turbigen.camber.CamberDesign" title="turbigen.camber.CamberDesign"><span class="pre">CamberDesign</span></a></span><a class="headerlink" href="#turbigen.camber.CamberLine.shape" title="Link to this definition">#</a></dt>
+<dd><p>Normalised camber distribution between the end angles.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.camber.CamberLine.tanchi_LE">
+<span class="sig-name descname"><span class="pre">tanchi_LE</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><a class="headerlink" href="#turbigen.camber.CamberLine.tanchi_LE" title="Link to this definition">#</a></dt>
+<dd><p>Tangent of the metal angle at the leading edge.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="turbigen.camber.CamberLine.tanchi_TE">
+<span class="sig-name descname"><span class="pre">tanchi_TE</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><a class="headerlink" href="#turbigen.camber.CamberLine.tanchi_TE" title="Link to this definition">#</a></dt>
+<dd><p>Tangent of the metal angle at the trailing edge.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.camber.CamberLine.dydm">
+<span class="sig-name descname"><span class="pre">dydm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.camber.CamberLine.dydm" title="Link to this definition">#</a></dt>
+<dd><p>Return camber line slope at normalised meridional distance <cite>m</cite>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.camber.CamberLine.chi">
+<span class="sig-name descname"><span class="pre">chi</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.camber.CamberLine.chi" title="Link to this definition">#</a></dt>
+<dd><p>Return camber angle at normalised meridional distance <cite>m</cite> [deg].</p>
+</dd></dl>
+
+</dd></dl>
+
+<section id="thickness-distributions">
+<span id="thickness"></span><span id="module-turbigen.thickness"></span><h2>Thickness distributions<a class="headerlink" href="#thickness-distributions" title="Link to this heading">#</a></h2>
+<p>A <a class="reference internal" href="#turbigen.thickness.ThicknessDesign" title="turbigen.thickness.ThicknessDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">ThicknessDesign</span></code></a> evaluates thickness as a function of normalised
+arc length <cite>s</cite> along the camber line, and its lengths are fractions of the
+camber line’s length, so a design is evaluable as soon as it exists. On a
+blade they are written as fractions of a reference length instead, and the
+blade re-expresses them against each section’s camber line length with
+<a class="reference internal" href="#turbigen.thickness.ThicknessDesign.scaled" title="turbigen.thickness.ThicknessDesign.scaled"><code class="xref py py-meth docutils literal notranslate"><span class="pre">scaled()</span></code></a>; see <a class="reference internal" href="#turbigen.blade.ReferenceLength" title="turbigen.blade.ReferenceLength"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReferenceLength</span></code></a>.
+Laid out along the camber line rather than against meridional distance, the
+leading edge radius is the true radius of the nose and the wedge the true
+angle between the surfaces, whatever the stagger.</p>
+<p><a class="reference internal" href="#turbigen.thickness.Taylor" title="turbigen.thickness.Taylor"><code class="xref py py-class docutils literal notranslate"><span class="pre">Taylor</span></code></a> (<code class="docutils literal notranslate"><span class="pre">taylor</span></code>) is the built-in distribution: two cubic splines in
+shape space meeting at the point of maximum thickness, after
+<span class="bibtex-citation" id="id6">[<a class="reference internal" href="references.html#id2" title="J. V. Taylor and R. J. Miller. Competing Three-Dimensional Mechanisms in Compressor Flows. J. Turbomach., 2016. doi:10.1115/1.4034685.">Taylor and Miller, 2016</a>]</span>.</p>
+<p><code class="xref py py-class docutils literal notranslate"><span class="pre">Clark</span></code> (<code class="docutils literal notranslate"><span class="pre">clark</span></code>) is the two-sided alternative, after Clark (2019): a
+Bernstein polynomial in shape space per surface, so the aerofoil need not be
+symmetric about its camber line. A distribution answers with a half-thickness
+for each surface, suction first, and one that says nothing about sides gives
+the same number twice.</p>
+<p><a class="reference internal" href="#turbigen.thickness.Impeller" title="turbigen.thickness.Impeller"><code class="xref py py-class docutils literal notranslate"><span class="pre">Impeller</span></code></a> (<code class="docutils literal notranslate"><span class="pre">impeller</span></code>) is the radial compressor blade of
+<span class="bibtex-citation" id="id7">[<a class="reference internal" href="references.html#id10" title="J. Brind. Data-Driven Radial Compressor Design Space Mapping. J. Turbomach., 2024. doi:10.1115/1.4066229.">Brind, 2024</a>]</span>: an elliptic nose, constant thickness, and a parabolic taper
+to a blunt trailing edge.</p>
+</section>
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.thickness.ThicknessDesign">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.thickness.</span></span><span class="sig-name descname"><span class="pre">ThicknessDesign</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">round_TE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blend_circum</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.thickness.ThicknessDesign" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Node</span></code></p>
+<p>Base for thickness distributions.</p>
+<p>Lengths are written as fractions of one length per blade, named by
+<code class="xref py py-attr docutils literal notranslate"><span class="pre">turbigen.blade.ReferenceLength.thickness</span></code>, the mid-span meridional
+chord by default. Positions are fractions of the camber line’s length.</p>
+<p>The <a class="reference internal" href="#"><span class="doc">Blade shapes</span></a> page covers how a distribution is placed on a blade.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.thickness.ThicknessDesign.bounded_fields">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">bounded_fields</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fields</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.thickness.ThicknessDesign.bounded_fields" title="Link to this definition">#</a></dt>
+<dd><p>Return constructor <cite>fields</cite>, blended between sections, pulled back
+inside whatever bounds this design keeps; unchanged by default.</p>
+<p>For <code class="xref py py-func docutils literal notranslate"><span class="pre">turbigen.blade._interpolate()</span></code>, which hands every section it
+builds through this first: a spline between valid sections can
+overshoot to one that is not.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.thickness.ThicknessDesign.thick">
+<span class="sig-name descname"><span class="pre">thick</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">s</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.thickness.ThicknessDesign.thick" title="Link to this definition">#</a></dt>
+<dd><p>Return half-thickness at normalised arc length <cite>s</cite> along the camber line.</p>
+<p>For a distribution that is the same both sides of the camber line. A
+distribution that is not implements <a class="reference internal" href="#turbigen.thickness.ThicknessDesign.thick_both" title="turbigen.thickness.ThicknessDesign.thick_both"><code class="xref py py-meth docutils literal notranslate"><span class="pre">thick_both()</span></code></a> instead, and
+has no one number to answer with here.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.thickness.ThicknessDesign.thick_both">
+<span class="sig-name descname"><span class="pre">thick_both</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">s</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.thickness.ThicknessDesign.thick_both" title="Link to this definition">#</a></dt>
+<dd><p>Return the half-thickness of each surface, suction first.</p>
+<p>The order <a class="reference internal" href="#turbigen.blade.Blade.evaluate_section" title="turbigen.blade.Blade.evaluate_section"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_section()</span></code></a> returns the
+surfaces in, so a two-sided distribution and the section it produces
+index the same way with no permutation between them.</p>
+<p><strong>A distribution cannot check this about itself.</strong> Which side of a
+camber line is the suction one is a property of the camber, and a
+thickness has none — so “suction first” is a promise the <em>blade</em>
+keeps when it hangs these two numbers off its camber line (see
+<a class="reference internal" href="#turbigen.blade.Blade.suction_is_upper" title="turbigen.blade.Blade.suction_is_upper"><code class="xref py py-attr docutils literal notranslate"><span class="pre">suction_is_upper</span></code></a>), and a claim about
+intent when it is written in a config file. Evaluated on its own, a
+distribution can only say that its first answer goes on whichever
+surface a blade would call suction.</p>
+<p>The same number twice unless a distribution says otherwise, so a
+symmetric one need only write <a class="reference internal" href="#turbigen.thickness.ThicknessDesign.thick" title="turbigen.thickness.ThicknessDesign.thick"><code class="xref py py-meth docutils literal notranslate"><span class="pre">thick()</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.thickness.ThicknessDesign.ramp_TE">
+<span class="sig-name descname"><span class="pre">ramp_TE</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">s</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.thickness.ThicknessDesign.ramp_TE" title="Link to this definition">#</a></dt>
+<dd><p>Return the trailing edge ramp within each surface’s half-thickness.</p>
+<p>The part of <a class="reference internal" href="#turbigen.thickness.ThicknessDesign.thick_both" title="turbigen.thickness.ThicknessDesign.thick_both"><code class="xref py py-meth docutils literal notranslate"><span class="pre">thick_both()</span></code></a> that a blade always hangs perpendicular
+to the camber line, the rest being blended toward circumferential on
+the pressure surface when <code class="xref py py-attr docutils literal notranslate"><span class="pre">blend_circum</span></code> is set — see
+<a class="reference internal" href="#module-turbigen.blade" title="turbigen.blade"><code class="xref py py-mod docutils literal notranslate"><span class="pre">turbigen.blade</span></code></a>. The same on both
+surfaces, since a trailing edge thickness is split evenly between
+them.</p>
+<p>Zero unless a distribution says otherwise: one with no ramp of its own
+has all of its thickness blended, which is still perpendicular at both
+ends.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.thickness.ThicknessDesign.scaled">
+<span class="sig-name descname"><span class="pre">scaled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">factor</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.thickness.ThicknessDesign.scaled" title="Link to this definition">#</a></dt>
+<dd><p>Return this distribution with each of its lengths times <cite>factor</cite>.</p>
+<p>Its lengths are fractions of some length, and this re-expresses them as
+fractions of another: a blade writes them against a reference length
+and evaluates them against the length of the camber line of the
+section they are put on. Ratios, positions along the camber line and
+angles are left alone, so those come out as written at any section
+length; the shape between them changes with the camber line’s length,
+since the lengths do not.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.thickness.Taylor">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.thickness.</span></span><span class="sig-name descname"><span class="pre">Taylor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">round_TE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blend_circum</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">R_LE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">t_max</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">s_tmax</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">kappa_max</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t_TE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tanwedge</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fac_nose</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.thickness.Taylor" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#turbigen.thickness.ThicknessDesign" title="turbigen.thickness.ThicknessDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">ThicknessDesign</span></code></a></p>
+<p>Two cubic splines in shape space, after <span class="bibtex-citation" id="id8">[<a class="reference internal" href="references.html#id2" title="J. V. Taylor and R. J. Miller. Competing Three-Dimensional Mechanisms in Compressor Flows. J. Turbomach., 2016. doi:10.1115/1.4034685.">Taylor and Miller, 2016</a>]</span>.</p>
+<p>The splines meet at the point of maximum thickness, where the value, slope
+and curvature are all continuous.</p>
+<p>With <code class="xref py py-attr docutils literal notranslate"><span class="pre">fac_nose</span></code> above one, the front spline is evaluated at a
+squashed arc length <code class="docutils literal notranslate"><span class="pre">g(s)</span></code> rather than at <cite>s</cite>, for a blunter front
+behind the same nose radius: <code class="docutils literal notranslate"><span class="pre">g(s)</span> <span class="pre">=</span> <span class="pre">s</span> <span class="pre">(1</span> <span class="pre">+</span> <span class="pre">(fac_nose</span> <span class="pre">-</span> <span class="pre">1)</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">x)^3)</span></code>
+with <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">s</span> <span class="pre">/</span> <span class="pre">s_tmax</span></code> ahead of maximum thickness, and <code class="docutils literal notranslate"><span class="pre">g(s)</span> <span class="pre">=</span> <span class="pre">s</span></code>
+behind it.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.thickness.ClarkThickness">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.thickness.</span></span><span class="sig-name descname"><span class="pre">ClarkThickness</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">round_TE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blend_circum</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">R_LE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">coeff</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">((),</span> <span class="pre">())</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tanwedge</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t_TE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">R_LE_lim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">(0.01,</span> <span class="pre">0.15)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.thickness.ClarkThickness" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#turbigen.thickness.ThicknessDesign" title="turbigen.thickness.ThicknessDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">ThicknessDesign</span></code></a></p>
+<p>A Bernstein polynomial in shape space per surface, after Clark (2019).</p>
+<p>Each surface has its own thickness about the same camber line, so a section
+can be shaped to a loading distribution. The two share a leading edge
+radius, a trailing edge thickness and a wedge angle, and <code class="xref py py-attr docutils literal notranslate"><span class="pre">coeff</span></code>
+perturbs each between those ends. All-zero coefficients give a section
+symmetric about the camber line.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.thickness.Impeller">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.thickness.</span></span><span class="sig-name descname"><span class="pre">Impeller</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">round_TE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blend_circum</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t_max</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">ellipse_ratio</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">4.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">s_taper</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.6</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">TE_ratio</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.35</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.thickness.Impeller" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#turbigen.thickness.ThicknessDesign" title="turbigen.thickness.ThicknessDesign"><code class="xref py py-class docutils literal notranslate"><span class="pre">ThicknessDesign</span></code></a></p>
+<p>An elliptic nose, a constant thickness, and a parabolic taper.</p>
+<p>The shape of a radial compressor impeller blade, after <span class="bibtex-citation" id="id9">[<a class="reference internal" href="references.html#id10" title="J. Brind. Data-Driven Radial Compressor Design Space Mapping. J. Turbomach., 2024. doi:10.1115/1.4066229.">Brind, 2024</a>]</span>: a
+nose approximating an ellipse of the stated axis ratio, then the maximum
+thickness held constant, then a parabola down to a blunt trailing edge from
+<code class="xref py py-attr docutils literal notranslate"><span class="pre">s_taper</span></code> of the camber line. The nose has the length and leading
+edge radius of the ellipse, but joins the constant thickness without a step
+in curvature.</p>
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.thickness.Impeller.t_TE">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">t_TE</span></span><a class="headerlink" href="#turbigen.thickness.Impeller.t_TE" title="Link to this definition">#</a></dt>
+<dd><p>Trailing edge thickness, the total due to both sides [–].</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.thickness.Impeller.s_nose">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">s_nose</span></span><a class="headerlink" href="#turbigen.thickness.Impeller.s_nose" title="Link to this definition">#</a></dt>
+<dd><p>Length of the nose, as a fraction of camber line length [–].</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.thickness.Impeller.R_LE">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">R_LE</span></span><a class="headerlink" href="#turbigen.thickness.Impeller.R_LE" title="Link to this definition">#</a></dt>
+<dd><p>Leading edge radius, normalised by camber line length [–].</p>
+<p>The same as the ellipse’s, the square of its half thickness over its
+length.</p>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="annulus.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Annulus lines</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="spanwise.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Spanwise flow</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#built-in-shapes">Built-in shapes</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#design-process">Design process</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#evaluating-a-blade">Evaluating a blade</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.SectionDesign"><code class="docutils literal notranslate"><span class="pre">SectionDesign</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.ReferenceLength"><code class="docutils literal notranslate"><span class="pre">ReferenceLength</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.BladeCount"><code class="docutils literal notranslate"><span class="pre">BladeCount</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.BladeCount.count"><code class="docutils literal notranslate"><span class="pre">count()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.BladeDesign"><code class="docutils literal notranslate"><span class="pre">BladeDesign</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.BladeDesign.design"><code class="docutils literal notranslate"><span class="pre">design()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.FixedCount"><code class="docutils literal notranslate"><span class="pre">FixedCount</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Circulation"><code class="docutils literal notranslate"><span class="pre">Circulation</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.DiffusionFactor"><code class="docutils literal notranslate"><span class="pre">DiffusionFactor</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade"><code class="docutils literal notranslate"><span class="pre">Blade</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.M_EVAL"><code class="docutils literal notranslate"><span class="pre">M_EVAL</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.row_annulus"><code class="docutils literal notranslate"><span class="pre">row_annulus</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.spf"><code class="docutils literal notranslate"><span class="pre">spf</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.dchi"><code class="docutils literal notranslate"><span class="pre">dchi</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.mean_line_row"><code class="docutils literal notranslate"><span class="pre">mean_line_row</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.spanwise"><code class="docutils literal notranslate"><span class="pre">spanwise</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.i_row"><code class="docutils literal notranslate"><span class="pre">i_row</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.cambers"><code class="docutils literal notranslate"><span class="pre">cambers</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.thicknesses"><code class="docutils literal notranslate"><span class="pre">thicknesses</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.m_stack"><code class="docutils literal notranslate"><span class="pre">m_stack</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.placement"><code class="docutils literal notranslate"><span class="pre">placement</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.thickness_ref"><code class="docutils literal notranslate"><span class="pre">thickness_ref</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.extrapolate_section"><code class="docutils literal notranslate"><span class="pre">extrapolate_section</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.extrapolate_sweep"><code class="docutils literal notranslate"><span class="pre">extrapolate_sweep</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.n_section"><code class="docutils literal notranslate"><span class="pre">n_section</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.swept"><code class="docutils literal notranslate"><span class="pre">swept</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.round_TE"><code class="docutils literal notranslate"><span class="pre">round_TE</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_TE_cap"><code class="docutils literal notranslate"><span class="pre">evaluate_TE_cap()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_camber_length"><code class="docutils literal notranslate"><span class="pre">evaluate_camber_length()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_s"><code class="docutils literal notranslate"><span class="pre">evaluate_s()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_m_of_s"><code class="docutils literal notranslate"><span class="pre">evaluate_m_of_s()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_swept_m"><code class="docutils literal notranslate"><span class="pre">evaluate_swept_m()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_unswept_m"><code class="docutils literal notranslate"><span class="pre">evaluate_unswept_m()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_arc_fraction"><code class="docutils literal notranslate"><span class="pre">evaluate_arc_fraction()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_m_at_fraction"><code class="docutils literal notranslate"><span class="pre">evaluate_m_at_fraction()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_chi"><code class="docutils literal notranslate"><span class="pre">evaluate_chi()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.suction_is_upper"><code class="docutils literal notranslate"><span class="pre">suction_is_upper</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_camber"><code class="docutils literal notranslate"><span class="pre">evaluate_camber()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_section"><code class="docutils literal notranslate"><span class="pre">evaluate_section()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_surface_length"><code class="docutils literal notranslate"><span class="pre">evaluate_surface_length()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_chord"><code class="docutils literal notranslate"><span class="pre">evaluate_chord()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_true_chord"><code class="docutils literal notranslate"><span class="pre">evaluate_true_chord()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Blade.evaluate_arc_length"><code class="docutils literal notranslate"><span class="pre">evaluate_arc_length()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Row"><code class="docutils literal notranslate"><span class="pre">Row</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Row.blade"><code class="docutils literal notranslate"><span class="pre">blade</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Row.n_blade"><code class="docutils literal notranslate"><span class="pre">n_blade</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Row.tip_gap"><code class="docutils literal notranslate"><span class="pre">tip_gap</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.blade.Row.pitch"><code class="docutils literal notranslate"><span class="pre">pitch</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#camber-lines">Camber lines</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.CamberDesign"><code class="docutils literal notranslate"><span class="pre">CamberDesign</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.CamberDesign.bounded_fields"><code class="docutils literal notranslate"><span class="pre">bounded_fields()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.CamberDesign.dydm"><code class="docutils literal notranslate"><span class="pre">dydm()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.Quadratic"><code class="docutils literal notranslate"><span class="pre">Quadratic</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.BernsteinShape"><code class="docutils literal notranslate"><span class="pre">BernsteinShape</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.BernsteinCamber"><code class="docutils literal notranslate"><span class="pre">BernsteinCamber</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.CircularArc"><code class="docutils literal notranslate"><span class="pre">CircularArc</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.IntrinsicCamber"><code class="docutils literal notranslate"><span class="pre">IntrinsicCamber</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.ClarkCamber"><code class="docutils literal notranslate"><span class="pre">ClarkCamber</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.ClarkCamber.stagger"><code class="docutils literal notranslate"><span class="pre">stagger()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.CamberLine"><code class="docutils literal notranslate"><span class="pre">CamberLine</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.CamberLine.shape"><code class="docutils literal notranslate"><span class="pre">shape</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.CamberLine.tanchi_LE"><code class="docutils literal notranslate"><span class="pre">tanchi_LE</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.CamberLine.tanchi_TE"><code class="docutils literal notranslate"><span class="pre">tanchi_TE</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.CamberLine.dydm"><code class="docutils literal notranslate"><span class="pre">dydm()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.camber.CamberLine.chi"><code class="docutils literal notranslate"><span class="pre">chi()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#thickness-distributions">Thickness distributions</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.thickness.ThicknessDesign"><code class="docutils literal notranslate"><span class="pre">ThicknessDesign</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.thickness.ThicknessDesign.bounded_fields"><code class="docutils literal notranslate"><span class="pre">bounded_fields()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.thickness.ThicknessDesign.thick"><code class="docutils literal notranslate"><span class="pre">thick()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.thickness.ThicknessDesign.thick_both"><code class="docutils literal notranslate"><span class="pre">thick_both()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.thickness.ThicknessDesign.ramp_TE"><code class="docutils literal notranslate"><span class="pre">ramp_TE()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.thickness.ThicknessDesign.scaled"><code class="docutils literal notranslate"><span class="pre">scaled()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.thickness.Taylor"><code class="docutils literal notranslate"><span class="pre">Taylor</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.thickness.ClarkThickness"><code class="docutils literal notranslate"><span class="pre">ClarkThickness</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.thickness.Impeller"><code class="docutils literal notranslate"><span class="pre">Impeller</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.thickness.Impeller.t_TE"><code class="docutils literal notranslate"><span class="pre">t_TE</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.thickness.Impeller.s_nose"><code class="docutils literal notranslate"><span class="pre">s_nose</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.thickness.Impeller.R_LE"><code class="docutils literal notranslate"><span class="pre">R_LE</span></code></a></li>
+</ul>
+</li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="_sources/blade.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, James Brind.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

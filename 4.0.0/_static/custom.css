@@ -1,0 +1,103 @@
+/* turbigen's colours on pydata-sphinx-theme, from turbigen-brand.css, which
+ * the run browser maps onto Bootstrap the same way.
+ *
+ * Links are the logo's blue darkened until it reads on white; the logo's own
+ * blue marks the rule under the top bar, as in the browser. Pointed at, a link
+ * turns slate rather than the theme's purple, so the page has one hue. */
+html[data-theme="light"] {
+    --pst-color-primary: var(--turbigen-blue-text);
+    --pst-color-primary-bg: var(--turbigen-blue-wash);
+    --pst-color-secondary: var(--turbigen-slate);
+    --pst-color-link-higher-contrast: var(--turbigen-slate);
+}
+
+/* On the dark page the logo's blue reads as it is, and slate would vanish */
+html[data-theme="dark"] {
+    --pst-color-primary: var(--turbigen-blue);
+    --pst-color-secondary: #9fc9e8;
+}
+
+/* The same system font as the browser, named in one place */
+html {
+    --pst-font-family-base: var(--turbigen-font-text);
+    --pst-font-family-heading: var(--turbigen-font-text);
+}
+
+.bd-header {
+    border-bottom: 3px solid var(--turbigen-blue);
+}
+
+/* The version, as text or as a picker, sized to sit in the top bar */
+.turbigen-versions .turbigen-version {
+    color: var(--pst-color-text-muted);
+    font-size: 0.875rem;
+}
+.turbigen-versions select {
+    width: auto;
+}
+
+/* Long lines wrap instead of scrolling out of sight.
+ *
+ * The theme lets a code block scroll sideways, which hides the end of a line
+ * behind a scrollbar most readers never touch. That is tolerable for source,
+ * where the interesting part is at the left, and not for the program output
+ * the tutorial shows: an error message says what is wrong at the end of the
+ * line, and a truncated one teaches nothing.
+ *
+ * A hanging indent to mark the wrapped continuations is not available here:
+ * `pre-wrap` makes the whole listing one block, so `text-indent` moves the
+ * first line of the block rather than the first line of each wrap, which in
+ * source reads as the indentation being wrong.
+ */
+div.highlight pre,
+div.literal-block-wrapper div.highlight pre {
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-break: break-word;
+}
+
+/* Keys in the generated schema tables are monospace whether or not they link.
+ *
+ * A key that holds further keys is written as a reference so the reader can
+ * follow it, and a reference carries no inline markup with it --- so the one
+ * that links would otherwise be set in body text beside the literals of the
+ * keys that do not, which reads as two kinds of thing rather than one. The
+ * generated tables carry the `config-keys` class for exactly this rule.
+ */
+table.config-keys td:first-child a,
+p.config-choices a {
+    font-family: var(--pst-font-family-monospace, monospace);
+    font-size: 0.9em;
+}
+
+/* Plots of a run, drawn by plots.js. Their bar of tick boxes stays below the
+ * top bar, which the theme's own scrolling box would stop */
+.bd-main .bd-content .bd-article-container:has(.turbigen-plots) {
+    overflow-x: visible;
+    --pinned-height: var(--pst-header-height);
+}
+details.turbigen-log summary {
+    cursor: pointer;
+}
+details.turbigen-log pre {
+    max-height: 40em;
+    overflow-y: auto;
+}
+
+/* The logo is a mark over a word, which the theme's bar is too low to read */
+html {
+    --pst-header-height: 5rem;
+}
+.bd-header .navbar-brand {
+    padding: 0.4rem 0;
+}
+
+/* The front page's logo, with room under it before the introduction */
+img.front-logo {
+    margin-bottom: 3rem;
+}
+
+/* The front page's title, which its logo says already */
+section.front-title > h1 {
+    display: none;
+}

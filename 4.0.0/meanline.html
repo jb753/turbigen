@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" data-theme="light">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Mean-line flow field &#8212; turbigen 4.0.0 documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "light";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "light";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="_static/turbigen-brand.css?v=16266917" />
+    <link rel="stylesheet" type="text/css" href="_static/plots.css?v=3a6fbc0b" />
+    <link rel="stylesheet" type="text/css" href="_static/custom.css?v=e0ffd291" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="_static/documentation_options.js?v=3304f9e4"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'meanline';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="icon" href="_static/turbigen-logo.svg"/>
+    <link rel="author" title="About these documents" href="about.html" />
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Mean-line design" href="design.html" />
+    <link rel="prev" title="Working fluids" href="fluid.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="light">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+    
+    
+    
+    <img src="_static/turbigen-logo.svg" class="logo__image only-light" alt="turbigen"/>
+    <img src="_static/turbigen-logo-dark.svg" class="logo__image only-dark pst-js-only" alt="turbigen"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting started
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="user_manual.html">
+    User manual
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="methods.html">
+    Methods
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="about.html">
+    About
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="turbigen-versions navbar-item">
+    <span class="turbigen-version" title="4.0.0">4.0.0</span>
+    <select class="form-select form-select-sm" aria-label="Documentation version" hidden></select>
+</div>
+<script>
+(function () {
+    // The theme draws a top-bar item twice, in the bar and in the sidebar of a
+    // narrow window, so each copy finds its own elements rather than by id.
+    var box = document.currentScript.previousElementSibling;
+    var label = box.querySelector(".turbigen-version");
+    var select = box.querySelector("select");
+    // pathto('', 1) is the relative path to this version's root, so one more
+    // level up is the site root holding versions.json and the version dirs.
+    var root = "./" + "../";
+    var current = "4.0.0";
+    var page = "meanline.html";
+
+    function go() {
+        var base = root + select.value;
+        // Prefer the same page in the target version, but fall back to its
+        // index: pages come and go between releases.
+        fetch(base + page, {method: "HEAD"}).then(function (response) {
+            window.location.href = response.ok ? base + page : base;
+        }).catch(function () {
+            window.location.href = base;
+        });
+    }
+
+    fetch(root + "versions.json").then(function (response) {
+        if (!response.ok) {
+            throw new Error("versions.json: " + response.status);
+        }
+        return response.json();
+    }).then(function (data) {
+        data.versions.forEach(function (version) {
+            var option = document.createElement("option");
+            option.value = version.url;
+            option.textContent = version.name;
+            option.selected = version.name === current;
+            select.appendChild(option);
+        });
+        select.addEventListener("change", go);
+        select.hidden = false;
+        label.hidden = true;
+    }).catch(function () {
+        // Single-version or local build: the version stays as plain text.
+    });
+})();
+</script></div>
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/jb753/turbigen" title="Source code on GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">Source code on GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="getting_started.html">
+    Getting started
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="user_manual.html">
+    User manual
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="methods.html">
+    Methods
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="about.html">
+    About
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="turbigen-versions navbar-item">
+    <span class="turbigen-version" title="4.0.0">4.0.0</span>
+    <select class="form-select form-select-sm" aria-label="Documentation version" hidden></select>
+</div>
+<script>
+(function () {
+    // The theme draws a top-bar item twice, in the bar and in the sidebar of a
+    // narrow window, so each copy finds its own elements rather than by id.
+    var box = document.currentScript.previousElementSibling;
+    var label = box.querySelector(".turbigen-version");
+    var select = box.querySelector("select");
+    // pathto('', 1) is the relative path to this version's root, so one more
+    // level up is the site root holding versions.json and the version dirs.
+    var root = "./" + "../";
+    var current = "4.0.0";
+    var page = "meanline.html";
+
+    function go() {
+        var base = root + select.value;
+        // Prefer the same page in the target version, but fall back to its
+        // index: pages come and go between releases.
+        fetch(base + page, {method: "HEAD"}).then(function (response) {
+            window.location.href = response.ok ? base + page : base;
+        }).catch(function () {
+            window.location.href = base;
+        });
+    }
+
+    fetch(root + "versions.json").then(function (response) {
+        if (!response.ok) {
+            throw new Error("versions.json: " + response.status);
+        }
+        return response.json();
+    }).then(function (data) {
+        data.versions.forEach(function (version) {
+            var option = document.createElement("option");
+            option.value = version.url;
+            option.textContent = version.name;
+            option.selected = version.name === current;
+            select.appendChild(option);
+        });
+        select.addEventListener("change", go);
+        select.hidden = false;
+        label.hidden = true;
+    }).catch(function () {
+        // Single-version or local build: the version stays as plain text.
+    });
+})();
+</script></div>
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/jb753/turbigen" title="Source code on GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">Source code on GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="fluid.html">Working fluids</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Mean-line flow field</a></li>
+<li class="toctree-l1"><a class="reference internal" href="design.html">Mean-line design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="annulus.html">Annulus lines</a></li>
+<li class="toctree-l1"><a class="reference internal" href="blade.html">Blade shapes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="spanwise.html">Spanwise flow</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="methods.html" class="nav-link">Methods</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Mean-line flow field</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="module-turbigen.meanline">
+<span id="mean-line-flow-field"></span><span id="meanline"></span><h1>Mean-line flow field<a class="headerlink" href="#module-turbigen.meanline" title="Link to this heading">#</a></h1>
+<p>Mean-line flow field, radius and annulus area.</p>
+<p>This module contains the basic data structure used in <strong class="program">turbigen</strong> to
+represent a one-dimensional flow field along the mean line of a turbomachine,
+holding averaged flow variables at the inlet and outlet of each blade row and
+minimal geometry. When combined with annulus and blade shape choices, a <a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a> is sufficient to define a complete turbomachine design.</p>
+<p>A <a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a> is an <a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block" title="(in ember v0.9.1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ember.block.Block</span></code></a> of shape <code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">n_row)</span></code>;
+; full documentation of the base class is in <a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#module-ember.block" title="(in ember v0.9.1)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">ember.block</span></code></a>.</p>
+<p>Two quantities are stored beyond the base class variables. <a class="reference internal" href="#turbigen.meanline.MeanLine.Am" title="turbigen.meanline.MeanLine.Am"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MeanLine.Am</span></code></a>
+is the meridional annulus area, from which the rest of the annulus geometry
+(span, radii, hub-to-tip ratio) is derived. <a class="reference internal" href="#turbigen.meanline.MeanLine.Omega" title="turbigen.meanline.MeanLine.Omega"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MeanLine.Omega</span></code></a> is the
+reference-frame angular velocity, which must vary from row to row here and is
+stored as nodal
+data.</p>
+<p>Note that stored radius <a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.r" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ember.block.Block.r</span></code></a> is by convention the
+root-mean-square radius on a <a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a>. To make this explicit use the
+<a class="reference internal" href="#turbigen.meanline.MeanLine.r_rms" title="turbigen.meanline.MeanLine.r_rms"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MeanLine.r_rms</span></code></a> alias and its setter, <a class="reference internal" href="#turbigen.meanline.MeanLine.set_r_rms" title="turbigen.meanline.MeanLine.set_r_rms"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MeanLine.set_r_rms()</span></code></a>.</p>
+<section id="indexing">
+<h2>Indexing<a class="headerlink" href="#indexing" title="Link to this heading">#</a></h2>
+<p>Mean lines are always two-dimensional with shape <code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">n_row)</span></code> where</p>
+<ul class="simple">
+<li><p>axis 0 indexes the two stations of a blade row, inlet (0) and outlet (1);</p></li>
+<li><p>axis 1 indexes the blade rows.</p></li>
+</ul>
+<p>Every flow property the base class defines — <code class="docutils literal notranslate"><span class="pre">Po</span></code>, <code class="docutils literal notranslate"><span class="pre">Ma</span></code>, <code class="docutils literal notranslate"><span class="pre">Ma_rel</span></code>, the
+Jacobians, and so on — is available directly and vectorised over both axes.</p>
+<p>Indexing follows numpy and returns views that share storage, so writes
+propagate back to the parent:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">ml[0]</span></code> and <code class="docutils literal notranslate"><span class="pre">ml[1]</span></code> are the inlet and outlet planes of every row, each of
+shape <code class="docutils literal notranslate"><span class="pre">(n_row,)</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ml[:,</span> <span class="pre">i]</span></code> is row <code class="docutils literal notranslate"><span class="pre">i</span></code>, of shape <code class="docutils literal notranslate"><span class="pre">(2,)</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ml[0,</span> <span class="pre">i]</span></code> and <code class="docutils literal notranslate"><span class="pre">ml[1,</span> <span class="pre">i]</span></code> are that row’s inlet and outlet stations.</p></li>
+</ul>
+<p>The following properties return useful views of the mean line:</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.flat" title="turbigen.meanline.MeanLine.flat"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.flat</span></code></a></p></td>
+<td><p>View of all stations in streamwise order, a <a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a>, shape <code class="docutils literal notranslate"><span class="pre">(2</span> <span class="pre">*</span> <span class="pre">n_row,)</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.inlet" title="turbigen.meanline.MeanLine.inlet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.inlet</span></code></a></p></td>
+<td><p>Machine inlet, the first station in streamwise order, a scalar <a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.outlet" title="turbigen.meanline.MeanLine.outlet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.outlet</span></code></a></p></td>
+<td><p>Machine outlet, the last station in streamwise order, a scalar <a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="building-a-mean-line">
+<h2>Building a mean line<a class="headerlink" href="#building-a-mean-line" title="Link to this heading">#</a></h2>
+<p>In practice, the design flow is to call
+<a class="reference internal" href="design.html#turbigen.design.MeanLineDesign.allocate" title="turbigen.design.MeanLineDesign.allocate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">allocate()</span></code></a> to initialise a mean line of
+the correct size and working fluid, and then fill in the data using setter
+methods — see <a class="reference internal" href="design.html"><span class="doc">Mean-line design</span></a> for the designer’s own reference. See the
+<a class="reference internal" href="tutorial.html"><span class="doc">Tutorial</span></a> for a full worked example.</p>
+<p>A handful of the base class’s own setters cover most of what is
+needed:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 60.0%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.set_P_T" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_P_T()</span></code></a></p></td>
+<td><p>Store static pressure and temperature.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.set_P_s" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_P_s()</span></code></a></p></td>
+<td><p>Store static pressure and entropy.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.set_h_s" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_h_s()</span></code></a></p></td>
+<td><p>Store enthalpy and entropy.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.set_Vx" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_Vx()</span></code></a></p></td>
+<td><p>Store axial velocity.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.set_Vr" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_Vr()</span></code></a></p></td>
+<td><p>Store radial velocity.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.set_Vt" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_Vt()</span></code></a></p></td>
+<td><p>Store circumferential velocity.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The <a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a> adds the following setters:</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.set_Am" title="turbigen.meanline.MeanLine.set_Am"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.set_Am</span></code></a>(Am)</p></td>
+<td><p>Set the annulus area normal to the meridional direction.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.set_Omega" title="turbigen.meanline.MeanLine.set_Omega"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.set_Omega</span></code></a>(Omega)</p></td>
+<td><p>Set reference frame angular velocity <span class="math notranslate nohighlight">\(\Omega\)</span>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.set_r_rms" title="turbigen.meanline.MeanLine.set_r_rms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.set_r_rms</span></code></a>(r_rms)</p></td>
+<td><p>Set <a class="reference internal" href="#turbigen.meanline.MeanLine.r_rms" title="turbigen.meanline.MeanLine.r_rms"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MeanLine.r_rms</span></code></a>, an alias for <a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.set_r" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ember.block.Block.set_r()</span></code></a>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.set_span_htr" title="turbigen.meanline.MeanLine.set_span_htr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.set_span_htr</span></code></a>(span, htr)</p></td>
+<td><p>Define annulus geometry from span and hub-to-tip ratio.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.set_span_r_mid" title="turbigen.meanline.MeanLine.set_span_r_mid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.set_span_r_mid</span></code></a>(span, r_mid)</p></td>
+<td><p>Define annulus geometry from span and mid-span radius.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.set_span_r_rms" title="turbigen.meanline.MeanLine.set_span_r_rms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.set_span_r_rms</span></code></a>(span, r_rms)</p></td>
+<td><p>Define annulus geometry from span and root-mean-square radius.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="derived-properties">
+<h2>Derived properties<a class="headerlink" href="#derived-properties" title="Link to this heading">#</a></h2>
+<p>Once the mean line flow field has been filled in, either by a design routine or by averaging a CFD solution, we can access most of the derived properties provided by the base class. The more useful ones are listed below:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 60.0%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.P" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">P</span></code></a></p></td>
+<td><p>Static pressure [Pa].</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.T" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">T</span></code></a></p></td>
+<td><p>Static temperature [K].</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.rho" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">rho</span></code></a></p></td>
+<td><p>Mass density [kg/m^3].</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.h" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">h</span></code></a></p></td>
+<td><p>Static enthalpy [J/kg].</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.s" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">s</span></code></a></p></td>
+<td><p>Specific entropy [J/kg/K].</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.Po" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Po</span></code></a></p></td>
+<td><p>Stagnation pressure [Pa].</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.To" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">To</span></code></a></p></td>
+<td><p>Stagnation temperature [K].</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.ho" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ho</span></code></a></p></td>
+<td><p>Stagnation enthalpy [J/kg].</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.Po_rel" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Po_rel</span></code></a></p></td>
+<td><p>Relative-frame stagnation pressure [Pa].</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.To_rel" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">To_rel</span></code></a></p></td>
+<td><p>Relative-frame stagnation temperature [K].</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.ho_rel" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ho_rel</span></code></a></p></td>
+<td><p>Relative-frame stagnation enthalpy [J/kg].</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.Vx" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Vx</span></code></a></p></td>
+<td><p>Axial velocity [m/s].</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.Vr" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Vr</span></code></a></p></td>
+<td><p>Radial velocity [m/s].</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.Vt" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Vt</span></code></a></p></td>
+<td><p>Tangential velocity [m/s].</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.Vm" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Vm</span></code></a></p></td>
+<td><p>Meridional velocity magnitude [m/s].</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.V" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">V</span></code></a></p></td>
+<td><p>Absolute velocity magnitude [m/s].</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.V_rel" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">V_rel</span></code></a></p></td>
+<td><p>Relative velocity magnitude [m/s].</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.U" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">U</span></code></a></p></td>
+<td><p>Blade speed [m/s].</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.Alpha" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Alpha</span></code></a></p></td>
+<td><p>Absolute yaw angle [deg].</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.Alpha_rel" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Alpha_rel</span></code></a></p></td>
+<td><p>Relative-frame yaw angle [deg].</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.a" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">a</span></code></a></p></td>
+<td><p>Acoustic speed [m/s].</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.Ma" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Ma</span></code></a></p></td>
+<td><p>Absolute Mach number [-].</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.Ma_rel" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Ma_rel</span></code></a></p></td>
+<td><p>Relative-frame Mach number [-].</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The subclass provide these additional properties, which are mean-line specific geometry, integrated flow variables, and performance metrics:</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.Am" title="turbigen.meanline.MeanLine.Am"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.Am</span></code></a></p></td>
+<td><p>Annulus area normal to meridional velocity <span class="math notranslate nohighlight">\(A_m\)</span> [m^2], array.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.Dho" title="turbigen.meanline.MeanLine.Dho"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.Dho</span></code></a></p></td>
+<td><p>Actual stagnation enthalpy change from inlet to outlet, <span class="math notranslate nohighlight">\(\Delta h_0 = h_{0,\mathrm{out}} - h_{0,\mathrm{in}}\)</span> [J/kg], scalar.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.Dhos_ts" title="turbigen.meanline.MeanLine.Dhos_ts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.Dhos_ts</span></code></a></p></td>
+<td><p>Ideal stagnation enthalpy change to the outlet static pressure, <span class="math notranslate nohighlight">\(\Delta h_{0s,\mathrm{ts}} = h(p_\mathrm{out},\, s_\mathrm{in}) - h_{0,\mathrm{in}}\)</span> [J/kg], scalar.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.Dhos_tt" title="turbigen.meanline.MeanLine.Dhos_tt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.Dhos_tt</span></code></a></p></td>
+<td><p>Ideal stagnation enthalpy change to the outlet stagnation pressure, <span class="math notranslate nohighlight">\(\Delta h_{0s,\mathrm{tt}} = h(p_{0,\mathrm{out}},\, s_\mathrm{in}) - h_{0,\mathrm{in}}\)</span> [J/kg], scalar.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.eta_ts" title="turbigen.meanline.MeanLine.eta_ts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.eta_ts</span></code></a></p></td>
+<td><p>Total-to-static isentropic efficiency <span class="math notranslate nohighlight">\(\eta_\mathrm{ts}\)</span> [-], scalar.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.eta_tt" title="turbigen.meanline.MeanLine.eta_tt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.eta_tt</span></code></a></p></td>
+<td><p>Total-to-total isentropic efficiency <span class="math notranslate nohighlight">\(\eta_\mathrm{tt}\)</span> [-], scalar.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.halfVsq" title="turbigen.meanline.MeanLine.halfVsq"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.halfVsq</span></code></a></p></td>
+<td><p>Specific kinetic energy in the stationary frame, <span class="math notranslate nohighlight">\(\tfrac{1}{2}V^2\)</span> [J/kg], array.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.halfVsq_rel" title="turbigen.meanline.MeanLine.halfVsq_rel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.halfVsq_rel</span></code></a></p></td>
+<td><p>Specific kinetic energy in the rotating frame, <span class="math notranslate nohighlight">\(\tfrac{1}{2}\left(V^\mathrm{rel}\right)^2\)</span> [J/kg], array.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.htr" title="turbigen.meanline.MeanLine.htr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.htr</span></code></a></p></td>
+<td><p>Annulus hub-to-tip ratio, <span class="math notranslate nohighlight">\(\mathit{HTR} = r_\mathrm{hub}/r_\mathrm{cas}\)</span> [-], array.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.mdot" title="turbigen.meanline.MeanLine.mdot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.mdot</span></code></a></p></td>
+<td><p>Annulus mass flow rate, <span class="math notranslate nohighlight">\(\dot{m} = \rho V_m A_m\)</span> [kg/s], array.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.n_row" title="turbigen.meanline.MeanLine.n_row"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.n_row</span></code></a></p></td>
+<td><p>Number of blade rows [-], scalar.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.Omega" title="turbigen.meanline.MeanLine.Omega"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.Omega</span></code></a></p></td>
+<td><p>Reference frame angular velocity <span class="math notranslate nohighlight">\(\Omega\)</span> [rad/s], array.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.PR_ts" title="turbigen.meanline.MeanLine.PR_ts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.PR_ts</span></code></a></p></td>
+<td><p>Total-to-static pressure ratio, <span class="math notranslate nohighlight">\(\mathit{PR}_\mathrm{ts} = p_{0,\mathrm{in}}/p_\mathrm{out}\)</span> [-], scalar.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.PR_tt" title="turbigen.meanline.MeanLine.PR_tt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.PR_tt</span></code></a></p></td>
+<td><p>Total-to-total pressure ratio, <span class="math notranslate nohighlight">\(\mathit{PR}_\mathrm{tt} = p_{0,\mathrm{in}}/p_{0,\mathrm{out}}\)</span> [-], scalar.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.r_cas" title="turbigen.meanline.MeanLine.r_cas"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.r_cas</span></code></a></p></td>
+<td><p>Annulus casing radius <span class="math notranslate nohighlight">\(r_\mathrm{cas}\)</span> [m], array.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.r_hub" title="turbigen.meanline.MeanLine.r_hub"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.r_hub</span></code></a></p></td>
+<td><p>Annulus hub radius <span class="math notranslate nohighlight">\(r_\mathrm{hub}\)</span> [m], array.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.r_mid" title="turbigen.meanline.MeanLine.r_mid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.r_mid</span></code></a></p></td>
+<td><p>Annulus mid radius, <span class="math notranslate nohighlight">\(r_\mathrm{mid} = \tfrac{1}{2}(r_\mathrm{hub} + r_\mathrm{cas})\)</span> [m], array.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.r_rms" title="turbigen.meanline.MeanLine.r_rms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.r_rms</span></code></a></p></td>
+<td><p>Annulus root-mean-square radius, <span class="math notranslate nohighlight">\(r_\mathrm{rms} = \sqrt{(r_\mathrm{hub}^2 + r_\mathrm{cas}^2)/2}\)</span> [m], array.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#turbigen.meanline.MeanLine.span" title="turbigen.meanline.MeanLine.span"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeanLine.span</span></code></a></p></td>
+<td><p>Annulus span, <span class="math notranslate nohighlight">\(H = A_m/(2\pi r_\mathrm{mid})\)</span> [m], array.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="reference-scales-and-thermodynamic-datum">
+<h2>Reference scales and thermodynamic datum<a class="headerlink" href="#reference-scales-and-thermodynamic-datum" title="Link to this heading">#</a></h2>
+<p>Only changes in the thermodynamic properties <a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.u" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">u</span></code></a>,
+<a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.s" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">s</span></code></a>, and by extension <a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.ho" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ho</span></code></a>
+and so on are physically meaningful. Therefore, the datum level is arbitrary
+as discussed in <a class="reference external" href="https://ember-cfd.org/0.9.1/api/fluid.html#datum-state" title="(in ember v0.9.1)"><span>Datum state</span></a>.</p>
+<p>The base class stores data in non-dimensional form against reference scales,
+according to <a class="reference external" href="https://ember-cfd.org/0.9.1/api/fluid.html#reference-scales" title="(in ember v0.9.1)"><span>Reference scales</span></a>. It is not neccesary to set these on
+a <a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a>, but downstream code uses
+<a class="reference internal" href="#turbigen.meanline.MeanLine.get_referenced_fluid" title="turbigen.meanline.MeanLine.get_referenced_fluid"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MeanLine.get_referenced_fluid()</span></code></a> to get a fluid scaled and datumed to the
+mean line design, to give optimal numerical conditioning for a CFD solve.</p>
+</section>
+<dl class="py class">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">turbigen.meanline.</span></span><span class="sig-name descname"><span class="pre">MeanLine</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n_row</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block" title="(in ember v0.9.1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Block</span></code></a></p>
+<p>One-dimensional flow field and annulus geometry along the mean line.</p>
+<p>An <a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block" title="(in ember v0.9.1)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ember.block.Block</span></code></a> of shape <code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">n_row)</span></code>: axis 0 indexes the
+inlet and outlet stations of a blade row, axis 1 the rows. Every base class
+flow property is therefore available and vectorised over both axes. The
+<a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a> adds annulus geometry, a per-station <a class="reference internal" href="#turbigen.meanline.MeanLine.Omega" title="turbigen.meanline.MeanLine.Omega"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Omega</span></code></a>, and
+overall performance metrics.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.from_dict">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_dict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fluid</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.from_dict" title="Link to this definition">#</a></dt>
+<dd><p>Build a mean line from <cite>data</cite> and an equation of state.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – As produced by <a class="reference internal" href="#turbigen.meanline.MeanLine.to_dict" title="turbigen.meanline.MeanLine.to_dict"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_dict()</span></code></a>.</p></li>
+<li><p><strong>fluid</strong> (<a class="reference external" href="https://ember-cfd.org/0.9.1/api/fluid.html#ember.fluid.Fluid" title="(in ember v0.9.1)"><em>ember.fluid.Fluid</em></a>) – Equation of state to read the stored state against. Required, and
+an argument rather than stored, because the numbers in <cite>data</cite> are
+dimensional and mean nothing without one.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>A new mean line built from <cite>data</cite>.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine">MeanLine</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.set_Am">
+<span class="sig-name descname"><span class="pre">set_Am</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">Am</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.set_Am" title="Link to this definition">#</a></dt>
+<dd><p>Set the annulus area normal to the meridional direction.
+See <a class="reference internal" href="#turbigen.meanline.MeanLine.Am" title="turbigen.meanline.MeanLine.Am"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Am</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>Am</strong> (<em>array-like</em>) – Annulus area [m^2]. Must broadcast to <code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">n_row)</span></code>.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.set_Omega">
+<span class="sig-name descname"><span class="pre">set_Omega</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">Omega</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.set_Omega" title="Link to this definition">#</a></dt>
+<dd><p>Set reference frame angular velocity <span class="math notranslate nohighlight">\(\Omega\)</span>.</p>
+<p>A plain <code class="docutils literal notranslate"><span class="pre">(n_row,)</span></code> array sets one value per blade row: numpy
+broadcasting aligns from the trailing axis, so it is implicitly
+treated as <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">n_row)</span></code> and spread across the two stations of each
+row.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>Omega</strong> (<em>array-like</em>) – Angular velocity [rad/s]. Must broadcast to <code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">n_row)</span></code>.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.set_r_rms">
+<span class="sig-name descname"><span class="pre">set_r_rms</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">r_rms</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.set_r_rms" title="Link to this definition">#</a></dt>
+<dd><p>Set <a class="reference internal" href="#turbigen.meanline.MeanLine.r_rms" title="turbigen.meanline.MeanLine.r_rms"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MeanLine.r_rms</span></code></a>, an alias for <a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.set_r" title="(in ember v0.9.1)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ember.block.Block.set_r()</span></code></a>.</p>
+<p>By mean-line convention the stored block radius <em>is</em> the
+root-mean-square radius, so this exists purely to let a caller name
+it that way rather than reaching for the base class’s setter.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>r_rms</strong> (<em>array-like</em>) – Root-mean-square radius [m]. Must broadcast to <code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">n_row)</span></code>.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.set_span_htr">
+<span class="sig-name descname"><span class="pre">set_span_htr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">span</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">htr</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.set_span_htr" title="Link to this definition">#</a></dt>
+<dd><p>Define annulus geometry from span and hub-to-tip ratio.</p>
+<div class="math notranslate nohighlight">
+\[r_\mathrm{rms} = \frac{H \sqrt{\tfrac{1}{2}\left(1+\mathit{HTR}^2\right)}}{1-\mathit{HTR}}\]</div>
+<p>Requires an unpitched mean line, since the annulus geometry is
+derived from <a class="reference internal" href="#turbigen.meanline.MeanLine.r_rms" title="turbigen.meanline.MeanLine.r_rms"><code class="xref py py-attr docutils literal notranslate"><span class="pre">r_rms</span></code></a> rather than the true root-mean-square
+radius of an inclined surface.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>span</strong> (<em>array-like</em>) – Annulus span [m]. Must broadcast to <code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">n_row)</span></code>.</p></li>
+<li><p><strong>htr</strong> (<em>array-like</em>) – Hub-to-tip ratio [-]. Must broadcast to <code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">n_row)</span></code>.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.set_span_r_mid">
+<span class="sig-name descname"><span class="pre">set_span_r_mid</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">span</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_mid</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.set_span_r_mid" title="Link to this definition">#</a></dt>
+<dd><p>Define annulus geometry from span and mid-span radius.</p>
+<div class="math notranslate nohighlight">
+\[A_m = 2\pi r_\mathrm{mid} H, \qquad
+r_\mathrm{rms} = \sqrt{r_\mathrm{mid}^2 + \left(\frac{H}{2}\right)^2}\]</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>span</strong> (<em>array-like</em>) – Annulus span [m]. Must broadcast to <code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">n_row)</span></code>.</p></li>
+<li><p><strong>r_mid</strong> (<em>array-like</em>) – Annulus mid-span radius [m]. Must broadcast to <code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">n_row)</span></code>.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.set_span_r_rms">
+<span class="sig-name descname"><span class="pre">set_span_r_rms</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">span</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_rms</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.set_span_r_rms" title="Link to this definition">#</a></dt>
+<dd><p>Define annulus geometry from span and root-mean-square radius.</p>
+<div class="math notranslate nohighlight">
+\[r_\mathrm{mid} = \sqrt{r_\mathrm{rms}^2 - \left(\frac{H}{2\cos\beta}\right)^2},
+\qquad A_m = 2\pi r_\mathrm{mid} H\]</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>span</strong> (<em>array-like</em>) – Annulus span [m]. Must broadcast to <code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">n_row)</span></code>.</p></li>
+<li><p><strong>r_rms</strong> (<em>array-like</em>) – Annulus root-mean-square radius [m]. Must broadcast to
+<code class="docutils literal notranslate"><span class="pre">(2,</span> <span class="pre">n_row)</span></code>.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.get_characteristic_station">
+<span class="sig-name descname"><span class="pre">get_characteristic_station</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">i_row</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.get_characteristic_station" title="Link to this definition">#</a></dt>
+<dd><p>Return the station of blade row <cite>i_row</cite> characteristic of its flow.</p>
+<p>The end with the higher relative velocity — the inlet of a
+compressor row, which decelerates the relative flow, or the outlet
+of a turbine row, which accelerates it. Used for the velocity and
+dynamic head a row’s plots and losses are scaled by, which pass
+smoothly from one end to the other where the two velocities are equal.
+Density does not, so a Reynolds number is not to be taken at this
+station: see <a class="reference internal" href="#turbigen.meanline.MeanLine.get_unit_Reynolds" title="turbigen.meanline.MeanLine.get_unit_Reynolds"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_unit_Reynolds()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>i_row</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Row index.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>A scalar view: the inlet or outlet station of row <cite>i_row</cite>,
+whichever has the higher relative velocity.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine">MeanLine</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.get_referenced_fluid">
+<span class="sig-name descname"><span class="pre">get_referenced_fluid</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.get_referenced_fluid" title="Link to this definition">#</a></dt>
+<dd><p>Return an equation of state scaled and datumed to this mean line.</p>
+<p>The scales come from the design itself: mean density, velocity and gas
+constant. The datum is the mean static state, with its internal energy
+set so that the stagnation enthalpy there is zero. The energy fluxes
+in the solver are then near zero rather than one large value less
+another, and the datum state is one any equation of state holds, a
+real gas’s fit box included.</p>
+<p>This <em>returns</em> rather than applies, which is what lets it work on a
+frozen mean line, and it takes no reference length, which is what frees
+it from needing any geometry. The caller decides what to put it on –
+in practice the grid, since that is the object a solver iterates on. A
+mean line is only ever read dimensionally, so its own scales do not
+matter.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>fluid</strong> – A new equation of state; this mean line is left unchanged.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://ember-cfd.org/0.9.1/api/fluid.html#ember.fluid.Fluid" title="(in ember v0.9.1)">ember.fluid.Fluid</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.get_unit_Reynolds">
+<span class="sig-name descname"><span class="pre">get_unit_Reynolds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">i_row</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.get_unit_Reynolds" title="Link to this definition">#</a></dt>
+<dd><p>Return the Reynolds number per unit length of blade row <cite>i_row</cite> [1/m].</p>
+<p>Of the relative flow, at whichever end of the row it is higher. That is
+the larger of two smooth functions of the design, so it has no jump.
+Taken at the end with the higher velocity it has one, by the ratio of
+densities, at a row whose relative velocity is the same at both ends: a
+radial compressor with a de Haller number of one changed viscosity by
+44 per cent on the last digit of a velocity.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>i_row</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Row index.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.interpolate_to">
+<span class="sig-name descname"><span class="pre">interpolate_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">annulus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">m</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.interpolate_to" title="Link to this definition">#</a></dt>
+<dd><p>Return the flow at annulus meridional positions <cite>m</cite>, conserving mass.</p>
+<p>The stations are only at the row edges, and between and beyond them
+the annulus area can change by as much as it likes: a radial
+compressor’s vaneless diffuser grows in radius and narrows towards a
+nozzle. Interpolating the stations’ states linearly there would carry
+neither the mass nor the energy through. Here, at every point, the
+meridional velocity is solved from continuity on the annulus’s own
+area, <a class="reference internal" href="annulus.html#turbigen.annulus.Annulus.evaluate_Am" title="turbigen.annulus.Annulus.evaluate_Am"><code class="xref py py-meth docutils literal notranslate"><span class="pre">evaluate_Am()</span></code></a>, with the rest of
+the state from what is conserved where the point lies:</p>
+<ul class="simple">
+<li><p><strong>In a duct</strong> — ahead of the first row, between rows, and behind
+the last — no blade acts on the flow, so stagnation enthalpy,
+angular momentum and entropy are held at the adjacent station’s
+values. Between two rows they are blended linearly in <cite>m</cite> from one
+row’s exit to the next one’s inlet, so that both ends land on their
+stations. The duct is stationary, <code class="docutils literal notranslate"><span class="pre">Omega</span> <span class="pre">=</span> <span class="pre">0</span></code>.</p></li>
+<li><p><strong>Inside a row</strong> the blade does work and turns the flow, so the
+conserved energy is rothalpy, <code class="docutils literal notranslate"><span class="pre">I</span> <span class="pre">=</span> <span class="pre">h_0</span> <span class="pre">-</span> <span class="pre">Omega</span> <span class="pre">r</span> <span class="pre">V_t</span></code>, and the two
+things a mean line cannot know along the chord, the relative flow
+angle and the entropy, are taken linear in <cite>m</cite> between the edges.</p></li>
+</ul>
+<p>Mass flow is blended the same way, so a mean line whose stations
+disagree slightly still lands on each of them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>annulus</strong> (<a class="reference internal" href="annulus.html#turbigen.annulus.Annulus" title="turbigen.annulus.Annulus"><em>Annulus</em></a>) – The annulus designed from this mean line, whose stations are at
+<code class="docutils literal notranslate"><span class="pre">m</span> <span class="pre">=</span> <span class="pre">1,</span> <span class="pre">2,</span> <span class="pre">...,</span> <span class="pre">2</span> <span class="pre">*</span> <span class="pre">n_row</span></code>.</p></li>
+<li><p><strong>m</strong> (<em>array_like</em>) – Normalised meridional positions, between 0 and <code class="docutils literal notranslate"><span class="pre">annulus.m_max</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>A new mean line of shape <code class="docutils literal notranslate"><span class="pre">(len(m),)</span></code>, with the fluid of this
+one, its radius the root-mean-square of hub and casing and its
+velocity along the annulus mid-span line.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine">MeanLine</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.to_dict">
+<span class="sig-name descname"><span class="pre">to_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.to_dict" title="Link to this definition">#</a></dt>
+<dd><p>Return this mean line’s complete state, in streamwise order.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The eight quantities that make up a complete mean line, each a
+list of <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">*</span> <span class="pre">n_row</span></code> values, in the form <a class="reference internal" href="#turbigen.meanline.MeanLine.from_dict" title="turbigen.meanline.MeanLine.from_dict"><code class="xref py py-meth docutils literal notranslate"><span class="pre">from_dict()</span></code></a>
+reads back.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.to_string">
+<span class="sig-name descname"><span class="pre">to_string</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#turbigen.meanline.MeanLine.to_string" title="Link to this definition">#</a></dt>
+<dd><p>Return a concise tabular summary of the mean line, one row per station.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Stagnation pressure and temperature, Mach number, and flow angle
+in both frames, as a table with a column for each station.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.Am">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">Am</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.Am" title="Link to this definition">#</a></dt>
+<dd><p>Annulus area normal to meridional velocity <span class="math notranslate nohighlight">\(A_m\)</span> [m^2], array.</p>
+<p>The true area of the annular surface the flow crosses, not a
+projection of it, defined so that mass flow <a class="reference internal" href="#turbigen.meanline.MeanLine.mdot" title="turbigen.meanline.MeanLine.mdot"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mdot</span></code></a> is</p>
+<div class="math notranslate nohighlight">
+\[\dot{m} = \rho V_m A_m\]</div>
+<p>At a pitch angle the surface is inclined to the axis, so <span class="math notranslate nohighlight">\(A_m\)</span>
+is larger than the axial view by one over <span class="math notranslate nohighlight">\(\cos\beta\)</span>:</p>
+<div class="math notranslate nohighlight">
+\[A_m = \frac{\pi \left(r_\mathrm{cas}^2 - r_\mathrm{hub}^2\right)}{\cos\beta}\]</div>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.Dho">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">Dho</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.Dho" title="Link to this definition">#</a></dt>
+<dd><p>Actual stagnation enthalpy change from inlet to outlet, <span class="math notranslate nohighlight">\(\Delta h_0 = h_{0,\mathrm{out}} - h_{0,\mathrm{in}}\)</span> [J/kg], scalar.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.Dhos_ts">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">Dhos_ts</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.Dhos_ts" title="Link to this definition">#</a></dt>
+<dd><p>Ideal stagnation enthalpy change to the outlet static pressure, <span class="math notranslate nohighlight">\(\Delta h_{0s,\mathrm{ts}} = h(p_\mathrm{out},\, s_\mathrm{in}) - h_{0,\mathrm{in}}\)</span> [J/kg], scalar.</p>
+<p>The isentropic counterpart to <a class="reference internal" href="#turbigen.meanline.MeanLine.Dho" title="turbigen.meanline.MeanLine.Dho"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Dho</span></code></a> used by <a class="reference internal" href="#turbigen.meanline.MeanLine.eta_ts" title="turbigen.meanline.MeanLine.eta_ts"><code class="xref py py-attr docutils literal notranslate"><span class="pre">eta_ts</span></code></a>: an
+ideal expansion or compression from the inlet state to the actual
+outlet <em>static</em> pressure.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.Dhos_tt">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">Dhos_tt</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.Dhos_tt" title="Link to this definition">#</a></dt>
+<dd><p>Ideal stagnation enthalpy change to the outlet stagnation pressure, <span class="math notranslate nohighlight">\(\Delta h_{0s,\mathrm{tt}} = h(p_{0,\mathrm{out}},\, s_\mathrm{in}) - h_{0,\mathrm{in}}\)</span> [J/kg], scalar.</p>
+<p>As <a class="reference internal" href="#turbigen.meanline.MeanLine.Dhos_ts" title="turbigen.meanline.MeanLine.Dhos_ts"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Dhos_ts</span></code></a>, but to the actual outlet <em>stagnation</em> pressure;
+used by <a class="reference internal" href="#turbigen.meanline.MeanLine.eta_tt" title="turbigen.meanline.MeanLine.eta_tt"><code class="xref py py-attr docutils literal notranslate"><span class="pre">eta_tt</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.eta_ts">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">eta_ts</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.eta_ts" title="Link to this definition">#</a></dt>
+<dd><p>Total-to-static isentropic efficiency <span class="math notranslate nohighlight">\(\eta_\mathrm{ts}\)</span> [-], scalar.</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\eta_\mathrm{ts} = \begin{cases}
+    \Delta h_{0s,\mathrm{ts}} / \Delta h_0 &amp; \Delta h_0 &gt; 0 \text{ (compressor)} \\
+    \Delta h_0 / \Delta h_{0s,\mathrm{ts}} &amp; \Delta h_0 \le 0 \text{ (turbine)}
+\end{cases}\end{split}\]</div>
+<p><a class="reference internal" href="#turbigen.meanline.MeanLine.Dho" title="turbigen.meanline.MeanLine.Dho"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Dho</span></code></a> over <a class="reference internal" href="#turbigen.meanline.MeanLine.Dhos_ts" title="turbigen.meanline.MeanLine.Dhos_ts"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Dhos_ts</span></code></a>, or the reciprocal for a turbine —
+so the ideal enthalpy change is to a static state, and any exit
+kinetic energy not recovered is folded into <a class="reference internal" href="#turbigen.meanline.MeanLine.Dho" title="turbigen.meanline.MeanLine.Dho"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Dho</span></code></a> and so
+penalises <span class="math notranslate nohighlight">\(\eta_\mathrm{ts}\)</span>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.eta_tt">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">eta_tt</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.eta_tt" title="Link to this definition">#</a></dt>
+<dd><p>Total-to-total isentropic efficiency <span class="math notranslate nohighlight">\(\eta_\mathrm{tt}\)</span> [-], scalar.</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\eta_\mathrm{tt} = \begin{cases}
+    \Delta h_{0s,\mathrm{tt}} / \Delta h_0 &amp; \Delta h_0 &gt; 0 \text{ (compressor)} \\
+    \Delta h_0 / \Delta h_{0s,\mathrm{tt}} &amp; \Delta h_0 \le 0 \text{ (turbine)}
+\end{cases}\end{split}\]</div>
+<p><a class="reference internal" href="#turbigen.meanline.MeanLine.Dho" title="turbigen.meanline.MeanLine.Dho"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Dho</span></code></a> over <a class="reference internal" href="#turbigen.meanline.MeanLine.Dhos_tt" title="turbigen.meanline.MeanLine.Dhos_tt"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Dhos_tt</span></code></a>, or the reciprocal for a turbine —
+so the ideal enthalpy change is to the actual outlet <em>stagnation</em>
+pressure, and exit kinetic energy is not penalised.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.flat">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">flat</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.flat" title="Link to this definition">#</a></dt>
+<dd><p>View of all stations in streamwise order, a <a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a>, shape <code class="docutils literal notranslate"><span class="pre">(2</span> <span class="pre">*</span> <span class="pre">n_row,)</span></code>.</p>
+<p>A writeable view sharing storage with the parent, not a copy, running
+from machine inlet to machine outlet.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.halfVsq">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">halfVsq</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.halfVsq" title="Link to this definition">#</a></dt>
+<dd><p>Specific kinetic energy in the stationary frame, <span class="math notranslate nohighlight">\(\tfrac{1}{2}V^2\)</span> [J/kg], array.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.halfVsq_rel">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">halfVsq_rel</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.halfVsq_rel" title="Link to this definition">#</a></dt>
+<dd><p>Specific kinetic energy in the rotating frame, <span class="math notranslate nohighlight">\(\tfrac{1}{2}\left(V^\mathrm{rel}\right)^2\)</span> [J/kg], array.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.htr">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">htr</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.htr" title="Link to this definition">#</a></dt>
+<dd><p>Annulus hub-to-tip ratio, <span class="math notranslate nohighlight">\(\mathit{HTR} = r_\mathrm{hub}/r_\mathrm{cas}\)</span> [-], array.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.inlet">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">inlet</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.inlet" title="Link to this definition">#</a></dt>
+<dd><p>Machine inlet, the first station in streamwise order, a scalar <a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a>.</p>
+<p>Not to be confused with <code class="docutils literal notranslate"><span class="pre">self[0]</span></code>, which is the inlet station of
+every row of shape <code class="docutils literal notranslate"><span class="pre">(n_row,)</span></code>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.mdot">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">mdot</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.mdot" title="Link to this definition">#</a></dt>
+<dd><p>Annulus mass flow rate, <span class="math notranslate nohighlight">\(\dot{m} = \rho V_m A_m\)</span> [kg/s], array.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.n_row">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_row</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.n_row" title="Link to this definition">#</a></dt>
+<dd><p>Number of blade rows [-], scalar.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.Omega">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">Omega</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.Omega" title="Link to this definition">#</a></dt>
+<dd><p>Reference frame angular velocity <span class="math notranslate nohighlight">\(\Omega\)</span> [rad/s], array.</p>
+<p>Note that this overrides the base class <a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.Omega" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ember.block.Block.Omega</span></code></a>
+to make it per-station rather than a single scalar.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.outlet">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">outlet</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.outlet" title="Link to this definition">#</a></dt>
+<dd><p>Machine outlet, the last station in streamwise order, a scalar <a class="reference internal" href="#turbigen.meanline.MeanLine" title="turbigen.meanline.MeanLine"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeanLine</span></code></a>.</p>
+<p>Not to be confused with <code class="docutils literal notranslate"><span class="pre">ml[1]</span></code>, which is the outlet station of
+every row of shape <code class="docutils literal notranslate"><span class="pre">(n_row,)</span></code>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.PR_ts">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">PR_ts</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.PR_ts" title="Link to this definition">#</a></dt>
+<dd><p>Total-to-static pressure ratio, <span class="math notranslate nohighlight">\(\mathit{PR}_\mathrm{ts} = p_{0,\mathrm{in}}/p_\mathrm{out}\)</span> [-], scalar.</p>
+<p>For a turbine, <span class="math notranslate nohighlight">\(\mathit{PR}_\mathrm{ts} &lt; 1\)</span>; for a compressor, <span class="math notranslate nohighlight">\(\mathit{PR}_\mathrm{ts} &gt; 1\)</span>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.PR_tt">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">PR_tt</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.PR_tt" title="Link to this definition">#</a></dt>
+<dd><p>Total-to-total pressure ratio, <span class="math notranslate nohighlight">\(\mathit{PR}_\mathrm{tt} = p_{0,\mathrm{in}}/p_{0,\mathrm{out}}\)</span> [-], scalar.</p>
+<p>For a turbine, <span class="math notranslate nohighlight">\(\mathit{PR}_\mathrm{tt} &lt; 1\)</span>; for a compressor, <span class="math notranslate nohighlight">\(\mathit{PR}_\mathrm{tt} &gt; 1\)</span>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.r_cas">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_cas</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.r_cas" title="Link to this definition">#</a></dt>
+<dd><p>Annulus casing radius <span class="math notranslate nohighlight">\(r_\mathrm{cas}\)</span> [m], array.</p>
+<div class="math notranslate nohighlight">
+\[r_\mathrm{cas} = \sqrt{\frac{A_m \cos\beta}{2\pi} + r_\mathrm{rms}^2}\]</div>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.r_hub">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_hub</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.r_hub" title="Link to this definition">#</a></dt>
+<dd><p>Annulus hub radius <span class="math notranslate nohighlight">\(r_\mathrm{hub}\)</span> [m], array.</p>
+<div class="math notranslate nohighlight">
+\[r_\mathrm{hub} = \sqrt{r_\mathrm{rms}^2 - \frac{A_m \cos\beta}{2\pi}}\]</div>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.r_mid">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_mid</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.r_mid" title="Link to this definition">#</a></dt>
+<dd><p>Annulus mid radius, <span class="math notranslate nohighlight">\(r_\mathrm{mid} = \tfrac{1}{2}(r_\mathrm{hub} + r_\mathrm{cas})\)</span> [m], array.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.r_rms">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_rms</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.r_rms" title="Link to this definition">#</a></dt>
+<dd><p>Annulus root-mean-square radius, <span class="math notranslate nohighlight">\(r_\mathrm{rms} = \sqrt{(r_\mathrm{hub}^2 + r_\mathrm{cas}^2)/2}\)</span> [m], array.</p>
+<p>This is an alias for <a class="reference external" href="https://ember-cfd.org/0.9.1/api/block.html#ember.block.Block.r" title="(in ember v0.9.1)"><code class="xref py py-attr docutils literal notranslate"><span class="pre">r</span></code></a> to make it explicit the convention that mean-lines are defined at the root-mean-square radius of the hub and tip.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="turbigen.meanline.MeanLine.span">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">span</span></span><a class="headerlink" href="#turbigen.meanline.MeanLine.span" title="Link to this definition">#</a></dt>
+<dd><p>Annulus span, <span class="math notranslate nohighlight">\(H = A_m/(2\pi r_\mathrm{mid})\)</span> [m], array.</p>
+<p>Valid for all pitch angles, because <span class="math notranslate nohighlight">\(A_m\)</span> is already inclined at
+<span class="math notranslate nohighlight">\(\beta\)</span> and not an axial projection. See <a class="reference internal" href="#turbigen.meanline.MeanLine.Am" title="turbigen.meanline.MeanLine.Am"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Am</span></code></a>.</p>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="fluid.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Working fluids</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="design.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Mean-line design</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#indexing">Indexing</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#building-a-mean-line">Building a mean line</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#derived-properties">Derived properties</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reference-scales-and-thermodynamic-datum">Reference scales and thermodynamic datum</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine"><code class="docutils literal notranslate"><span class="pre">MeanLine</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.from_dict"><code class="docutils literal notranslate"><span class="pre">from_dict()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.set_Am"><code class="docutils literal notranslate"><span class="pre">set_Am()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.set_Omega"><code class="docutils literal notranslate"><span class="pre">set_Omega()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.set_r_rms"><code class="docutils literal notranslate"><span class="pre">set_r_rms()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.set_span_htr"><code class="docutils literal notranslate"><span class="pre">set_span_htr()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.set_span_r_mid"><code class="docutils literal notranslate"><span class="pre">set_span_r_mid()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.set_span_r_rms"><code class="docutils literal notranslate"><span class="pre">set_span_r_rms()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.get_characteristic_station"><code class="docutils literal notranslate"><span class="pre">get_characteristic_station()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.get_referenced_fluid"><code class="docutils literal notranslate"><span class="pre">get_referenced_fluid()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.get_unit_Reynolds"><code class="docutils literal notranslate"><span class="pre">get_unit_Reynolds()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.interpolate_to"><code class="docutils literal notranslate"><span class="pre">interpolate_to()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.to_string"><code class="docutils literal notranslate"><span class="pre">to_string()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.Am"><code class="docutils literal notranslate"><span class="pre">Am</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.Dho"><code class="docutils literal notranslate"><span class="pre">Dho</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.Dhos_ts"><code class="docutils literal notranslate"><span class="pre">Dhos_ts</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.Dhos_tt"><code class="docutils literal notranslate"><span class="pre">Dhos_tt</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.eta_ts"><code class="docutils literal notranslate"><span class="pre">eta_ts</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.eta_tt"><code class="docutils literal notranslate"><span class="pre">eta_tt</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.flat"><code class="docutils literal notranslate"><span class="pre">flat</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.halfVsq"><code class="docutils literal notranslate"><span class="pre">halfVsq</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.halfVsq_rel"><code class="docutils literal notranslate"><span class="pre">halfVsq_rel</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.htr"><code class="docutils literal notranslate"><span class="pre">htr</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.inlet"><code class="docutils literal notranslate"><span class="pre">inlet</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.mdot"><code class="docutils literal notranslate"><span class="pre">mdot</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.n_row"><code class="docutils literal notranslate"><span class="pre">n_row</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.Omega"><code class="docutils literal notranslate"><span class="pre">Omega</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.outlet"><code class="docutils literal notranslate"><span class="pre">outlet</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.PR_ts"><code class="docutils literal notranslate"><span class="pre">PR_ts</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.PR_tt"><code class="docutils literal notranslate"><span class="pre">PR_tt</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.r_cas"><code class="docutils literal notranslate"><span class="pre">r_cas</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.r_hub"><code class="docutils literal notranslate"><span class="pre">r_hub</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.r_mid"><code class="docutils literal notranslate"><span class="pre">r_mid</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.r_rms"><code class="docutils literal notranslate"><span class="pre">r_rms</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#turbigen.meanline.MeanLine.span"><code class="docutils literal notranslate"><span class="pre">span</span></code></a></li>
+</ul>
+</li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="_sources/meanline.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, James Brind.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

@@ -1,0 +1,37 @@
+/* turbigen's colours and fonts, shared by the documentation and the run
+ * browser so that the two read as one thing.
+ *
+ * Only names here, no rules: each side maps them onto its own theme's
+ * variables, the docs onto pydata-sphinx-theme's --pst-*, the browser onto
+ * Bootstrap's --bs-*. The docs build copies this file in from the package,
+ * so there is one copy to change.
+ */
+:root {
+  /* The logo's blue. At 3.0:1 on white it is too light for text, so it marks
+   * rules and accents only */
+  --turbigen-blue: #279ee3;
+
+  /* The same blue darkened to 4.7:1 on white, for links and anything else
+   * that has to be read */
+  --turbigen-blue-text: #1d7ab0;
+
+  /* A pale wash of the blue, behind a highlighted row or a selected item */
+  --turbigen-blue-wash: #e3f1fb;
+
+  /* The logo's slate, for a link under the pointer */
+  --turbigen-slate: #22313a;
+
+  /* Text in each reader's own system interface font, drawn for the screen,
+   * as pydata-sphinx-theme sets it: nothing to download, and I, l and 1 tell
+   * apart, which matters in keys like l_ref */
+  --turbigen-font-text: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
+    "Segoe UI", "Inter", "Adwaita Sans", "Noto Sans", "Roboto", "Liberation Sans",
+    sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+    "Noto Color Emoji";
+
+  /* Figures in FreeSans, as turbigen.mplstyle draws them, or the Helvetica
+   * clone each system has instead, so a plot drawn in the browser matches
+   * one in post.pdf */
+  --turbigen-font-figure: FreeSans, "Liberation Sans", Arial, Helvetica,
+    "Helvetica Neue", sans-serif;
+}
