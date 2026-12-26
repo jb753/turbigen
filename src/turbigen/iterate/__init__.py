@@ -111,7 +111,7 @@ class Iterator(Node):
 
     Each step is ``u -= gain * e``, so the gain is the reciprocal of an assumed
     slope, and is negative where the error falls as the unknown rises. It is
-    fixed for the whole run.
+    fixed for the whole run, unless :attr:`learn_gain` is set.
 
     One number is used for every unknown the iterator owns; a list gives one
     each, in the order of the iteration table, and is refused if it is the
@@ -124,6 +124,16 @@ class Iterator(Node):
 
     tolerance: float = 1.0
     """Error below which this iterator is converged, in the units of the error."""
+
+    learn_gain: bool = False
+    """Adjust the gain of each unknown to how its error has answered so far.
+
+    :attr:`gain` is then only where it starts, and what it goes back to for an error
+    that has not answered; it stays within ten times of that and keeps its sign.
+    :attr:`clip` doubles, up to four times, while it is what limits a step and the
+    error keeps its sign. For an error whose slope is not known well, and so on by
+    default for ``incidence``, ``deviation`` and ``mean_line`` alone.
+    """
 
     #
     # TO BE IMPLEMENTED BY AN ITERATOR
@@ -466,6 +476,7 @@ class Deviation(Iterator):
     """Largest recamber in one iteration [deg]."""
     tolerance: float = 0.5
     """Permissible error on exit flow angle [deg]."""
+    learn_gain: bool = True
 
     def unknowns(self, config):
         return _recamber_unknowns(config)
@@ -528,6 +539,8 @@ class Incidence(Iterator):
     Loose compared with a deviation, because it is only as accurate as the mesh
     round the nose: a few degrees on one that resolves the blade well.
     """
+
+    learn_gain: bool = True
 
     def unknowns(self, config):
         return {
@@ -1637,6 +1650,8 @@ class MeanLine(Iterator):
     clip: float = 0.5
     """Largest change in one iteration, as a fraction of the nominal value;
     zero for no limit."""
+
+    learn_gain: bool = True
 
     def unknowns(self, config):
         merged = {}

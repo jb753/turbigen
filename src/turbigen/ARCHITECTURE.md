@@ -1060,6 +1060,40 @@ None of this is a port. `turbigen.config.set_mu_from_Re_surf` raises
 examples --- has been dead. The `[0]` in the unreachable line below it is
 where `i_row` defaulting to the first row comes from.
 
+## A gain learned without a Jacobian
+
+A fixed gain has to be right for the machine and the mesh. The compressor example's
+mid-span incidence moves 11 degrees for one of recamber at full size and over 50 at
+half, against the 50 its gain asserts. Broyden's update learned such slopes, and was
+dropped for what it did with an error that stalled: a slope near zero, so a step near
+infinite.
+
+`learn_gain` on an iterator fits the reciprocal instead, `du / de`, knob by knob
+and held towards the declared gain, in `iterate._learn`. An error that stalls adds
+nothing to either sum and the gain goes back to the declared one. Three things bound it:
+
+- a move after which the error went the way the gain's sign rules out is left out, since
+  other knobs moved it. Averaged in, it froze the hub of the case below;
+- the gain stays within ten times of the declared one either way, and keeps its sign;
+- the clip doubles while it is what limits a step and the error keeps its sign, to four
+  times, and goes back when the sign changes.
+
+On the `radial_compressor` example at full size with the implicit solver, for the
+incidence of three sections with a gain of -0.02:
+
+| Start | Fixed | Learned |
+|---|---|---|
+| As in the example | not converged in 10 iterations, 273 s | 4 iterations, 141 s |
+| Leading edges 4 to 10 degrees from there | not converged in 10, 283 s | 7 iterations, 203 s |
+
+It is on by default for `incidence`, `deviation` and `mean_line`, and off for the rest,
+`repeat` above all, whose slope is one by construction. The first step is always the
+declared gain's, so a design that settles in two iterations never uses it. On the other
+examples it made no difference: the axial turbine and fan stage at half size took as many
+iterations, and the cascades one or two. The compressor cascade at half size diverged
+either way, in its fourth iteration with learning and its sixth or seventh without. The
+axial compressor and radial turbine have not been iterated with it.
+
 ## A repeating stage feeds itself
 
 The middle of a multistage machine is fed by its own exit, so its inlet profile

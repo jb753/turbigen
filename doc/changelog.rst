@@ -125,6 +125,9 @@ else.
   spanwise inflow, work and swirl
 * The ``incidence`` iterator recambers every section, each to its own incidence
 * Drop Broyden updates, for a diagonal Jacobian with an assumed gain
+* The ``incidence``, ``deviation`` and ``mean_line`` iterators adjust their gains to
+  how each error has answered, and ``gain`` is where they start. ``learn_gain:
+  false`` holds them, and ``true`` adjusts those of any other iterator
 * Run characteristics into stall using a choked exit nozzle
 * Sweep one speedline per ``chic`` run at ``chic.speed``, solving only points on the
   characteristic

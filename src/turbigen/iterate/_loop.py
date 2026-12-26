@@ -12,7 +12,7 @@ import logging
 
 import numpy as np
 
-from turbigen.iterate import TINY, MeasurementError, Throttle
+from turbigen.iterate import TINY, MeasurementError, Throttle, _learn
 from turbigen.result import Result
 
 logger = logging.getLogger("turbigen.iterate")
@@ -158,13 +158,14 @@ def properties(config):
     return gain, clip, tolerance
 
 
-def step(config, result):
+def step(config, result, before=()):
     """Return the config to try next, from the errors `result` reports.
 
     ``u -= gain * e`` on every knob, each clipped to its own :attr:`~Iterator.
     clip`. The clip is the trust bound: what keeps a bad early step, taken on
     a field that has not settled, from throwing the design somewhere it cannot
-    be meshed.
+    be meshed. Both are adjusted to how a knob has answered, by
+    :func:`turbigen.iterate._learn.next_move`, for an iterator that asks.
 
     **Clipped per knob, not scaled as a whole.** Scaling the step until its
     worst knob is inside its limit hands every knob to whichever one is
@@ -178,10 +179,18 @@ def step(config, result):
         The design that was run.
     result : Result
         What running it achieved.
+    before : sequence of (dict, dict)
+        The knobs and errors of each earlier iteration, oldest first.
 
     """
     measured = measured_errors(config, result)
     values = unknowns(config)
+    learning = {
+        name
+        for it in iterators(config)
+        if it.learn_gain
+        for name in it.unknowns(config)
+    }
     gain, clip, tolerance = properties(config)
 
     # A knob with no gain is held, which is how an iterator says it does not
@@ -202,9 +211,17 @@ def step(config, result):
     for name in values:
         if not gain[name] or not tolerance[name] > TINY:
             continue
-        change = -gain[name] * measured[name]
-        if clip[name]:
-            change = float(np.clip(change, -clip[name], clip[name]))
+        if name in learning:
+            past = [(u[name], e[name]) for u, e in before if name in u and name in e]
+            u, e = zip(*past, (values[name], measured[name]))
+            scale = tolerance[name]
+            change = _learn.next_move(
+                gain[name] * scale, clip[name], u, np.divide(e, scale)
+            )
+        else:
+            change = -gain[name] * measured[name]
+            if clip[name]:
+                change = float(np.clip(change, -clip[name], clip[name]))
         moved[name] = values[name] + change
 
     if not moved:
@@ -337,6 +354,7 @@ def converge(config, run, max_iter=10):
 
     """
     result = None
+    before = []
 
     for i_iter in range(max_iter):
         result = run(config, i_iter)
@@ -378,7 +396,10 @@ def converge(config, run, max_iter=10):
 
         # `iterate` is put back whole because `stepping` holds only the
         # solution iterators.
-        config = dataclasses.replace(step(stepping, result), iterate=config.iterate)
+        config = dataclasses.replace(
+            step(stepping, result, before), iterate=config.iterate
+        )
+        before.append((unknowns(stepping), measured_errors(stepping, result)))
 
     logger.warning(f"Not converged after {max_iter} iteration(s).")
     return config, result, False
