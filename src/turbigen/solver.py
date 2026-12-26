@@ -130,12 +130,13 @@ class Ember(Solver, ember.solver.Solver):
 if ImplicitSolver is not None:
 
     class Implicit(Solver, ImplicitSolver):
-        """The ember implicit solver, for some 200 steps in place of thousands.
+        """The ember implicit solver, for some hundreds of steps in place of thousands.
 
         As :class:`Ember`, every field, ``run``, ``soft`` and ``restart`` come from
         :class:`~ember.implicit_solver.ImplicitSolver`. The equations it solves are
         those of :class:`Ember`, for a perfect gas and joins that match. Its march
-        has a gentle start of its own, so `n_step_soft` is rarely needed.
+        has a gentle start of its own, so `n_step_soft` is rarely needed, and `n_step` is
+        the most steps it takes: it stops once the flow has settled.
         """
 
         type: ClassVar[str] = "implicit"
