@@ -27,6 +27,11 @@ import ember.solver
 from turbigen.node import Node
 
 try:
+    from ember.implicit_solver import ImplicitSolver
+except ImportError:  # an ember from before it had one
+    ImplicitSolver = None
+
+try:
     import ember.plugins.ts as ember_ts
 except ImportError:  # the Turbostream plugin is optional
     ember_ts = None
@@ -120,6 +125,23 @@ class Ember(Solver, ember.solver.Solver):
 
     def yplus_law(self):
         return self.wall_law
+
+
+if ImplicitSolver is not None:
+
+    class Implicit(Solver, ImplicitSolver):
+        """The ember implicit solver, for some 200 steps in place of thousands.
+
+        As :class:`Ember`, every field, ``run``, ``soft`` and ``restart`` come from
+        :class:`~ember.implicit_solver.ImplicitSolver`. The equations it solves are
+        those of :class:`Ember`, for a perfect gas and joins that match. Its march
+        has a gentle start of its own, so `n_step_soft` is rarely needed.
+        """
+
+        type: ClassVar[str] = "implicit"
+
+        def yplus_law(self):
+            return self.wall_law
 
 
 if ember_ts is not None:
