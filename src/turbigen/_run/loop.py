@@ -290,6 +290,7 @@ class _Chain:
             retry=True,
             keep_grid=self.keep_grid,
             report=self.report,
+            follow=True,
         )
         start, self.previous = self.previous, iter_dir / RESTART_NAME
 
@@ -310,6 +311,10 @@ class _Chain:
         if result.converged and result.operating_point is not None:
             self.DP_adjust = result.operating_point.DP_adjust
 
+        if result.inlet_profile is not None:
+            config_now = dataclasses.replace(
+                config_now, inlet_profile=result.inlet_profile
+            )
         self.trajectory.append(
             (config_now, dataclasses.replace(result, cuts=None, history=None))
         )

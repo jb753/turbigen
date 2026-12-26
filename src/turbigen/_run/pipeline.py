@@ -29,7 +29,7 @@ from turbigen._solution import mixout
 from turbigen._run import bconds
 from turbigen._solution import cuts
 from turbigen._run import nozzle
-from turbigen._run import guess, restart
+from turbigen._run import guess, repeat, restart
 from turbigen.result import Result
 
 logger = logging.getLogger("turbigen")
@@ -424,13 +424,21 @@ def soft_start(solver, grid, n_step=None, workdir=None):
     return history
 
 
-def _march(config, restart_path, warm, soft, retry, workdir):
+def _solve_following(solver, grid, workdir, follower):
+    """March `grid`, with a `follower` for its inlet if there is one. A solver knows
+    nothing of `adjust` unless :meth:`~turbigen.solver.Solver.can_adjust` says so."""
+    if follower is None:
+        return solver.solve(grid, workdir)
+    return solver.solve(grid, workdir, adjust=follower)
+
+
+def _march(config, restart_path, warm, soft, retry, workdir, follow=False):
     """Prepare `config` and march it, soft starting or retrying as asked, the
     solver keeping any files it writes in `workdir`.
 
     Returns ``(config, machine, grid, history)``. All four, because a retry
     rebuilds the start and so replaces everything `prepare` made the first time.
-    See :func:`solve` for what `soft` and `retry` mean.
+    See :func:`solve` for what `soft`, `retry` and `follow` mean.
     """
     config, machine, grid = prepare(config, restart_path, warm=warm)
 
@@ -457,8 +465,10 @@ def _march(config, restart_path, warm, soft, retry, workdir):
     if restart_path is not None or soft_ran:
         production = production.restart()
 
+    follower = repeat.follower(config, machine) if follow else None
+
     if history is None:
-        history = production.solve(grid, workdir)
+        history = _solve_following(production, grid, workdir, follower)
 
         # A hard start that diverged gets one more go. Only one that had no
         # soft start: a soft pass that ran and still led here is not helped by
@@ -479,8 +489,12 @@ def _march(config, restart_path, warm, soft, retry, workdir):
                 config.solver, grid, config.solver.n_step_retry, workdir
             )
             if config.solver.converged(history):
-                history = config.solver.restart().solve(grid, workdir)
+                follower = repeat.follower(config, machine) if follow else None
+                production = config.solver.restart()
+                history = _solve_following(production, grid, workdir, follower)
 
+    if follower is not None and config.solver.converged(history):
+        config = follower.config
     return config, machine, grid, history
 
 
@@ -676,6 +690,7 @@ def solve(
     retry=False,
     keep_grid=False,
     report=True,
+    follow=False,
 ):
     """Design, mesh and solve `config`, writing everything into `out_dir`.
 
@@ -706,15 +721,19 @@ def solve(
 
     `keep_grid` writes the whole grid to ``grid.emb`` whatever happened, rather
     than only for a march that fell over; `report` False draws no report.
+    `follow` lets a `repeat` iterator with `in_solver` move the inlet profile as it
+    marches. Not for a `chic`, whose points are all fed alike.
     """
     started = datetime.datetime.now(datetime.UTC)
     clock = time.perf_counter()
 
     # A run's own directory for the solver's files, for a solver that writes
     # them; given per run, as the one config's solver serves every run
+    given = config.inlet_profile
     config, machine, grid, history = _march(
-        config, restart_path, warm, soft, retry, out_dir / SOLVER_DIR
+        config, restart_path, warm, soft, retry, out_dir / SOLVER_DIR, follow
     )
+    moved = config.inlet_profile if config.inlet_profile is not given else None
 
     # What `output.yaml` records is the field this run started from, whatever
     # the config it was handed said, so the record is of what happened.
@@ -723,7 +742,9 @@ def solve(
 
     _save_field(out_dir, config, grid, history, keep_grid)
     config, result = _measure(config, machine, grid, history, out_dir)
-    result = dataclasses.replace(result, run=run_record(started, clock))
+    result = dataclasses.replace(
+        result, run=run_record(started, clock), inlet_profile=moved
+    )
     _log_answer(config, result)
     _write_output(
         config, result, out_dir, svg=svg, trajectory=trajectory, report=report

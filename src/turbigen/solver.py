@@ -19,6 +19,7 @@ That matters more than it sounds: a schema copied by hand is a schema that
 drifts from the solver it describes, with nothing to check it.
 """
 
+import inspect
 import logging
 from typing import ClassVar
 
@@ -81,15 +82,25 @@ class Solver(Node):
         if (post_init := getattr(super(), "__post_init__", None)) is not None:
             post_init()
 
-    def solve(self, grid, workdir=None):
+    def can_adjust(self):
+        """Return whether :meth:`solve` can take an `adjust`."""
+        return "adjust" in inspect.signature(self.run).parameters
+
+    def solve(self, grid, workdir=None, adjust=None):
         """March `grid` in place and return its convergence history.
 
         `workdir` is the directory this run keeps its files in, for a solver
         that runs outside the process; one that runs in memory ignores it.
         Every member is an ember solver underneath, whose ``run`` takes both,
         so this is the whole of the call.
+
+        `adjust` is a function the solver calls with the grid every so often as it
+        marches, to alter the boundary conditions from the flow, which returns
+        whether it has finished. Only for a solver that :meth:`can_adjust`.
         """
-        return self.run(grid, workdir)
+        if adjust is None:
+            return self.run(grid, workdir)
+        return self.run(grid, workdir, adjust=adjust)
 
     def converged(self, history):
         """Return whether a run that produced `history` converged.

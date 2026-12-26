@@ -1945,6 +1945,15 @@ class Repeat(Iterator):
     clip_angle: float = 5.0
     """Most ``DAlpha`` may move in one iteration [deg]."""
 
+    in_solver: bool = False
+    """Also pass the exit profile back during each solve, not only between them.
+
+    Each solve then ends on a profile that repeats, for a few more steps, and the
+    iterations are left with the design alone. Needs a solver that can alter its
+    inlet as it marches, which is ``implicit``; any other ignores this. Only in an
+    `iterate`: a `run` keeps the profile it is given.
+    """
+
     def __post_init__(self):
         if self.order < 1:
             raise ValueError(

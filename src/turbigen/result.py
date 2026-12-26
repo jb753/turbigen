@@ -101,6 +101,13 @@ class Result:
     written there instead.
     """
 
+    inlet_profile: object | None = None
+    """The inlet profile the solve ended on, when it moved it.
+
+    Only a `repeat` iterator with `in_solver` set has one moved. In memory only,
+    and in the resolved config instead, as for :attr:`operating_point`.
+    """
+
     error: dict = dataclasses.field(default_factory=dict)
     """What each configured iterator measured, by name.
 

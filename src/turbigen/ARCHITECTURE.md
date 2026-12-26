@@ -1085,6 +1085,23 @@ proves wrong the answer is a wall-clustered fitting coordinate, not more modes.
 `test_the_fit_recovers_blockage_but_not_the_wall` pins both halves so that
 changing the default is a decision.
 
+### Following it within a solve
+
+One copy a solve makes the profile the last thing to settle, and it moves again
+whenever a blade does. With `in_solver: true` the copy is also made every few steps
+of the march, by `turbigen._run.repeat.Follower`, so each solve ends on a profile
+that repeats. It uses the iterator's own `error` and coefficients, so the iterator
+stays, finds nothing left to do, and is what a solver without the hook falls back to.
+
+A solver offers the hook by its `run` taking `adjust`, a function of the grid that
+returns whether it has finished; `Solver.can_adjust` looks for it, so none has to
+declare that it does not. The profile a solve ended on goes back to `converge` as
+`Result.inlet_profile`, since the errors measured are of that and not of the one the
+solve was given.
+
+On the `axial_turbine` example at full size, the solves took 750 steps for 700 between
+them, and the design converged in 4 iterations for 5.
+
 ### Two scales, so two tolerances
 
 `DPo` and `DTo` are fractions of dynamic head and dynamic temperature; `DAlpha`

@@ -112,6 +112,8 @@ else.
   accounting for radius change
 * Inlet profiles can be given on a proper orthogonal basis, as ``pod``, which
   ``repeat`` can use
+* The ``repeat`` iterator can pass the exit profile back during each solve too, with
+  ``in_solver``, for the ``implicit`` solver
 * Throttled runs start from the exit pressure the last iteration settled at, or
   that the run beside ``restart:`` reached
 * Mesh once for every point of a ``chic`` run, and for the retry of a diverged one

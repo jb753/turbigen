@@ -97,9 +97,6 @@ def apply(grid, machine, operating_point=None, inlet_profile=None):
     """
     inlet = machine.mean_line.inlet
     outlet = design_exit(machine)
-    # The stagnation state is the same all along the inlet duct, but the swirl
-    # angle is not
-    Alpha_in = float(design_inlet(machine).Alpha)
 
     patches_in = grid.patches.inlet
     patches_out = grid.patches.outlet
@@ -109,21 +106,7 @@ def apply(grid, machine, operating_point=None, inlet_profile=None):
             f"patches; boundary conditions need at least one of each."
         )
 
-    for patch in patches_in:
-        if inlet_profile is None:
-            patch.set_Po_To(float(inlet.Po), float(inlet.To))
-            patch.set_Alpha(Alpha_in)
-            patch.set_Beta(float(inlet.Beta))
-        else:
-            # Evaluated per patch, on its own span fractions, so a profile is a
-            # statement about the annulus rather than about a mesh.
-            state = inlet_profile.state(patch.spf, inlet)
-            patch.set_Po_To(
-                _spanwise(patch, state["Po"]), _spanwise(patch, state["To"])
-            )
-            DAlpha = Alpha_in - float(inlet.Alpha)
-            patch.set_Alpha(_spanwise(patch, state["Alpha"] + DAlpha))
-            patch.set_Beta(_spanwise(patch, state["Beta"]))
+    apply_inlet(grid, machine, inlet_profile)
 
     P_out = exit_pressure(machine, operating_point)
     for patch in patches_out:
@@ -147,8 +130,34 @@ def apply(grid, machine, operating_point=None, inlet_profile=None):
 
     logger.debug(
         f"Inlet Po={float(inlet.Po):.4g} Pa, To={float(inlet.To):.4g} K, "
-        f"Alpha={Alpha_in:.4g} deg; outlet P={P_out:.4g} Pa"
+        f"Alpha={float(design_inlet(machine).Alpha):.4g} deg; "
+        f"outlet P={P_out:.4g} Pa"
     )
+
+
+def apply_inlet(grid, machine, inlet_profile=None):
+    """Impose the design's inlet flow on every inlet patch of `grid`, in place,
+    redistributed over the span by `inlet_profile` if there is one."""
+    inlet = machine.mean_line.inlet
+    # The stagnation state is the same all along the inlet duct, but the swirl
+    # angle is not
+    Alpha_in = float(design_inlet(machine).Alpha)
+
+    for patch in grid.patches.inlet:
+        if inlet_profile is None:
+            patch.set_Po_To(float(inlet.Po), float(inlet.To))
+            patch.set_Alpha(Alpha_in)
+            patch.set_Beta(float(inlet.Beta))
+        else:
+            # Evaluated per patch, on its own span fractions, so a profile is a
+            # statement about the annulus rather than about a mesh.
+            state = inlet_profile.state(patch.spf, inlet)
+            patch.set_Po_To(
+                _spanwise(patch, state["Po"]), _spanwise(patch, state["To"])
+            )
+            DAlpha = Alpha_in - float(inlet.Alpha)
+            patch.set_Alpha(_spanwise(patch, state["Alpha"] + DAlpha))
+            patch.set_Beta(_spanwise(patch, state["Beta"]))
 
 
 def design_inlet(machine):

@@ -353,6 +353,10 @@ def converge(config, run, max_iter=10):
             )
             return config, result, False
 
+        # The errors are of the profile the solve ended on, so step from that
+        if result.inlet_profile is not None:
+            config = dataclasses.replace(config, inlet_profile=result.inlet_profile)
+
         # Only the solution iterators are stepped here. A design-only knob is
         # already on its target -- `resolve` put it there inside the run that
         # just finished, on a copy -- so this config holds its old value

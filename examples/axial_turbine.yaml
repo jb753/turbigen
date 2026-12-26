@@ -149,8 +149,10 @@ iterate:
       variables: [Ys]
       tolerance: 0.05
     # A stage in the middle of a multistage machine: the spanwise profile at
-    # the exit is passed back to the inlet, as Legendre polynomials
+    # the exit is passed back to the inlet, as Legendre polynomials. Within
+    # each solve too, if the solver can: the implicit one
     - type: repeat
+      in_solver: true
 
 solver:
   type: ember
