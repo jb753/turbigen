@@ -714,16 +714,29 @@ def refine(s, across):
     return [new, *rest], grow
 
 
-def recut(F, plane, j, multiple=4):
+def recut(F, plane, j, corners, multiple=4):
     """Return the refined planes `F` with the cut through the O block moved, a multiple
     of `multiple` cells, to the node nearest the middle of the trailing edge on plane
     `j`, which `plane` is; and how many nodes on it is. The blade's nodes have slid
-    from where they were built, and the blocks of a tip gap are built about the cut."""
+    from where they were built, and the blocks of a tip gap are built about the cut.
+
+    It stops `multiple` cells short of the O block's first and last `corners`, which
+    the patches either side of the cut run to: a cut on a corner leaves one of them no
+    cells. The cut need not be at the trailing edge, but the further off it is, the more
+    skewed the blocks of the gap."""
     W, tail = F[j][0][:, 0], plane["wall"][0]
     n = len(W) - 1
     i = int(np.argmin(np.linalg.norm(W[:n] - tail, axis=1)))
     i = int(round(i / multiple) * multiple)
     # Back, if nearer that way
     i = i - n if i > n // 2 else i
+    nearest = i
+    i = max(max(corners) - n + multiple, min(i, min(corners) - multiple))
+    if abs(nearest - i) > multiple:
+        logger.warning(
+            f"The cut through the O block is {abs(nearest - i)} cells from the middle "
+            "of the trailing edge, as near as the corners of the block allow, which "
+            "skews the blocks of the tip gap."
+        )
     out = [[np.concatenate((B[0][i % n : -1], B[0][: i % n + 1])), *B[1:]] for B in F]
     return out, i

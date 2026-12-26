@@ -32,9 +32,11 @@ the design has moved. The strict question --- is this field the solution to
 answer down, and by nobody else.
 """
 
+import dataclasses
 import hashlib
 import json
 import logging
+from pathlib import Path
 
 import ember.block_util
 import numpy as np
@@ -57,16 +59,22 @@ STAMP_KEY = "design_stamp"
 CRIT_KEYS = ("crit_i", "crit_j", "crit_k")
 """Suffixes of each block's critical index arrays, one per dimension."""
 
-STAMPED = (
+MESHED = (
     "fluid",
     "mean_line",
     "annulus",
     "blades",
     "spanwise",
     "mesh",
-    "operating_point",
-    "inlet_profile",
 )
+"""Config sections that decide what the grid is: the machine, and how it is meshed.
+
+The mean line and its fluid as well as the shape, since the wall spacing `yplus`
+asks for follows the flow. Not the operating point or the inlet profile, which act
+on a grid already made.
+"""
+
+STAMPED = (*MESHED, "operating_point", "inlet_profile")
 """Config sections that decide what the stored field *is*.
 
 Everything the grid and the flow in it depend on: the machine, the mesh it was
@@ -99,8 +107,7 @@ def design_stamp(config):
     onto their targets, so an unresolved config names the guess a run started
     from rather than the viscosity it used.
     """
-    data = config.to_dict()
-    subset = {key: data[key] for key in STAMPED if key in data}
+    subset = _sections(config, STAMPED)
 
     # How a throttle reaches its mass flow, not where it ends up, so out for
     # the reason `solver` is; with a throttle on, that includes the pressure it
@@ -114,6 +121,62 @@ def design_stamp(config):
             key: value for key, value in point.items() if key not in unstamped
         }
 
+    return _digest(subset)
+
+
+def mesh_stamp(config):
+    """Return a digest of the part of `config` that determines its grid.
+
+    :func:`design_stamp` without the conditions the grid is marched under, so
+    that every point of a characteristic has the same one. Every setting of the
+    mesher counts, a default as much as any other: a stamp that differs for no
+    reason costs a mesh, and one that agrees wrongly gives the wrong grid.
+
+    Of the *resolved* config, as for :func:`design_stamp`.
+    """
+    return _digest(_sections(config, MESHED))
+
+
+def _sections(config, names):
+    """Return the sections `names` of `config` as a dict, those it has.
+
+    A `mesh.warp_from` is replaced by the stamp of the grid it stands for, so that a
+    run and the design it was warped from can be moved, and a change to that design
+    is seen.
+    """
+    data = config.to_dict()
+    data = {key: data[key] for key in names if key in data}
+    if config.mesh is not None and config.mesh.warp_from is not None:
+        warped_from = mesh_stamp(warp_reference(config))
+        data["mesh"] = {**data["mesh"], "warp_from": warped_from}
+    return data
+
+
+def warp_reference(config):
+    """Return the resolved config of the design whose grid `config` is to have warped
+    onto it, meshed as it generates one: any `warp_from` of its own is dropped, so
+    what a file stands for never depends on another."""
+    from turbigen import case
+    from turbigen.iterate import _loop
+
+    path = Path(config.mesh.warp_from)
+    if not path.is_file():
+        raise ValueError(f"mesh.warp_from names {path}, which does not exist.")
+    found, _ = case.read(path, design=False)
+    generating = dataclasses.replace(config.mesh, warp_from=None)
+    if found.mesh is None or (
+        dataclasses.replace(found.mesh, warp_from=None) != generating
+    ):
+        raise ValueError(
+            f"mesh.warp_from names {path}, whose mesh: settings are not the ones "
+            f"here. A warped grid has the counts and spacings of the one it came "
+            f"from, so the two must agree."
+        )
+    return _loop.resolve(dataclasses.replace(found, mesh=generating))
+
+
+def _digest(subset):
+    """Return the digest of a dict of config sections."""
     # Sorted and canonically separated so the digest depends on the values and
     # not on field order or on how the dict happened to be built. `default`
     # catches numpy scalars, which `Node.to_dict` passes straight through:

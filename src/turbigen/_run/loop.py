@@ -229,6 +229,10 @@ class _Chain:
     """Where a throttled exit starts the next call, advanced as each one
     settles; None for where the config it is handed says."""
 
+    meshed: Path | None = None
+    """The config of the last iteration whose grid was generated, which
+    `iterate.warp_mesh` has the next ones warped from; None before the first."""
+
     keep_grid: bool = False
     """Write every iteration's whole grid, as ``--grid`` asks; only the settled
     one's survives the prune."""
@@ -253,10 +257,16 @@ class _Chain:
                 ),
             )
 
+        # From the last grid generated, not the last warped, so that every one is
+        # a single step from a good one. The first takes whatever the config says.
+        warping = config_now.iterate.warp_mesh and config_now.mesh is not None
+        if warping and self.meshed is not None:
+            config_now = _warped_from(config_now, self.meshed)
+
         # Where this iteration's knobs stood, which the next one moves: the
         # sequence is reproducible from the datum, but no single member of it
         # is.
-        write_input(config_now, iter_dir, self.previous)
+        input_path = write_input(config_now, iter_dir, self.previous)
 
         # Chained: each iteration starts from the field the last one reached,
         # which is most of the saving. Index-space interpolation covers the
@@ -281,7 +291,18 @@ class _Chain:
             keep_grid=self.keep_grid,
             report=self.report,
         )
-        self.previous = iter_dir / RESTART_NAME
+        start, self.previous = self.previous, iter_dir / RESTART_NAME
+
+        # The config that ran names no grid to warp if this design was too far from
+        # it, and was meshed. So does its input from now on, to be re-run alike,
+        # and the iterations after it are warped from here.
+        if warping:
+            ran, _ = case.read(iter_dir / OUTPUT_NAME, design=False)
+            if ran.mesh.warp_from is None:
+                if config_now.mesh.warp_from is not None:
+                    config_now = _warped_from(config_now, None)
+                    write_input(config_now, iter_dir, start)
+                self.meshed = input_path.resolve()
 
         # A throttle records where it got to, arrived or not, which is nearer
         # the answer than anywhere else to start; a march that diverged is not
@@ -294,6 +315,15 @@ class _Chain:
         )
 
         return result
+
+
+def _warped_from(config, path):
+    """Return `config` with its grid to be warped from that of the config at `path`,
+    or generated if None."""
+    mesh = dataclasses.replace(
+        config.mesh, warp_from=None if path is None else str(path)
+    )
+    return dataclasses.replace(config, mesh=mesh)
 
 
 def converge_design(
@@ -376,6 +406,10 @@ def converge_design(
         # its throttle, if any, is too.
         result = runner(config, 0)
         converged = result.converged and _loop.converged(config, result)
+
+    # The grid the design settled on, for a sweep to march on the same one
+    if runner.meshed is not None:
+        config = dataclasses.replace(config, mesh=runner.trajectory[-1][0].mesh)
 
     field = promote_final(out_dir, runner.previous.parent, converged, promote_input)
 

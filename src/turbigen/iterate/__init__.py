@@ -264,6 +264,15 @@ class Iteration(Node):
     """Most design iterations before giving up. A design that converges stops
     without reaching it."""
 
+    warp_mesh: bool = False
+    """Warp one iteration's grid onto the next, in place of meshing each.
+
+    The counts of nodes then stay the same as the design moves, so the field
+    carries over node for node and a change of blade count is not also a change
+    of resolution. Each iteration's ``mesh.warp_from`` names the last one that was
+    meshed; one that has moved too far from it is meshed in turn. ``ohp`` only.
+    """
+
     def check(self, machine):
         """Raise :class:`~turbigen.design.DesignError` if any iterator's target
         is infeasible for `machine`."""
@@ -272,6 +281,12 @@ class Iteration(Node):
 
     def validate(self, config):
         """Raise if any iterator cannot act on `config`, or two would fight."""
+        if self.warp_mesh and config.mesh is not None and not config.mesh.warps:
+            raise ValueError(
+                f"iterate.warp_mesh is set, but the {config.mesh.type} mesher cannot "
+                f"warp a grid; leave it unset, or mesh with type: ohp."
+            )
+
         for iterator in self.correct:
             iterator.validate(config)
 

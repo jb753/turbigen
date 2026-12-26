@@ -65,7 +65,7 @@ imported here without a cycle; `test_include.py` asserts the two agree.
 """
 
 
-PATH_KEYS = (("restart",), ("database", "path"))
+PATH_KEYS = (("restart",), ("database", "path"), ("mesh", "warp_from"))
 """Keys naming a file, or a glob of them, which resolve exactly as an include does.
 
 Relative to the file that wrote them, never to the working directory, and for

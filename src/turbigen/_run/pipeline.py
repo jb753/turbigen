@@ -122,7 +122,7 @@ def prepare(config, restart_path=None, warm=None):
     if config.mesh is None:
         return config, machine, None
 
-    grid = config.mesh.mesh(machine)
+    config, grid = _mesh(config, machine)
     run_log.info(grid_string(grid))
 
     # An exit nozzle is part of the operating point, not the design, so it is
@@ -145,6 +145,74 @@ def prepare(config, restart_path=None, warm=None):
         warm.apply(grid, machine)
 
     return config, machine, grid
+
+
+@dataclasses.dataclass
+class _Meshed:
+    """A grid generated in this process, kept for the next that wants it.
+
+    Only ever copied, so it is as it was meshed whatever was done with the copies.
+    """
+
+    stamp: str
+    """What it was generated from: :func:`turbigen._run.restart.mesh_stamp`."""
+
+    grid: object
+    machine: object
+
+    reference: object | None = None
+    """It made ready to be warped, once something has asked for that."""
+
+
+_kept = None
+"""The last :class:`_Meshed` of this process. One and no more: each is tens of
+megabytes, more with a reference, and what comes next nearly always wants the same
+grid or a new one."""
+
+
+def _generated(config, machine=None):
+    """Return the :class:`_Meshed` of the resolved `config`, which names no grid to
+    warp: the one kept if it is of the same design by the same mesher, as at every
+    point of a characteristic. `machine` is its design, if that is to hand."""
+    global _kept
+
+    stamp = restart.mesh_stamp(config)
+    if _kept is not None and _kept.stamp == stamp:
+        logger.debug("Reusing the grid last meshed, which is of the same design")
+        return _kept
+    if machine is None:
+        machine = config.design()
+    # Let go of first, so that two are not held while a third is made
+    _kept = None
+    _kept = _Meshed(stamp, config.mesh.mesh(machine), machine)
+    return _kept
+
+
+def _mesh(config, machine):
+    """Return the resolved `config`, and a bare grid of `machine`, its design.
+
+    The grid is the caller's own, to morph, march and fill with NaNs. One that was
+    to be warped but came out too skewed is generated instead, and the config that
+    comes back says so by naming no grid to warp, so that an `output.yaml` records
+    the grid that ran.
+    """
+    if config.mesh.warp_from is not None:
+        start = _generated(restart.warp_reference(config))
+        if start.reference is None:
+            start.reference = config.mesh.reference(start.grid, start.machine)
+        grid = start.reference.onto(machine)
+        if grid is not None:
+            run_log.info(f"Warped the grid of {config.mesh.warp_from}")
+            return config, config.mesh.finish(grid, machine)
+
+        run_log.info(
+            f"This design is too far from that of {config.mesh.warp_from} to warp its "
+            "grid, so is meshed afresh"
+        )
+        config = dataclasses.replace(
+            config, mesh=dataclasses.replace(config.mesh, warp_from=None)
+        )
+    return config, _generated(config, machine).grid.copy()
 
 
 def prepare_report(config, field, beside):

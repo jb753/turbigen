@@ -23,6 +23,8 @@ Test cases:
 - test_an_unstamped_field_reads_back_no_stamp: fields written before stamps
 - test_a_stamped_field_still_restarts_onto_a_changed_design: the stamp records
   provenance and gates nothing here, which every chained restart depends on
+- test_the_mesh_stamp_follows_the_grid: all that shapes a grid and nothing else
+- test_a_grid_is_meshed_once_for_one_design: and handed out untouched each time
 """
 
 import ember.block_util
@@ -30,6 +32,7 @@ import numpy as np
 import pytest
 from test_mixout import CASCADE
 
+from turbigen import case
 from turbigen._run import pipeline, restart
 from turbigen.config import Config
 
@@ -314,6 +317,154 @@ def test_the_stamp_leaves_out_where_a_throttle_starts():
     throttled = {"mdot_adjust": 0.0}
     assert stamp(**throttled, DP_adjust=0.01) == stamp(**throttled, DP_adjust=-0.02)
     assert stamp(DP_adjust=0.01) != stamp(DP_adjust=-0.02)
+
+
+def _changed(**sections):
+    """CASCADE with keys of its sections replaced."""
+    data = {key: {**CASCADE.get(key, {}), **new} for key, new in sections.items()}
+    return Config.from_dict({**CASCADE, **data})
+
+
+MARCHED_OTHERWISE = [
+    {"operating_point": {"DP_adjust": 0.01}},
+    {"solver": {"n_step": CASCADE["solver"]["n_step"] + 10}},
+]
+
+MESHED_OTHERWISE = [
+    {"mesh": {"yplus": 40.0}},
+    {"mean_line": {"Ys": 0.03}},
+    {"annulus": {"cx_row": [0.0053]}},
+    {"fluid": {"mu": 1.9e-5}},
+]
+
+
+def test_the_mesh_stamp_follows_the_grid():
+    stamp = restart.mesh_stamp(Config.from_dict(CASCADE))
+
+    for change in MARCHED_OTHERWISE:
+        assert restart.mesh_stamp(_changed(**change)) == stamp, change
+    for change in MESHED_OTHERWISE:
+        assert restart.mesh_stamp(_changed(**change)) != stamp, change
+
+    blade = {**CASCADE["blades"][0], "count": {"type": "Co", "Co": 0.75}}
+    assert restart.mesh_stamp(Config.from_dict({**CASCADE, "blades": [blade]})) != stamp
+
+
+def test_a_grid_is_meshed_once_for_one_design(monkeypatch):
+    """Another operating point is marched on a copy of the same grid, as it was
+    meshed whatever was done to the last copy; a design that moved is meshed."""
+    monkeypatch.setattr(pipeline, "_kept", None)
+    config = Config.from_dict(CASCADE)
+    meshed, mesh = [], type(config.mesh).mesh
+    monkeypatch.setattr(
+        type(config.mesh), "mesh", lambda *a: meshed.append(a) or mesh(*a)
+    )
+    fresh = config.mesh.mesh(config.design())
+    meshed.clear()
+
+    # A march gone wrong, in a grid whose exit has been squeezed
+    _, _, spoilt = pipeline.prepare(config)
+    for block in spoilt:
+        block.set_xrt(np.array(block.xrt) * 1.1)
+        block.conserved_nd[...] = np.nan
+        block.patches.clear()
+
+    _, _, grid = pipeline.prepare(_changed(**MARCHED_OTHERWISE[0]))
+    assert len(meshed) == 1
+    for block, want in zip(grid, fresh, strict=True):
+        for name in ("x", "r", "t", "wdist", "vol"):
+            np.testing.assert_array_equal(getattr(block, name), getattr(want, name))
+        assert [(type(p), p.label, p.ijk_lim_abs.tolist()) for p in block.patches] == [
+            (type(p), p.label, p.ijk_lim_abs.tolist()) for p in want.patches
+        ]
+        assert np.isfinite(block.conserved_nd).all()
+
+    pipeline.prepare(_changed(**MESHED_OTHERWISE[0]))
+    assert len(meshed) == 2
+
+
+class _Warped:
+    """Stands in for a grid ready to be warped, onto a design close to it."""
+
+    def __init__(self, grid, machine):
+        self.grid, self.n_blade = grid, machine.rows[0].n_blade
+
+    def onto(self, machine):
+        near = abs(machine.rows[0].n_blade / self.n_blade - 1.0) < 0.1
+        return self.grid.copy() if near else None
+
+
+@pytest.fixture
+def warping(monkeypatch):
+    """Lets the H mesher warp, by returning the grid it is given, and lists every
+    machine it generates a grid for."""
+    from turbigen.mesh import Mesher
+    from turbigen.mesh._hmesh import H
+
+    meshed, mesh = [], Mesher.mesh
+    monkeypatch.setattr(pipeline, "_kept", None)
+    monkeypatch.setattr(H, "warps", True)
+    monkeypatch.setattr(H, "reference", lambda self, *a: _Warped(*a))
+    monkeypatch.setattr(
+        Mesher, "mesh", lambda self, m: meshed.append(m) or mesh(self, m)
+    )
+    return meshed
+
+
+def _with_Co(Co, **mesh):
+    blade = {**CASCADE["blades"][0], "count": {"type": "Co", "Co": Co}}
+    return Config.from_dict(
+        {**CASCADE, "blades": [blade], "mesh": {**CASCADE["mesh"], **mesh}}
+    )
+
+
+def test_a_grid_is_warped_from_the_one_named(warping, tmp_path):
+    """The one generated for the named design, once for any number of warps; a
+    design too far off is generated, and its config says so."""
+    path = tmp_path / "near.yaml"
+    case.write(path, _with_Co(0.7))
+
+    _, _, generated = pipeline.prepare(_with_Co(0.7))
+    for Co in (0.71, 0.72):
+        config, _, grid = pipeline.prepare(_with_Co(Co, warp_from=str(path)))
+        assert config.mesh.warp_from == str(path)
+        assert [b.shape for b in grid] == [b.shape for b in generated]
+    assert len(warping) == 1
+
+    config, _, _ = pipeline.prepare(_with_Co(0.9, warp_from=str(path)))
+    assert config.mesh.warp_from is None
+    assert len(warping) == 2
+
+
+def test_a_warped_grid_is_stamped_by_what_it_came_from(tmp_path):
+    """Not by where that is kept, nor by what it was itself warped from."""
+    here, there, other = (tmp_path / f"{n}.yaml" for n in ("here", "there", "other"))
+    case.write(here, _with_Co(0.7))
+    case.write(there, _with_Co(0.7, warp_from=str(here)))
+    case.write(other, _with_Co(0.72))
+
+    for stamp in (restart.mesh_stamp, restart.design_stamp):
+        want = stamp(_with_Co(0.71, warp_from=str(here)))
+        assert stamp(_with_Co(0.71, warp_from=str(there))) == want
+        assert stamp(_with_Co(0.71, warp_from=str(other))) != want
+        assert stamp(_with_Co(0.71)) != want
+
+
+def test_a_grid_that_cannot_be_warped_is_refused(tmp_path):
+    path = tmp_path / "near.yaml"
+    with pytest.raises(ValueError, match="does not exist"):
+        pipeline.prepare(_with_Co(0.71, warp_from=str(path)))
+
+    case.write(path, _with_Co(0.7, yplus=40.0))
+    with pytest.raises(ValueError, match="settings are not the ones here"):
+        pipeline.prepare(_with_Co(0.71, warp_from=str(path)))
+
+    case.write(path, _with_Co(0.7))
+    with pytest.raises(NotImplementedError, match="cannot warp"):
+        pipeline.prepare(_with_Co(0.71, warp_from=str(path)))
+
+    with pytest.raises(ValueError, match="cannot warp"):
+        Config.from_dict({**CASCADE, "iterate": {"warp_mesh": True}})
 
 
 def test_an_unstamped_field_reads_back_no_stamp(solved):

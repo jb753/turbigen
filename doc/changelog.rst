@@ -85,6 +85,12 @@ else.
 
 * Add ``ohp``, a smoothed mesher with an O mesh round each blade, which smooths
   ``OMP_NUM_THREADS`` sections at a time, one if it is unset
+* Add ``wall_TE`` to the ``ohp`` mesher, false to leave a round trailing edge out of
+  the wall distance that sets the mixing length, as an H mesh cusp is
+* Add ``iterate.warp_mesh``, to warp one ``ohp`` grid from iteration to iteration in
+  place of meshing each, and ``mesh.warp_from`` to warp the grid of another design
+* The ``ohp`` mesher no longer fails on a row with a tip gap whose nodes slide far
+  round the blade as it is smoothed
 * Add ``mesh.endwalls``, inviscid or stationary stretches of the inlet and outlet
   duct walls
 * H mesh cusps work at any pitch angle, with non-uniform cells along them
@@ -108,6 +114,7 @@ else.
   ``repeat`` can use
 * Throttled runs start from the exit pressure the last iteration settled at, or
   that the run beside ``restart:`` reached
+* Mesh once for every point of a ``chic`` run, and for the retry of a diverged one
 * Fix restart file paths on Windows
 
 **Iteration and characteristics**

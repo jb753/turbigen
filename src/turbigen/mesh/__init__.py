@@ -154,6 +154,20 @@ class Mesher(Node):
     """Whether this mesher puts blade edges where a swept section has them,
     off its row's stations; a swept blade is refused otherwise."""
 
+    warps: ClassVar[bool] = False
+    """Whether this mesher can warp a grid it generated for one machine onto
+    another, through :meth:`reference`; :attr:`warp_from` is refused otherwise."""
+
+    warp_from: str | None = None
+    """A config whose grid to warp onto this design, null to generate one.
+
+    The grid *generated* for the design in that file, by the same settings as
+    these, whatever its own `warp_from`: relative to this file, and usually the
+    ``input.yaml`` of a design close by. The warped grid has the same counts of
+    nodes, and takes a tenth of the time. A grid warped too far, with cell corners
+    under 30 deg, is generated instead. ``ohp`` only.
+    """
+
     yplus: float = 30.0
     """Target wall distance in viscous units, which sets the near-wall cell
     size [--]."""
@@ -207,12 +221,25 @@ class Mesher(Node):
             f"{type(self).__name__} must implement forward(self, machine, spacing)"
         )
 
+    def reference(self, grid, machine):
+        """Return `grid`, generated for `machine`, made ready to be warped: an
+        object whose ``onto(machine)`` is the grid of another machine, not yet
+        finished, or None if it is too far from this one."""
+        raise NotImplementedError(
+            f"The {self.type} mesher cannot warp a grid, so leave mesh.warp_from "
+            f"and iterate.warp_mesh unset."
+        )
+
     #
     # THE FRAMEWORK
     #
 
     def mesh(self, machine):
-        """Return a finished grid for `machine`."""
+        """Return a finished grid generated for `machine`.
+
+        What :attr:`warp_from` asks for is not done here, as it needs the design
+        in another file: see :func:`turbigen._run.pipeline.prepare`.
+        """
         if not machine.rows:
             raise ValueError("A machine needs blades before it can be meshed.")
 
@@ -224,8 +251,11 @@ class Mesher(Node):
                 )
 
         spacing = self.wall_spacing(machine)
-        grid = self.forward(machine, spacing)
+        return self.finish(self.forward(machine, spacing), machine)
 
+    def finish(self, grid, machine):
+        """Return `grid`, the coordinates and patches of one for `machine`, ready to
+        use, however it was made."""
         # A grid straight out of a mesher is not yet usable: it is bare
         # geometry, with no scales, no equation of state, no check and no wall
         # distance. Doing it here means a mesher cannot forget, and a caller
@@ -251,9 +281,14 @@ class Mesher(Node):
         logger.debug(f"Snapped periodic nodes, moving them by at most {moved:.3g} m.")
 
         self.check_volumes(grid)
-        grid.calculate_wdist(limit_pitch=WDIST_LIMIT_PITCH)
+        self.wall_distance(grid, machine)
 
         return grid
+
+    def wall_distance(self, grid, machine):
+        """Set the wall distance of every node of `grid`, which the mixing
+        length is a fraction of, up to a limit in pitches."""
+        grid.calculate_wdist(limit_pitch=WDIST_LIMIT_PITCH)
 
     def L_ref(self, machine):
         """Return the reference length for the grid [m].

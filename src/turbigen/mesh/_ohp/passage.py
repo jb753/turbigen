@@ -459,6 +459,8 @@ class OHPassage(Mesher):
 
     meshes_sweep: ClassVar[bool] = True
 
+    warps: ClassVar[bool] = True
+
     tune: _Tune = dataclasses.field(default_factory=_Tune)
     """The mesher's internal numbers, which a user has no need to set: each is
     described in ``turbigen/mesh/_ohp/passage.py``."""
@@ -520,6 +522,13 @@ class OHPassage(Mesher):
     """Least number of spanwise nodes across a tip gap, one more than a
     multiple of eight, in the mesh at a :attr:`resolution_factor` of one; a
     mesh resampled below one has fewer, in proportion."""
+
+    wall_TE: bool = True
+    """Count the round trailing edge as a wall in the distance to the nearest
+    one, which sets the mixing length of the turbulence model. Counted, the
+    mixing length falls to nothing round the trailing edge; left out, it
+    grows with distance from the end of the blade's sides, as it does behind
+    the cusp of the ``h`` mesher. A solid wall with friction either way."""
 
     def __post_init__(self):
         spacings = dict(
@@ -607,6 +616,82 @@ class OHPassage(Mesher):
         grid = ember.grid.Grid([b for row in blocks for b in row])
         grid.connectivity.periodic.pair()
         return grid
+
+    def reference(self, grid, machine):
+        """Return `grid` of `machine` ready to be warped onto others."""
+        from turbigen.mesh._ohp.warp import Reference
+
+        return Reference(grid, machine)
+
+    def wall_distance(self, grid, machine):
+        """Set the wall distance of every node of `grid`, to walls other than the
+        round trailing edges unless :attr:`wall_TE`.
+
+        A trailing edge is marked as no wall for the length of the search
+        only: the solver must still find a wall there.
+        """
+        if self.wall_TE:
+            super().wall_distance(grid, machine)
+            return
+
+        marked = []
+        for i_row, row in enumerate(machine.rows):
+            (block,) = (b for b in grid if b.label == f"row{i_row}_O")
+            marked.append((block, self._TE_patches(block, row.blade, machine.annulus)))
+        for block, patches in marked:
+            block.patches.extend(patches)
+        try:
+            super().wall_distance(grid, machine)
+        finally:
+            for block, patches in marked:
+                for patch in patches:
+                    block.patches.remove(patch)
+
+    @staticmethod
+    def _TE_patches(block, blade, annulus):
+        """Return patches over the round trailing edge on the inner face of an O
+        `block`: two if the cut of the block falls within it, else one.
+
+        They run between the grid lines nearest where each side of the blade ends,
+        over those within the trailing edge at every span: a patch covers the same
+        lines at every span, and none of it is to be on the sides of the blade.
+        """
+        tip = [p for p in block.patches if p.label == "tip_gap"]
+        j_tip = int(tip[0].ijk_lim_abs[1][0]) if tip else block.shape[1] - 1
+        wall = np.stack(
+            [np.asarray(a[:, :, 0], dtype=float) for a in (block.x, block.r, block.t)],
+            axis=-1,
+        )
+        _, spf = annulus.evaluate_mspf(wall[0, : j_tip + 1, :2])
+
+        # Lines are counted from the cut, negative the other way round the blade,
+        # as the trailing edge can lie either side of it or across it
+        n = block.shape[0] - 1
+        first, last = [], []
+        for j, s in enumerate(np.clip(spf, 0.0, 1.0)):
+            surfs, caps = blade.evaluate_section(s), blade.evaluate_TE_cap(s)
+            # The end of each side, and the end of the blade between them
+            i_side = []
+            for surf, m in [*zip(surfs, caps), (surfs[0], 1.0)]:
+                x, r, t = (np.interp(m, blade.M_EVAL, surf[:, c]) for c in range(3))
+                dx, dr, dt = (wall[:, j] - (x, r, t)).T
+                i_side.append(int(np.argmin(dx**2 + dr**2 + (r * dt) ** 2)))
+            *i_side, i_end = i_side
+            i_end = (i_end + n // 2) % n - n // 2
+            i_side = [i_end + (i - i_end + n // 2) % n - n // 2 for i in i_side]
+            first.append(min(i_side))
+            last.append(max(i_side))
+        i_st, i_en = max(first), min(last)
+        logger.debug(
+            f"{block.label} trailing edge left out of wall distance, grid lines "
+            f"{i_st} to {i_en} from the cut of {n}"
+        )
+        pieces = [(max(i_st, 0), i_en), (i_st + n, min(i_en, 0) + n)]
+        return [
+            ember.patch.NotWallPatch(i=i, j=(0, j_tip), k=0, label=f"wall_TE_{end}")
+            for i, end in zip(pieces, ("after_cut", "before_cut"))
+            if i[1] > i[0] >= 0 and i[1] <= n
+        ]
 
     def _resample(self, grid, factor):
         """Return `grid` resampled by `factor`.
@@ -1458,7 +1543,9 @@ class OHPassage(Mesher):
             planes.append(s.plane)
         gap = None
         if jtip is not None:
-            per_plane, cut = ohpsmooth.recut(per_plane, planes[jtip], jtip)
+            per_plane, cut = ohpsmooth.recut(
+                per_plane, planes[jtip], jtip, lay.i_corners()
+            )
             lay = dataclasses.replace(lay, cut=cut)
             gap = ohpgap.tip_gap(
                 machine.rows[i_row].blade,

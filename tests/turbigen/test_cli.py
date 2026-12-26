@@ -589,6 +589,23 @@ def marches(monkeypatch):
     return seen
 
 
+@pytest.fixture
+def meshes(monkeypatch):
+    """Every machine meshed, with none kept from a test before."""
+    from turbigen.mesh import Mesher
+
+    seen = []
+    real = Mesher.mesh
+
+    def spy(self, machine):
+        seen.append(machine)
+        return real(self, machine)
+
+    monkeypatch.setattr(pipeline, "_kept", None)
+    monkeypatch.setattr(Mesher, "mesh", spy)
+    return seen
+
+
 def test_a_run_does_not_soft_start_unless_asked(run_case, marches):
     """Off at its default, and the steps are not spent."""
     assert main.main(["run", str(run_case), "--no-report"]) == 0
@@ -779,9 +796,10 @@ def test_a_diverged_hard_start_is_not_retried_unless_asked(
 
 
 def test_a_diverged_hard_start_retries_behind_a_soft_start(
-    run_case, marches, monkeypatch, capsys
+    run_case, marches, meshes, monkeypatch, capsys
 ):
-    """The first march fails, the retry soft starts, and the real march follows."""
+    """The first march fails, the retry soft starts, and the real march follows,
+    on the grid the first was given."""
     from turbigen import case
 
     diverge(monkeypatch, 0)
@@ -797,6 +815,7 @@ def test_a_diverged_hard_start_retries_behind_a_soft_start(
     ) == 0
 
     assert [march.n_step for march in marches] == [10, 5, 10]
+    assert len(meshes) == 1
     assert "retrying from the same field with 5 soft steps" in capsys.readouterr().err
 
     _, result = case.read(run_case.parent / cli.OUTPUT_NAME, design=False)
@@ -2091,6 +2110,49 @@ def test_an_unsettled_design_keeps_every_iteration_whole(iterate_case):
     assert not (out / cli.RESTART_NAME).exists()
 
 
+def test_iterations_are_warped_from_the_last_one_meshed(
+    iterate_case, meshes, monkeypatch
+):
+    """Each input names that one's, and says so where its own was meshed instead."""
+    from turbigen import case
+    from turbigen.mesh._hmesh import H
+
+    warps = iter([False, True])
+
+    class Reference:
+        """A grid that will not go onto the first design asked of it."""
+
+        def __init__(self, grid, machine):
+            self.grid = grid
+
+        def onto(self, machine):
+            return self.grid.copy() if next(warps) else None
+
+    monkeypatch.setattr(H, "warps", True)
+    monkeypatch.setattr(H, "reference", lambda self, *a: Reference(*a))
+
+    argv = ["iterate", str(iterate_case), "--no-report"]
+    argv += ["-s", "iterate.max_iter=3", "-s", "iterate.warp_mesh=true"]
+    assert main.main(argv) == 0
+
+    # The third settles, so its answer has moved up and names the same file there
+    out = iterate_case.parent
+    meshed = str((out / "iter_0001" / "input.yaml").resolve())
+    for name, want in (
+        ("iter_0000/input.yaml", None),
+        ("iter_0000/output.yaml", None),
+        ("iter_0001/input.yaml", None),
+        ("iter_0001/output.yaml", None),
+        ("iter_0002/input.yaml", meshed),
+        ("output.yaml", meshed),
+    ):
+        config, _ = case.read(out / name, design=False)
+        assert config.mesh.warp_from == want, name
+    text = (out / "iter_0002" / "input.yaml").read_text()
+    assert "warp_from: ../iter_0001/input.yaml" in text
+    assert len(meshes) == 2
+
+
 def test_only_the_first_iteration_soft_starts(iterate_case, marches):
     """Once per invocation, not once per iteration.
 
@@ -3283,12 +3345,14 @@ def test_iterate_leaves_a_field_where_restart_looks_for_it(settled_case):
     assert cli.resolve_restart(config) == field
 
 
-def test_chic_solves_the_design_point_then_sweeps(chic_case):
+def test_chic_solves_the_design_point_then_sweeps(chic_case, meshes):
     """With no iterators the design phase is a single solve, because the sweep
-    still needs a field to start from and an answer to depart from."""
+    still needs a field to start from and an answer to depart from. The geometry
+    never moves, so every point is marched on the one grid."""
     out = chic_case.parent
 
     assert main.main(["chic", str(chic_case), "--no-report"]) == 0
+    assert len(meshes) == 1
 
     # The design point settled trivially, having no iterators to settle, so its
     # answer has moved up to the root as a run's would.
