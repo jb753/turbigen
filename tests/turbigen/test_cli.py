@@ -2208,6 +2208,28 @@ def test_a_later_iteration_retries(iterate_case, marches, monkeypatch):
     assert [march.n_step for march in marches] == [5, 10, 10, 5, 10]
 
 
+def test_later_iterations_march_the_restart_steps(iterate_case, marches, monkeypatch):
+    """The first is in full, and a retry of a later one is as short as it was."""
+    diverge(monkeypatch, 1)
+
+    code = main.main(
+        [
+            "iterate",
+            str(iterate_case),
+            "-s",
+            "iterate.max_iter=2",
+            "-s",
+            "solver.n_step_restart=4",
+            "-s",
+            "solver.n_step_retry=5",
+            "--no-report",
+        ]
+    )
+
+    assert code == 2  # Two iterations is not enough to settle this design.
+    assert [march.n_step for march in marches] == [10, 4, 5, 4]
+
+
 def test_a_settled_design_leaves_a_run_directory(settled_case):
     """A finished iterate reads as a run, because that is what it is now."""
     out = settled_case.parent

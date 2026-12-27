@@ -291,6 +291,7 @@ class _Chain:
             keep_grid=self.keep_grid,
             report=self.report,
             follow=True,
+            short=not first,
         )
         start, self.previous = self.previous, iter_dir / RESTART_NAME
 

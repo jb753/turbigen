@@ -19,6 +19,7 @@ That matters more than it sounds: a schema copied by hand is a schema that
 drifts from the solver it describes, with nothing to check it.
 """
 
+import dataclasses
 import inspect
 import logging
 from typing import ClassVar
@@ -43,8 +44,9 @@ logger = logging.getLogger("turbigen")
 class Solver(Node):
     """Base for flow solvers.
 
-    A member supplies its own settings, and a ``soft()`` returning a copy of
-    itself detuned for a robust start.
+    A member supplies its own settings, with the steps of a full solve as
+    ``n_step``, and a ``soft()`` returning a copy of itself detuned for a robust
+    start.
     """
 
     n_step_soft: int = 0
@@ -68,19 +70,49 @@ class Solver(Node):
     a divergence marks the limit.
     """
 
+    n_step_restart: int = 0
+    """Steps to march each iteration of an `iterate` after the first; 0 for as many
+    as any other solve [--].
+
+    The flow need not settle while the design is still moving, as each iteration
+    goes on from the last. The flow of the converged design may not have settled
+    either: `run` it from its restart field to settle it. The most steps, for a
+    solver that stops when the flow has settled. Not used by a `run`, or for the
+    points of a `chic`.
+    """
+
     def __post_init__(self):
         # Checked when the config loads, so a bad count is a message rather
         # than an ember error about an averaging window after the mesh is paid
         # for.
-        counts = dict(n_step_soft=self.n_step_soft, n_step_retry=self.n_step_retry)
+        counts = dict(
+            n_step_soft=self.n_step_soft,
+            n_step_retry=self.n_step_retry,
+            n_step_restart=self.n_step_restart,
+        )
         for name, value in counts.items():
             if value < 0:
                 raise ValueError(
                     f"solver.{name} must be >= 0, got {value}. It "
                     "is a number of steps to march, and 0 is how it is declined."
                 )
+        n_step_avg = getattr(self, "n_step_avg", 0)
+        if 0 < self.n_step_restart < n_step_avg:
+            raise ValueError(
+                f"solver.n_step_restart={self.n_step_restart} is shorter than "
+                f"solver.n_step_avg={n_step_avg}, the steps at the end of a march "
+                "that are averaged; raise one or lower the other."
+            )
         if (post_init := getattr(super(), "__post_init__", None)) is not None:
             post_init()
+
+    def continuing(self, short=False):
+        """Return a copy to go on from a solution, for :attr:`n_step_restart` steps
+        if `short` and there are any."""
+        solver = self.restart()
+        if short and self.n_step_restart:
+            solver = dataclasses.replace(solver, n_step=self.n_step_restart)
+        return solver
 
     def can_adjust(self):
         """Return whether :meth:`solve` can take an `adjust`."""

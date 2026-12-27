@@ -121,6 +121,8 @@ else.
 
 **Iteration and characteristics**
 
+* Add ``solver.n_step_restart``, to march the iterations of a design after the first
+  for fewer steps
 * Add iterators for ``clark`` profiles by inverse design, for the throttle, and for
   spanwise inflow, work and swirl
 * The ``incidence`` iterator recambers every section, each to its own incidence

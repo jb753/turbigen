@@ -196,19 +196,19 @@ class H(Mesher):
     the trailing edge cell.
     """
 
-    AR_cusp_max: float = 3.0
+    AR_cusp_max: float = 5.0
     """Longest a trailing edge cusp may be, in trailing edge thicknesses.
 
     A cusp runs on from the trailing edge to where the tangents of the two
-    surfaces meet, unless that is further than this: then its tip is put this
-    far along, midway between the tangent lines, and each side's cubic bends
-    to close on it. The length is from the middle of the squared-off trailing
+    surfaces meet, unless that is further than this or they never do: then its
+    tip is put this far along, midway between the tangent lines, and each side's
+    cubic bends to close on it. The length is from the middle of the squared-off trailing
     edge to the tip, and the thickness that edge's own, both on the
     blade-to-blade surface.
 
     The tip has to be downstream of all of the blade, which at an exit angle
     ``chi`` is ``tan(chi)/2`` thicknesses from that middle, so on a
-    steep enough blade, somewhat past 80 degrees for a cap of three, the cap
+    steep enough blade, somewhat past 84 degrees for a cap of five, the cap
     cannot be met and raises an error.
 
     A narrow trailing edge wedge puts the tangents' meeting a long way
@@ -256,9 +256,10 @@ class H(Mesher):
     :attr:`ni_cusp` cells, growing from the trailing edge cell at about
     :attr:`ER_stream`, scaled together to put one on the tip at every
     span. Each side is a cubic matching the blade's slope and curvature where it
-    leaves it, and the tip is fixed as above. It needs a blunt trailing edge
-    whose surfaces converge: a blade closing to a point is refused, and so are
-    surfaces that never meet, or whose cubics would cross before the tip.
+    leaves it, and the tip is fixed as above. It is no longer than
+    :attr:`AR_cusp_max`, which is also its length for surfaces that never meet. It
+    needs a blunt trailing edge: a blade closing to a point is refused, and so are
+    surfaces whose cubics would cross before the tip.
     """
 
     ni_down_extra: int = 0
@@ -1696,8 +1697,8 @@ def _no_cusp_tip(where):
         f"A trailing edge cusp runs each blade surface on along its own "
         f"slope to where the two meet, but at {where} the surfaces are "
         f"parallel or spreading apart at the trailing edge, so never meet. "
-        f"Thin the blade towards its trailing edge, or mesh it square with "
-        f"cusp: false."
+        f"Set a finite AR_cusp_max to close it at that length, or mesh it "
+        f"square with cusp: false."
     )
 
 
@@ -1748,7 +1749,7 @@ def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, AR_max=np.in
     that ends first.
 
     The tip is where the two sides' tangent lines meet, or `AR_max` trailing
-    edge thicknesses along the cusp if that is nearer: see
+    edge thicknesses along the cusp if that is nearer or they never meet: see
     :attr:`H.AR_cusp_max`.
 
     Each side's value, slope and second derivative are those of a quadratic
@@ -1788,22 +1789,23 @@ def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, AR_max=np.in
     th0, s, kap = th_t.copy(), s_t.copy(), kap_t.copy()
     x0[k], th0[k], s[k], kap[k] = x_c, th_c[k], s_c[k], kap_c[k]
 
-    # The tip is where the two tangent lines meet.
+    # The tip is where the two tangent lines meet, if they do past the TE.
     with np.errstate(divide="ignore", invalid="ignore"):
         x_tip = (th0[1] - th0[0] + s[0] * x0[0] - s[1] * x0[1]) / (s[0] - s[1])
-    if not np.isfinite(x_tip) or x_tip <= 0.0:
+    meets = np.isfinite(x_tip) and x_tip > 0.0
+    if not meets and not np.isfinite(AR_max):
         raise _no_cusp_tip(f"spf={spf:g}")
     th_tip = th0[0] + s[0] * (x_tip - x0[0])
 
-    # Unless that is more than `AR_max` trailing edges along the cusp: then the
-    # tip is brought in to exactly that far, on the line midway between the two
-    # tangents. The trailing edge is between the points the sides leave from, on
+    # Unless they do not, or that is more than `AR_max` trailing edges along the
+    # cusp: then the tip is put exactly that far, on the line midway between the
+    # two tangents. The trailing edge is between the points the sides leave from, on
     # a steep blade a long way apart in `x`: the sides have closed on each other
     # over that distance, so the width left between them at the TE is less than
     # its thickness.
     x_mid, th_mid = 0.5 * x0.sum(), 0.5 * th0.sum()
     t_TE = np.hypot(x0[1] - x0[0], th0[1] - th0[0])
-    if np.hypot(x_tip - x_mid, th_tip - th_mid) > AR_max * t_TE:
+    if not meets or np.hypot(x_tip - x_mid, th_tip - th_mid) > AR_max * t_TE:
         # With X from the middle of the trailing edge, the line is e + q X. The
         # tip has to be past the TE, and no nearer than the line comes.
         q = 0.5 * s.sum()

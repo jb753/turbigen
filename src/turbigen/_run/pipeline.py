@@ -432,13 +432,13 @@ def _solve_following(solver, grid, workdir, follower):
     return solver.solve(grid, workdir, adjust=follower)
 
 
-def _march(config, restart_path, warm, soft, retry, workdir, follow=False):
+def _march(config, restart_path, warm, soft, retry, workdir, follow=False, short=False):
     """Prepare `config` and march it, soft starting or retrying as asked, the
     solver keeping any files it writes in `workdir`.
 
     Returns ``(config, machine, grid, history)``. All four, because a retry
     rebuilds the start and so replaces everything `prepare` made the first time.
-    See :func:`solve` for what `soft`, `retry` and `follow` mean.
+    See :func:`solve` for what `soft`, `retry`, `follow` and `short` mean.
     """
     config, machine, grid = prepare(config, restart_path, warm=warm)
 
@@ -463,7 +463,7 @@ def _march(config, restart_path, warm, soft, retry, workdir, follow=False):
     # ramp would only kick the field the production march begins from.
     production = config.solver
     if restart_path is not None or soft_ran:
-        production = production.restart()
+        production = production.continuing(short)
 
     follower = repeat.follower(config, machine) if follow else None
 
@@ -490,7 +490,7 @@ def _march(config, restart_path, warm, soft, retry, workdir, follow=False):
             )
             if config.solver.converged(history):
                 follower = repeat.follower(config, machine) if follow else None
-                production = config.solver.restart()
+                production = config.solver.continuing(short)
                 history = _solve_following(production, grid, workdir, follower)
 
     if follower is not None and config.solver.converged(history):
@@ -691,6 +691,7 @@ def solve(
     keep_grid=False,
     report=True,
     follow=False,
+    short=False,
 ):
     """Design, mesh and solve `config`, writing everything into `out_dir`.
 
@@ -698,10 +699,9 @@ def solve(
     second copy of one, which would drift from it.
 
     `trajectory` is what the design loop has been through so far, if anything,
-    which the report draws the loop's own convergence from. Passed in rather
-    than reachable from here, because a run knows nothing of the loop that may
-    be repeating it -- and passed *through* rather than kept, because the pair
-    this call is about does not exist until the solve is over.
+    which the report draws the loop's own convergence from. Passed in, as a run
+    knows nothing of the loop that may be repeating it, and passed *through*, as the
+    pair this call is about does not exist until the solve is over.
 
     `warm` is a :class:`turbigen._run.warm_field.Seed` for the first solve of a loop,
     used only when nothing has been chained into `restart_path` yet.
@@ -722,7 +722,8 @@ def solve(
     `keep_grid` writes the whole grid to ``grid.emb`` whatever happened, rather
     than only for a march that fell over; `report` False draws no report.
     `follow` lets a `repeat` iterator with `in_solver` move the inlet profile as it
-    marches. Not for a `chic`, whose points are all fed alike.
+    marches, and `short` cuts a march from a solution to `solver.n_step_restart`
+    steps, if any. Neither is for a `chic`, whose points are fed alike and in full.
     """
     started = datetime.datetime.now(datetime.UTC)
     clock = time.perf_counter()
@@ -731,7 +732,7 @@ def solve(
     # them; given per run, as the one config's solver serves every run
     given = config.inlet_profile
     config, machine, grid, history = _march(
-        config, restart_path, warm, soft, retry, out_dir / SOLVER_DIR, follow
+        config, restart_path, warm, soft, retry, out_dir / SOLVER_DIR, follow, short
     )
     moved = config.inlet_profile if config.inlet_profile is not given else None
 

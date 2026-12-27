@@ -17,7 +17,7 @@ import pytest
 import turbigen_ref.annulus
 import turbigen_ref.geometry
 import turbigen_ref.hmesh
-from test_blade import ANNULUS, blade, build
+from test_blade import ANNULUS, THICKNESS, blade, build
 
 import turbigen.mesh._clusterfunc
 from turbigen import Mesher
@@ -875,8 +875,8 @@ def _cusp_aspect_ratios(block, row, config, machine):
     return np.array(AR)
 
 
-def test_ar_cusp_max_defaults_to_three():
-    assert H().AR_cusp_max == 3.0
+def test_ar_cusp_max_defaults_to_five():
+    assert H().AR_cusp_max == 5.0
 
 
 @pytest.mark.parametrize("AR_cusp_max", [0.0, -1.0])
@@ -939,6 +939,26 @@ def test_a_cap_the_cusp_cannot_be_closed_within_is_refused():
     config = build(mesh={**CUSP, "AR_cusp_max": 0.5})
     with pytest.raises(ValueError, match="cannot be closed within AR_cusp_max"):
         config.mesh.mesh(config.design())
+
+
+@pytest.mark.parametrize("closing", [0.01, 0.0, -0.01])
+def test_surfaces_that_never_meet_are_closed_at_the_cap(closing):
+    """Parallel or spreading at the trailing edge, the cusp is as long as it is
+    for a wedge just narrow enough to be capped."""
+    thickness = THICKNESS | {"tanwedge": closing - 0.5 * THICKNESS["t_TE"]}
+    blades = [blade(section={"thickness": thickness}), blade(dchi_LE=2.0)]
+    config = build(blades=blades, mesh=CUSP)
+    machine = config.design()
+    block = config.mesh.mesh(machine)[0]
+
+    assert (block.vol > 0.0).all()
+    AR = _cusp_aspect_ratios(block, machine.rows[0], config, machine)
+    np.testing.assert_allclose(AR, config.mesh.AR_cusp_max, rtol=0.02)
+
+    if closing < 0.0:
+        config = build(blades=blades, mesh={**CUSP, "AR_cusp_max": float("inf")})
+        with pytest.raises(ValueError, match="never meet"):
+            config.mesh.mesh(machine)
 
 
 def test_a_cusp_short_of_the_cap_is_left_where_the_tangents_meet():
