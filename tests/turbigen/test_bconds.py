@@ -841,6 +841,23 @@ def test_a_deficit_of_one_loses_the_whole_dynamic_head(shrouded):
     assert Po.max() == pytest.approx(float(inlet.Po), rel=1e-5)
 
 
+def test_a_deficit_past_the_whole_dynamic_head_is_clipped(shrouded):
+    """More would leave nothing to drive the flow in, and reverse it."""
+    machine, grid = shrouded
+    inlet = machine.mean_line.inlet
+    q = float(inlet.Po) - float(inlet.P)
+    profile = with_profile(spf=(0.0, 0.5, 1.0), DPo=(-2.0, 0.0, 0.5))
+
+    run_bconds.apply(grid, machine, None, profile)
+
+    patch = grid.patches.inlet[0]
+    DPo = (spanwise(patch, "Po") - float(inlet.Po)) / q
+    wanted = profile.column("DPo", np.asarray(patch.spf).ravel())
+    assert wanted.min() == pytest.approx(-2.0)
+    # Held where it asks for too little, and as written everywhere else
+    assert DPo == pytest.approx(np.maximum(wanted, -1.0), abs=1e-3)
+
+
 def test_an_omitted_column_stays_uniform(shrouded):
     machine, grid = shrouded
 
