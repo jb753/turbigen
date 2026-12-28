@@ -100,6 +100,8 @@ else.
   gridded
 * H mesh wall cells are sized normal to the surface rather than circumferentially
 * Make the H mesher faster, by setting up each blade section once
+* Fix rounding deciding the number of streamwise points of an H mesh, which could
+  have eight more than it needed
 * Add ``AR_mix`` to control the aspect ratio of an H mesh at mixing planes
 * Fix a blade section at a span fraction with a mesh line on it being lost to
   rounding

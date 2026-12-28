@@ -4,7 +4,8 @@ from turbigen.mesh._clusterfunc.exceptions import ClusteringException
 
 
 def unit_single(x, Dmin, Dmax, ERmax, rtol=1e-9):
-    """Verify that unit clustering vector obeys the desired limits."""
+    """Verify that unit clustering vector obeys the desired limits, to within
+    `rtol`: cells are made at the limits exactly, so rounding puts some over."""
 
     # Check x
 
@@ -33,7 +34,7 @@ def unit_single(x, Dmin, Dmax, ERmax, rtol=1e-9):
             f"Normalised start spacing dx[0]={dx[0]}, expected {Dmin}"
         )
 
-    if not (dx <= Dmax).all():
+    if not (dx <= Dmax * (1.0 + rtol)).all():
         raise ClusteringException(
             f"Normalised spacing max(dx)={dx.max()} exceeds target {Dmax}."
         )
@@ -42,7 +43,7 @@ def unit_single(x, Dmin, Dmax, ERmax, rtol=1e-9):
 
     ER = dx[1:] / dx[:-1]
 
-    if not (ER <= ERmax).all():
+    if not (ER <= ERmax * (1.0 + rtol)).all():
         raise ClusteringException(
             f"Expansion ratio max(ER)={ER.max()} exceeds target {ERmax}."
         )
