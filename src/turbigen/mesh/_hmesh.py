@@ -94,6 +94,8 @@ class _RowGrids:
     """Row `m` the trailing edge closure starts at, at each span."""
     cusps: list
     """The :class:`_CuspSection` at each span, or None without a cusp."""
+    surfaces: list
+    """The :class:`_Surfaces` at each span."""
 
     def __post_init__(self):
         # Frozen stops a field being reassigned; this stops one being written
@@ -544,14 +546,16 @@ class H(Mesher):
 
         # The trailing edge closure starts at the section's corner. The grid is
         # laid on the midspan one, and `_row_coords` moves it to each span's.
+        # Each section is split into its surfaces once, for all that follows.
         blade = machine.rows[i_row].blade
+        surfaces = [_Surfaces.of(*_by_theta(blade, s)) for s in span_frac]
         tq = np.linspace(0.8, 1.0, 500)
-        xrt_u, xrt_l = _by_theta(blade, 0.5)
-        _, _, tte = _theta_limits(tq, xrt_u, xrt_l, np.array((0, 1)))
-        tte_span = np.empty(nj)
-        for j in range(nj):
-            xrt_u_j, xrt_l_j = _by_theta(blade, span_frac[j])
-            _, _, tte_span[j] = _theta_limits(tq, xrt_u_j, xrt_l_j, np.array((0, 1)))
+
+        def corner(section):
+            return _te_corner(section, tq, *section.theta_at(tq))
+
+        tte = corner(_Surfaces.of(*_by_theta(blade, 0.5)))
+        tte_span = np.array([corner(section) for section in surfaces])
 
         # Where the blade's edges are at each span, in row `m`: on the
         # stations, unless the blade is swept
@@ -583,7 +587,12 @@ class H(Mesher):
             args = (blade, machine.annulus, geom.ist, L[1])
             cusps = [
                 _cusp_section(
-                    *args, span_frac[j], m_edge[j], m_corner[j], self.AR_cusp_max
+                    *args,
+                    span_frac[j],
+                    m_edge[j],
+                    m_corner[j],
+                    self.AR_cusp_max,
+                    surfaces[j],
                 )
                 for j in range(nj)
             ]
@@ -623,6 +632,7 @@ class H(Mesher):
             m_edge=m_edge,
             m_corner=m_corner,
             cusps=cusps,
+            surfaces=surfaces,
         )
 
     def _row_coords(self, machine, i_row, geom, grids, tip_ref, n_row):
@@ -673,30 +683,23 @@ class H(Mesher):
         # 3. Theta limits from blade sections
         theta_lim = np.zeros((2, ni, nj))
         for j in range(nj):
-            xrt_u, xrt_l = _by_theta(blade, span_frac[j])
-            assert np.all(xrt_u[:, 2] >= xrt_l[:, 2])
-
             stream_frac_now = stream_frac_span[:, j]
-            xr[:, j] = annulus.evaluate_xr(
-                stream_frac_now + geom.ist + 1.0, span_frac[j]
-            )
             # The nodes on the edges are at the section's ends exactly: the
             # nose is so blunt in `m` that being off it by rounding parts the
             # periodic lines that meet there
             frac = blade.evaluate_arc_fraction(stream_frac_now, span_frac[j])
             frac[: grids.ile + 1] = np.minimum(frac[: grids.ile + 1], 0.0)
             frac[grids.ite :] = np.maximum(frac[grids.ite :], 1.0)
-            theta_lim[..., j] = _theta_limits(
+            theta_lim[..., j] = _skewed_limits(
+                grids.surfaces[j],
                 stream_frac_now,
-                xrt_u,
-                xrt_l,
                 m_edge[j],
                 Theta,
                 geom.chord_mid[(0, -1),],
                 Theta_max=self.skew_max,
                 deswirl_dn=self.deswirl and (i_row == n_row - 1),
                 frac=frac,
-            )[:2]
+            )
 
         # 4. Cusp insertion
         if grids.ni_cusp:
@@ -1466,7 +1469,7 @@ def _split_at_nose(xrt_u, xrt_l, ind_split, sign):
     """
     # Lower trailing edge round the nose to upper trailing edge; the shared
     # first point once
-    same = np.allclose(xrt_u[0], xrt_l[0], rtol=0.0, atol=0.0)
+    same = np.array_equal(xrt_u[0], xrt_l[0])
     curve = np.concatenate((np.flip(xrt_l[1:] if same else xrt_l, axis=0), xrt_u))
     f = sign * curve[:, ind_split]
     i = int(np.argmin(f))
@@ -1486,9 +1489,9 @@ def _split_at_nose(xrt_u, xrt_l, ind_split, sign):
         delta = 0.0
         nose = curve[i]
 
-    k = np.arange(len(curve)) - (i + delta)
-    upper = np.concatenate((nose[None], curve[k > 0]))
-    lower = np.concatenate((nose[None], np.flip(curve[k < 0], axis=0)))
+    # The sample nearest the nose goes to the side it is on, or neither
+    upper = np.concatenate((nose[None], curve[i + (delta >= 0.0) :]))
+    lower = np.concatenate((nose[None], np.flip(curve[: i + (delta > 0.0)], axis=0)))
     return upper, lower
 
 
@@ -1515,8 +1518,8 @@ class _Surfaces:
     ending together."""
 
     def __post_init__(self):
-        # Frozen stops a field being reassigned; this stops one being written
-        lock_fields(self)
+        # Locked where they are rather than copied, being made for this
+        lock_fields(self, copy=False)
 
     @classmethod
     def of(cls, xrt_u, xrt_l):
@@ -1574,36 +1577,16 @@ class _Surfaces:
         return theta_u, theta_l
 
 
-def _theta_limits(
-    tq,
-    xrt_u,
-    xrt_l,
-    mlim,
-    Theta=(0.0, 0.0),
-    c=(1.0, 1.0),
-    Theta_max=30.0,
-    deswirl_dn=False,
-    frac=None,
-):
-    """Evaluate pitchwise limits given upper/lower surface section coordinates,
-    each (n, 3) points ``(x, r, theta)``.
+def _te_corner(surfaces, frac, theta_u, theta_l):
+    """Return how far along the section its trailing edge corner is, from the
+    angles of the two :class:`_Surfaces` at `frac` of the way along it.
 
-    The blade's edges are at `mlim` in the row `m` of the points `tq`, and
-    `frac` is how far along the section each point is, 0 to 1 over the blade;
-    `tq` itself if None. The corner returned is
-    such a fraction."""
-    if frac is None:
-        frac = tq
-    surfaces = _Surfaces.of(xrt_u, xrt_l)
-    xrt_u, xrt_l = surfaces.xrt
-    m_u, m_l = surfaces.m
-    theta_u, theta_l = surfaces.theta_at(frac)
-
-    # TE corner = sharpest turning point (peak curvature) of theta(m) in the
-    # last ~20% chord, found on each surface and refined to sub-sample. A square
-    # edge has it on the surface that ends first, where the other can still be
-    # the more sharply curved in m, turning towards the pitchwise direction. A
-    # closed one takes the surface with the stronger corner.
+    The sharpest turning point (peak curvature) of theta(m) in the last ~20%
+    chord, found on each surface and refined to sub-sample. A square edge has it
+    on the surface that ends first, where the other can still be the more
+    sharply curved in m, turning towards the pitchwise direction. A closed one
+    takes the surface with the stronger corner.
+    """
     tte_l, str_l = _te_corner_curvature(frac, theta_l, 0.8, 1.0)
     tte_u, str_u = _te_corner_curvature(frac, theta_u, 0.8, 1.0)
     if surfaces.square:
@@ -1613,11 +1596,34 @@ def _theta_limits(
             tte_l = None
     if tte_l is None and tte_u is None:
         # Fallback: cluster grid over last 1.0% chord
-        tte = 0.99
-    elif tte_u is None or (tte_l is not None and str_l >= str_u):
-        tte = tte_l
-    else:
-        tte = tte_u
+        return 0.99
+    if tte_u is None or (tte_l is not None and str_l >= str_u):
+        return tte_l
+    return tte_u
+
+
+def _skewed_limits(
+    surfaces,
+    tq,
+    mlim,
+    Theta=(0.0, 0.0),
+    c=(1.0, 1.0),
+    Theta_max=30.0,
+    deswirl_dn=False,
+    frac=None,
+):
+    """Return the angle of each of a section's :class:`_Surfaces` at `tq`, carried
+    on off the blade along lines at the angles `Theta`.
+
+    The blade's edges are at `mlim` in the row `m` of the points `tq`, and
+    `frac` is how far along the section each point is, 0 to 1 over the blade;
+    `tq` itself if None.
+    """
+    if frac is None:
+        frac = tq
+    xrt_u, xrt_l = surfaces.xrt
+    m_u, m_l = surfaces.m
+    theta_u, theta_l = surfaces.theta_at(frac)
 
     r_u = np.interp(frac, m_u, xrt_u[:, 1])
     r_l = np.interp(frac, m_l, xrt_l[:, 1])
@@ -1662,7 +1668,17 @@ def _theta_limits(
     theta_u += dtheta_skew
     theta_l += dtheta_skew
 
-    return theta_u, theta_l, tte
+    return theta_u, theta_l
+
+
+def _theta_limits(tq, xrt_u, xrt_l, mlim, *args, frac=None, **kwargs):
+    """Evaluate pitchwise limits given upper/lower surface section coordinates,
+    each (n, 3) points ``(x, r, theta)``: the angles :func:`_skewed_limits` gives,
+    and the trailing edge corner, as a fraction of the section."""
+    surfaces = _Surfaces.of(xrt_u, xrt_l)
+    at = tq if frac is None else frac
+    tte = _te_corner(surfaces, at, *surfaces.theta_at(at))
+    return *_skewed_limits(surfaces, tq, mlim, *args, frac=frac, **kwargs), tte
 
 
 # Meridional-chord fraction the TE slope is taken over, from two of these to
@@ -1741,12 +1757,14 @@ class _CuspSection:
         )
 
 
-def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, AR_max=np.inf):
+def _cusp_section(
+    blade, annulus, ist, L_dn, spf, m_edge, m_corner, AR_max=np.inf, surfaces=None
+):
     """Return the :class:`_CuspSection` of `blade` at span fraction `spf`.
 
     `m_edge` and `m_corner` are row `m` of the edges and of the TE corner, and
     `L_dn` the length of the downstream gap. The corner side `k` is the one
-    that ends first.
+    that ends first. `surfaces` is the section's :class:`_Surfaces`, made if None.
 
     The tip is where the two sides' tangent lines meet, or `AR_max` trailing
     edge thicknesses along the cusp if that is nearer or they never meet: see
@@ -1764,7 +1782,8 @@ def _cusp_section(blade, annulus, ist, L_dn, spf, m_edge, m_corner, AR_max=np.in
     dmp = np.hypot(np.diff(x), np.diff(r)) / (0.5 * (r[1:] + r[:-1]))
     mp = np.concatenate(((0.0,), np.cumsum(dmp)))
     mp -= np.interp(m_edge[1], u, mp)
-    surfaces = _Surfaces.of(*_by_theta(blade, spf))
+    if surfaces is None:
+        surfaces = _Surfaces.of(*_by_theta(blade, spf))
 
     def fit(u_end):
         """Value, slope and second derivative of each side at `u_end`."""

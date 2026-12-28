@@ -300,3 +300,15 @@ def test_the_class_function_pulls_each_peak_toward_a_third():
 def test_a_curve_needs_a_degree_to_have_control_points():
     with pytest.raises(ValueError, match="degree of at least one"):
         shapespace.control_m(0)
+
+
+@pytest.mark.parametrize("order", [3, 6, 8])
+def test_a_spline_is_its_basis_times_its_coefficients(order):
+    """Evaluated without forming the basis, at the knots and ends as between."""
+    coeff = np.random.default_rng(0).normal(size=(2, order + 1))
+    m = np.linspace(0.0, 1.0, 1001)
+    np.testing.assert_allclose(
+        shapespace.evaluate_spline(coeff, m),
+        coeff @ shapespace.spline_basis(order, m),
+        atol=1e-13,
+    )

@@ -99,6 +99,7 @@ else.
 * H mesh tip gaps are uniform in metres along the chord, pinch better, and can be
   gridded
 * H mesh wall cells are sized normal to the surface rather than circumferentially
+* Make the H mesher faster, by setting up each blade section once
 * Add ``AR_mix`` to control the aspect ratio of an H mesh at mixing planes
 * Fix a blade section at a span fraction with a mesh line on it being lost to
   rounding

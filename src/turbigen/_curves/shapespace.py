@@ -256,6 +256,61 @@ def spline_basis(order, m):
     return BSpline.design_matrix(u, knots, 3).toarray().T
 
 
+@functools.lru_cache(maxsize=32)
+def _spline_pieces(order):
+    """Return :func:`spline_basis` as cubics between its knots, shape
+    (4, order - 2, order + 1): the coefficients, highest power first, of each
+    function in the distance past the start of each interval."""
+    knots = _spline_knots(order)
+    basis = BSpline(knots, np.eye(order + 1), 3)
+    start = knots[3:-4]
+    pieces = np.stack(
+        [
+            basis.derivative(3)(start) / 6.0,
+            basis.derivative(2)(start) / 2.0,
+            basis.derivative(1)(start),
+            basis(start),
+        ]
+    )
+    pieces.setflags(write=False)
+    return pieces
+
+
+def evaluate_spline(coeff, m):
+    """Return curves of :func:`spline_basis` with coefficients `coeff` at `m`.
+
+    The same as ``coeff @ spline_basis(order, m)``, for a few curves at many
+    points, in a fraction of the time, as the basis itself is never formed.
+
+    Parameters
+    ----------
+    coeff : array_like, shape (n_curve, order + 1)
+        Coefficients of each curve.
+    m : array_like, shape (n,)
+        Normalised chordwise positions to evaluate at.
+
+    Returns
+    -------
+    ndarray, shape (n_curve, n)
+
+    """
+    coeff = np.asarray(coeff, dtype=float)
+    m = np.asarray(m, dtype=float)
+    cubics = _spline_pieces(coeff.shape[1] - 1) @ coeff.T
+
+    # The knots are even in this, so the interval is found by rounding down
+    n_piece = cubics.shape[1]
+    u = np.clip(m * (1.0 + SPLINE_STRETCH * (1.0 - m)), 0.0, 1.0)
+    piece = np.minimum((u * n_piece).astype(np.intp), n_piece - 1)
+    x = u - piece / n_piece
+
+    curves = np.empty((coeff.shape[0], m.size))
+    for i, curve in enumerate(curves):
+        c = [power[:, i].take(piece) for power in cubics]
+        curve[:] = ((c[0] * x + c[1]) * x + c[2]) * x + c[3]
+    return curves
+
+
 def _spline_knots(order):
     """Return the knots of :func:`spline_basis`, repeated at both ends."""
     if order < 3:

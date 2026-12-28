@@ -642,8 +642,8 @@ class ClarkThickness(ThicknessDesign):
         # The line between the ends is not straight in `s` on the spline, whose
         # knots are stretched, so it goes in with the coefficients
         if self.spline:
-            basis = shapespace.spline_basis(self.order, np.atleast_1d(s))
-            return tuple((self.tau_coeff @ basis).reshape(2, *np.shape(s)))
+            tau = shapespace.evaluate_spline(self.tau_coeff, np.atleast_1d(s))
+            return tuple(tau.reshape(2, *np.shape(s)))
 
         # The straight line between the two endpoints the physics fixes. It is
         # added to the evaluated perturbation rather than to its coefficients,
