@@ -389,7 +389,7 @@ class Taylor(ThicknessDesign):
 
 
 class ClarkThickness(ThicknessDesign):
-    """A Bernstein polynomial in shape space per surface, after Clark (2019).
+    """A Bernstein polynomial or spline in shape space per surface, after Clark (2019).
 
     Each surface has its own thickness about the same camber line, so a section
     can be shaped to a loading distribution. The two share a leading edge
@@ -406,7 +406,7 @@ class ClarkThickness(ThicknessDesign):
     Shared by both surfaces, so that the nose is a single curvature."""
 
     coeff: tuple[tuple[float, ...], ...] = ((), ())
-    """Interior Bernstein coefficients in shape space, one row per surface, the
+    """Interior coefficients in shape space, one row per surface, the
     suction surface first [--].
 
     Both rows are the same length, which sets the order of the curve. The end
@@ -433,6 +433,15 @@ class ClarkThickness(ThicknessDesign):
     between sections, is held to them.
     """
 
+    spline: bool = False
+    """Use a cubic B-spline in shape space in place of the Bernstein polynomial.
+
+    Each coefficient then moves only its own part of the surface, with more of them
+    near the nose, which suits a :class:`~turbigen.iterate.ClarkProfile` on a blade
+    of high turning. The same coefficients draw a different section either way.
+    Takes at least two coefficients a surface.
+    """
+
     def __post_init__(self):
         self._check_round_TE(self.t_TE)
         if len(self.coeff) != 2:
@@ -446,6 +455,12 @@ class ClarkThickness(ThicknessDesign):
             raise ValueError(
                 f"Both surfaces must carry the same number of coefficients, "
                 f"which is what sets the order of the curve, got {widths}."
+            )
+
+        if self.spline and widths[0] < 2:
+            raise ValueError(
+                f"A spline thickness needs at least two coefficients on each "
+                f"surface, got {widths[0]}."
             )
 
         if self.R_LE <= 0.0:
@@ -509,7 +524,23 @@ class ClarkThickness(ThicknessDesign):
         actually act on, and a sampler guessing at its own positions would be
         reading somewhere no coefficient answers for.
         """
+        if self.spline:
+            return shapespace.spline_control_m(self.order)
         return shapespace.control_m(self.order)
+
+    def influence(self, s):
+        """Return how far each coefficient moves its surface at arc length `s`,
+        shape (order+1, n): the thickness that one of unit size adds there."""
+        s = np.asarray(s, dtype=float)
+        basis = shapespace.spline_basis if self.spline else shapespace.bernstein_basis
+        return shapespace.thickness_from_tau(s, basis(self.order, s), 0.0)
+
+    @property
+    def _ramp(self):
+        """Coefficients of the line between the two ends, from zero to one."""
+        if self.spline:
+            return shapespace.spline_ramp(self.order)
+        return np.arange(self.order + 1) / self.order
 
     @property
     def tau_coeff(self):
@@ -523,7 +554,8 @@ class ClarkThickness(ThicknessDesign):
         .. math::
             c_k = \\tau_{LE} + (\\tau_{TE} - \\tau_{LE}) k / n + p_k
 
-        with `p_0` and `p_n` zero. That makes ``c[0]`` exactly
+        with `p_0` and `p_n` zero, and :func:`~turbigen._curves.shapespace.spline_ramp`
+        in place of `k / n` for a :attr:`spline`. That makes ``c[0]`` exactly
         :func:`~turbigen._curves.shapespace.tau_LE` of the leading edge radius and
         ``c[-1]`` exactly :func:`~turbigen._curves.shapespace.tau_TE` of the trailing
         edge --- the two ends are not special cases of the curve, they *are* its
@@ -541,11 +573,9 @@ class ClarkThickness(ThicknessDesign):
         :attr:`s_ctl`; :meth:`with_tau_coeff` checks that a caller writing them
         back has kept both pairs equal.
         """
-        n = self.order
         tau_LE = shapespace.tau_LE(self.R_LE)
         tau_TE = shapespace.tau_TE(self.t_TE, self.tanwedge)
-        k = np.arange(n + 1) / n
-        line = tau_LE + (tau_TE - tau_LE) * k
+        line = tau_LE + (tau_TE - tau_LE) * self._ramp
 
         return np.array([[0.0, *row, 0.0] for row in self.coeff]) + line
 
@@ -589,8 +619,7 @@ class ClarkThickness(ThicknessDesign):
                 )
 
         tau_LE, tau_TE = c[0][0], c[0][-1]
-        k = np.arange(self.order + 1) / self.order
-        line = tau_LE + (tau_TE - tau_LE) * k
+        line = tau_LE + (tau_TE - tau_LE) * self._ramp
 
         # Back to plain floats in plain tuples, which is what a Node holds and
         # what a config file has to be able to carry: `dataclasses.replace`
@@ -609,6 +638,12 @@ class ClarkThickness(ThicknessDesign):
         Suction first, as :meth:`thick_both` returns them.
         """
         s = np.asarray(s, dtype=float)
+
+        # The line between the ends is not straight in `s` on the spline, whose
+        # knots are stretched, so it goes in with the coefficients
+        if self.spline:
+            basis = shapespace.spline_basis(self.order, np.atleast_1d(s))
+            return tuple((self.tau_coeff @ basis).reshape(2, *np.shape(s)))
 
         # The straight line between the two endpoints the physics fixes. It is
         # added to the evaluated perturbation rather than to its coefficients,

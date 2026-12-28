@@ -41,9 +41,11 @@ Two different linear terms appear, and they are not the same thing:
   ends of a curve cannot drift when something moves the interior.
 """
 
+import functools
 import math
 
 import numpy as np
+from scipy.interpolate import BSpline
 
 
 def validate_domain(m):
@@ -219,6 +221,73 @@ def control_m(order):
         raise ValueError(f"A curve needs a degree of at least one, got {order}.")
 
     return (np.arange(order + 1) + 0.5) / (order + 1.5)
+
+
+SPLINE_STRETCH = 0.6
+"""How far :func:`spline_basis` crowds its functions towards the nose [--]."""
+
+
+def spline_basis(order, m):
+    """Return `order + 1` cubic B-spline basis functions at `m`.
+
+    A local alternative to :func:`bernstein_basis`, of the same shape and with the
+    same ends: the first function alone is non-zero at `m = 0` and the last alone
+    at `m = 1`. Each interior function spans at most four intervals between knots,
+    where a Bernstein one spans the whole chord, so neighbouring coefficients
+    overlap less. The knots are even in ``m (1 + a (1 - m))``, with `a` being
+    :data:`SPLINE_STRETCH`, which puts more of the functions near the nose.
+
+    Parameters
+    ----------
+    order : int
+        One less than the number of functions, at least three.
+    m : array_like, shape (n,)
+        Normalised chordwise positions to evaluate at.
+
+    Returns
+    -------
+    ndarray, shape (order + 1, n)
+        Each basis function, in order, at each position.
+
+    """
+    knots = _spline_knots(order)
+    m = np.asarray(m, dtype=float)
+    u = np.clip(m * (1.0 + SPLINE_STRETCH * (1.0 - m)), 0.0, 1.0)
+    return BSpline.design_matrix(u, knots, 3).toarray().T
+
+
+def _spline_knots(order):
+    """Return the knots of :func:`spline_basis`, repeated at both ends."""
+    if order < 3:
+        raise ValueError(
+            f"A cubic spline needs at least four coefficients, ends included, "
+            f"got {order + 1}."
+        )
+    return np.concatenate(([0.0] * 3, np.linspace(0.0, 1.0, order - 1), [1.0] * 3))
+
+
+def spline_ramp(order):
+    """Return the coefficients of :func:`spline_basis` that rise evenly from zero
+    to one, shape (order + 1,).
+
+    The mean of the three knots inside each function's span, which makes the curve
+    linear in the stretched coordinate.
+    """
+    knots = _spline_knots(order)
+    return (knots[1:-3] + knots[2:-2] + knots[3:-1]) / 3.0
+
+
+@functools.lru_cache(maxsize=32)
+def _spline_control(order):
+    m = np.linspace(0.0, 1.0, 20001)
+    peak = np.argmax(np.sqrt(m) * (1.0 - m) * spline_basis(order, m), axis=1)
+    return tuple(m[peak].tolist())
+
+
+def spline_control_m(order):
+    """Return where each coefficient of :func:`spline_basis` moves thickness most,
+    shape (order + 1,), as :func:`control_m` does for a Bernstein curve."""
+    return np.array(_spline_control(order))
 
 
 def thickness_from_tau(m, tau, t_TE):

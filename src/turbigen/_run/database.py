@@ -30,6 +30,7 @@ from turbigen import iterate
 from turbigen._run import paths as config_paths
 from turbigen.iterate import _loop
 from turbigen.node import Node
+from turbigen.thickness import ClarkThickness
 
 logger = logging.getLogger("turbigen.iterate")
 """Shares the iteration's logger: a warm start is iteration -1.
@@ -124,6 +125,7 @@ class Database(Node):
 
         wanted = set(_loop.unknowns(config))
         identity = _profile_identity(config)
+        splines = _splines(config)
         excluded = tuple(Path(directory).resolve() for directory in exclude)
 
         rows = []
@@ -141,7 +143,7 @@ class Database(Node):
             if run.answered_by != run.directory:
                 continue
 
-            if _compatible(run.path, run.config, wanted, identity):
+            if _compatible(run.path, run.config, wanted, identity, splines):
                 rows.append((run.path.resolve(), run.config, run.result))
 
         return rows
@@ -343,7 +345,18 @@ def _profile_identity(config):
     return None
 
 
-def _compatible(path, config, wanted, identity=None):
+def _splines(config):
+    """Return whether each row's thickness coefficients are those of a spline."""
+    return [
+        any(
+            isinstance(section.thickness, ClarkThickness) and section.thickness.spline
+            for section in blade.sections
+        )
+        for blade in config.blades
+    ]
+
+
+def _compatible(path, config, wanted, identity=None, splines=None):
     """Return whether the settled run at `path` can be blended with a design
     whose knobs are `wanted`.
 
@@ -351,6 +364,8 @@ def _compatible(path, config, wanted, identity=None):
     profile is written in other modes is refused even though its knobs carry
     the same names: ``inlet_profile.DPo[0]`` is a Legendre coefficient in one
     and a POD coefficient in the other, and blending the two is meaningless.
+    `splines`, the query's :func:`_splines`, refuses a sample for the same reason,
+    its thickness coefficients being those of another basis.
     """
     if set(_loop.unknowns(config)) != wanted:
         # A different row count, or a different set of iterators. There is no
@@ -366,6 +381,13 @@ def _compatible(path, config, wanted, identity=None):
                 f"modes ({theirs}) from this design's ({identity})."
             )
             return False
+
+    if splines is not None and _splines(config) != splines:
+        logger.warning(
+            f"Skipping {path}, whose clark thickness differs from this design's "
+            f"in which rows set spline."
+        )
+        return False
 
     return True
 

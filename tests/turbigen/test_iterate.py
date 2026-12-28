@@ -1488,6 +1488,45 @@ def test_clark_off_the_level_still_takes_it_off_the_shape(spans, monkeypatch):
         assert value == pytest.approx(0.0, abs=1e-9), name
 
 
+@pytest.mark.parametrize("weighted", [False, True])
+def test_clark_weighted_sees_between_the_control_points(clark, monkeypatch, weighted):
+    """A uniform residual reads the same either way, and one that is nil at every
+    control point is seen only by the weighted mean."""
+    monkeypatch.setattr(turbigen._solution.loading, "mach_ratio", lambda *a: 1.0)
+    profile = iterate.ClarkProfile(weighted=weighted)
+    config = dataclasses.replace(clark, iterate=iterate.Iteration(correct=(profile,)))
+    machine = config.design()
+    result = types.SimpleNamespace(machine=machine, cuts=object())
+    blade = machine.rows[0].blade
+    at = blade.evaluate_m_of_s(0.5, profile.section(config).thickness.s_ctl)
+
+    def errors(residual):
+        def measure(result, i_row, spf, m):
+            z = np.stack((m, m))
+            Co = target_loop(profile, machine, 1.0)
+            return measured_as(z, profile.target(z, machine) + residual(z), Co=Co)
+
+        monkeypatch.setattr(
+            turbigen._solution.loading, "measure_clark_profile", measure
+        )
+        return profile.error(config, result)
+
+    uniform = errors(lambda z: np.full_like(z, 0.1))
+    for name, value in uniform.items():
+        if name.startswith("tau"):
+            assert value == pytest.approx(0.1)
+    assert uniform["dchi_LE[0]"] == pytest.approx(0.0, abs=1e-12)
+
+    middle = 0.5 * (at[1] + at[2])
+    width = 0.2 * (at[2] - at[1])
+    between = errors(lambda z: 0.1 * (np.abs(z - middle) < width))
+    seen = [between[f"tau[0][0][{k}]"] for k in (1, 2)]
+    if weighted:
+        assert min(seen) > 0.005
+    else:
+        assert seen == pytest.approx([0.0, 0.0], abs=1e-12)
+
+
 def test_clark_off_the_level_reads_a_sequence_gain_from_the_recamber(spans):
     """Without `Co` the recamber leads a sequence `gain`."""
     hub = dataclasses.replace(spans.iterate.correct[0], gain=tuple(range(1, 8)))

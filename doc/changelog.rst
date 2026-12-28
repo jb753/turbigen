@@ -76,6 +76,8 @@ else.
 * Choose how blades extrapolate beyond their outermost sections, held, linear or
   cubic, by ``extrapolate_section``, and their sweep and lean separately by
   ``extrapolate_sweep``
+* Add ``spline`` to the ``clark`` thickness, for a cubic B-spline whose coefficients
+  each move only their own part of the surface, off by default
 * Add ``round_TE`` for a rounded trailing edge, only compatible with the ``ohp`` mesher
 * Add ``blend_circum`` to share pressure-side thickness between the camber normal
   and circumferential directions, off by default
@@ -123,6 +125,8 @@ else.
 
 * Add ``solver.n_step_restart``, to march the iterations of a design after the first
   for fewer steps
+* Add ``weighted`` to the ``clark_profile`` iterator, to judge each coefficient over
+  all the surface it moves in place of at one point, off by default
 * Add iterators for ``clark`` profiles by inverse design, for the throttle, and for
   spanwise inflow, work and swirl
 * The ``incidence`` iterator recambers every section, each to its own incidence

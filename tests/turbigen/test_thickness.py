@@ -27,6 +27,9 @@ CLARK = {
 }
 """A deliberately lopsided section: a fatter suction surface than pressure."""
 
+SIX = [[0.1, 0.3, 0.2, 0.05, 0.1], [0.0, 0.1, 0.1, 0.05, 0.0]]
+"""Interior coefficients of an order six curve, as a loading is iterated with."""
+
 MESH = {"type": "h", "resolution_factor": 0.5, "dspf_mid": 0.1}
 """A coarse mesh, so that meshing a blade costs about a second."""
 
@@ -365,6 +368,57 @@ def test_each_coefficient_acts_where_it_is_sampled(i_surface):
         m_ctl = blade.evaluate_m_of_s(0.5, design().s_ctl[k])
         z_ctl = np.interp(m_ctl, m, z)
         assert abs(z_peak - z_ctl) < 0.05
+
+
+def test_each_spline_coefficient_acts_where_it_is_sampled():
+    """And only near there: far fewer points move than on the Bernstein curve."""
+    s = np.linspace(0.0, 1.0, 2001)
+    reach = {}
+    for spline in (False, True):
+        plain = design(coeff=SIX, spline=spline)
+        reach[spline] = []
+        for k in range(1, plain.order):
+            c = plain.tau_coeff.copy()
+            c[0, k] += 1e-3
+            push = plain.with_tau_coeff(c).thick_both(s)[0] - plain.thick_both(s)[0]
+            assert np.all(push > -1e-12)
+            assert abs(s[np.argmax(push)] - plain.s_ctl[k]) < 2e-3
+            reach[spline].append(np.mean(push > 0.05 * push.max()))
+    assert np.mean(reach[True]) < 0.75 * np.mean(reach[False])
+
+
+def test_a_spline_keeps_the_nose_and_the_wedge():
+    """The ends mean what they do on the Bernstein curve."""
+    ends = np.array([0.0, 1.0])
+    spline, bernstein = (design(coeff=SIX, spline=on) for on in (True, False))
+    np.testing.assert_allclose(spline._tau(ends), bernstein._tau(ends), atol=1e-14)
+    np.testing.assert_allclose(
+        spline.tau_coeff[:, [0, -1]], bernstein.tau_coeff[:, [0, -1]], atol=1e-14
+    )
+
+
+def test_a_spline_round_trips():
+    thickness = design(coeff=SIX, spline=True)
+    assert ClarkThickness.from_dict(thickness.to_dict()) == thickness
+    back = thickness.with_tau_coeff(thickness.tau_coeff)
+    assert back.spline
+    np.testing.assert_allclose(back.coeff, thickness.coeff, atol=1e-14)
+
+
+def test_a_spline_scales_as_a_length():
+    """At a fixed nose length, twice the size is twice the thickness."""
+    thickness = design(coeff=SIX, spline=True)
+    s = np.array([0.3, 0.6])
+    c = thickness.scaled(2.0).tau_coeff - design(
+        coeff=np.zeros((2, 5)).tolist(), spline=True
+    ).scaled(2.0).tau_coeff
+    np.testing.assert_allclose(c[:, 1:-1], 2.0 * np.array(SIX), atol=1e-14)
+    assert np.all(np.isfinite(thickness.scaled(2.0).thick_both(s)))
+
+
+def test_a_spline_needs_two_coefficients():
+    with pytest.raises(ValueError, match="at least two"):
+        design(coeff=[[0.1], [0.1]], spline=True)
 
 
 def test_a_clark_blade_meshes():

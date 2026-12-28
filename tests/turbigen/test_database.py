@@ -46,6 +46,7 @@ Test cases:
 - test_a_variable_the_samples_agree_on_still_separates_the_query: off every run
 - test_warm_start_reuses_preloaded_samples: one glob-and-parse for both
 - test_a_sample_in_other_modes_is_skipped: same knob names, different meaning
+- test_a_sample_in_the_other_thickness_basis_is_skipped: likewise
 """
 
 import dataclasses
@@ -55,6 +56,7 @@ from test_blade import build
 
 from turbigen import Config, Result, bconds, case, iterate
 from turbigen.iterate import _loop
+from turbigen.thickness import ClarkThickness
 from turbigen._run.database import Database
 from turbigen._run import database
 
@@ -607,3 +609,34 @@ def test_a_sample_in_other_modes_is_skipped(tmp_path, caplog):
     assert len(samples) == 1
     assert samples[0].inlet_profile.type == "pod"
     assert "different modes" in caplog.text
+
+
+def test_a_sample_in_the_other_thickness_basis_is_skipped(tmp_path, caplog):
+    """`tau[0][0][1]` is a Bernstein coefficient in one run and a spline one in
+    another; the names match and the numbers do not."""
+
+    def clark(config, spline):
+        thickness = ClarkThickness(
+            R_LE=0.02, coeff=((0.1, 0.1), (0.1, 0.1)), t_TE=0.02, spline=spline
+        )
+        blades = tuple(
+            dataclasses.replace(
+                blade,
+                sections=tuple(
+                    dataclasses.replace(section, thickness=thickness)
+                    for section in blade.sections
+                ),
+            )
+            for blade in config.blades
+        )
+        return dataclasses.replace(config, blades=blades)
+
+    write(tmp_path / "runs" / "000", clark(make(1.4, 5.0), False))
+    write(tmp_path / "runs" / "001", clark(make(1.8, 7.0), True))
+
+    config = clark(query(1.5), True)
+    samples = config.database.load(config, tmp_path)
+
+    assert len(samples) == 1
+    assert samples[0].blades[0].sections[0].thickness.spline
+    assert "which rows set spline" in caplog.text

@@ -391,6 +391,19 @@ def _merged(current, values):
     return current | {k: v for k, v in values.items() if k in current}
 
 
+WEIGHTED_Z = (0.05, 0.95)
+"""Surface fractions a weighted :class:`ClarkProfile` measures between, clear of
+the stagnation point and the trailing edge."""
+
+
+def _weighted_residual(z, e, influence):
+    """Return the mean over each surface of residuals `e` at `z`, both `(2, n)`,
+    weighted by every row of `influence`, `(order+1, n)`; shape `(2, order+1)`."""
+    inside = (z >= WEIGHTED_Z[0]) & (z <= WEIGHTED_Z[1])
+    weight = influence * (inside * np.gradient(z, axis=1))[:, None]
+    return np.sum(weight * e[:, None], axis=-1) / np.sum(weight, axis=-1)
+
+
 def _with_blade(config, i_row, **changes):
     """Return `config` with the fields `changes` names set on row `i_row`."""
     blades = list(config.blades)
@@ -868,6 +881,14 @@ class ClarkProfile(RowIterator):
     :attr:`tolerance_tau_LE` of its own.
     """
 
+    weighted: bool = False
+    """Judge each coefficient over all the surface it moves, not at one point.
+
+    Its error is then the mean residual between :data:`WEIGHTED_Z` of surface
+    length, weighted by the thickness the coefficient adds, so a peak between two
+    control points counts. The recamber's is that of the first coefficient.
+    """
+
     gain_Co: float = 0.5
     """How much of the level error to subtract from `Co` [--].
 
@@ -1111,11 +1132,13 @@ class ClarkProfile(RowIterator):
 
         # The control points are fractions of the camber line's arc length,
         # and the surfaces are measured against meridional distance
-        m_ctl = result.machine.rows[self.i_row].blade.evaluate_m_of_s(
-            self.spf, self.section(config).thickness.s_ctl
-        )
+        thickness = self.section(config).thickness
+        s = np.linspace(0.0, 1.0, N_LOOP) if self.weighted else thickness.s_ctl
         measured = turbigen._solution.loading.measure_clark_profile(
-            result, self.i_row, self.spf, m_ctl
+            result,
+            self.i_row,
+            self.spf,
+            result.machine.rows[self.i_row].blade.evaluate_m_of_s(self.spf, s),
         )
         if measured is None:
             raise MeasurementError(
@@ -1141,6 +1164,8 @@ class ClarkProfile(RowIterator):
         # a converged level the morph is nil and this is the plain target.
         d = self.morph(result.machine, measured.length_ratio, measured.Co)
         shape = measured.fac - self._target(measured.z, result.machine, d)
+        if self.weighted:
+            shape = _weighted_residual(measured.z, shape, thickness.influence(s))
 
         # What the recamber can answer for and a shared nose cannot: suction
         # ahead of pressure at the first station. From `shape`, so the level
