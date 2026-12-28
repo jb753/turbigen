@@ -22,6 +22,7 @@ Test cases:
 - test_the_nearest_sample_dominates: which is what inverse distance means
 - test_a_prediction_follows_the_trend: the plane, which IDW alone cannot do
 - test_too_few_samples_for_a_plane_fall_back_to_idw: nothing to fit a trend to
+- test_enough_samples_fit_a_curved_trend: and one fewer than that, a plane
 - test_a_single_sample_is_copied: the graceful end of the decay
 - test_repeat_runs_are_averaged: and neither of two on-top samples wins
 - test_no_samples_leaves_the_config_alone: the only refusal
@@ -51,6 +52,7 @@ Test cases:
 
 import dataclasses
 
+import numpy as np
 import pytest
 from test_blade import build
 
@@ -270,6 +272,23 @@ def test_too_few_samples_for_a_plane_fall_back_to_idw(tmp_path):
     started = database.warm_start(query(1.45), tmp_path)
 
     assert recamber(started) == pytest.approx(5.1)
+
+
+def test_enough_samples_fit_a_curved_trend():
+    """Samples on a quadratic are followed exactly once there are enough, and not
+    from one fewer, where the trend is a plane."""
+    rng = np.random.default_rng(1)
+    n_enough = database.RUNS_PER_TERM * 6
+    X = rng.uniform(size=(n_enough, 2))
+    xq = np.array([0.4, 0.7])
+
+    def knob(x, y):
+        return 1.0 + 2.0 * x - y + 3.0 * x**2 - 4.0 * x * y + 2.0 * y**2
+
+    U = knob(*X.T)[:, np.newaxis]
+    exact = pytest.approx(knob(*xq), abs=1e-9)
+    assert database._predict(xq, X, U, 2.0)[0] == exact
+    assert database._predict(xq, X[1:], U[1:], 2.0)[0] != exact
 
 
 def test_a_single_sample_is_copied(tmp_path):

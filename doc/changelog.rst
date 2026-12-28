@@ -125,6 +125,8 @@ else.
 
 * Add ``solver.n_step_restart``, to march the iterations of a design after the first
   for fewer steps
+* A design started from a ``database`` follows a quadratic trend of the finished runs
+  once there are three to each of its terms, and a linear one as before with fewer
 * Add ``weighted`` to the ``clark_profile`` iterator, to judge each coefficient over
   all the surface it moves in place of at one point, off by default
 * Add iterators for ``clark`` profiles by inverse design, for the throttle, and for

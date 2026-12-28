@@ -17,8 +17,8 @@ is told rather than guessed: an :class:`~turbigen.iterate.Iterator` declares
 which config leaves it moves, and those are outputs of the iteration rather
 than inputs to it.
 
-The prediction is a linear trend plus inverse distance weighting of what the
-trend misses --- see :func:`_predict` for why that.
+The prediction is a trend, linear or with enough runs quadratic, plus inverse
+distance weighting of what the trend misses --- see :func:`_predict` for why that.
 """
 
 import logging
@@ -54,6 +54,9 @@ different blade. The rest of `iterate` is how the answer was reached.
 
 EPS = 1e-9
 """Below this normalised distance a query is treated as sitting on a sample."""
+
+RUNS_PER_TERM = 3
+"""Samples needed for each term of a quadratic trend, below which it is linear."""
 
 
 class Database(Node):
@@ -425,11 +428,14 @@ def _seed_scale(X, xq):
 
 
 def _predict(xq, X, U, power):
-    """Return the prediction of `U` at `xq`: a plane, and IDW of its misses.
+    """Return the prediction of `U` at `xq`: a trend, and IDW of its misses.
 
-    Chosen over a polynomial fit because the sample count is the binding
-    constraint: a total-order cubic in eight variables is 165 terms against
-    perhaps fifteen finished runs.
+    The trend is a plane until there are :data:`RUNS_PER_TERM` samples to each
+    term of a quadratic, which in eight variables is 135 runs. Predicting some
+    runs of a sweep of 340 from others, the quadratic was worse than the plane
+    from under 90 and better from more: its error was a quarter less from 300,
+    where the plane had stopped improving at about 100. Neither neural networks
+    nor fits to the nearest runs did better, and a Gaussian process hardly.
 
     Inverse distance weighting alone has nothing to choose, but carries no
     trend: its gradient is zero at every sample, and in six or eight
@@ -440,13 +446,12 @@ def _predict(xq, X, U, power):
     flow coefficient smoothly, which a plane captures and a weighted average
     cannot.
 
-    So a plane is fitted by least squares, one per knob, and IDW blends its
-    residuals. The plane carries the trend; the residuals restore what it
-    misses near the samples, and make a design already run come back exactly.
-    On the same test this halved the error, and adding a quadratic term
-    bought little more.
+    So the trend is fitted by least squares, one per knob, and IDW blends its
+    residuals, which restore what it misses near the samples and make a design
+    already run come back exactly. On the same test a plane halved the error,
+    and that few runs were too few for more.
 
-    The plane extrapolates, so each knob is clipped to the range the samples
+    The trend extrapolates, so each knob is clipped to the range the samples
     span. That is weaker than the convex combination IDW alone returns ---
     every knob is one some converged design used, but not necessarily in that
     combination --- and cost nothing in accuracy on the test above.
@@ -478,12 +483,24 @@ def _predict(xq, X, U, power):
 
     # A column the samples all agree on is all zeros after `_scale`, and
     # least squares gives it a zero coefficient rather than failing.
-    A = np.column_stack((np.ones(n_sample), X))
+    n_quadratic = (n_variable + 1) * (n_variable + 2) // 2
+    quadratic = n_sample >= RUNS_PER_TERM * n_quadratic
+    A = _trend_terms(X, quadratic)
     coefficients, *_ = np.linalg.lstsq(A, U, rcond=None)
     residual = U - A @ coefficients
 
-    predicted = np.concatenate(([1.0], xq)) @ coefficients + weight @ residual
+    trend = _trend_terms(xq[np.newaxis], quadratic)[0] @ coefficients
+    predicted = trend + weight @ residual
     return np.clip(predicted, U.min(axis=0), U.max(axis=0))
+
+
+def _trend_terms(X, quadratic):
+    """Return the terms of a trend at each row of `X`, one to a column."""
+    terms = [np.ones(len(X)), *X.T]
+    if quadratic:
+        i, j = np.triu_indices(X.shape[1])
+        terms.extend((X[:, i] * X[:, j]).T)
+    return np.column_stack(terms)
 
 
 def _format_table(before, after):
