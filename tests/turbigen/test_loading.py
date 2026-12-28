@@ -18,6 +18,7 @@ from test_cli import RUN_CASE
 import turbigen._solution.surfaces
 from turbigen import Config, Result
 from turbigen._run import pipeline
+from turbigen._solution import loading
 from turbigen._solution.cuts import Cuts
 from turbigen._util import to_xrrt
 from turbigen._solution.loading import locate_arc_length, measure_clark_profile
@@ -202,6 +203,43 @@ def test_the_leading_edge_is_the_origin(solved):
     z = measure_clark_profile(result, 0, 0.5, np.array([0.0])).z
 
     np.testing.assert_allclose(z.ravel(), 0.0, atol=1e-12)
+
+
+class _NoseAt:
+    """A blade with its leading edge point put somewhere else."""
+
+    def __init__(self, blade, xrt):
+        self._blade, self._xrt = blade, xrt
+
+    def __getattr__(self, name):
+        return getattr(self._blade, name)
+
+    def evaluate_section(self, *args, **kwargs):
+        section = np.array(self._blade.evaluate_section(*args, **kwargs))
+        section[:, 0, :3] = self._xrt
+        return section
+
+
+def test_the_loading_does_not_jump_as_the_nose_passes_between_nodes(
+    solved, monkeypatch
+):
+    """The surfaces start at the nose, not at the node nearest it, which would
+    move them by a whole cell at once and leave an iterator nothing to follow."""
+    _, result = solved
+    blade, cut, mas, ma_TE = loading._cut(result, 0, 0.5)
+    xrt = np.stack([getattr(cut, name)[:, 0] for name in "xrt"], axis=-1)
+    i = len(mas) // 2
+
+    splits = []
+    for frac in np.linspace(0.0, 1.0, 21):
+        moved = _NoseAt(blade, xrt[i] + frac * (xrt[i + 1] - xrt[i]))
+        monkeypatch.setattr(loading, "_cut", lambda *_: (moved, cut, mas, ma_TE))
+        splits.append(loading.surfaces(result, 0, 0.5))
+
+    # How far along each surface a node near its trailing edge is said to be
+    for i_surf in (0, 1):
+        steps = np.abs(np.diff([split.z[i_surf][-5] for split in splits]))
+        assert steps.max() < 2.0 * steps.mean()
 
 
 def test_a_section_above_a_gap_is_unmeasured(solved):

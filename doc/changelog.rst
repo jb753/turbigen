@@ -102,6 +102,9 @@ else.
 * Make the H mesher faster, by setting up each blade section once
 * Fix rounding deciding the number of streamwise points of an H mesh, which could
   have eight more than it needed
+* Fix ``clark_profile`` measuring a blade's loading from the mesh node nearest its
+  nose, so that its errors jumped as the nose passed between nodes, and a design
+  could swing between the two without converging
 * Add ``AR_mix`` to control the aspect ratio of an H mesh at mixing planes
 * Fix a blade section at a span fraction with a mesh line on it being lost to
   rounding

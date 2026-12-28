@@ -236,6 +236,18 @@ class Surfaces:
         return loop[0] - self.length_ratio * loop[1]
 
 
+def _nearest_on_line(points, point):
+    """Return the segment of a line through `points` nearest to `point`, and the
+    fraction of the way along it."""
+    d = np.diff(points, axis=0)
+    length2 = np.sum(d**2, axis=-1)
+    along = np.sum((point - points[:-1]) * d, axis=-1)
+    frac = np.clip(along / np.where(length2 > 0.0, length2, 1.0), 0.0, 1.0)
+    foot = points[:-1] + frac[:, None] * d
+    i = int(np.argmin(np.sum((foot - point) ** 2, axis=-1)))
+    return i, float(frac[i])
+
+
 def surfaces(result, i_row, spf):
     """Return both surfaces of row `i_row` at span fraction `spf`, or None.
 
@@ -264,11 +276,12 @@ def surfaces(result, i_row, spf):
     xrrt = np.stack((cut.x[:, 0], cut.r[:, 0], cut.r[:, 0] * cut.t[:, 0]), axis=-1)
 
     # Split the loop at its own leading edge. The cut runs from one trailing
-    # edge round to the other, so it crosses the nose exactly once and finding
-    # that crossing is one nearest-node search rather than a match of every
-    # node against both surfaces.
+    # edge round to the other, so it crosses the nose exactly once. The crossing
+    # is found between nodes: taking the nearest would shift both surfaces by a
+    # cell as the nose passed the middle of one, a jump in the loading measured
+    # that no change of the blade could remove.
     xrt_nose = blade.evaluate_section(spf)[0][0, :3]
-    i_nose = int(np.argmin(ember.util.vecnorm(xrrt - turbigen._util.to_xrrt(xrt_nose))))
+    i_seg, frac = _nearest_on_line(xrrt, turbigen._util.to_xrrt(xrt_nose))
 
     # Each half measured from the nose outwards, and normalised by its own
     # extent -- which is what makes this the same `z` the geometry reports,
@@ -276,7 +289,9 @@ def surfaces(result, i_row, spf):
     # what discretisation and the cut's own offset from the wall disagree
     # about.
     zeta = turbigen._solution.surfaces.get_zeta(cut)[:, 0]
-    halves = (slice(i_nose, None, -1), slice(i_nose, None))
+    zeta_nose = zeta[i_seg] + frac * (zeta[i_seg + 1] - zeta[i_seg])
+    ma_nose = mas[i_seg] + frac * (mas[i_seg + 1] - mas[i_seg])
+    halves = (slice(i_seg, None, -1), slice(i_seg + 1, None))
 
     # Which half is which surface, from the blade rather than from the cut:
     # `get_zeta` runs from index zero whichever way `cut_blade_surfs` happened
@@ -285,14 +300,14 @@ def surfaces(result, i_row, spf):
     # signing a point by the surface it lands on.
     z, ma = [None, None], [None, None]
     for half in halves:
-        distance = np.abs(zeta[half] - zeta[i_nose])
+        distance = np.insert(np.abs(zeta[half] - zeta_nose), 0, 0.0)
         extent = distance[-1] or 1.0
 
         middle = xrrt[half][len(distance) // 2]
         i_surf = 0 if locate_arc_length(blade, spf, middle) >= 0.0 else 1
 
         z[i_surf] = distance / extent
-        ma[i_surf] = mas[half]
+        ma[i_surf] = np.insert(mas[half], 0, ma_nose)
 
     if z[0] is None or z[1] is None:
         logger.info(
