@@ -118,6 +118,7 @@ else.
   ``in_solver``, for the ``implicit`` solver
 * Throttled runs start from the exit pressure the last iteration settled at, or
   that the run beside ``restart:`` reached
+* Skip the initial guess when starting from a stored flow field, which overwrites it
 * Mesh once for every point of a ``chic`` run, and for the retry of a diverged one
 * Fix restart file paths on Windows
 

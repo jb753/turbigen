@@ -94,7 +94,7 @@ class Seed:
         Parameters
         ----------
         grid : ember.grid.Grid
-            A meshed grid carrying the meridional guess, which is overwritten.
+            A meshed grid. It needs no flow field, and any it has is overwritten.
         machine : Machine
             The design the grid was meshed from; its nominal mean line is the
             target the field's levels are moved onto.

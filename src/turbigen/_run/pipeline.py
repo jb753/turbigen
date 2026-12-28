@@ -131,18 +131,18 @@ def prepare(config, restart_path=None, warm=None):
     nozzle.morph(grid, machine, config.operating_point)
 
     bconds.apply(grid, machine, config.operating_point, config.inlet_profile)
-    guess.apply(grid, machine)
 
-    # A stored field supersedes the meridional guess. Applied after it rather
-    # than instead of it, so that a block the field cannot fill is still left
-    # with something sane in it. An explicit or chained `restart_path` wins; a
-    # `warm` seed (a database neighbour's field, perturbed onto this design's
+    # A stored field fills every node of every block, or raises, so the guess is
+    # only for a grid that has none. An explicit or chained `restart_path` wins;
+    # a `warm` seed (a database neighbour's field, perturbed onto this design's
     # mean line) is the fallback for the first solve of a loop when nothing has
     # been chained yet.
     if restart_path is not None:
         restart.apply(grid, restart_path)
     elif warm is not None:
         warm.apply(grid, machine)
+    else:
+        guess.apply(grid, machine)
 
     return config, machine, grid
 

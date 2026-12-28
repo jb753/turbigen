@@ -8,6 +8,7 @@ and the reason primitives are stored instead.
 
 Test cases:
 - test_a_saved_field_comes_back_unchanged: the round trip, at one resolution
+- test_a_stored_field_needs_no_guess: neither a restart nor a seed works one out
 - test_a_field_can_be_restarted_onto_a_finer_mesh: interpolated in index space
 - test_a_field_is_not_reinterpreted_by_a_changed_datum: why not conserved
 - test_the_file_holds_primitives_only: no coordinates, no conserved, and
@@ -33,7 +34,7 @@ import pytest
 from test_mixout import CASCADE
 
 from turbigen import case
-from turbigen._run import pipeline, restart
+from turbigen._run import guess, pipeline, restart, warm_field
 from turbigen.config import Config
 
 
@@ -62,6 +63,27 @@ def test_a_saved_field_comes_back_unchanged(solved):
             rtol=1e-5,
             err_msg=f"{name} did not survive the round trip",
         )
+
+
+def test_a_stored_field_needs_no_guess(solved, monkeypatch):
+    """The guess would only be overwritten, so it is not worked out, and the
+    field fills the grid without it."""
+    config, grid, path = solved
+
+    def refuse(*_):
+        raise AssertionError("a guess was made")
+
+    monkeypatch.setattr(guess, "apply", refuse)
+
+    *_, restarted = pipeline.prepare(config, path)
+    _assert_same_field(restarted, grid, rtol=1e-5)
+
+    *_, seeded = pipeline.prepare(config, warm=warm_field.Seed(path))
+    for block in seeded:
+        assert np.isfinite(block.conserved_nd).all()
+
+    with pytest.raises(AssertionError, match="a guess was made"):
+        pipeline.prepare(config)
 
 
 def test_a_field_can_be_restarted_onto_a_finer_mesh(solved):
