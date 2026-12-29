@@ -207,9 +207,10 @@ class _Chain:
     about directories. That is why nothing was added to `Result` and nothing
     was read back off disk.
 
-    The grid and the march history are dropped from what is kept. A stripped
-    `Result` is a few hundred numbers where a grid is tens of megabytes, which
-    is the difference between keeping every pass and keeping none.
+    The machine, the cuts and the march history are dropped from what is kept. A
+    stripped `Result` is a few hundred numbers, where the blades of a machine keep
+    tens of megabytes of the sections they were meshed at, and so the difference
+    between keeping every pass and keeping none.
     """
 
     out_dir: Path
@@ -317,7 +318,10 @@ class _Chain:
                 config_now, inlet_profile=result.inlet_profile
             )
         self.trajectory.append(
-            (config_now, dataclasses.replace(result, cuts=None, history=None))
+            (
+                config_now,
+                dataclasses.replace(result, machine=None, cuts=None, history=None),
+            )
         )
 
         return result

@@ -2202,3 +2202,33 @@ def test_the_outermost_stations_do_not_move_the_fit(monkeypatch):
         return solution_profiles.exit_profile(None, bconds.LegendreModes(), 3)
 
     assert measured(spiked)["DPo"] == pytest.approx(measured(clean)["DPo"])
+
+
+def test_the_machines_of_past_iterations_are_let_go(tmp_path, monkeypatch):
+    """The blades of each hold tens of megabytes, and nothing reads them again:
+    a loop is drawn from the errors, which stay."""
+    import gc
+    import weakref
+
+    from turbigen._run import loop
+
+    config = build()
+    alive = []
+
+    def solve(config_now, *_, **__):
+        machine = config_now.design()
+        alive.append(weakref.ref(machine))
+        return Result(machine=machine, converged=True, error={"k": 1.0})
+
+    monkeypatch.setattr(loop.pipeline, "solve", solve)
+    monkeypatch.setattr(loop, "write_input", lambda *_: tmp_path)
+
+    runner = loop._Chain(out_dir=tmp_path)
+    for i_iter in range(3):
+        result = runner(config, i_iter)
+    assert result.machine is alive[-1]()
+
+    del result
+    gc.collect()
+    assert [ref() for ref in alive] == [None] * 3
+    assert [kept.error for _, kept in runner.trajectory] == [{"k": 1.0}] * 3
