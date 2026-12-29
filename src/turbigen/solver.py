@@ -75,8 +75,9 @@ class Solver(Node):
     as any other solve [--].
 
     The flow need not settle while the design is still moving, as each iteration
-    goes on from the last. The flow of the converged design may not have settled
-    either: `run` it from its restart field to settle it. The most steps, for a
+    goes on from the last. Once the design is within tolerance it is solved again as
+    it stands, for as many steps as any other solve, and has converged only if it is
+    still within tolerance; if not, the iterations carry on. The most steps, for a
     solver that stops when the flow has settled. Not used by a `run`, or for the
     points of a `chic`.
     """

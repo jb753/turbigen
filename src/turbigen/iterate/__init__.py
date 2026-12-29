@@ -272,7 +272,8 @@ class Iteration(Node):
 
     max_iter: int = 10
     """Most design iterations before giving up. A design that converges stops
-    without reaching it."""
+    without reaching it. Solving a design again in full, to confirm one found with
+    `solver.n_step_restart`, does not count."""
 
     warp_mesh: bool = False
     """Warp one iteration's grid onto the next, in place of meshing each.

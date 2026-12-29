@@ -194,7 +194,7 @@ def _stored_beside(config_path, config, say):
 class _Chain:
     """Solve one iteration per call, chaining the field and keeping the record.
 
-    What `iterate.converge` calls, satisfying the ``(config, i_iter)`` contract
+    What `iterate.converge` calls, satisfying the ``(config, i_iter, full)`` contract
     it asks for while carrying the two things that have to survive between
     calls. A closure did this and carried `previous` by `nonlocal`; a second
     piece of hidden state in a nested function is where that stops being
@@ -242,7 +242,7 @@ class _Chain:
     """Draw each iteration's report; False, as ``--no-report`` asks, saves only
     what it would plot."""
 
-    def __call__(self, config_now, i_iter):
+    def __call__(self, config_now, i_iter, full=False):
         iter_dir = self.out_dir / f"iter_{i_iter:04d}"
         iter_dir.mkdir(parents=True, exist_ok=True)
         iterate.logger.info(f"Iteration {i_iter} in {iter_dir}")
@@ -292,7 +292,7 @@ class _Chain:
             keep_grid=self.keep_grid,
             report=self.report,
             follow=True,
-            short=not first,
+            short=not (first or full),
         )
         start, self.previous = self.previous, iter_dir / RESTART_NAME
 
@@ -408,8 +408,12 @@ def converge_design(
     )
 
     if config.iterate.correct:
+        solver = config.solver
         config, result, converged = _loop.converge(
-            config, runner, config.iterate.max_iter
+            config,
+            runner,
+            config.iterate.max_iter,
+            confirm=solver is not None and 0 < solver.n_step_restart < solver.n_step,
         )
     else:
         # Nothing to correct, so the loop is one pass of it, settled only if

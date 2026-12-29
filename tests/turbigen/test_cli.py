@@ -2230,6 +2230,32 @@ def test_later_iterations_march_the_restart_steps(iterate_case, marches, monkeyp
     assert [march.n_step for march in marches] == [10, 4, 5, 4]
 
 
+def test_a_design_from_a_short_solve_is_confirmed(settled_case, marches, monkeypatch):
+    """The last iteration solves the same design in full, and is what is kept."""
+    from turbigen.iterate import _loop
+
+    verdicts = iter([False, True, True])
+    monkeypatch.setattr(_loop, "converged", lambda config, result: next(verdicts))
+
+    out = settled_case.parent
+    code = main.main(
+        [
+            "iterate",
+            str(settled_case),
+            "-s",
+            "iterate.max_iter=2",
+            "-s",
+            "solver.n_step_restart=4",
+            "--no-report",
+        ]
+    )
+
+    assert code == 0
+    assert [march.n_step for march in marches] == [10, 4, 10]
+    assert (out / cli.OUTPUT_NAME).is_file()
+    assert len(list(out.glob("iter_*"))) == 3
+
+
 def test_a_settled_design_leaves_a_run_directory(settled_case):
     """A finished iterate reads as a run, because that is what it is now."""
     out = settled_case.parent

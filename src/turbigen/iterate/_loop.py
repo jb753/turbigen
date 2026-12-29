@@ -329,7 +329,7 @@ def resolve(config, max_iter=10):
     )
 
 
-def converge(config, run, max_iter=10):
+def converge(config, run, max_iter=10, confirm=False):
     """Iterate `config` until every error is within tolerance.
 
     Parameters
@@ -342,7 +342,13 @@ def converge(config, run, max_iter=10):
         knows nothing of output directories, restarts or the CLI --- and a test
         can iterate a cheap analytic stand-in with no CFD at all.
     max_iter : int
-        Most iterations to run before giving up.
+        Most designs to try before giving up.
+    confirm : bool
+        Whether `run` cuts its solves short after the first. A design found within
+        tolerance by one that was is then run again as it stands, with ``full=True``,
+        and has converged only if it is still within tolerance. Otherwise the loop
+        carries on from the errors of the full solve. These runs are numbered with
+        the rest but are not counted in `max_iter`, as they try no new design.
 
     Returns
     -------
@@ -355,9 +361,12 @@ def converge(config, run, max_iter=10):
     """
     result = None
     before = []
+    i_iter = n_design = 0
+    # Whether this solve is to be in full only to confirm the one before
+    confirming = False
 
-    for i_iter in range(max_iter):
-        result = run(config, i_iter)
+    while n_design < max_iter:
+        result = run(config, i_iter, full=True) if confirming else run(config, i_iter)
 
         # A march that blew up measures nothing: its mixed-out mean line is
         # whatever the NaNs averaged to, and stepping on that would move the
@@ -391,8 +400,25 @@ def converge(config, run, max_iter=10):
         logger.info(f"Iteration {i_iter}:\n{format_table(stepping, result)}")
 
         if converged(stepping, result):
+            # The last step was a real one, or the loop would have stopped before
+            # it, and a short solve may not have seen the whole of its effect.
+            if confirm and i_iter > 0 and not confirming:
+                logger.info(
+                    f"Within tolerance at iteration {i_iter}, on a shortened solve. "
+                    "Solving the same design in full to confirm it."
+                )
+                confirming = True
+                i_iter += 1
+                continue
+
             logger.info(f"Converged after {i_iter + 1} iteration(s).")
             return config, result, True
+
+        if confirming:
+            logger.info(
+                "Out of tolerance once solved in full, so correcting the design again."
+            )
+            confirming = False
 
         # `iterate` is put back whole because `stepping` holds only the
         # solution iterators.
@@ -400,6 +426,8 @@ def converge(config, run, max_iter=10):
             step(stepping, result, before), iterate=config.iterate
         )
         before.append((unknowns(stepping), measured_errors(stepping, result)))
+        i_iter += 1
+        n_design += 1
 
     logger.warning(f"Not converged after {max_iter} iteration(s).")
     return config, result, False

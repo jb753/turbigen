@@ -566,6 +566,13 @@ solves again.
 It owns only the loop. Each iteration is an ordinary `run` in a directory of
 its own, chained so that iteration *k+1* starts from *k*'s flow field:
 
+With `solver.n_step_restart` set, iterations after the first are marched for only
+that many steps, which is enough to steer the design but not to settle the flow
+after its last correction. So a design found within tolerance is solved once more as
+it stands, in full, as an iteration of its own. If it is still within tolerance it
+has converged; if not, the loop carries on from what the full solve measured. These
+solves do not count towards `iterate.max_iter`.
+
 A design that **settles** ends up reading as a `run` directory, because that is
 what it now is:
 

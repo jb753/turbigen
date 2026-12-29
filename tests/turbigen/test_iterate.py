@@ -24,6 +24,10 @@ Test cases:
 - test_converge_reaches_the_answer: the loop, on an analytic error
 - test_converge_stops_on_a_diverged_march: a blown-up run measures nothing
 - test_converge_gives_up: and stops when it cannot
+- test_a_shortened_solve_is_confirmed_in_full: the same design, again, once
+- test_a_design_the_full_solve_moves_is_corrected_again: from what that measured
+- test_confirming_is_not_a_design_tried: so the last one allowed is confirmed too
+- test_a_first_solve_needs_no_confirming: it was in full
 - test_the_step_is_the_declared_gain: sign and size, every iteration
 - test_the_loop_holds_no_grids: a finished pass frees its field
 - test_deviation_error_is_zero_for_a_machine_that_matches: the measurement datum
@@ -464,6 +468,99 @@ def test_converge_gives_up():
     _, _, converged = _loop.converge(config, lambda c, i: Result(), max_iter=3)
 
     assert not converged
+
+
+class Lags(Fixed):
+    """A stand-in whose error is out by `lag` when the solve was cut short."""
+
+    lag: float = 0.0
+
+    def error(self, config, result):
+        ((name, error),) = super().error(config, result).items()
+        return {name: error + (self.lag if result.actual["short"] else 0.0)}
+
+
+def confirmed(iterator, max_iter=20, confirm=True):
+    """Converge on `iterator`; return the design, the verdict, and each solve as
+    its number, its design and whether it was in full."""
+    config = dataclasses.replace(
+        build(), iterate=iterate.Iteration(correct=(iterator,))
+    )
+    seen = []
+
+    def run(config_now, i_iter, full=False):
+        full = full or i_iter == 0
+        seen.append((i_iter, float(config_now.mean_line.psi), full))
+        return Result(actual={"short": not full})
+
+    final, _, converged = _loop.converge(
+        config, run, max_iter=max_iter, confirm=confirm
+    )
+    return final, converged, seen
+
+
+def test_a_shortened_solve_is_confirmed_in_full():
+    final, converged, seen = confirmed(Fixed(target=3.0, gain=1.0, tolerance=1e-3))
+
+    assert converged
+    # Missed, corrected, and the same design again
+    assert [(i, full) for i, _, full in seen] == [(0, True), (1, False), (2, True)]
+    assert seen[1][1] == seen[2][1] == final.mean_line.psi
+
+
+def test_a_design_the_full_solve_moves_is_corrected_again():
+    """A short solve that reads 0.1 low is content at 3.1, where a full one is not."""
+    iterator = Lags(target=3.0, gain=1.0, tolerance=0.06, clip=1.0, lag=-0.1)
+    config = dataclasses.replace(
+        build(), iterate=iterate.Iteration(correct=(iterator,))
+    )
+    config = _loop.selected(config, from_solution=True)
+    config = iterator.with_unknowns(config, {"toy": 4.1})
+    seen = []
+
+    def run(config_now, i_iter, full=False):
+        full = full or i_iter == 0
+        seen.append((i_iter, round(float(config_now.mean_line.psi), 6), full))
+        # The second short solve has caught up with the first correction
+        return Result(actual={"short": not full and i_iter == 1})
+
+    final, _, converged = _loop.converge(config, run, max_iter=20, confirm=True)
+
+    assert converged
+    assert seen == [
+        (0, 4.1, True),
+        (1, 3.1, False),  # Within tolerance as it was read
+        (2, 3.1, True),  # But not in full
+        (3, 3.0, False),
+        (4, 3.0, True),
+    ]
+    assert final.mean_line.psi == pytest.approx(3.0)
+
+
+def test_confirming_is_not_a_design_tried():
+    iterator = Fixed(target=3.0, gain=1.0, tolerance=1e-3)
+
+    _, converged, seen = confirmed(iterator, max_iter=2)
+    assert converged
+    assert len(seen) == 3
+
+    # And one that no full solve will agree with still gives up
+    iterator = Lags(target=3.0, gain=0.0, tolerance=0.1, lag=1.4)
+    _, converged, seen = confirmed(iterator, max_iter=3)
+    assert not converged
+    assert [full for _, _, full in seen] == [True, False, True, False, True]
+
+
+def test_a_first_solve_needs_no_confirming():
+    """Nor does any if they are not cut short."""
+    _, converged, seen = confirmed(Fixed(target=3.0, slope=0.0))
+    assert converged
+    assert len(seen) == 1
+
+    iterator = Fixed(target=3.0, gain=1.0, tolerance=1e-3)
+    _, converged, seen = confirmed(iterator, confirm=False)
+    assert converged
+    assert [full for _, _, full in seen] == [True, False]
 
 
 #
