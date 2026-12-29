@@ -233,7 +233,8 @@ def warm_start(config, anchor, exclude=(), samples=None):
     variables = config.database.candidates(config, samples)
 
     X = gather(samples, variables)
-    U = np.array([[_loop.unknowns(s)[name] for name in names] for s in samples], float)
+    knobs = [_loop.unknowns(sample) for sample in samples]
+    U = np.array([[found[name] for name in names] for found in knobs], float)
     xq = gather([config], variables)[0]
 
     lo, span = _scale(X)

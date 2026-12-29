@@ -36,9 +36,9 @@ def test_restart_steps_fewer_than_are_averaged_are_refused():
 
 
 def test_the_implicit_solver_has_embers_defaults():
-    implicit_solver = pytest.importorskip("ember.implicit_solver")
+    implicit = pytest.importorskip("ember.implicit")
     ours = solver.Implicit(n_step=1)
-    theirs = implicit_solver.ImplicitSolver(n_step=1)
+    theirs = implicit.ImplicitSolver(n_step=1)
     for field in dataclasses.fields(theirs):
         assert getattr(ours, field.name) == getattr(theirs, field.name), field.name
     assert ours.type == "implicit"

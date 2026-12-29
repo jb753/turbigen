@@ -29,7 +29,7 @@ import ember.solver
 from turbigen.node import Node
 
 try:
-    from ember.implicit_solver import ImplicitSolver
+    from ember.implicit import ImplicitSolver
 except ImportError:  # an ember from before it had one
     ImplicitSolver = None
 
@@ -176,7 +176,7 @@ if ImplicitSolver is not None:
         """The ember implicit solver, for some hundreds of steps in place of thousands.
 
         As :class:`Ember`, every field, ``run``, ``soft`` and ``restart`` come from
-        :class:`~ember.implicit_solver.ImplicitSolver`. The equations it solves are
+        :class:`~ember.implicit.ImplicitSolver`. The equations it solves are
         those of :class:`Ember`, for a perfect gas and joins that match. Its march
         has a gentle start of its own, so `n_step_soft` is rarely needed, and `n_step` is
         the most steps it takes: it stops once the flow has settled.

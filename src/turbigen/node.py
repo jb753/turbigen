@@ -46,6 +46,7 @@ float even when the file quoted it, and ``mu: null`` is an error rather than a
 """
 
 import dataclasses
+import functools
 import types
 import typing
 from collections.abc import Mapping
@@ -175,6 +176,16 @@ def _to_config(value):
 def _type_name(annotation):
     """Return a readable name for an annotation, for an error message."""
     return getattr(annotation, "__name__", None) or str(annotation)
+
+
+@functools.cache
+def _hints(cls):
+    """Return the types of the fields of `cls`, worked out once.
+
+    A fifth of the time to read a config otherwise, which matters to a database of
+    hundreds of them. Read only: every caller is handed the same dict.
+    """
+    return get_type_hints(cls)
 
 
 def _strip_none(annotation):
@@ -443,7 +454,7 @@ class Node:
                     f"{cls.__name__} has type {cls.type!r}, got {declared!r}."
                 )
 
-        hints = get_type_hints(cls)
+        hints = _hints(cls)
         fields = dataclasses.fields(cls)
 
         kwargs = {}
