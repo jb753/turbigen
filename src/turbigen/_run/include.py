@@ -35,17 +35,6 @@ import yaml
 
 logger = logging.getLogger("turbigen")
 
-_COMPOSER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
-"""Loader used to look at a file's key structure before it is built.
-
-Only the shape is wanted, so this deliberately does *not* go through
-:func:`ember.yaml_util._float_loader`: scientific notation matters to values
-and a duplicate key is a question about keys. Composing is a second parse of
-the same text, which is why it is worth using the C loader where there is one
---- the pure-Python one is the difference between 0.15 s and 7.7 s on a
-multi-megabyte scalar.
-"""
-
 INCLUDE_KEY = "include"
 """Top-level key naming the files to merge underneath this one."""
 
@@ -244,9 +233,13 @@ def _load(path):
     # with a degree sign in a comment reads differently on a machine that is
     # not UTF-8, and YAML is UTF-8 by specification anyway.
     with open(path, "r", encoding="utf-8") as stream:
-        _check_unique(yaml.compose(stream, Loader=_COMPOSER), path)
-
-    data = ember.yaml_util.read_yaml(path)
+        loader = ember.yaml_util._float_loader()(stream)
+        try:
+            node = loader.get_single_node()
+            _check_unique(node, path)
+            data = None if node is None else loader.construct_document(node)
+        finally:
+            loader.dispose()
 
     # An empty file is a mapping of nothing, not a None to trip over three
     # frames later.

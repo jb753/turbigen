@@ -344,7 +344,7 @@ class Cuts:
         arrays["manifest"] = np.array(json.dumps(manifest))
         if stamp is not None:
             arrays[STAMP_KEY] = np.array(stamp)
-        np.savez_compressed(path, **arrays)
+        np.savez(path, **arrays)
 
     @classmethod
     def load(cls, path, fluid):

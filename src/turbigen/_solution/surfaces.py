@@ -916,38 +916,33 @@ def _span_cut(surface, xr_cut, *fields):
     Q = np.asarray(xr_cut, dtype=float)
     ni, nj = P.shape[:2]
 
-    P0 = P[:, :-1, None, :]
-    dP = P[:, 1:, None, :] - P0
-    Q0 = Q[:-1]
-    dQ = Q[1:] - Q0
-
-    def cross(a, b):
-        return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
+    Px, Pr = P[:, :-1, None, 0], P[:, :-1, None, 1]
+    dPx, dPr = P[:, 1:, None, 0] - Px, P[:, 1:, None, 1] - Pr
+    Qx, Qr = Q[:-1].T
+    dQx, dQr = (Q[1:] - Q[:-1]).T
 
     # P0 + t dP = Q0 + u dQ, for every surface segment against every curve
-    # segment at once.
-    denom = cross(dP, dQ)
-    w = Q0 - P0
+    # segment at once. Few surface segments reach the line of a curve segment, so
+    # only for those is it asked whether they reach the segment itself.
+    denom = dPx * dQr - dPr * dQx
     with np.errstate(divide="ignore", invalid="ignore"):
-        t = cross(w, dQ) / denom
-        u = cross(w, dP) / denom
+        t = ((Qx - Px) * dQr - (Qr - Pr) * dQx) / denom
+    hit = (denom != 0.0) & (t >= -_JOINT_TOL) & (t <= 1.0 + _JOINT_TOL)
+    i, j, k = np.nonzero(hit)
+    t = t[i, j, k]
+    u = (Qx[k] - Px[i, j, 0]) * dPr[i, j, 0] - (Qr[k] - Pr[i, j, 0]) * dPx[i, j, 0]
+    u /= denom[i, j, k]
 
     # The end segments of the curve run on as rays past its ends.
-    u_lo = np.full(len(Q0), -_JOINT_TOL)
-    u_hi = np.full(len(Q0), 1.0 + _JOINT_TOL)
+    u_lo = np.full(len(Qx), -_JOINT_TOL)
+    u_hi = np.full(len(Qx), 1.0 + _JOINT_TOL)
     u_lo[0] = -np.inf
     u_hi[-1] = np.inf
-
-    hit = (
-        (denom != 0.0)
-        & (t >= -_JOINT_TOL)
-        & (t <= 1.0 + _JOINT_TOL)
-        & (u >= u_lo)
-        & (u <= u_hi)
-    )
+    on = (u >= u_lo[k]) & (u <= u_hi[k])
 
     # First along j: the least j + t over every curve segment hit.
-    pos = np.where(hit, np.arange(nj - 1)[None, :, None] + t, np.inf).min(axis=(1, 2))
+    pos = np.full(ni, np.inf)
+    np.minimum.at(pos, i[on], j[on] + t[on])
     found = np.isfinite(pos)
     i = np.arange(ni)
     j = np.where(found, np.clip(np.floor(pos), 0, nj - 2), 0).astype(int)
