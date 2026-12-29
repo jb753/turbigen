@@ -10,6 +10,7 @@ decides where a run's directory is; that is :mod:`turbigen._cli`.
 
 import dataclasses
 import datetime
+import gc
 import importlib.metadata
 import json
 import logging
@@ -427,6 +428,10 @@ def soft_start(solver, grid, n_step=None, workdir=None):
 def _solve_following(solver, grid, workdir, follower):
     """March `grid`, with a `follower` for its inlet if there is one. A solver knows
     nothing of `adjust` unless :meth:`~turbigen.solver.Solver.can_adjust` says so."""
+    # The march is when a run holds the most memory, and a grid refers to itself, so
+    # that of the last iteration stays until it is collected
+    gc.collect()
+
     if follower is None:
         return solver.solve(grid, workdir)
     return solver.solve(grid, workdir, adjust=follower)
