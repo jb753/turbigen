@@ -858,6 +858,20 @@ def test_a_deficit_past_the_whole_dynamic_head_is_clipped(shrouded):
     assert DPo == pytest.approx(np.maximum(wanted, -1.0), abs=1e-3)
 
 
+@pytest.mark.parametrize("Alpha", [-35.0, 0.0, 77.0])
+def test_a_yaw_angle_is_clipped_unless_the_design_is_as_steep(Alpha):
+    """A profile that runs away stops short of ninety degrees; the inlet of a
+    radial turbine, past the limit by design, is left as it was asked for."""
+    inlet = types.SimpleNamespace(Po=1.2e5, P=1e5, To=310.0, T=300.0, Alpha=Alpha, Beta=0.0)
+    spf = np.linspace(0.0, 1.0, 5)
+    profile = bconds.Sampled(spf=tuple(spf), DAlpha=(-50.0, -5.0, 0.0, 5.0, 10.0))
+
+    wanted = Alpha + profile.column("DAlpha", spf)
+    if abs(Alpha) < 60.0:
+        wanted = np.clip(wanted, -60.0, 60.0)
+    assert profile.state(spf, inlet)["Alpha"] == pytest.approx(wanted)
+
+
 def test_an_omitted_column_stays_uniform(shrouded):
     machine, grid = shrouded
 

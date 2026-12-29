@@ -27,6 +27,13 @@ A profile that is still being iterated can ask for less, which leaves nothing to
 drive the flow in and reverses it at the wall.
 """
 
+ALPHA_MAX = 60.0
+"""Steepest yaw angle an inlet is given, either way, by a profile [deg].
+
+A profile that is still being iterated can run on past ninety. Not for a design
+that is itself steeper than this, as the inlet of a radial turbine is.
+"""
+
 
 class InletProfile(Node):
     """A non-uniform inlet, as a spanwise perturbation from the mean line.
@@ -80,8 +87,9 @@ class InletProfile(Node):
     def state(self, spf, inlet):
         """Return the absolute inlet state at span fractions `spf`.
 
-        ``DPo`` is held at or above :data:`DPO_MIN` here, not in the numbers the
-        profile carries, so an iterator moving those still converges on them.
+        ``DPo`` is held at or above :data:`DPO_MIN` and the yaw angle within
+        :data:`ALPHA_MAX` here, not in the numbers the profile carries, so an
+        iterator moving those still converges on them.
 
         The node that defines what its numbers mean is the node that turns them
         into a state, which is why this lives here rather than in `apply` ---
@@ -111,10 +119,14 @@ class InletProfile(Node):
         q = Po - float(inlet.P)
         dT = To - float(inlet.T)
 
+        Alpha = float(inlet.Alpha) + self.column("DAlpha", spf)
+        if abs(float(inlet.Alpha)) < ALPHA_MAX:
+            Alpha = np.clip(Alpha, -ALPHA_MAX, ALPHA_MAX)
+
         return {
             "Po": Po + np.maximum(self.column("DPo", spf), DPO_MIN) * q,
             "To": To + self.column("DTo", spf) * dT,
-            "Alpha": float(inlet.Alpha) + self.column("DAlpha", spf),
+            "Alpha": Alpha,
             "Beta": float(inlet.Beta) + self.column("DBeta", spf),
         }
 

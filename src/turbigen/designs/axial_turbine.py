@@ -72,6 +72,10 @@ class AxialTurbine(MeanLineDesign):
     """Largest acceptable rotor exit relative Mach number [--]. A limit checked
     once the stage is designed, not a target."""
 
+    Alpha1_max: float = 60.0
+    """Steepest acceptable stage inlet yaw angle, either way, and so the exit's
+    [deg]. A limit checked once the stage is designed, not a target."""
+
     #
     # SHARED DEFINITIONS
     #
@@ -253,6 +257,14 @@ class AxialTurbine(MeanLineDesign):
                 f"number Ma3_rel={Ma3_rel} exceeds Ma3_rel_max={self.Ma3_rel_max}."
             )
 
+        # And the inlet angle, which is whatever the stage leaves at
+        Alpha1 = float(ml.inlet.Alpha)
+        if abs(Alpha1) > self.Alpha1_max:
+            raise DesignError(
+                f"Mean-line type {self.type!r}: stage inlet yaw angle "
+                f"Alpha1={Alpha1} is steeper than Alpha1_max={self.Alpha1_max}."
+            )
+
         return ml
 
     def backward(self, ml):
@@ -276,6 +288,7 @@ class AxialTurbine(MeanLineDesign):
             # to reach, so declare it deliberately not invertible.
             "Ma1_max": None,
             "Ma3_rel_max": None,
+            "Alpha1_max": None,
             # Diagnostics
             "Alpha1": ml.inlet.Alpha,
             "Ma1": flat.Ma[0],

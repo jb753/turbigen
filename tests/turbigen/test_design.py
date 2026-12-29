@@ -446,6 +446,17 @@ def test_axial_turbine_refuses_a_rotor_exit_relative_mach_number_over_the_limit(
         tight.design()
 
 
+def test_axial_turbine_refuses_an_inlet_angle_over_the_limit():
+    # A turbine leaves, and so enters, with swirl against the rotation: the
+    # limit is on the size of a negative angle.
+    config = build_config("axial_turbine")
+    Alpha1 = float(config.design().mean_line.inlet.Alpha)
+    assert -60.0 < Alpha1 < 0.0
+
+    with pytest.raises(DesignError, match="Alpha1_max"):
+        axial_turbine(Alpha1_max=0.5 * abs(Alpha1)).design()
+
+
 def test_axial_turbine_stator_is_stationary():
     ml = build_config("axial_turbine").design().mean_line
 
