@@ -160,23 +160,25 @@ def test_the_trailing_edge_can_be_left_out_of_wall_distance(machine, resampled_b
     grid = resampled_base.copy()
     grid.set_L_ref(1.0)
     patches = [list(b.patches) for b in grid]
-    walls = [b._get_wall_nodes() for b in grid]
+    walls = [b._get_face_wall_arrays() for b in grid]
     OHPassage.from_dict(MESH).wall_distance(grid, machine)
     counted = [np.array(b.wdist) for b in grid]
     OHPassage.from_dict({**MESH, "wall_TE": False}).wall_distance(grid, machine)
 
     for block, before, wall, wdist in zip(grid, patches, walls, counted):
         assert [id(p) for p in block.patches] == [id(p) for p in before]
-        np.testing.assert_array_equal(block._get_wall_nodes(), wall)
+        for after, was in zip(block._get_face_wall_arrays(), wall):
+            np.testing.assert_array_equal(after, was)
         assert (block.wdist >= wdist).all(), block.label
 
     # The second row has a tip gap, over which the O block's face is no wall
     for i_row, row in enumerate(machine.rows):
         block = grid[f"row{i_row}_O"]
-        solid = block._get_wall_nodes()[:, :, 0]
-        assert solid[0].all() == (not row.tip_gap)
+        blade = block._get_face_wall_arrays()[2][0, :, 0] == 0
+        assert blade.all() == (not row.tip_gap)
         for j in range(1, block.shape[1] - 1):
-            if not solid[0, j]:
+            # The edge of the tip is left out: the tip itself is still a wall
+            if not blade[j - 1 : j + 1].all():
                 continue
             xr = np.stack((block.x[:, j, 0], block.r[:, j, 0]), axis=-1).astype(float)
             m, spf = machine.annulus.evaluate_mspf(xr)
