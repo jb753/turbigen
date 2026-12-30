@@ -466,24 +466,27 @@ wheels = [
 
 [[package]]
 name = "ember-cfd"
-version = "0.9.1"
+version = "0.10.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
     { name = "pykdtree" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4b/a7/7d0242d97160d6586877753d9ac96b94ee8db2135c925af34428099949a2/ember_cfd-0.9.1.tar.gz", hash = "sha256:dbbea6121ceda2354d367e93dff37b3f838ed01ea3f8d6d96ea4d871d32b268d", size = 4022486, upload-time = "2026-12-24T01:26:42.401Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/93/0e/cf788209565446bcb09d3dd1b253e738213a95d86c744d63d2b49403abdd/ember_cfd-0.10.1.tar.gz", hash = "sha256:71c11332873d04e1c93d364582fe94c6729d1daa6217afc8db9c1eb39a7393d1", size = 4235077, upload-time = "2026-12-30T08:28:12.817Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8e/98/179590928b8b17c75665e07a204bf63dd42c890164066a1ce52b7e8d3b78/ember_cfd-0.9.1-cp312-cp312-macosx_26_0_arm64.whl", hash = "sha256:4651bb62643b11fde0cd7bb013160d769b4a91e6928798eb17970b417ee169ed", size = 2934483, upload-time = "2026-12-24T01:26:29.764Z" },
-    { url = "https://files.pythonhosted.org/packages/79/3e/a816ab478ec9d78b9a887d8f8a4a7a81c1b7eb017367dd2f94b755a62e93/ember_cfd-0.9.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:812a9809b0e5b1f000fac8d1b23f4a2ca394aa1e68d6b90dc31d28b906bac381", size = 2519211, upload-time = "2026-12-24T01:26:31.424Z" },
-    { url = "https://files.pythonhosted.org/packages/31/13/372509f8b6c355064d279c00f78ce94cae01ec1f98923d2ae30369039be5/ember_cfd-0.9.1-cp312-cp312-win_amd64.whl", hash = "sha256:0f45b9d68f752903fb9ec2dfe252917a698b9e408c7880298f0c805fb8b1bafb", size = 2893815, upload-time = "2026-12-24T01:26:32.727Z" },
-    { url = "https://files.pythonhosted.org/packages/4d/0a/24c86aed860d2c53734c6383a007daed11ddf336dcc89551ea32f314af64/ember_cfd-0.9.1-cp313-cp313-macosx_26_0_arm64.whl", hash = "sha256:dc9f7a108e2d3982f17e988250931984f306a806a0caa61d6ec8772024a5eb00", size = 2934785, upload-time = "2026-12-24T01:26:34.139Z" },
-    { url = "https://files.pythonhosted.org/packages/d4/69/d1a361fb5e2a2ea7c637e380dc915d19961c9507ef7ab00cf4fa378813fc/ember_cfd-0.9.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:095f52bc5116f6919cb047b679595214cd7063195f483bdb0baa6e6bdf936932", size = 2519411, upload-time = "2026-12-24T01:26:35.488Z" },
-    { url = "https://files.pythonhosted.org/packages/e0/98/71f9b077ed0af0f416a4de8c731c974b776beab11a9585f80f7330b5fe50/ember_cfd-0.9.1-cp313-cp313-win_amd64.whl", hash = "sha256:8d49849f822e81bebc1f6c3cad4cfa4507366734e2de5be083539b1a49b37fb8", size = 2894018, upload-time = "2026-12-24T01:26:36.887Z" },
-    { url = "https://files.pythonhosted.org/packages/03/7e/3061e5e46d6fc524525f2c6f158fc79f8e639905c3e961aba72c52fe226e/ember_cfd-0.9.1-cp314-cp314-macosx_26_0_arm64.whl", hash = "sha256:eb70260d581b9115e174d61f1cdcd3947864790730b51311c86b6320f7f4d850", size = 2934874, upload-time = "2026-12-24T01:26:38.311Z" },
-    { url = "https://files.pythonhosted.org/packages/f2/ba/154962872c571c3d6cbff843d87c2fa488ae6f96af579cc8b4811a811abe/ember_cfd-0.9.1-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:f5ba3bbc95f4a6a39f1d127b6233271d20532ccac9a832d95103768bdee3c026", size = 2519398, upload-time = "2026-12-24T01:26:39.639Z" },
-    { url = "https://files.pythonhosted.org/packages/9d/21/ce70ddddd0e43b8588e7315f975ed25bbc4c1be4c6373b568dde1de7e11a/ember_cfd-0.9.1-cp314-cp314-win_amd64.whl", hash = "sha256:406facda76ae0d91d6bd8f2e0c4b64ae0058a2868191390f74093864dcaf8b8c", size = 2970741, upload-time = "2026-12-24T01:26:40.951Z" },
+    { url = "https://files.pythonhosted.org/packages/91/83/a80c753e71a433871b3f4134effac7c269409a533aaac18311806c07a3f1/ember_cfd-0.10.1-cp312-cp312-macosx_26_0_arm64.whl", hash = "sha256:e44c9c95e9300682070d436ede24e3b5cd40e96675decbc164d848559895c58a", size = 3193890, upload-time = "2026-12-30T08:27:54.574Z" },
+    { url = "https://files.pythonhosted.org/packages/48/7f/0f851e680fe33ca02264e62de590c7dca29884a2cc7ebd05312ba1913411/ember_cfd-0.10.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:139e4043048fb7a8c5cf1e89eed25cda95ab73d1ec4128c79d88f7004ebb9790", size = 2025124, upload-time = "2026-12-30T08:27:56.259Z" },
+    { url = "https://files.pythonhosted.org/packages/a4/2f/4b134fc626c72288ec47bd84b74dc889f02393df2a1ad97e206b0a5c98bc/ember_cfd-0.10.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a8834fa6b6f581c70014c7e39e104c57fcaa336d00e9b17dc95a34848c8a3ea4", size = 2675493, upload-time = "2026-12-30T08:27:57.531Z" },
+    { url = "https://files.pythonhosted.org/packages/ad/6d/8dca63d2060a8c107c856b0612d0a89f7f8f9d962dd5b19b6a5d9921520b/ember_cfd-0.10.1-cp312-cp312-win_amd64.whl", hash = "sha256:266b989ccf8bcab68ac541735f22a73f4f78cdef1c3020ca5b52b0fe37cc7d8b", size = 3063883, upload-time = "2026-12-30T08:27:58.852Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/bc/66da5590f5c7334b2a32d2905c558dddb0cbd6073fb61e1904c36bc3a434/ember_cfd-0.10.1-cp313-cp313-macosx_26_0_arm64.whl", hash = "sha256:a46c455e245609bf3fb2e0957d0db473cac90d2dad03706811b05bcb10fb5bf6", size = 3194142, upload-time = "2026-12-30T08:28:00.234Z" },
+    { url = "https://files.pythonhosted.org/packages/6b/a8/671cd04c8ff7ebf9b0b9ece41af4eeaceef878feab65ad204d5081f315b2/ember_cfd-0.10.1-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:29d08077a541d031151699eb0cbd94bf6af19f30e7ffffd75cca0ac4c8820acc", size = 2025282, upload-time = "2026-12-30T08:28:01.532Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/5d/901d19fa9026d07ddbbadadff6665bf77692d4bbf1836f235fd27e719e4b/ember_cfd-0.10.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:4218c2257fd187bb89ce61e7d1b4f5d061160b3711dabf386353f903d84cc1a4", size = 2675677, upload-time = "2026-12-30T08:28:03.372Z" },
+    { url = "https://files.pythonhosted.org/packages/1e/8b/fd5e0af584d1c82c5f0f43c2a1f9833c1c860704bff13c717ab4976a3dc3/ember_cfd-0.10.1-cp313-cp313-win_amd64.whl", hash = "sha256:3a10e65dcf40a1b9a54ef073a5e540ac7c5333c8c38327ca0f730ec1451e4824", size = 3064106, upload-time = "2026-12-30T08:28:04.926Z" },
+    { url = "https://files.pythonhosted.org/packages/59/7e/555cb1f6b9e842d808f0a6834e3221cf6d306e0a939658af8b10dd7d0bb9/ember_cfd-0.10.1-cp314-cp314-macosx_26_0_arm64.whl", hash = "sha256:80ba030566d26f37a9e6e5453e8a22eedd31bab47723480dc1d84fc411580999", size = 3194125, upload-time = "2026-12-30T08:28:06.821Z" },
+    { url = "https://files.pythonhosted.org/packages/cd/24/53c01dcb1cc30e6b578c2b2bf16275f456d0e47280891566bddc48a7cbcd/ember_cfd-0.10.1-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:d5beb7fa454051f9e34f0fa942226f5d966d370f5159406a42a731dd75c62b38", size = 2025463, upload-time = "2026-12-30T08:28:08.142Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/2f/e107bf4acebccd852a7f55879aeb9d7e7926302f1959e34a9bfecfaa0dd7/ember_cfd-0.10.1-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:755277f908c51a3c6b8317face9d451471cdf93f52cf710e3bf20f2962e6150e", size = 2675698, upload-time = "2026-12-30T08:28:09.543Z" },
+    { url = "https://files.pythonhosted.org/packages/ec/e1/48592e53b98f3790442b8de761958abe4a5e781aa9fc07f9218b4b406a36/ember_cfd-0.10.1-cp314-cp314-win_amd64.whl", hash = "sha256:ec3ddb76424c8336ca92f52dd869a6976db029274a6d6d97ca873adceacc1a5e", size = 3143481, upload-time = "2026-12-30T08:28:11.33Z" },
 ]
 
 [[package]]
@@ -2007,7 +2010,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ember-cfd", specifier = "~=0.9.1" },
+    { name = "ember-cfd", specifier = "~=0.10.1" },
     { name = "matplotlib", specifier = ">=3.10.9,<4" },
     { name = "numpy", specifier = ">=2.3,<3" },
     { name = "pykdtree", specifier = ">=1.4.3" },

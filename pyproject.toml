@@ -54,14 +54,17 @@ dependencies = [
     # lean, which the comp_022_stage inlet plane of the mesher's hard cases is;
     # 0.9.0 makes fluids immutable and takes numpy from 2.3; 0.9.1 logs every 50
     # steps by default and describes `Solver.n_step`, neither of which turbigen
-    # restates, and stops refusing some sound cuts and matching mixing planes.
+    # restates, and stops refusing some sound cuts and matching mixing planes;
+    # 0.10.0 adds `ember.implicit`, the solver the `implicit` type runs,
+    # and measures the wall distance to wall faces, which moves the losses;
+    # 0.10.1 has the implicit solver take less memory.
     # It ships wheels for every platform CI runs on -- which is what lets CI
     # install with --only-binary ember-cfd on runners that have no Fortran
     # toolchain.
     #
     # Keep in sync with the "ember" intersphinx URL in doc/conf.py, which must
     # point at the docs for the minor release pinned here.
-    'ember-cfd~=0.9.1',
+    'ember-cfd~=0.10.1',
 ]
 description = "Framework for turbomachinery design and computational fluid dynamics simulation"
 readme = "README.md"
