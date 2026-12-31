@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Whittle Laboratory Axial Turbine Designer</title><link rel="icon" href="favicon.png" type="image/png">
+<style>
+:root{color-scheme:light;--page:#fff;--surface:#fff;--ink:#000;--soft:#333;--axis:#c8c8c8;--bad:#c62f30;--blade:#8d8d8d;--line:#02b3d9;--grid:#e7e7e7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 Arial,sans-serif}
+main{padding:10px 16px 24px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:10px}a{color:var(--line)}header div{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 20px}header img{width:32px;height:40px;flex:none}h1{font-size:26px;line-height:1.15;margin:0}h2{font-size:16px;line-height:1.3;margin:0}
+p{margin:4px 0;color:var(--soft);max-width:110ch;font-size:13px}
+#layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:12px;height:calc(100vh - 72px);min-height:620px}
+section{background:var(--surface);border:1px solid var(--axis);border-radius:8px;padding:10px 12px;min-width:0;min-height:0}
+#side{overflow:auto}#side h2{margin-bottom:8px}
+label{display:grid;grid-template-columns:1fr auto;font-size:13px;margin-bottom:8px;color:var(--soft)}
+label output{color:var(--ink);font-variant-numeric:tabular-nums}label input{grid-column:1/-1;width:100%;margin:2px 0 0;accent-color:var(--line)}
+.buttons{display:flex;gap:8px;margin-top:12px}
+button{font:inherit;padding:6px 12px;border:1px solid var(--axis);border-radius:6px;background:var(--surface);color:var(--ink)}
+#go{background:#ededed;border-color:#8c8c8c;font-weight:bold;flex:1}#go:enabled:not(.bad):hover{background:#e0e0e0}button:disabled{opacity:.5}
+#go.bad{background:color-mix(in srgb,var(--bad) 12%,var(--surface));border-color:color-mix(in srgb,var(--bad) 45%,var(--surface));color:var(--bad);cursor:not-allowed}
+#state{display:flex;gap:8px;margin-top:10px}#status{font-size:13px;font-variant-numeric:tabular-nums}
+#spin{flex:none;width:16px;height:16px;margin-top:2px;border:2px solid var(--axis);border-top-color:var(--line);border-radius:50%;animation:spin 1s linear infinite}#spin[hidden]{display:none}@keyframes spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#spin{animation:none;border-color:var(--line)}}#status.bad{color:var(--bad)}
+#plots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:minmax(0,1.25fr) minmax(0,1fr);gap:12px;min-width:0}
+#plots section{display:flex;flex-direction:column;gap:6px;grid-column:span 2}#plots .half{grid-column:span 4}.pair{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.pair>div{display:flex;flex-direction:column;gap:4px;min-height:0}#plots .wide,#plots .third{grid-column:span 4}
+.head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;font-variant-numeric:tabular-nums;font-size:13px;color:var(--soft)}.head h2{color:var(--ink);white-space:nowrap}.head span{white-space:nowrap}
+.fill{position:relative;flex:1;min-height:0}.fill>*{position:absolute;inset:0;width:100%;height:100%;display:block}#shape{pointer-events:none}
+#reads{display:flex;gap:8px;justify-content:space-between}.read{font-size:13px;color:var(--soft)}.read b{display:block;font-size:24px;line-height:1.2;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+svg text{fill:var(--soft);font-size:12px;font-variant-numeric:tabular-nums}
+.key{flex:0 1 220px;font-size:12px;line-height:1.3;padding:3px 10px 0 0}
+.bands{display:flex;height:10px;outline:1px solid var(--axis)}.bands i{flex:1}.nums{position:relative;height:15px}.nums span{position:absolute;transform:translateX(-50%)}
+sub{line-height:0;font-size:75%}#notes{margin-top:12px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);padding:4px 8px;border-radius:4px;font-size:13px;display:none;max-width:260px;z-index:1}
+@media(max-width:1000px){h1{font-size:21px}#layout{grid-template-columns:minmax(0,1fr);height:auto}#plots{grid-template-rows:none}#plots .wide,#plots .third,#plots .half{grid-column:span 8;height:340px}}
+@media(max-width:560px){h1{font-size:19px}h2{font-size:14px}}
+</style></head><body><main>
+<header><img src="swirl.svg" alt=""><div><h1>Whittle Laboratory Axial Turbine Designer</h1><span>Turbo Expo paper GT2027-202074 by James Brind, <a href="https://turbigen.org" target="_blank" rel="noopener">turbigen</a> and <a href="https://ember-cfd.org" target="_blank" rel="noopener">ember</a> compiled for web browsers</span></div></header>
+<div id="layout"><section id="side"><h2>Design variables</h2><div id="sliders"></div>
+<div class="buttons"><button id="go" disabled>Run CFD</button><button id="reset" disabled>Reset</button></div><div id="state"><i id="spin"></i><div id="status" role="status">Loading</div></div></section>
+<div id="plots">
+<section class="wide"><div class="head"><h2 id="midname">Blade sections at mid-span</h2><div class="key" id="keyMid"></div></div>
+<div class="fill"><canvas id="mid"></canvas><canvas id="shape"></canvas></div></section>
+<section class="third"><h2>Total to total efficiency [%]</h2><div id="reads"><div class="read">CFD<b id="cfd">-</b></div><div class="read">Surrogate<b id="sur">-</b></div><div class="read">Difference<b id="diff">-</b></div></div>
+<div class="fill"><svg id="eta" role="img" aria-label="Efficiency against time step, with the surrogate prediction"></svg></div></section>
+</div></div>
+<div id="notes"><p>Move the sliders to reshape the blades, whose details are interpolated from 477 finished designs. Run CFD meshes that design with turbigen and solves the flow with ember, in this browser tab: first on a coarse mesh, then on the full one. The blades are not redesigned after the solution, so they only roughly meet the diffusion factors asked for, which are peak isentropic over exit Mach number, less one.</p>
+<p>Loss: Y<sub>s</sub> = T<sub>2</sub>(s - s<sub>1</sub>) / (V<sub>2</sub><sup>2</sup>/2) in the frame of the row, with averages by mass of the planes ahead, 1, and behind, 2. The Y<sub>s</sub> of a turbigen mean line is another: it is from the inlet of the stage, so that of the rotor includes the stator's, and over the inlet speed of sound. Isentropic Mach number: at mid-span, from the pressure on the blade with the rothalpy and entropy of the plane ahead, against distance from the leading edge along each side.</p></div><div id="tip"></div></main>
+<script type="module">
+const $ = i => document.getElementById(i), ROWS = ['Stator', 'Rotor'];
+// The window on mid-span [m]. It holds the stage from just ahead of the stator to just
+// behind the rotor, or more if its canvas is too short to show two whole blades of each
+const X_IN = -0.1, X_MID = 0.13, WIDTH = 0.31;
+const ends = ({ xy }) => { let lo = Infinity, hi = -Infinity; for (let i = 1; i < xy.length; i += 2) { lo = Math.min(lo, xy[i]); hi = Math.max(hi, xy[i]); } return [lo, hi]; };
+function windowOn(c, rows) {
+  const at = rows.map(ends), need = 1.1 * Math.max(...at.map(([lo, hi], i) => hi - lo + rows[i].pitch)), h = Math.max(need, WIDTH * c.clientHeight / c.clientWidth), w = h * c.clientWidth / c.clientHeight;
+  window.midWindow = { w, h, rows: at.map(([lo, hi], i) => ({ blade: hi - lo, pitch: rows[i].pitch })) };
+  return { box: [Math.max(X_IN, X_MID - w / 2), -h / 2, w, h], middle: at.map(([lo, hi], i) => (lo + hi + rows[i].pitch) / 2) }; // Each row is moved to have the middle of a pair of blades at 0
+}
+const LABELS = {
+  'mean_line.phi2': ['Flow coefficient', 2], 'mean_line.psi': ['Stage loading', 2], 'mean_line.Ma2': ['Stator exit Mach number', 2],
+  'Lam': ['Reaction', 2], 'mean_line.dzeta': ['Axial velocity change', 3],
+  'blades[1].tip': ['Rotor tip gap, % of chord', 1, 100], 'iterate.correct[0].Ma_peak': ['Stator diffusion factor', 2, 1, -1], 'iterate.correct[1].Ma_peak': ['Rotor diffusion factor', 2, 1, -1] };
+const status = (s, bad) => { $('status').textContent = s; $('status').className = bad ? 'bad' : ''; };
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name);
+
+// Scales, in bands: magma and cubehelix, both reversed to have white at zero
+const mix = (hex, n) => { const c = hex.map(h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255)); return Array.from({ length: n }, (_, i) => { const s = i / (n - 1) * (c.length - 1), a = Math.min(Math.floor(s), c.length - 2); return c[a].map((v, q) => v + (s - a) * (c[a + 1][q] - v)); }); };
+const MACH = { name: 'Relative Mach number', max: 1.2, ticks: 4, colors: mix(['ffffff','fcfdbf','fddc9e','febb81','fd9a6a','f8765c','eb5760','d3436e','b5367a','982d80','7b2382','5f187f','400f74','221150','0c0926','000004'], 16) };
+const LOSS = { name: 'Entropy loss coefficient', max: 0.4, ticks: 4, colors: mix(['ffffff','e0f5f0','c8e4f0','c1caf3','caabe8','d490c6','d07e93','b5795e','877a3a','54792f','2b6f39','175a49','163d4e','1a213e','160c1f','000000'], 16) };
+const key = (el, k) => { el.innerHTML = `<div class="bands">${k.colors.map(c => `<i style="background:rgb(${c.map(v => v * 255)})"></i>`).join('')}</div><div class="nums">${Array.from({ length: k.ticks + 1 }, (_, i) => `<span style="left:${100 * i / k.ticks}%">${+(k.max * i / k.ticks).toFixed(2)}</span>`).join('')}</div>`; };
+key($('keyMid'), MACH);
+const tip = (e, s) => { const t = $('tip'); t.style.display = s ? 'block' : 'none'; if (s) { t.textContent = s; t.style.left = Math.min(e.clientX + 12, innerWidth - 240) + 'px'; t.style.top = e.clientY + 12 + 'px'; } };
+
+// A sheet of triangles, repeated round the pitch. The value is interpolated over each
+// triangle and banded at every pixel. A polar sheet is given by angle and radius.
+class Sheet {
+  constructor(canvas, scale, polar) {
+    Object.assign(this, { canvas, scale, polar, values: null, parts: null });
+    const gl = this.gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true });
+    if (!gl) return;
+    const prog = gl.createProgram(), add = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(prog, s); };
+    add(gl.VERTEX_SHADER, `#version 300 es
+layout(location=0) in vec2 xy; layout(location=1) in float value; uniform vec4 box; uniform vec2 shift; out float v;
+void main(){ v = value; vec2 p = xy + shift; ${polar ? 'p = p.y * vec2(sin(p.x), cos(p.x));' : ''} gl_Position = vec4(2.0 * (p - box.xy) / box.zw - 1.0, 0, 1); }`);
+    add(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; in float v; uniform vec3 colors[16]; out vec4 c;
+void main(){ c = vec4(colors[clamp(int(floor(v * ${(16 / scale.max).toFixed(4)})), 0, 15)], 1); }`);
+    gl.linkProgram(prog); gl.useProgram(prog);
+    this.box = gl.getUniformLocation(prog, 'box'); this.shift = gl.getUniformLocation(prog, 'shift');
+    gl.uniform3fv(gl.getUniformLocation(prog, 'colors'), scale.colors.flat());
+    this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao); this.buffers = [0, 1, 2].map(() => gl.createBuffer());
+    new ResizeObserver(() => this.draw()).observe(canvas);
+    canvas.onmousemove = e => { const v = this.at(e); tip(e, v == null ? '' : `${scale.name} ${v.toFixed(3)}`); };
+    canvas.onmouseleave = e => tip(e);
+  }
+  setMesh({ xy, tri, draws }) {
+    const gl = this.gl; this.xy = xy; this.values = null; this.parts = [];
+    for (let i = 0; i < draws.length; i += 3) {
+      const p = { first: draws[i], count: draws[i + 1], a: Infinity, b: 0, lo: [Infinity, Infinity], hi: [-Infinity, -Infinity], shifts: [] }, pitch = draws[i + 2];
+      for (let q = p.first; q < p.first + p.count; q++) { const n = tri[q]; p.a = Math.min(p.a, n); p.b = Math.max(p.b, n); }
+      for (let n = p.a; n <= p.b; n++) for (const c of [0, 1]) { p.lo[c] = Math.min(p.lo[c], xy[2 * n + c]); p.hi[c] = Math.max(p.hi[c], xy[2 * n + c]); }
+      p.pitch = pitch;
+      this.parts.push(p);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[0]); gl.bufferData(gl.ARRAY_BUFFER, xy, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[2]); gl.bufferData(gl.ARRAY_BUFFER, xy.length * 2, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
+  }
+  fit() { // What the canvas has room for: where it looks, and which pitches it shows
+    const c = this.canvas;
+    if (!this.polar) {
+      const { box, middle } = windowOn(c, shape.rows), [, y, , h] = this.view = box;
+      this.parts.forEach((p, i) => { const m = middle[i]; p.shifts = []; for (let n = Math.ceil((y - p.hi[1] + m) / p.pitch); n <= Math.floor((y + h - p.lo[1] + m) / p.pitch); n++) p.shifts.push([0, n * p.pitch - m]); });
+      return;
+    }
+    const [p] = this.parts, span = p.hi[1] - p.lo[1], lean = p.hi[0] - p.lo[0] - p.pitch, n = Math.max(1, Math.floor((span * c.clientWidth / c.clientHeight / p.hi[1] - lean) / p.pitch));
+    const w = (n * p.pitch + lean) / 2, y = p.lo[1] * Math.cos(w), h = Math.max(p.hi[1] - y, 2 * p.hi[1] * Math.sin(w) * c.clientHeight / c.clientWidth);
+    p.shifts = Array.from({ length: n }, (_, i) => [(i - (n - 1) / 2) * p.pitch - (p.lo[0] + p.hi[0]) / 2, 0]); const wide = h * c.clientWidth / c.clientHeight; this.view = [-wide / 2, (y + p.hi[1] - h) / 2, wide, h];
+  }
+  setValues(v) { this.values = v; this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, v); }
+  clear() { this.values = null; this.draw(); }
+  draw() {
+    const { gl, canvas: c } = this, d = devicePixelRatio || 1, w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d);
+    if (c.width != w || c.height != h) { c.width = w; c.height = h; }
+    gl.viewport(0, 0, w, h);
+    const back = css(this.values && !this.polar ? '--blade' : '--surface').trim(), hex = back.length < 7 ? back.replace(/\w/g, '$&$&') : back;
+    gl.clearColor(...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    if (!this.values) return;
+    this.fit();
+    gl.uniform4f(this.box, ...this.view);
+    for (const p of this.parts) for (const s of p.shifts) { gl.uniform2f(this.shift, ...s); gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_INT, 4 * p.first); }
+  }
+  at(e) { // Value of the nearest node, or nothing off the sheet
+    if (!this.values) return null;
+    const q = this.canvas.getBoundingClientRect(), [x0, y0, w, h] = this.view, x = x0 + (e.clientX - q.left) / q.width * w, y = y0 + (1 - (e.clientY - q.top) / q.height) * h;
+    let best = 1e-5, at = -1;
+    for (const p of this.parts) for (const s of p.shifts) for (let n = p.a; n <= p.b; n++) {
+      let u = this.xy[2 * n] + s[0], v = this.xy[2 * n + 1] + s[1]; if (this.polar) [u, v] = [v * Math.sin(u), v * Math.cos(u)];
+      const d = (u - x) ** 2 + (v - y) ** 2; if (d < best) { best = d; at = n; }
+    }
+    return at < 0 ? null : this.values[at];
+  }
+}
+
+// Isentropic Mach number against distance along each side of one blade
+class Surface {
+  constructor(svg) { this.svg = svg; new ResizeObserver(() => this.draw()).observe(svg); }
+  setValues(v) { this.values = v; }
+  clear() { this.values = null; }
+  draw() {
+    const W = this.svg.clientWidth, H = this.svg.clientHeight, L = 28, B = 34, M = 1.2, X = v => L + v * (W - L - 6), Y = v => H - B - v / M * (H - B - 8);
+    if (W < 60 || H < 60) return;
+    let s = `<defs><clipPath id="${this.svg.id}c"><rect x="${L}" y="8" width="${W - L}" height="${H - B - 7}"/></clipPath></defs>`;
+    for (let v = 0; v < M + .01; v += .3) s += `<line x1="${L}" x2="${W - 6}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--${v ? 'grid' : 'axis'})"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`;
+    for (const v of [0, .5, 1]) s += `<text x="${X(v)}" y="${H - B + 15}" text-anchor="${v == 1 ? 'end' : 'middle'}">${v}</text>`;
+    s += `<text x="${X(.5)}" y="${H - 4}" text-anchor="middle">Surface distance</text>`;
+    if (this.values) s += `<polyline clip-path="url(#${this.svg.id}c)" fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round" points="${Array.from(this.values, (v, i) => `${X(this.distance[i]).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/>`;
+    this.svg.innerHTML = s;
+  }
+}
+
+// Efficiency against step, with a dashed line at what the surrogate expects
+class History {
+  constructor(svg) { this.svg = svg; this.surrogate = null; this.clear(); new ResizeObserver(() => this.draw()).observe(svg); }
+  clear() { this.points = []; this.fine = null; this.draw(); }
+  draw() {
+    const W = this.svg.clientWidth, H = this.svg.clientHeight, L = 42, B = 34; if (W < 60 || H < 60) return;
+    const last = this.points.at(-1)?.[0] ?? 0, n = Math.max(200, Math.ceil(last / 100) * 100);
+    // Holds every converged design of the sweep, 90.3 to 95.6; a start from a guess may leave it
+    const a = 90, b = 96, step = 1, X = v => L + v / n * (W - L - 10), Y = v => H - B - (v - a) / (b - a) * (H - B - 14);
+    let s = `<defs><clipPath id="etac"><rect x="${L}" y="12" width="${W - L}" height="${H - B - 12}"/></clipPath></defs>`;
+    for (let v = a; v < b + step / 2; v += step) s += `<line x1="${L}" x2="${W - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+    for (let v = 0; v <= n; v += n > 400 ? 200 : 100) s += `<text x="${X(v)}" y="${H - B + 15}" text-anchor="${v == n ? 'end' : 'middle'}">${v}</text>`;
+    s += `<text x="${X(n / 2)}" y="${H - 4}" text-anchor="middle">Time step</text>`;
+    if (this.fine) s += `<line x1="${X(this.fine)}" x2="${X(this.fine)}" y1="14" y2="${H - B}" stroke="var(--axis)"/><text x="${X(this.fine) - 5}" y="${H - B - 6}" text-anchor="end">Coarse mesh</text><text x="${X(this.fine) + 5}" y="${H - B - 6}">Full mesh</text>`;
+    if (this.surrogate != null) s += `<line x1="${L}" x2="${W - 10}" y1="${Y(this.surrogate)}" y2="${Y(this.surrogate)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 5"/><text x="${W - 12}" y="${Y(this.surrogate) - 6}" text-anchor="end">Surrogate</text>`;
+    this.svg.innerHTML = s + `<polyline clip-path="url(#etac)" fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round" points="${this.points.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}"/>`;
+  }
+}
+
+const pair = (title, side, each) => `<section class="half"><div class="head"><h2>${title}</h2>${side}</div><div class="pair">${ROWS.map((r, i) => `<div>${each(r, i)}</div>`).join('')}</div></section>`;
+$('plots').insertAdjacentHTML('beforeend', pair('Entropy loss coefficient, Y<sub>s</sub>', '<div class="key" id="keyLoss"></div>', (r, i) => `<div class="head"><span id="mean${i}">${r} Exit</span></div><div class="fill"><canvas id="exit${i}"></canvas></div>`)
+  + pair('Isentropic Mach number', '', (r, i) => `<div class="head">${r}</div><div class="fill"><svg id="surf${i}" role="img" aria-label="Isentropic Mach number round the ${r.toLowerCase()}"></svg></div>`));
+key($('keyLoss'), LOSS);
+const mid = new Sheet($('mid'), MACH, false), exits = ROWS.map((_, i) => new Sheet($('exit' + i), LOSS, true)), surfs = ROWS.map((_, i) => new Surface($('surf' + i))), all = [mid, ...exits, ...surfs], history = new History($('eta')), gl = mid.gl;
+let shape = null, valid = false, dirty = false, mean = null, eta = null;
+
+// The outlines glide to each new design, as they come only some times a second
+let shown = null, from = null, since = 0;
+const GLIDE = 120;
+function glide() {
+  if (mid.values) { from = null; shown = shape; return; }
+  const f = Math.min(1, (performance.now() - since) / GLIDE);
+  shown = f == 1 || !from ? shape : { rows: shape.rows.map((row, i) => ({ xy: row.xy.map((v, n) => from.rows[i].xy[n] + f * (v - from.rows[i].xy[n])), pitch: from.rows[i].pitch + f * (row.pitch - from.rows[i].pitch) })) };
+  drawShape();
+  if (f < 1 && from) requestAnimationFrame(glide); else from = null;
+}
+function setShape(d) { const moving = !!from; from = shown; since = performance.now(); shape = d; if (!shown) shown = d; if (!moving) requestAnimationFrame(glide); }
+function drawShape() { // The sections alone, for when there is no flow to show between them
+  const c = $('shape'), d = devicePixelRatio || 1, g = c.getContext('2d'); c.width = c.clientWidth * d; c.height = c.clientHeight * d;
+  if (!shown || mid.values) return;
+  const { box: [x0, y0, wide, high], middle } = windowOn(c, shown.rows), k = c.width / wide; g.globalAlpha = valid ? 1 : .25; g.fillStyle = css('--blade');
+  shown.rows.forEach((row, i) => {
+    const { xy, pitch } = row, m = middle[i], [lo, hi] = ends(row);
+    for (let n = Math.ceil((y0 - hi + m) / pitch); n <= Math.floor((y0 + high - lo + m) / pitch); n++) {
+      g.beginPath(); for (let q = 0; q < xy.length; q += 2) g.lineTo((xy[q] - x0) * k, c.height - (xy[q + 1] + n * pitch - m - y0) * k);
+      g.closePath(); g.fill();
+    }
+  });
+}
+function readouts() {
+  $('cfd').textContent = eta == null ? '-' : eta.toFixed(2) + '%'; $('sur').textContent = shape && valid ? shape.surrogate.toFixed(2) + '%' : '-';
+  $('diff').textContent = eta == null || !valid ? '-' : (eta - shape.surrogate >= 0 ? '+' : '') + (eta - shape.surrogate).toFixed(2);
+  ROWS.forEach((r, i) => { $('mean' + i).innerHTML = `${r} Exit` + (mean ? `, mean Y<sub>s</sub> = ${mean[i].toFixed(3)}` : ''); });
+}
+window.stats = { steps: 0, drawn: 0 };
+const redraw = () => { if (!dirty) { dirty = true; requestAnimationFrame(() => { dirty = false; all.forEach(p => p.draw()); drawShape(); history.draw(); readouts(); $('midname').textContent = mid.values ? 'Relative Mach number at mid-span' : 'Blade sections at mid-span'; window.stats.drawn++; }); } };
+new ResizeObserver(drawShape).observe($('shape'));
+function clearFlow() { all.forEach(p => p.clear()); mean = eta = null; history.clear(); redraw(); }
+function setMesh(d) {
+  mid.setMesh(d.mid); exits.forEach((s, i) => s.setMesh(d.exits[i])); surfs.forEach((s, i) => { s.values = null; s.distance = d.distances[i]; });
+  meshName = `${d.name == 'full' ? 'Full' : 'Coarse'} mesh, ${(d.nodes / 1e6).toFixed(2)} million nodes`; if (d.name == 'full') history.fine = window.stats.steps;
+}
+function setValues(step, v) { // One array holds what each plot shows, in the order of `all`, then the means and efficiency
+  let n = 0; for (const p of all) { const size = p.distance ? p.distance.length : p.xy.length / 2; p.setValues(v.subarray(n, n + size)); n += size; }
+  mean = Array.from(v.subarray(n, n + 2)); if (isFinite(v[n + 2])) { eta = v[n + 2]; history.points.push([step, eta]); } redraw();
+}
+
+// Sliders and the worker that draws the shape, which is sent only the latest of them
+let failed = false, names = [], range = null, reason = '', busy = false, waiting = false, solverReady = false, running = false, meshName = '', times = [], began = 0;
+const order = Object.keys(LABELS), values = () => names.map(p => +$(p).value), buttons = () => { $('spin').hidden = failed || !(running || !range || !solverReady); const bad = !!range && !valid && !running && !!reason; $('go').disabled = !gl || !(running || bad || valid && solverReady); $('go').className = bad ? 'bad' : ''; $('go').setAttribute('aria-disabled', bad); if (!bad && $('go').matches(':hover')) $('tip').style.display = 'none'; $('reset').disabled = running || !range; order.forEach(p => { if ($(p)) $(p).disabled = running; }); };
+const label = p => { const [, digits, by = 1, add = 0] = LABELS[p]; $(p + 'o').textContent = (by * $(p).value + add).toFixed(digits).replace(/^-(0\.0+)$/, '$1'); };
+const ask = () => { if (busy) { waiting = true; return; } busy = true; waiting = false; shaper.postMessage({ task: 'shape', x: values() }); buttons(); };
+function why(text) { // The reason turbigen gives for refusing a design, more briefly
+  const last = text.trim().split('\n').pop(); let m;
+  if (m = last.match(/Row (\d): target suction peak .* = ([\d.]+) exceeds Ma_peak_max=([\d.]+?)\.?$/)) return `the peak Mach number on the ${ROWS[m[1]].toLowerCase()} would be ${m[2]}, over the limit of ${m[3]}`;
+  if (m = last.match(/Ma3_rel=([\d.]+) exceeds Ma3_rel_max=([\d.]+?)\.?$/)) return `the rotor exit Mach number would be ${(+m[1]).toFixed(2)}, over the limit of ${m[2]}`;
+  if (m = last.match(/Alpha1=(-?[\d.]+) is steeper than Alpha1_max=([\d.]+?)\.?$/)) return `the flow would have to enter at ${Math.abs(m[1]).toFixed(1)} degrees, over the limit of ${+m[2]}`;
+  return last.replace(/^[\w.]*Error: /, '');
+}
+const shaper = new Worker('worker.js', { type: 'module' });
+const fail = text => { failed = true; status(text, true); buttons(); };
+shaper.onerror = e => fail('Could not start: ' + e.message);
+shaper.onmessage = ({ data: d }) => {
+  if (d.type == 'status' && !range) status(d.text);
+  if (d.type == 'ready') {
+    names = d.paths; range = d;
+    $('sliders').innerHTML = order.map(p => { const i = names.indexOf(p), a = d.lo[i], b = d.hi[i]; return `<label>${LABELS[p][0]}<output id="${p}o"></output><input type="range" id="${p}" min="${a}" max="${b}" step="any" value="${d.start[i]}"></label>`; }).join('');
+    order.forEach(p => { label(p); $(p).oninput = () => { label(p); if (mid.values) clearFlow(); ask(); }; }); status(solverReady ? 'Ready' : 'Loading the solver'); ask();
+  }
+  if (d.type == 'shape') { busy = false; valid = true; reason = ''; setShape(d); history.surrogate = d.surrogate; window.stats.shapes = (window.stats.shapes ?? 0) + 1; if (!running) status(solverReady ? 'Ready' : 'Loading the solver'); redraw(); }
+  if (d.type == 'error') { busy = false; valid = false; if (!range) fail('Could not start: ' + d.text.trim().split('\n').pop()); else if (!running) { history.surrogate = null; reason = `Outside the design space: ${why(d.text)}`; status('Outside the design space', true); redraw(); } }
+  if (d.type == 'shape' || d.type == 'error') { if (waiting) ask(); buttons(); }
+};
+$('reset').onclick = () => { order.forEach(p => { const i = names.indexOf(p); $(p).value = range.start[i]; label(p); }); clearFlow(); ask(); };
+
+// The worker that solves, which is replaced to stop it
+let w, nextMesh = null;
+const idle = () => { running = false; $('go').textContent = 'Run CFD'; buttons(); };
+function startSolver() {
+  const me = w = new Worker('worker.js', { type: 'module' }); solverReady = false; nextMesh = null; buttons();
+  me.onerror = e => {
+    if (me !== w) return; // One that was stopped part way may still throw
+    idle(); if (solverReady) status('The solver failed: ' + e.message, true); else fail('The solver could not start: ' + e.message);
+  };
+  me.onmessage = ({ data: d }) => {
+    if (me !== w) return;
+    if (d.type == 'status' && running) status(d.text);
+    if (d.type == 'ready') { solverReady = true; window.loaded = true; if (valid) status(gl ? 'Ready' : 'This page needs WebGL 2', !gl); buttons(); }
+    if (d.type == 'mesh') nextMesh = d;
+    if (d.type == 'step') {
+      if (nextMesh) { setMesh(nextMesh); nextMesh = null; }
+      setValues(d.step, d.values); window.stats.steps = d.step + 1;
+      times.push(performance.now()); if (times.length > 20) times.shift();
+      const rate = times.length > 1 ? 1000 * (times.length - 1) / (times.at(-1) - times[0]) : 0;
+      status(`${meshName}. Step ${d.step}${rate ? `, ${rate.toFixed(rate < 10 ? 1 : 0)} steps a second` : ''}`);
+    }
+    if (d.type == 'done') { window.result = d; status(d.diverged ? 'Diverged' : `Settled after ${d.steps} steps and ${Math.round((performance.now() - began) / 1000)} s`, d.diverged); idle(); }
+    if (d.type == 'error') { window.result = d; console.error(d.text); const text = d.text.trim().split('\n').pop(); idle(); if (solverReady) status(text, true); else fail('The solver could not start: ' + text); }
+  };
+}
+const warn = e => tip(e, $('go').className ? reason : ''); $('go').onmousemove = warn; $('go').onmouseleave = e => tip(e);
+$('go').onclick = () => {
+  if ($('go').className) { status(reason, true); return; }
+  if (running) { w.terminate(); status(`Stopped at step ${Math.max(0, window.stats.steps - 1)}. Reloading the solver`); idle(); startSolver(); return; }
+  running = true; times = []; began = performance.now(); window.result = null; window.stats = { steps: 0, drawn: 0 }; clearFlow();
+  $('go').textContent = 'Stop CFD'; buttons(); w.postMessage({ task: 'march', x: values() });
+};
+startSolver();
+</script></body></html>

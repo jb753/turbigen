@@ -1,0 +1,275 @@
+annulus:
+  cx_gap:
+  - 0.1
+  - 0.06
+  - 0.15
+  cx_row:
+  - 0.1
+  - 0.1
+  merge_weight: 1.0
+  nozzle_ratio: 1.0
+  nozzle_start: 0.5
+  type: fixed_axial_chord
+batch: null
+blades:
+- count:
+    Co: 0.592450932825529
+    spf: 0.5
+    type: Co
+  extrapolate_section: const
+  extrapolate_sweep: null
+  m_stack: 0.5
+  reference_length:
+    thickness: chord_mid
+    tip: span_avg
+  sections:
+  - camber:
+      exponent: 2.6
+      type: clark
+    dchi_LE: 1.010022053204114
+    dchi_TE: -1.859214334835775
+    dm_LE: 0.0
+    dm_TE: 0.0
+    dtheta: 0.0
+    spf: 0.5
+    thickness:
+      R_LE: 0.018473782599328418
+      R_LE_lim:
+      - 0.01
+      - 0.15
+      blend_circum: true
+      coeff:
+      - - 0.008638593135633052
+        - 0.033310257588755936
+        - 0.07528195670175752
+        - 0.10248833237520463
+        - 0.0986040586985671
+        - 0.05441519637063146
+        - 0.01509780074153599
+      - - 0.006691637004244577
+        - 0.027336058793937003
+        - 0.0624603284286729
+        - 0.08829190967159854
+        - 0.09618731191889389
+        - 0.07963057891157385
+        - 0.043021603431982906
+      round_TE: false
+      spline: true
+      t_TE: 0.025
+      tanwedge: 0.07457052301497744
+      type: clark
+  tip: 0.0
+- count:
+    Co: 0.592080232782005
+    spf: 0.5
+    type: Co
+  extrapolate_section: const
+  extrapolate_sweep: null
+  m_stack: 0.5
+  reference_length:
+    thickness: chord_mid
+    tip: chord_mid
+  sections:
+  - camber:
+      exponent: 2.6
+      type: clark
+    dchi_LE: -3.556674869498067
+    dchi_TE: -0.01992685910948938
+    dm_LE: 0.0
+    dm_TE: 0.0
+    dtheta: 0.0
+    spf: 0.5
+    thickness:
+      R_LE: 0.03054504583252898
+      R_LE_lim:
+      - 0.01
+      - 0.25
+      blend_circum: true
+      coeff:
+      - - 0.0091934400366001
+        - 0.039876690024921974
+        - 0.09062029163900336
+        - 0.12018738050578809
+        - 0.11160077960993281
+        - 0.061239471748766566
+        - 0.013424621054099669
+      - - 0.0020728978428100455
+        - 0.01973951786088065
+        - 0.06088071210944904
+        - 0.0952255603979475
+        - 0.10891011753912298
+        - 0.09223253788018455
+        - 0.05380742703936899
+      round_TE: false
+      spline: true
+      t_TE: 0.025
+      tanwedge: 0.08405299588992454
+      type: clark
+  tip: 0.013825181005522609
+chic: null
+cuts:
+  offset: 0.05
+  spf:
+  - 0.2
+  - 0.5
+  - 0.8
+database: null
+fluid:
+  Pr: 0.7
+  cp: 1100.0
+  gamma: 1.33
+  mu: 0.0001983
+  type: perfect
+inlet_profile: null
+iterate:
+  correct:
+  - Ma_LE: 1.6
+    Ma_PS: 1.0
+    Ma_peak: 1.2194058811292052
+    Ma_peak_max: 1.1
+    R_LE_lim: null
+    clip: 0.1
+    clip_Co: 0.05
+    clip_dchi_LE: 2.0
+    gain: 0.8
+    gain_Co: 0.8
+    gain_dchi_LE: 25.0
+    i_row: 0
+    learn_gain: true
+    level: true
+    spf: 0.5
+    tolerance: 0.025
+    tolerance_Co: 0.02
+    tolerance_dchi_LE: 0.04
+    tolerance_tau_LE: 0.02
+    type: clark_profile
+    weighted: true
+    z_peak: 0.55
+  - Ma_LE: 1.6
+    Ma_PS: 1.0
+    Ma_peak: 1.2701834585517644
+    Ma_peak_max: 1.1
+    R_LE_lim: null
+    clip: 0.1
+    clip_Co: 0.05
+    clip_dchi_LE: 2.0
+    gain: 0.8
+    gain_Co: 0.8
+    gain_dchi_LE: 25.0
+    i_row: 1
+    learn_gain: true
+    level: true
+    spf: 0.5
+    tolerance: 0.025
+    tolerance_Co: 0.02
+    tolerance_dchi_LE: 0.04
+    tolerance_tau_LE: 0.02
+    type: clark_profile
+    weighted: true
+    z_peak: 0.55
+  - clip: 1.0
+    gain: 0.9
+    learn_gain: true
+    tolerance: 0.5
+    type: deviation
+  - clip: 0.5
+    gain: 0.9
+    learn_gain: true
+    tolerance: 0.02
+    type: mean_line
+    variables:
+    - Ys
+  max_iter: 25
+  warp_mesh: false
+job:
+  command: ''
+  cpus: 0
+  type: tsp
+mean_line:
+  Alpha1_max: 55.0
+  Ma1_max: 0.7
+  Ma2: 0.5159923598170281
+  Ma3_rel_max: 0.9
+  Po1: 1600000.0
+  To1: 1600.0
+  Ys:
+  - 0.023552528552364314
+  - 0.05172855596227279
+  dzeta: -0.08022444378584624
+  fac_Ma3_rel: 1.194362498819828
+  mdot: 1900.0
+  phi2: 0.7471066450234503
+  psi: 1.8452004389837384
+  r_rms: 2.0
+  type: axial_turbine
+mesh:
+  AR_LE: 1.5
+  AR_cusp_max: 5.0
+  AR_merid: 1.0
+  AR_mix: 1.0
+  AR_passage: 1.0
+  AR_stream: 2.0
+  ER_pitch: 1.2
+  ER_span: 1.2
+  ER_stream: 1.2
+  cusp: true
+  deswirl: false
+  dm_LE: 0.0
+  dspf_mid: 0.03
+  endwalls:
+    inlet: null
+    outlet: null
+  frac_TE: 0.1
+  frac_relax_out: 0.0
+  gap_contraction: 0.6
+  half_span: false
+  inviscid_endwalls: false
+  m_relax_out: 0.0
+  nchord_relax: 1.0
+  ni_cusp: 8
+  ni_down_extra: 0
+  njtip_min: 9
+  nk_min: 37
+  nk_tip: 0
+  pinch_ramp: 1.5
+  resolution_factor: 1.0
+  skew_max: 45.0
+  type: h
+  warp_from: null
+  yplus: 30.0
+notes: {}
+operating_point: null
+post_process:
+- type: surface
+restart: null
+solver:
+  cfl: 1000.0
+  cfl_start: 10.0
+  dampin: 25.0
+  gain_filt: 0.0125
+  gain_filt_max: 0.05
+  inviscid: false
+  n_levels: 1
+  n_step: 1000
+  n_step_both: 50
+  n_step_filt: 30
+  n_step_log: 10
+  n_step_matrix: 40
+  n_step_ramp: 40
+  n_step_ref: 8
+  n_step_restart: 50
+  n_step_retry: 200
+  n_step_settle: 25
+  n_step_soft: 0
+  n_step_visc: 3
+  rf_inlet: 0.3
+  rf_mix: 0.1
+  rf_outlet: 0.3
+  sf2: 1.0
+  sf4: 0.005
+  tol_settle: 0.005
+  type: implicit
+  wall_law: fit
+spanwise:
+  n: -0.6
+  type: vortex_expon

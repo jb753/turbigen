@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="89.109032pt"
+   height="110.15224pt"
+   viewBox="0 0 89.109032 110.15224"
+   version="1.2"
+   id="svg58"
+   sodipodi:docname="swirl.svg"
+   inkscape:version="1.2.2 (b0a8486541, 2022-12-01)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <metadata
+     id="metadata62">
+    <rdf:RDF>
+      <cc:Work
+         rdf:about="">
+        <dc:format>image/svg+xml</dc:format>
+        <dc:type
+           rdf:resource="http://purl.org/dc/dcmitype/StillImage" />
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+  <sodipodi:namedview
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1"
+     objecttolerance="10"
+     gridtolerance="10"
+     guidetolerance="10"
+     inkscape:pageopacity="0"
+     inkscape:pageshadow="2"
+     inkscape:window-width="1918"
+     inkscape:window-height="966"
+     id="namedview60"
+     showgrid="false"
+     inkscape:zoom="2.4450318"
+     inkscape:cx="245.60008"
+     inkscape:cy="80.776046"
+     inkscape:window-x="0"
+     inkscape:window-y="84"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="svg58"
+     inkscape:showpageshadow="2"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="pt" />
+  <defs
+     id="defs11">
+    <clipPath
+       id="clip1">
+      <path
+         d="m 331,20 h 38.01172 V 62 H 331 Z m 0,0"
+         id="path2" />
+    </clipPath>
+    <clipPath
+       id="clip2">
+      <path
+         d="m 342,77 h 25 v 38.63281 h -25 z m 0,0"
+         id="path5" />
+    </clipPath>
+    <clipPath
+       id="clip3">
+      <path
+         d="M 0,0 H 103 V 115.63281 H 0 Z m 0,0"
+         id="path8" />
+    </clipPath>
+  </defs>
+  <path
+     style="fill:#02b3d9;fill-opacity:1;fill-rule:nonzero;stroke:none"
+     d="m 30.105469,54.300699 c 0.769531,0.257813 1.503906,0.65625 2.160156,1.210938 2.089844,1.78125 1.960937,4.3125 3.363281,6.371093 4.210938,6.148438 11.960938,3.292969 12.683594,-3.53125 1.257812,-11.953124 -14.285156,-16.511718 -23,-15.183593 C 8.246094,45.769449 -2.253906,65.238199 1.140625,80.734293 4.429688,95.792887 17.5625,106.86711 32.429688,109.07414 47.71875,111.33976 65.921875,106.95305 76.15625,94.589762 97.835938,68.410074 90.722656,21.937418 58.292969,7.6835124 50.183594,4.1210124 39.300781,0.96476237 30.414062,0.72648037 25.253906,0.58585637 23.710938,0.29288737 12.445312,0.74991837 12.023438,1.2733564 12.207031,1.4725744 12.078125,2.1483564 23.8125,2.2499184 36.457031,1.7811684 47.679688,5.7264804 59.101562,9.7460124 69.632812,18.890543 75.902344,28.953043 93.316406,56.917887 75.773438,103.57805 38.925781,100.16789 27.878906,99.144449 16.71875,92.027262 12.976562,81.328043 9.480469,71.335856 13.261719,56.535074 25.316406,54.124918 c 1.601563,-0.324219 3.273438,-0.332031 4.789063,0.175781"
+     id="path51" />
+  <g
+     clip-path="url(#clip3)"
+     clip-rule="nonzero"
+     id="g55"
+     transform="translate(0,-8.1630172e-5)">
+    <path
+       style="fill:none;stroke:#02b3d9;stroke-width:1.008;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1"
+       d="m 30.105469,61.333084 c 0.769531,-0.257813 1.503906,-0.65625 2.160156,-1.210938 2.089844,-1.78125 1.960937,-4.3125 3.363281,-6.371093 4.210938,-6.148438 11.960938,-3.292969 12.683594,3.53125 1.257812,11.953125 -14.285156,16.511718 -23,15.183593 C 8.246094,69.864334 -2.253906,50.395584 1.140625,34.89949 4.429688,19.840896 17.5625,8.766678 32.429688,6.559646 47.71875,4.294021 65.921875,8.68074 76.15625,21.044021 97.835938,47.223709 90.722656,93.696365 58.292969,107.95027 c -8.109375,3.5625 -18.992188,6.71875 -27.878907,6.95703 -5.160156,0.14063 -6.703124,0.4336 -17.96875,-0.0234 -0.421874,-0.52344 -0.238281,-0.72266 -0.367187,-1.39844 11.734375,-0.10156 24.378906,0.36719 35.601563,-3.57813 C 59.101562,105.88777 69.632812,96.74324 75.902344,86.68074 93.316406,58.715896 75.773438,12.05574 38.925781,15.465896 27.878906,16.489334 16.71875,23.606521 12.976562,34.30574 c -3.496093,9.992188 0.285157,24.792969 12.339844,27.203125 1.601563,0.324219 3.273438,0.332031 4.789063,-0.175781 z m 0,0"
+       transform="matrix(1,0,0,-1,0,115.63387)"
+       id="path53" />
+  </g>
+</svg>
