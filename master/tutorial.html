@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Tutorial &#8212; turbigen 3.0.1.dev485+gcb42bc595 documentation</title>
+    <title>Tutorial &#8212; turbigen 4.0.1.dev1+g66b1fed6f documentation</title>
   
   
   
@@ -25,22 +25,22 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="_static/turbigen-brand.css?v=16266917" />
     <link rel="stylesheet" type="text/css" href="_static/plots.css?v=3a6fbc0b" />
     <link rel="stylesheet" type="text/css" href="_static/custom.css?v=e0ffd291" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=85cebd3f"></script>
+    <script src="_static/documentation_options.js?v=0c50776b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
@@ -77,7 +77,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="search.html"
@@ -92,7 +93,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -179,10 +180,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -275,10 +276,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -670,7 +671,7 @@ properties needed to specify that type.</p>
 </div>
 <p>If we ask <strong class="program">turbigen</strong> to run the design for <cite>case.yaml</cite> at this point, it will load the input data but stop because <cite>forward</cite> is not implemented.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ turbigen design case.yaml
-*** TURBIGEN v3.0.1.dev485+gcb42bc595 ***
+*** TURBIGEN v4.0.1.dev1+g66b1fed6f ***
 ...
 NotImplementedError: Implement the forward method
 Total time: 0.0 s
@@ -720,7 +721,7 @@ by adding them as fields to the class.</p>
 </div>
 <p>Optionally, a default can be set for a field, which will be used if the input file does not specify a value; the input file must include all fields without defaults. Hence, running the design now will produce a different error:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ turbigen design case.yaml
-*** TURBIGEN v3.0.1.dev485+gcb42bc595 ***
+*** TURBIGEN v4.0.1.dev1+g66b1fed6f ***
 ...
 TypeError: Fan.__init__() missing 6 required keyword-only arguments: 'DPo', 'mdot', 'phi', 'psi', 'htr', and 'eta_tt'
 Total time: 0.0 s
@@ -898,7 +899,7 @@ Eqn. <a class="reference internal" href="#equation-eqn-rrms">(6)</a>, from which
 </div>
 <p>If we now run <strong class="program">turbigen</strong> on <cite>case.yaml</cite>, it will load the input data, build the mean line, and then fall over because <cite>backward</cite> is not implemented:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ turbigen design case.yaml
-*** TURBIGEN v3.0.1.dev485+gcb42bc595 ***
+*** TURBIGEN v4.0.1.dev1+g66b1fed6f ***
 ...
 NotImplementedError: Implement the backward method
 Total time: 0.0 s
@@ -942,7 +943,7 @@ calls <cite>forward</cite> to build the mean line, passes it back through <cite>
 check that the design variables it asked for are the ones it got, and prints
 the result — the <a class="reference internal" href="design.html#design-process"><span class="std std-ref">Design process</span></a> in full:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ turbigen design case.yaml
-*** TURBIGEN v3.0.1.dev485+gcb42bc595 ***
+*** TURBIGEN v4.0.1.dev1+g66b1fed6f ***
 ...
 Mean line:          Row 0     
                  Inlet  Outlet
@@ -1026,7 +1027,7 @@ smoothly interpolated across the span.</p>
 <p>Now passing the input file to <strong class="program">turbigen</strong> will now build the mean line
 and the annulus and blade shapes to give us some more printout, including the calculated meridional chord, number of blades, tip gap, and pitch-to-chord ratio:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ turbigen design case.yaml
-*** TURBIGEN v3.0.1.dev485+gcb42bc595 ***
+*** TURBIGEN v4.0.1.dev1+g66b1fed6f ***
 ...
 Mean line:          Row 0     
                  Inlet  Outlet
@@ -1087,7 +1088,7 @@ them by name:</p>
 </div>
 <p>Report mode also saves an <cite>output.yaml</cite> file which is the same as the input file but with any defaults filled in, and a transcript of the console output in <cite>log_turbigen.txt</cite>. So if we run:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ turbigen report case.yaml
-*** TURBIGEN v3.0.1.dev485+gcb42bc595 ***
+*** TURBIGEN v4.0.1.dev1+g66b1fed6f ***
 ...
 No cuts of a solved grid, skipping the surface distribution plot.
 Fewer than two iterations, so there is no history to draw.
@@ -1437,9 +1438,9 @@ shape <cite>(4,)</cite>, indexed from machine inlet to machine outlet.</p>
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1472,7 +1473,7 @@ shape <cite>(4,)</cite>, indexed from machine inlet to machine outlet.</p>
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
 </p></div>
       
     </div>
