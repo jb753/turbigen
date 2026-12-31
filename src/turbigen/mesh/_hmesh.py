@@ -160,7 +160,7 @@ class H(Mesher):
     """Streamwise grid spacing at LE, normalised by meridional chord, 0. to set
     it from the wall spacing using :attr:`AR_LE`."""
 
-    AR_LE: float = 1.5
+    AR_LE: float = 0.5
     """Aspect ratio of the cell at the LE, streamwise over pitchwise, when
     :attr:`dm_LE` is 0.
 
