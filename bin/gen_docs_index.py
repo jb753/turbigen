@@ -48,13 +48,17 @@ REDIRECT = """<!DOCTYPE html>
 
 
 def find_versions(site):
-    """Return the names of subdirectories of `site` holding a built doc set."""
+    """Return the names of subdirectories of `site` holding a built doc set.
+
+    Known by the inventory Sphinx writes, as a page put on the site by hand has
+    an index.html too, and is not a version.
+    """
     return sorted(
         path.name
         for path in site.iterdir()
         if path.is_dir()
         and not path.name.startswith(".")
-        and (path / "index.html").exists()
+        and (path / "objects.inv").exists()
     )
 
 
