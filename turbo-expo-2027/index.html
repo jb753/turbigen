@@ -42,7 +42,7 @@ sub{line-height:0;font-size:75%}#notes{margin-top:12px}
 <section class="third"><h2>Total to total efficiency [%]</h2><div id="reads"><div class="read">CFD<b id="cfd">-</b></div><div class="read">Surrogate<b id="sur">-</b></div><div class="read">Difference<b id="diff">-</b></div></div>
 <div class="fill"><svg id="eta" role="img" aria-label="Efficiency against time step, with the surrogate prediction"></svg></div></section>
 </div></div>
-<div id="notes"><p>Move the sliders to reshape the blades, whose details are interpolated from 477 finished designs. Run CFD meshes that design with turbigen and solves the flow with ember, in this browser tab: first on a coarse mesh, then on the full one. The blades are not redesigned after the solution, so they only roughly meet the diffusion factors asked for, which are peak isentropic over exit Mach number, less one.</p>
+<div id="notes"><p>Move the sliders to reshape the blades, whose details are interpolated from 979 finished designs. Run CFD meshes that design with turbigen and solves the flow with ember, in this browser tab: first on a coarse mesh, then on the full one. The blades are not redesigned after the solution, so they only roughly meet the diffusion factors asked for, which are peak isentropic over exit Mach number, less one.</p>
 <p>Loss: Y<sub>s</sub> = T<sub>2</sub>(s - s<sub>1</sub>) / (V<sub>2</sub><sup>2</sup>/2) in the frame of the row, with averages by mass of the planes ahead, 1, and behind, 2. The Y<sub>s</sub> of a turbigen mean line is another: it is from the inlet of the stage, so that of the rotor includes the stator's, and over the inlet speed of sound. Isentropic Mach number: at mid-span, from the pressure on the blade with the rothalpy and entropy of the plane ahead, against distance from the leading edge along each side.</p></div><div id="tip"></div></main>
 <script type="module">
 const $ = i => document.getElementById(i), ROWS = ['Stator', 'Rotor'];
@@ -165,7 +165,7 @@ class History {
   draw() {
     const W = this.svg.clientWidth, H = this.svg.clientHeight, L = 42, B = 34; if (W < 60 || H < 60) return;
     const last = this.points.at(-1)?.[0] ?? 0, n = Math.max(200, Math.ceil(last / 100) * 100);
-    // Holds every converged design of the sweep, 90.3 to 95.6; a start from a guess may leave it
+    // Holds every converged design of the sweep, 90.3 to 95.7; a start from a guess may leave it
     const a = 90, b = 96, step = 1, X = v => L + v / n * (W - L - 10), Y = v => H - B - (v - a) / (b - a) * (H - B - 14);
     let s = `<defs><clipPath id="etac"><rect x="${L}" y="12" width="${W - L}" height="${H - B - 12}"/></clipPath></defs>`;
     for (let v = a; v < b + step / 2; v += step) s += `<line x1="${L}" x2="${W - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
